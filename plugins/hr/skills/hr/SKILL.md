@@ -26,7 +26,7 @@ The plugin keeps the workspace's leave as records of the console. You act as the
 | The person's requests, by first day, latest first; `--state requested` for those waiting | `console plugin hr requests [--state <state>]` |
 | One request in full: where it stands on its line, whom it waits for now | `console plugin hr request-view <id>` |
 | Cancel a request of theirs: one waiting or sent back at once, one approved as its kind's rule says. `request-view <id>` says first what it comes to, as `cancellation`: `now`, `decision` (with `cancelDeciders`, who is asked; wait for it as for a request's), or `null` where they may not: HR's alone now, a cancellation already waiting, or nothing left to cancel | `console plugin hr cancel <id> [--reason <words>]` |
-| Who is out, up to three months at a time | `console plugin hr calendar [--from <day>] [--to <day>]` |
+| Who is out, up to three months at a time: of the people HR opened the calendar to, those the console shows the person | `console plugin hr calendar [--from <day>] [--to <day>]` |
 | The kinds of leave, each with how it is requested and cancelled in a sentence (`summary`); the holidays of a year | `console plugin hr types`, `console plugin hr holidays [--year <n>]` |
 | The lines behind the balance, each with `after`, the days left after it, the plugin's figure; every credit with what is left of it | `console plugin hr ledger [--type <key>]`, `console plugin hr balance --buckets` |
 | All at once: balance, leave to come, what waits for them, who is out today, the next holidays, the latest announcements | `console plugin hr overview` |

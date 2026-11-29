@@ -393,8 +393,11 @@ export async function renderAnnouncements(
   async function showEditor(existing: AnnouncementView | null): Promise<void> {
     const { announcementEditor } = await import("./announcement-editor.js");
     let teams: readonly TeamBrief[] = [];
+    let peopleApart = false;
     try {
-      teams = ((await frame.query("config")) as ConfigReport).teams;
+      const report = (await frame.query("config")) as ConfigReport;
+      teams = report.teams;
+      peopleApart = report.peopleApart;
     } catch {
       teams = [];
     }
@@ -405,6 +408,7 @@ export async function renderAnnouncements(
       format,
       existing,
       teams,
+      peopleApart,
       saved: (id) => {
         route = { kind: "edit", id };
         frame.navigate(`${BASE}/${id}/edit`);

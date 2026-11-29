@@ -91,6 +91,7 @@ import {
   personRecord,
   policyByKey,
   policyFor,
+  sightOf,
   staffOf,
   stamp,
   teamsOf,
@@ -357,7 +358,16 @@ export async function prepareRequest(
     const advance = type.key === ANNUAL ? policy.data.advanceDays : 0;
     if (days > roundDays(balance.available + advance)) {
       // Whoever writes for someone learns the figures only where the balance is theirs to see.
-      if (forOther && !maySeeBalance(actor, target.id, reachOf(actor, directory), config)) {
+      if (
+        forOther &&
+        !maySeeBalance(
+          actor,
+          target.id,
+          reachOf(actor, directory),
+          config,
+          await sightOf(ctx, actor),
+        )
+      ) {
         throw new PluginError("insufficient", no.insufficientHidden);
       }
       throw new PluginError(
@@ -1517,6 +1527,7 @@ export const setup = defineCommand({
         words.setupDone(typesWritten, presetKey, holidaysWritten),
         readback,
         ...(clock.timeZoneSet ? [] : [words.zoneIsUtc]),
+        ...(clock.peopleApart ? [words.peopleApart] : []),
       ].join("\n"),
       data: { types: typesWritten, policy: policyRecord, holidays: holidaysWritten },
     };
@@ -1624,8 +1635,17 @@ export const configure = defineCommand({
     }
     const saved = await writeConfig(ctx, patch);
     await emit(ctx, "config-changed", {});
+    // Where the console keeps its people apart, HR reads whom "everyone" is as they open
+    // something to everyone.
+    const toEveryone =
+      saved.data.calendarVisibility === "everyone" || saved.data.balanceVisibility === "everyone";
+    const apart = toEveryone && (await clockOf(ctx)).peopleApart;
     return {
-      text: `${words.configSaved} ${await lineReadback(ctx, saved.data, words)}`,
+      text: [
+        words.configSaved,
+        await lineReadback(ctx, saved.data, words),
+        ...(apart ? [words.peopleApart] : []),
+      ].join(" "),
       data: saved,
     };
   },

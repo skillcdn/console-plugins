@@ -596,6 +596,12 @@ export interface ConfigReport {
   readonly languageSet: boolean;
   /** The teams of the console, for an exception by team and an announcement for teams. */
   readonly teams: readonly TeamBrief[];
+  /**
+   * Whether the console keeps its people apart, a member seeing those they share a project with:
+   * "everyone" on the calendar and for balances is then everyone that member sees, and an
+   * announcement for everyone reaches more people than any one member sees, which HR is told.
+   */
+  readonly peopleApart: boolean;
 }
 
 /** A line of the ledger as the query `ledger` says it; `export` has every field. */

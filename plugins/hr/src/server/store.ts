@@ -11,6 +11,7 @@ import {
   type TeamBrief,
 } from "../shared/contracts.js";
 import { dayIn, timeIn } from "../shared/days.js";
+import type { Actor, Sight } from "./access.js";
 import { config, holidays, people, policies, types } from "./collections.js";
 import type { Staff } from "./leave/approval.js";
 import { cancelRuleOf } from "./leave/types.js";
@@ -45,7 +46,11 @@ export async function listAll<T>(
 
 export type RestPerson = Awaited<ReturnType<PluginContext["console"]["people"]["list"]>>[number];
 
-/** The directory by id: the people the caller may see, everyone for a plugin that reads all. */
+/**
+ * The directory by id: everyone, since the plugin reads all. It is for what the plugin decides,
+ * who stands above whom, whom a request goes to, a name in a line; what an answer shows a member
+ * of the people at large is narrowed by `sightOf`.
+ */
 export type Directory = ReadonlyMap<string, RestPerson>;
 
 /** The directory, read once; empty where the console refuses the read. */
@@ -55,6 +60,27 @@ export async function directoryOf(ctx: PluginContext): Promise<Directory> {
     return new Map(list.map((person) => [person.id, person]));
   } catch {
     return new Map();
+  }
+}
+
+/**
+ * Whom the console shows the caller (see `Sight`): asked of the console as its own page of people
+ * is, with `seenByCaller`, in a person's call that is not HR's. A hook, a job and a plugin as
+ * itself are refused that read, so it is never made for them. Where the console does not answer,
+ * the caller is shown themselves alone, never everyone.
+ */
+export async function sightOf(
+  ctx: PluginContext,
+  actor: Pick<Actor, "id" | "isPerson" | "hr">,
+): Promise<Sight> {
+  if (!actor.isPerson || actor.hr) {
+    return null;
+  }
+  try {
+    const seen = await ctx.console.people.list({ seenByCaller: true });
+    return new Set([actor.id, ...seen.map((person) => person.id)]);
+  } catch {
+    return new Set([actor.id]);
   }
 }
 
@@ -71,6 +97,13 @@ export interface Clock {
   readonly languageSet: boolean;
   /** The console's own origin, from the address its deployment names; null where it names none. */
   readonly origin: string | null;
+  /**
+   * Whether the console keeps its people apart, a member seeing those of the projects they are in
+   * (its `peopleVisibility` is `shared_projects`). It decides nothing here, since whom a caller
+   * sees is asked of the console (`sightOf`): it is what HR is told, that "everyone" is then more
+   * people than any one member sees.
+   */
+  readonly peopleApart: boolean;
   readonly now: Date;
 }
 
@@ -97,6 +130,7 @@ export async function clockOf(ctx: PluginContext): Promise<Clock> {
     language: workspace.language,
     languageSet: workspace.languageSet,
     origin: originOf(workspace.url),
+    peopleApart: workspace.peopleVisibility === "shared_projects",
     now,
   };
 }

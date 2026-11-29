@@ -336,6 +336,9 @@ const ENGLISH = {
   ruleTeamsHint: "Every team when none is chosen.",
   announcementAudienceLabel: "For",
   announcementAudienceHint: "Everyone when no team is chosen.",
+  announcementApartTitle: "Everyone includes customers and outside participants",
+  announcementApartBody:
+    "This console shows a member only the people they share a project with, but an announcement for everyone reaches every member of the console.",
   announcementFor: (teams: string) => `For ${teams}`,
   recountTitle: "Recount by the policy",
   recountLead:
@@ -550,6 +553,9 @@ const ENGLISH = {
   backdatingLabel: "How far back a request may start",
   backdatingHint: "In days. HR is not bound by it.",
   generalSee: "Who sees what",
+  apartTitle: "This console keeps its people apart",
+  apartBody:
+    'A member sees only the people they share a project with. "Everyone" below is everyone that member sees in the console.',
   balanceVisibilityLabel: "Who sees a balance",
   balanceVisibilityHint: "Their history follows the same rule.",
   calendarVisibilityLabel: "Who sees who is out",
@@ -959,6 +965,9 @@ const KOREAN: Words = {
   ruleTeamsHint: "고르지 않으면 모든 팀입니다.",
   announcementAudienceLabel: "대상",
   announcementAudienceHint: "팀을 고르지 않으면 모두에게 갑니다.",
+  announcementApartTitle: "모두에게 보내면 고객과 외부 참여자도 봅니다",
+  announcementApartBody:
+    "이 콘솔은 구성원에게 같은 프로젝트에 있는 사람만 보여 주지만, 모두에게 보내는 공지는 콘솔의 모든 구성원에게 보입니다.",
   announcementFor: (teams) => `${teams} 대상`,
   recountTitle: "규정대로 다시 세기",
   recountLead:
@@ -1166,6 +1175,9 @@ const KOREAN: Words = {
   backdatingLabel: "며칠 전 날짜까지 신청 가능",
   backdatingHint: "인사 담당은 제한이 없습니다.",
   generalSee: "공개 범위",
+  apartTitle: "이 콘솔은 구성원을 프로젝트별로 나눠 보여 줍니다",
+  apartBody:
+    '구성원은 같은 프로젝트에 있는 사람만 봅니다. 아래의 "모든 구성원"은 각자 콘솔에서 볼 수 있는 사람까지입니다.',
   balanceVisibilityLabel: "잔여를 보는 사람",
   balanceVisibilityHint: "신청 내역도 같은 범위를 따릅니다.",
   calendarVisibilityLabel: "누가 휴가인지 보는 사람",

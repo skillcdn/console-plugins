@@ -184,18 +184,38 @@ export function standsInLine(
   );
 }
 
-/** Whether the actor may see a person's balance and history, by the configuration. */
+/**
+ * The people the console shows the caller, by id (the console's ADR-0168). The plugin holds the
+ * whole directory, for its hooks and its job, and so reads everyone in a person's call too, which
+ * is more than that person sees on a console that keeps its people apart: what the configuration
+ * opens to "everyone", the calendar and the balances, is everyone of these. Null where nothing
+ * narrows an answer: HR, whose role opens everyone, and a job, a hook or a plugin calling as
+ * itself, which have no caller whose view it would be. Whom the plugin itself names, a request's
+ * line or the people below a manager, is read from the whole directory and never by this.
+ */
+export type Sight = ReadonlySet<string> | null;
+
+/** Whether the console shows the caller a person. */
+export function sees(sight: Sight, personId: string): boolean {
+  return sight === null || sight.has(personId);
+}
+
+/**
+ * Whether the actor may see a person's balance and history, by the configuration: `everyone` is
+ * everyone the console shows them, and the people below them whatever it shows.
+ */
 export function maySeeBalance(
   actor: Actor,
   personId: string,
   reach: ReadonlySet<string>,
   config: Config,
+  sight: Sight,
 ): boolean {
   if (actor.hr || actor.id === personId) {
     return true;
   }
   if (config.balanceVisibility === "everyone") {
-    return true;
+    return reach.has(personId) || sees(sight, personId);
   }
   return config.balanceVisibility === "manager" && reach.has(personId);
 }
@@ -206,8 +226,9 @@ export function maySeeRequests(
   personId: string,
   reach: ReadonlySet<string>,
   config: Config,
+  sight: Sight,
 ): boolean {
-  return reach.has(personId) || maySeeBalance(actor, personId, reach, config);
+  return reach.has(personId) || maySeeBalance(actor, personId, reach, config, sight);
 }
 
 export type CalendarScope = "everyone" | "team" | "hr" | "self";
@@ -262,22 +283,29 @@ export function teamOf(
   return team;
 }
 
-/** Whether a calendar entry of `personId` is shown to the actor under a scope. */
+/**
+ * Whether a calendar entry of `personId` is shown to the actor under a scope. Everyone, and the
+ * people of a team, are those among them the console shows the actor; the people below them are
+ * theirs to see whatever it shows, as HR sees everyone.
+ */
 export function calendarShows(
   scope: CalendarScope,
   actor: Actor,
   personId: string,
   team: ReadonlySet<string>,
+  reach: ReadonlySet<string>,
+  sight: Sight,
 ): boolean {
-  if (actor.id === personId) {
+  if (actor.id === personId || reach.has(personId)) {
     return true;
   }
   switch (scope) {
-    case "everyone":
     case "hr":
       return true;
+    case "everyone":
+      return sees(sight, personId);
     case "team":
-      return team.has(personId);
+      return team.has(personId) && sees(sight, personId);
     default:
       return false;
   }

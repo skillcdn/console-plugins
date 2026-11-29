@@ -75,11 +75,19 @@ function requireRole(ctx: PluginContext): void {
   }
 }
 
-/** A person by id, as an argument of a command hands one over: someone of the workspace. */
+/**
+ * A person by id, as an argument of a command hands one over: for a call made for a person, one
+ * the console shows that person, as it resolves a login it is given (the console's ADR-0168); for
+ * a plugin calling as itself, which has no caller whose view it would be, someone of the workspace.
+ */
 async function personBy(ctx: PluginContext, personId: string): Promise<PersonBrief> {
+  const forPerson =
+    ctx.caller.kind === "person" || (ctx.caller.kind === "plugin" && ctx.caller.for !== null);
   let found: Awaited<ReturnType<PluginContext["console"]["people"]["get"]>> = null;
   try {
-    found = await ctx.console.people.get(personId);
+    found = forPerson
+      ? await ctx.console.people.get(personId, { seenByCaller: true })
+      : await ctx.console.people.get(personId);
   } catch {
     found = null;
   }

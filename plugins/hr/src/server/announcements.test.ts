@@ -51,7 +51,7 @@ const KOREAN_ALICE = caller("00000000-0000-7000-8000-000000000003", "alice", ["m
 });
 const KOREAN_AGENT = caller(HR_ID, "hana", ["hr", "member"], { agent: "an agent", language: "ko" });
 
-function context(): TestContext {
+function context(peopleVisibility: "everyone" | "shared_projects" = "everyone"): TestContext {
   const people = [
     { id: HR_ID, login: "hana", name: "Hana", managerId: null, language: "en" },
   ] as unknown as RestPerson[];
@@ -69,9 +69,16 @@ function context(): TestContext {
         timeZone: "Asia/Seoul",
         timeZoneSet: true,
         weekStart: "auto",
+        peopleVisibility,
         url: "https://console.example.com/",
         categories: [],
       }),
+      teams: {
+        list: async () => [
+          { id: "t1", key: "team-one", name: "Team One", memberIds: [], createdAt: "" },
+        ],
+        get: async () => null,
+      },
       people: {
         list: async () => people,
         get: async (id) => people.find((person) => person.id === id) ?? null,
@@ -283,6 +290,31 @@ describe("publishing", () => {
     await expect(announcementView.run(ctx, { id })).rejects.toMatchObject({
       code: "unknown_announcement",
     });
+  });
+
+  it("says whom everyone is where the console keeps its people apart, and only there", async () => {
+    const apart = context("shared_projects");
+    const toAll = await announcement.run(apart, { id: await draft(apart), publish: true });
+    expect(toAll.text).toContain("customers and outside participants");
+    // For a team, it reaches that team: there is nothing to say.
+    const toTeam = await announcement.run(apart, {
+      id: await draft(apart),
+      publish: true,
+      audience: ["team-one"],
+    });
+    expect(toTeam.text).not.toContain("customers");
+    // A change to what is out already says it once, as it went out.
+    const again = await announcement.run(apart, { id: await draft(apart), publish: true });
+    const id = (again.data as { id: string }).id;
+    expect((await announcement.run(apart, { id, title: "Moved" })).text).not.toContain("customers");
+    const inKorean = await announcement.run(apart.as(KOREAN_AGENT), {
+      id: await draft(apart),
+      publish: true,
+    });
+    expect(inKorean.text).toContain("고객과 외부 참여자");
+    const open = context();
+    const plain = await announcement.run(open, { id: await draft(open), publish: true });
+    expect(plain.text).not.toContain("customers");
   });
 
   it("says so in the caller's language", async () => {

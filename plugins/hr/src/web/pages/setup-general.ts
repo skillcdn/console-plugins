@@ -13,6 +13,7 @@ import {
 import { WEEKDAYS } from "../../shared/days.js";
 import {
   actions,
+  callout,
   checkbox,
   el,
   errorBlock,
@@ -138,7 +139,12 @@ function generalForm(report: ConfigReport, view: SetupView): HTMLElement[] {
   return [
     panel(words.generalWork, workForm),
     panel(words.generalRequests, holdForm),
-    panel(words.generalSee, seeForm),
+    // Whom "everyone" is, where the console shows a member fewer people than that.
+    panel(
+      words.generalSee,
+      ...(report.peopleApart ? [callout(words.apartTitle, words.apartBody)] : []),
+      seeForm,
+    ),
   ];
 }
 

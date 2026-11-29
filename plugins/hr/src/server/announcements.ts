@@ -389,9 +389,15 @@ export const announcement = defineCommand({
       });
     }
     const title = next.title.length > 0 ? next.title : words.untitled;
+    // An announcement for everyone reaches every member, which is more people than any one of
+    // them sees where the console keeps its people apart: HR is told as it goes out.
+    const widely = going && audience.length === 0 && (await clockOf(ctx)).peopleApart;
     return {
       text: going
-        ? words.announcementPublished(title, saved.id)
+        ? [
+            words.announcementPublished(title, saved.id),
+            ...(widely ? [words.announcementEveryoneApart] : []),
+          ].join(" ")
         : withdrawn
           ? words.announcementWithdrawn(title, saved.id)
           : published

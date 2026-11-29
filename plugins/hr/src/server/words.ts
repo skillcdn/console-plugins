@@ -195,6 +195,8 @@ export interface ServerWords {
   readonly holidaysWritten: (count: number, year: number, calendar: string) => string;
   readonly setupDone: (types: number, policy: string, holidays: number) => string;
   readonly zoneIsUtc: string;
+  /** Said to HR where the console keeps its people apart: whom "everyone" then is. */
+  readonly peopleApart: string;
   readonly readback: Readback;
   readonly expiryTaskTitle: (on: string) => string;
   readonly expiryTaskBody: (
@@ -230,6 +232,8 @@ export interface ServerWords {
   readonly untitled: string;
   readonly announcementDrafted: (title: string, id: string) => string;
   readonly announcementPublished: (title: string, id: string) => string;
+  /** Said after publishing for everyone on a console that keeps its people apart. */
+  readonly announcementEveryoneApart: string;
   readonly announcementChanged: (title: string, id: string) => string;
   readonly announcementWithdrawn: (title: string, id: string) => string;
   readonly announcementRemoved: (title: string) => string;
@@ -447,6 +451,8 @@ const ENGLISH: ServerWords = {
     `Set up: ${types} kinds of leave, the policy ${policy} as the default, ${holidays} holidays.`,
   zoneIsUtc:
     "The workspace keeps UTC, so today and every notice time are counted in UTC. If you work elsewhere, an administrator sets it: console workspace edit --time-zone <zone>, for example Asia/Seoul.",
+  peopleApart:
+    'This console shows a member only the people they share a project with: on the calendar and for balances, "everyone" is everyone that member sees in the console.',
   readback: {
     firstPeriod: (policy) => {
       if (policy.basis !== "fixed") {
@@ -671,6 +677,8 @@ const ENGLISH: ServerWords = {
   untitled: "Untitled",
   announcementDrafted: (title, id) => `Saved the draft "${title}". Announcement ${id}.`,
   announcementPublished: (title, id) => `Published "${title}". Announcement ${id}.`,
+  announcementEveryoneApart:
+    "This console shows a member only the people they share a project with, but an announcement for everyone reaches every member, customers and outside participants among them. Name teams with --audience to reach fewer.",
   announcementChanged: (title, id) => `Changed "${title}". Announcement ${id}.`,
   announcementWithdrawn: (title, id) =>
     `Took "${title}" down. It is your draft now. Announcement ${id}.`,
@@ -811,6 +819,8 @@ const KOREAN: ServerWords = {
     `설정 완료: 휴가 종류 ${types}개, 기본 규정 ${policy}, 공휴일 ${holidays}일.`,
   zoneIsUtc:
     "워크스페이스 시간대가 UTC입니다. 오늘 날짜와 신청 마감 시각이 UTC로 계산됩니다. 다른 곳에서 일한다면 관리자가 console workspace edit --time-zone <시간대>로 설정합니다. 예: Asia/Seoul.",
+  peopleApart:
+    '이 콘솔은 구성원에게 같은 프로젝트에 있는 사람만 보여 줍니다. 캘린더와 잔여의 "모든 구성원"은 각자 콘솔에서 볼 수 있는 사람까지입니다.',
   readback: {
     firstPeriod: (policy) => {
       if (policy.basis !== "fixed") {
@@ -1036,6 +1046,8 @@ const KOREAN: ServerWords = {
   untitled: "제목 없음",
   announcementDrafted: (title, id) => `${asObject(`"${title}"`)} 임시 저장했습니다. 공지 ${id}.`,
   announcementPublished: (title, id) => `${asObject(`"${title}"`)} 게시했습니다. 공지 ${id}.`,
+  announcementEveryoneApart:
+    "이 콘솔은 구성원에게 같은 프로젝트에 있는 사람만 보여 주지만, 모두에게 보내는 공지는 고객과 외부 참여자를 포함한 모든 구성원에게 보입니다. 대상을 줄이려면 --audience로 팀을 지정하세요.",
   announcementChanged: (title, id) => `${asObject(`"${title}"`)} 수정했습니다. 공지 ${id}.`,
   announcementWithdrawn: (title, id) =>
     `"${title}"의 게시를 내렸습니다. 내 임시 저장으로 옮겼습니다. 공지 ${id}.`,

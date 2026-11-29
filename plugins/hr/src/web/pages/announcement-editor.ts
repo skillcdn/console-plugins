@@ -34,6 +34,7 @@ import { blocksOf, docOf, schema } from "../editor/schema.js";
 import { keepPicture, picture } from "../rich-text.js";
 import {
   button,
+  callout,
   checkbox,
   clear,
   el,
@@ -75,6 +76,8 @@ export interface EditorOptions {
   readonly removal: (id: string) => HTMLElement;
   /** The teams of the console it may be for; none, and it is for everyone. */
   readonly teams: readonly TeamBrief[];
+  /** Whether the console keeps its people apart, so that everyone is more than a member sees. */
+  readonly peopleApart: boolean;
 }
 
 export interface OpenEditor {
@@ -386,6 +389,13 @@ export function announcementEditor(options: EditorOptions): OpenEditor {
     existing?.audience.map((team) => team.key) ?? [],
     words.announcementAudienceLabel,
   );
+  // For everyone it reaches every member, which the writer reads before it goes out where the
+  // console shows each member fewer people than that.
+  const everyoneNote = callout(words.announcementApartTitle, words.announcementApartBody, true);
+  const showEveryoneNote = () => {
+    everyoneNote.hidden = !options.peopleApart || audience.value().length > 0;
+  };
+  showEveryoneNote();
   const pin = checkbox(words.announcementPinLabel, existing?.pinned ?? false);
   const until = input("date", { value: existing?.pinnedUntil ?? "" });
   const untilField = field(words.announcementPinUntilLabel, until, words.announcementPinUntilHint);
@@ -736,7 +746,10 @@ export function announcementEditor(options: EditorOptions): OpenEditor {
 
   title.addEventListener("input", touched);
   category.onChange(touched);
-  audience.onChange(touched);
+  audience.onChange(() => {
+    showEveryoneNote();
+    touched();
+  });
   until.addEventListener("change", touched);
   pin.box.addEventListener("change", () => {
     showUntil();
@@ -809,6 +822,7 @@ export function announcementEditor(options: EditorOptions): OpenEditor {
               el("span", "sc-field-hint", words.announcementAudienceHint),
             ),
           ]),
+      everyoneNote,
       pin.wrapper,
       untilField,
     ),

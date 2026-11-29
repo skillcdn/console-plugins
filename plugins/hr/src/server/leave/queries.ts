@@ -63,6 +63,8 @@ import {
   reachOf,
   requireHr,
   requirePerson,
+  type Sight,
+  sees,
   standingOf,
   teamOf,
 } from "../access.js";
@@ -80,6 +82,7 @@ import {
   listAll,
   personRecord,
   policyFor,
+  sightOf,
   teamsOf,
 } from "../store.js";
 import { noteIn, serverWords } from "../words.js";
@@ -244,11 +247,15 @@ function cancellationOf(
   }
 }
 
-/** A line for a page: who each step asks, and where the request is. */
+/**
+ * A line for a page: who each step asks, and where the request is. `named` says whom the reader is
+ * told by name, everyone unless said: a step stands whoever of it is named.
+ */
 function stepViews(
   steps: readonly RequestStep[],
   directoryMap: Directory,
   open: boolean,
+  named: (id: string) => boolean = () => true,
 ): StepView[] {
   const at = open ? nextOf(steps)?.step : undefined;
   return steps.map((step, index) => {
@@ -257,9 +264,11 @@ function stepViews(
       state = index < at ? "done" : index === at ? "waiting" : "ahead";
     }
     return {
-      deciders: step.deciderIds.map((id) => briefOf(id, directoryMap, null)),
+      deciders: step.deciderIds.filter(named).map((id) => briefOf(id, directoryMap, null)),
       mode: step.mode,
-      approvedBy: step.approvedBy.map((entry) => briefOf(entry.by, directoryMap, null)),
+      approvedBy: step.approvedBy
+        .filter((entry) => named(entry.by))
+        .map((entry) => briefOf(entry.by, directoryMap, null)),
       state,
     };
   });
@@ -272,6 +281,7 @@ function viewOf(
   terms: Terms,
   directoryMap: Directory,
   reach: ReadonlySet<string>,
+  sight: Sight,
 ): RequestView {
   const { data } = record;
   const open = data.state === "requested";
@@ -279,6 +289,10 @@ function viewOf(
   // configuration that opens balances to more people opens the dates, not the reasons.
   const close =
     actor.hr || data.personId === actor.id || reach.has(data.personId) || inLine(data, actor.id);
+  // Who decides a request is the plugin's to name to those it is for, whether the console shows
+  // them that person or not. Whoever reads it only because the balances were opened reads the
+  // line as history, and of its people those the console shows them.
+  const named = (id: string): boolean => close || sees(sight, id);
   const current = data.steps[data.step];
   const waits = open || data.state === "cancelling";
   // Whom the console addressed the live decision to, which is whom its step asks unless the console
@@ -321,10 +335,15 @@ function viewOf(
     },
     typeShown: terms.typeShown,
     recordedBy:
-      data.requestedBy === data.personId ? null : briefOf(data.requestedBy, directoryMap, null),
-    decidedBy: data.decidedBy === null ? null : briefOf(data.decidedBy, directoryMap, null),
-    line: stepViews(data.steps, directoryMap, open),
-    asked: asked.map((id) => briefOf(id, directoryMap, null)),
+      data.requestedBy === data.personId || !named(data.requestedBy)
+        ? null
+        : briefOf(data.requestedBy, directoryMap, null),
+    decidedBy:
+      data.decidedBy === null || !named(data.decidedBy)
+        ? null
+        : briefOf(data.decidedBy, directoryMap, null),
+    line: stepViews(data.steps, directoryMap, open, named),
+    asked: asked.filter(named).map((id) => briefOf(id, directoryMap, null)),
     mine: asked.includes(actor.id),
     decisionPath: decisionPath(data.decisionId),
     cancelDecisionPath: decisionPath(data.cancelDecisionId),
@@ -350,7 +369,7 @@ async function balanceReport(
   ctx: PluginContext,
   target: PersonBrief,
   record: PluginRecord<Person> | null,
-  directoryMap: Directory,
+  manager: PersonBrief | null,
   asOf: string,
   buckets = false,
 ): Promise<BalanceReport> {
@@ -384,7 +403,7 @@ async function balanceReport(
             name: policyName(policy.data, ctx.language),
             summary: serverWords(ctx.language).policySummary(policy.data),
           },
-    manager: managerOf(target.id, directoryMap),
+    manager,
     types: balances,
   };
 }
@@ -412,18 +431,23 @@ export const balance = defineQuery({
     const record = await personRecord(ctx, targetId);
     const directoryMap = await directoryOf(ctx);
     const reach = reachOf(actor, directoryMap);
-    if (!maySeeBalance(actor, targetId, reach, config)) {
+    const sight = targetId === actor.id ? null : await sightOf(ctx, actor);
+    if (!maySeeBalance(actor, targetId, reach, config, sight)) {
       throw new PluginError("not_visible", serverWords(ctx.language).refused.notVisibleBalance);
     }
     const target =
       args.person === undefined
         ? briefOf(actor.id, directoryMap, record?.data ?? null, actor)
         : { id: args.person.id, login: args.person.login, name: args.person.name };
+    // Whose manager it is reads who that is; a colleague the balances were opened to reads it
+    // where the console shows them the manager too.
+    const manager = managerOf(targetId, directoryMap);
+    const close = targetId === actor.id || actor.hr || reach.has(targetId);
     return balanceReport(
       ctx,
       target,
       record,
-      directoryMap,
+      manager !== null && (close || sees(sight, manager.id)) ? manager : null,
       args.on ?? clock.today,
       args.buckets === true,
     );
@@ -477,8 +501,10 @@ export const requestsQuery = defineQuery({
       where.type = args.type;
     }
     const scope = args.person !== undefined ? "person" : (args.scope ?? "mine");
+    // One's own requests are read whole; anyone else's, by whom the console shows the caller.
+    const sight = scope === "mine" ? null : await sightOf(ctx, actor);
     if (scope === "person" && args.person !== undefined) {
-      if (!maySeeRequests(actor, args.person.id, reach, config)) {
+      if (!maySeeRequests(actor, args.person.id, reach, config, sight)) {
         throw new PluginError("not_visible", no.notVisibleRequests);
       }
       where.personId = args.person.id;
@@ -508,6 +534,7 @@ export const requestsQuery = defineQuery({
         terms,
         directoryMap,
         reach,
+        sight,
       ),
     );
     const kept = scope === "waiting" ? views.filter((view) => view.mine) : views;
@@ -532,12 +559,13 @@ export async function requestViewOf(ctx: PluginContext, id: string): Promise<Req
   const directoryMap = await directoryOf(ctx);
   const reach = reachOf(actor, directoryMap);
   const { data } = found;
+  const sight = data.personId === actor.id ? null : await sightOf(ctx, actor);
   const visible =
     actor.hr ||
     (actor.isPerson &&
       (data.personId === actor.id ||
         inLine(data, actor.id) ||
-        maySeeRequests(actor, data.personId, reach, config)));
+        maySeeRequests(actor, data.personId, reach, config, sight)));
   if (!visible) {
     throw new PluginError("not_found", no.noSuchRequest);
   }
@@ -548,6 +576,7 @@ export async function requestViewOf(ctx: PluginContext, id: string): Promise<Req
     await termsOf(ctx, config, clock, directoryMap),
     directoryMap,
     reach,
+    sight,
   );
   const [shown] = await followable(ctx, actor, [view]);
   return shown ?? view;
@@ -572,6 +601,7 @@ async function calendarEntries(
   to: string,
   directoryMap: Directory,
   reach: ReadonlySet<string>,
+  sight: Sight,
   holidayDays: ReadonlySet<string>,
 ): Promise<{ entries: CalendarEntry[]; scope: CalendarReport["scope"] }> {
   const scope = calendarScope(actor, config, reach);
@@ -594,7 +624,7 @@ async function calendarEntries(
   const entries: CalendarEntry[] = [];
   for (const item of active) {
     const record = recordsById.get(item.data.personId) ?? null;
-    if (!calendarShows(scope, actor, item.data.personId, team)) {
+    if (!calendarShows(scope, actor, item.data.personId, team, reach, sight)) {
       continue;
     }
     const showsType =
@@ -660,6 +690,7 @@ export const calendar = defineQuery({
       to,
       directoryMap,
       reach,
+      await sightOf(ctx, actor),
       span.days,
     );
     return {
@@ -708,7 +739,8 @@ export const peopleQuery = defineQuery({
         record !== null &&
         record.data.leave &&
         annual !== undefined &&
-        maySeeBalance(actor, id, reach, config)
+        // HR's rows, or the people below the caller: none is read by what the console shows.
+        maySeeBalance(actor, id, reach, config, null)
       ) {
         const policy = await policyFor(ctx, record.data);
         const figures = await typeBalanceOf(
@@ -850,7 +882,8 @@ export const ledgerQuery = defineQuery({
     const config = await configOf(ctx);
     const targetId = args.person?.id ?? actor.id;
     const reach = reachOf(actor, await directoryOf(ctx));
-    if (!maySeeBalance(actor, targetId, reach, config)) {
+    const sight = targetId === actor.id ? null : await sightOf(ctx, actor);
+    if (!maySeeBalance(actor, targetId, reach, config, sight)) {
       throw new PluginError("not_visible", words.refused.notVisibleLedger);
     }
     const items = await listAll<Entry>(ctx.records(ledger), {
@@ -915,11 +948,12 @@ export const overview = defineQuery({
     const clock = await clockOf(ctx);
     const directoryMap = await directoryOf(ctx);
     const reach = reachOf(actor, directoryMap);
+    const sight = await sightOf(ctx, actor);
     const record = await personRecord(ctx, actor.id);
     const me = briefOf(actor.id, directoryMap, record?.data ?? null, actor);
     const enrolled = record?.data.leave === true;
     const balanceOfMine = enrolled
-      ? await balanceReport(ctx, me, record, directoryMap, clock.today)
+      ? await balanceReport(ctx, me, record, managerOf(actor.id, directoryMap), clock.today)
       : null;
     const mine = await listAll<LeaveRequest>(ctx.records(requests), {
       where: { personId: actor.id, to: { gte: clock.today } },
@@ -932,7 +966,7 @@ export const overview = defineQuery({
       mine
         .filter((item) => ["requested", "approved", "cancelling"].includes(item.data.state))
         .slice(0, 8)
-        .map((item) => viewOf(actor, item, me, terms, directoryMap, reach)),
+        .map((item) => viewOf(actor, item, me, terms, directoryMap, reach, sight)),
     );
     const pending = await listAll<LeaveRequest>(ctx.records(requests), {
       where: { state: { in: ["requested", "cancelling"] } },
@@ -947,6 +981,7 @@ export const overview = defineQuery({
           terms,
           directoryMap,
           reach,
+          sight,
         ),
       )
       .filter((view) => view.mine)
@@ -960,6 +995,7 @@ export const overview = defineQuery({
       clock.today,
       directoryMap,
       reach,
+      sight,
       todaySpan.days,
     );
     const nextHolidays = await listAll<Holiday>(ctx.records(holidays), {
@@ -1192,7 +1228,13 @@ export const preview = defineQuery({
         notice: words.noticeText(prepared.type.notice),
         // The balance only to whoever may see it: a manager writing for someone sees it as the
         // configuration lets them.
-        available: maySeeBalance(actor, prepared.target.id, reachOf(actor, directoryMap), config)
+        available: maySeeBalance(
+          actor,
+          prepared.target.id,
+          reachOf(actor, directoryMap),
+          config,
+          prepared.target.id === actor.id ? null : await sightOf(ctx, actor),
+        )
           ? prepared.available
           : null,
         automatic: nextOf(steps) === null,
@@ -1238,6 +1280,7 @@ export const configQuery = defineQuery({
       ready: written.items.length > 0,
       people: ids.map((id) => briefOf(id, directoryMap, null)),
       teams: await teamsOf(ctx),
+      peopleApart: clock.peopleApart,
     };
   },
 });
