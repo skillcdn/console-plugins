@@ -1,5 +1,15 @@
 # @skillcdn/console-plugin-messenger
 
+## 0.8.0
+
+### Minor Changes
+
+- [`38efc4f`](https://github.com/skillcdn/console-plugins/commit/38efc4f7f61a474f61dcf2a23a78e63a4781234c) Thanks [@samo-lucid](https://github.com/samo-lucid)! - Breaking: built for console 0.6.3 or later. The skill `my-notifications` names a task's bell by the command of console 0.6.3, `console task follow <number>` and `console task mute <number>`: the words of before, `console follow` and `console mute`, still run on the 0.6 line and go with 0.7, and a `console` command older than 0.6.3 does not know the new ones. Nothing a member chose changes. Install it on a console of 0.6.3, with the machines' `console` command at 0.6.3 too.
+
+### Patch Changes
+
+- [`6d671a7`](https://github.com/skillcdn/console-plugins/commit/6d671a7c2ba9b358e8681e94c70e272d8a62e276) Thanks [@samo-lucid](https://github.com/samo-lucid)! - Reads HR 0.7, which runs on console 0.6.3 and shows a member the people the console shows them: the leave shortcut and the threads go on with it, since a request is read here for its person and whoever its line asks, who read every name of it as before. With HR 0.7 and a messenger before this version, the Connection page says HR is in another version and the shortcut is taken away, so the two are installed together.
+
 ## 0.7.0
 
 ### Minor Changes

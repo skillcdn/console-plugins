@@ -1,5 +1,19 @@
 # @skillcdn/console-plugin-hr
 
+## 0.7.0
+
+### Minor Changes
+
+- [`00cd1c3`](https://github.com/skillcdn/console-plugins/commit/00cd1c31ec57e5720e91f7cb30ab8acb44d456ec) Thanks [@samo-lucid](https://github.com/samo-lucid)! - Breaking: built for console 0.6.3 or later. A member is shown nobody the console keeps from them. On a console that keeps its people apart (its people visibility is `shared_projects`), `everyone`, on the calendar and for the balances with their history, is now everyone the console shows that member, and the calendar's `team` those of the team it shows them, where both read every member of the workspace before: the calendar no longer needs narrowing to `team` or `hr` on such a console, and one narrowed for that reason may be opened again with `console plugin hr configure --calendar-visibility everyone`. A manager still sees the people below them and HR everyone, and who decides a request is named to whoever the request is for, as before.
+  
+  What changed in an answer: `balance`, `ledger` and `requests` for a person the console does not show the caller are refused (`not_visible`), and `request-view` answers such a request as if there were none; whoever reads a request only because the balances were opened to everyone reads, of its line, the people the console shows them, and of a balance its person's manager where it shows them the manager. Through the `api`, a `personId` in a call made for a person is one the console shows that person, any other being `unknown_person`. `config` answers `peopleApart`. Nothing changes on a console that shows everyone to everyone.
+  
+  HR is told whom everyone is where the console keeps its people apart: on the Setup page, in the answers of `setup` and `configure`, and, since an announcement for everyone still reaches every member there, customers and outside participants among them, in the editor and in the answer of a publication.
+
+### Patch Changes
+
+- [`68c2688`](https://github.com/skillcdn/console-plugins/commit/68c2688cc566a2782a9496bede7ca72208ac19ed) Thanks [@samo-lucid](https://github.com/samo-lucid)! - The announcement editor is built with newer versions of its libraries (prosemirror-view 1.43.1, prosemirror-history 1.5.2, prosemirror-inputrules 1.7.0, prosemirror-schema-list 1.6.1). Selecting with the mouse is now the library's own work and not the browser's: seen in Chromium, a double-click selects the word without the space after it, so a link put on it ends at the word. After an undo or a redo the cursor stands by what changed, where an earlier selection came back before. What is written, saved and read back is the same.
+
 ## 0.6.0
 
 ### Minor Changes
