@@ -14,7 +14,7 @@ skillcdn:
 
 Two places hold what a person is told, and each is of one thing:
 
-- **The console decides what you are told at all.** Its own settings say which kinds of notification you get, which projects tell you nothing, and whether what your own agents did counts; a task's bell turns one task on or off. What it tells you is listed under the bell on its pages. That is `console notify`, `console follow <number>` and `console mute <number>`, and none of it is the messenger's.
+- **The console decides what you are told at all.** Its own settings say which kinds of notification you get, which projects tell you nothing, and whether what your own agents did counts; a task's bell turns one task on or off. What it tells you is listed under the bell on its pages. That is `console notify`, `console task follow <number>` and `console task mute <number>`, and none of it is the messenger's.
 - **The messenger sends that on to Slack**, in a direct message, and lets you keep some of it out of Slack. That is this skill.
 
 So a kind that is off in the console reaches nobody in Slack, whatever is chosen here; and a kind that is on there reaches Slack unless it is turned off here. A person who chose nothing in the console is told of their agent accounts alone.
