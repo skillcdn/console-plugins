@@ -18,9 +18,12 @@ export const HR = "hr";
  * approved leave, kept its events and option keys and only added to its api, so it is read as 0.2;
  * 0.4.0 moved to console 0.5 and 0.5.0 to console 0.6, changing nothing of its contract; and 0.6.0
  * took the person out of its events, of which the request's id alone is read here, and answers
- * whether colleagues may read the kind (`typeShown`). All three are read as 0.3.
+ * whether colleagues may read the kind (`typeShown`). All three are read as 0.3. 0.7.0 moved to
+ * console 0.6.3 and shows a member the people the console shows them: a request is read here as
+ * the messenger itself, under HR's role, or for its person and whoever its line asks, who read
+ * every name of it as before, so it is read as 0.6.
  */
-export const HR_VERSIONS = ">=0.2.0 <0.7.0";
+export const HR_VERSIONS = ">=0.2.0 <0.8.0";
 /** The role the messenger asks of HR, to read a request whole for its thread. */
 export const HR_ROLE = "hr";
 export const HR_CAPABILITY = `plugins:${HR}`;

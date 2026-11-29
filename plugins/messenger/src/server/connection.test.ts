@@ -854,7 +854,7 @@ describe("status", () => {
     expect(report.hr).toEqual({
       state: "on",
       version: "0.2.0",
-      range: ">=0.2.0 <0.7.0",
+      range: ">=0.2.0 <0.8.0",
       granted: ["hr"],
       asked: ["hr"],
     });
@@ -916,15 +916,17 @@ describe("status", () => {
     expect(((await status.run(off.ctx, {})) as StatusReport).hr.state).toBe("off");
     const next = setup({ hr: fakeHr({ version: "0.3.0" }) });
     expect(((await status.run(next.ctx, {})) as StatusReport).hr.state).toBe("on");
-    // HR 0.4.0 moved to console 0.5, 0.5.0 to console 0.6 and 0.6.0 to console 0.6.1, each
-    // keeping its contract.
+    // HR 0.4.0 moved to console 0.5, 0.5.0 to console 0.6, 0.6.0 to console 0.6.1 and 0.7.0 to
+    // console 0.6.3, each keeping what is read of its contract here.
     const moved = setup({ hr: fakeHr({ version: "0.4.0" }) });
     expect(((await status.run(moved.ctx, {})) as StatusReport).hr.state).toBe("on");
     const movedAgain = setup({ hr: fakeHr({ version: "0.5.0" }) });
     expect(((await status.run(movedAgain.ctx, {})) as StatusReport).hr.state).toBe("on");
     const movedOnce = setup({ hr: fakeHr({ version: "0.6.0" }) });
     expect(((await status.run(movedOnce.ctx, {})) as StatusReport).hr.state).toBe("on");
-    const later = setup({ hr: fakeHr({ version: "0.7.0" }) });
+    const movedTwice = setup({ hr: fakeHr({ version: "0.7.0" }) });
+    expect(((await status.run(movedTwice.ctx, {})) as StatusReport).hr.state).toBe("on");
+    const later = setup({ hr: fakeHr({ version: "0.8.0" }) });
     expect(((await status.run(later.ctx, {})) as StatusReport).hr.state).toBe("outside");
     const bare = setup({ grants: [] });
     expect(((await status.run(bare.ctx, {})) as StatusReport).hr.granted).toEqual([]);
