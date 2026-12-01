@@ -1,5 +1,0 @@
----
-"@skillcdn/console-plugin-hr": minor
----
-
-Breaking: built for console 0.6.4 or later. Whoever keeps leave names anyone of the workspace by login. On a console that keeps its people apart (its people visibility is `shared_projects`), a holder of `hr` who is no administrator was shown everyone on the People page but refused, as `no person <login> you may see`, whoever they shared no project with: by `enroll`, `adjust`, `accrue`, `offboard`, `recount`, `request --person`, and the `balance`, `ledger`, `requests` and `preview` of a person, the press on the People page included. Console 0.6.4 resolves such a login among everyone for whoever holds `hr` by a grant to them, to a team they are in or to the members of a private project that lists them, and for an administrator, and HR now asks it to (`arg.person({ anyone: true })`). A member and a manager name whom they may see, as before, and `hr` granted to everyone opens nobody's view. Nothing changes on a console that shows everyone to everyone.
