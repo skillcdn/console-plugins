@@ -21,9 +21,10 @@ export const HR = "hr";
  * whether colleagues may read the kind (`typeShown`). All three are read as 0.3. 0.7.0 moved to
  * console 0.6.3 and shows a member the people the console shows them: a request is read here as
  * the messenger itself, under HR's role, or for its person and whoever its line asks, who read
- * every name of it as before, so it is read as 0.6.
+ * every name of it as before, so it is read as 0.6. 0.8.0 moved to console 0.6.4 and lets HR name
+ * anyone of the workspace by login, changing nothing read here, so it is read as 0.7.
  */
-export const HR_VERSIONS = ">=0.2.0 <0.8.0";
+export const HR_VERSIONS = ">=0.2.0 <0.9.0";
 /** The role the messenger asks of HR, to read a request whole for its thread. */
 export const HR_ROLE = "hr";
 export const HR_CAPABILITY = `plugins:${HR}`;

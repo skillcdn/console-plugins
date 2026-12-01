@@ -26,7 +26,7 @@ The messenger carries what the console's plugins have for people to the organiza
 | Uninstall the app from one workspace; or from all and delete it, to start again | `console plugin messenger disconnect [--workspace <id>]` |
 | Match people to their Slack accounts by email now: everyone, or one person | `console plugin messenger match [--person <login>] [--workspace <id>]` |
 | See who is matched, and why the others are not | `console plugin messenger people [--state no_email|no_account|not_checked|matched] [--workspace <id>] [--limit <n>]` |
-| List a workspace's channels a route may name | `console plugin messenger channels [--search <words>] [--workspace <id>]` |
+| List a workspace's channels a route may name | `console plugin messenger channels [--search "<words>"] [--workspace <id>]` |
 | Send a kind of event to a channel | `console plugin messenger route <channel> [--kind hr:leave-approved] [--language en|ko] [--as person|app] [--workspace <id>]` |
 | List the routes | `console plugin messenger routes` |
 | Take a route away | `console plugin messenger unroute <id>` |

@@ -338,7 +338,11 @@ export const workspaceArg = arg.text({
 export const match = defineCommand({
   about: "Matches people to their Slack accounts by email, in each workspace or one.",
   args: {
-    person: arg.person({ about: "one person, by login; everyone unless said", optional: true }),
+    person: arg.person({
+      about: "one person, by login; everyone unless said",
+      optional: true,
+      anyone: true,
+    }),
     workspace: workspaceArg,
   },
   roles: [ROLE],
