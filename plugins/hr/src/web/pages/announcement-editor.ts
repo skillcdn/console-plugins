@@ -8,12 +8,7 @@ import { type IconName, iconElement } from "@skillcdn/console/icons";
 import type { PluginFrame } from "@skillcdn/console/plugin/web";
 import { baseKeymap, lift, setBlockType, toggleMark, wrapIn } from "prosemirror-commands";
 import { history, redo, redoDepth, undo, undoDepth } from "prosemirror-history";
-import {
-  inputRules,
-  textblockTypeInputRule,
-  undoInputRule,
-  wrappingInputRule,
-} from "prosemirror-inputrules";
+import { undoInputRule } from "prosemirror-inputrules";
 import { keymap } from "prosemirror-keymap";
 import type { Node as EditorNode, MarkType, NodeType, ResolvedPos } from "prosemirror-model";
 import { liftListItem, sinkListItem, splitListItem, wrapInList } from "prosemirror-schema-list";
@@ -31,6 +26,7 @@ import {
 } from "../../shared/contracts.js";
 import { isSafeHref, type Mark, parseText, writeText } from "../../shared/rich-text.js";
 import { blocksOf, docOf, schema } from "../editor/schema.js";
+import { inputRulesOfText, trailingParagraph } from "../editor/typing.js";
 import { keepPicture, picture } from "../rich-text.js";
 import {
   button,
@@ -257,29 +253,6 @@ function linkAround($at: ResolvedPos): { from: number; to: number; href: string 
   });
   return found;
 }
-
-const inputRulesOfText = inputRules({
-  rules: [
-    wrappingInputRule(/^\s*[-+*]\s$/, schema.nodes.bullet_list),
-    wrappingInputRule(/^(\d+)\.\s$/, schema.nodes.ordered_list, (match) => ({
-      start: Number(match[1]),
-    })),
-    wrappingInputRule(/^\s*>\s$/, schema.nodes.blockquote),
-    textblockTypeInputRule(/^##\s$/, schema.nodes.heading, { level: 2 }),
-    textblockTypeInputRule(/^###\s$/, schema.nodes.heading, { level: 3 }),
-  ],
-});
-
-/** Somewhere to type after whatever is last. */
-const trailingParagraph = new Plugin({
-  appendTransaction(_transactions, _before, state) {
-    return state.doc.lastChild?.type === schema.nodes.paragraph
-      ? null
-      : state.tr
-          .insert(state.doc.content.size, schema.nodes.paragraph.create())
-          .setMeta("addToHistory", false);
-  },
-});
 
 function placeholder(words: Words): Plugin {
   return new Plugin({
@@ -850,8 +823,11 @@ export function announcementEditor(options: EditorOptions): OpenEditor {
     ),
     columns,
   );
+  // A frame takes the focus only within a press (its policy refuses
+  // `focus-without-user-activation`): where the press is past by the time the editor has loaded,
+  // or none opened it, the focus stays where it is, and the console is not told of a refusal.
   queueMicrotask(() => {
-    if (existing === null) {
+    if (existing === null && navigator.userActivation?.isActive !== false) {
       title.focus();
     }
   });
