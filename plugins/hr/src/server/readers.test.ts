@@ -1,6 +1,7 @@
 // Who reads what of the plugin beside its own queries (docs/adr/0019), held to the code: README.md,
 // "Who reads what", says of every collection whom the console's own record routes answer it to, and
-// of every command that takes words a person writes which of them the event it leaves hides. A door
+// of every command that takes words a person writes which of them the event it leaves hides, and of
+// every person named by login who may be anyone of the workspace, for which operations. A door
 // that opens wider, or words nobody decided about, fail here until the table says for whom and why.
 import { readFileSync } from "node:fs";
 import type { ArgDescription } from "@skillcdn/console/plugin";
@@ -8,6 +9,9 @@ import { describe, expect, it } from "vitest";
 import plugin from "./index.js";
 
 const readme = readFileSync(new URL("../../README.md", import.meta.url), "utf8");
+const manifest = JSON.parse(
+  readFileSync(new URL("../../console-plugin.json", import.meta.url), "utf8"),
+) as { defaultRole?: string };
 /** A text of this many characters or more holds what a person writes, and no key or name. */
 const WORDS = 200;
 
@@ -75,6 +79,25 @@ describe("who reads what", () => {
       }
     }
     expect(said).toEqual(found);
+  });
+
+  it("says which commands and queries name anyone of the workspace, and for whom", () => {
+    const isAnyone = (arg: ArgDescription): boolean =>
+      arg.type === "list" ? arg.of !== undefined && isAnyone(arg.of) : arg.anyone === true;
+    const operations = { ...plugin.commands, ...plugin.queries };
+    const found = Object.entries(operations)
+      .filter(([, operation]) => Object.values(operation.args).some(isAnyone))
+      .map(([name]) => name)
+      .sort();
+    const cell = table.get("A person named by login") ?? "";
+    const said = /: anyone of the workspace, in ([^;|]*)/.exec(cell)?.[1] ?? "";
+    expect([...said.matchAll(/`([^`]+)`/g)].map((match) => match[1]).sort()).toEqual(found);
+    // The console widens the view for a role an operation names beyond what every member holds:
+    // one that names no roles, or the default alone, widens it for nobody.
+    for (const name of found) {
+      const wider = (operations[name]?.roles ?? []).filter((role) => role !== manifest.defaultRole);
+      expect(wider, `${name} names a role beyond the default`).not.toEqual([]);
+    }
   });
 
   it("names no door the plugin does not have", () => {
