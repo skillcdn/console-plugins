@@ -434,6 +434,7 @@ export const request = defineCommand({
     person: arg.person({
       about: "whose leave, for their manager or HR; the caller's unless said",
       optional: true,
+      anyone: true,
     }),
     approved: arg.boolean({
       about: "HR, for someone else: record the leave as approved, raising no decision",
@@ -606,7 +607,7 @@ export const cancel = defineCommand({
 export const adjust = defineCommand({
   about: "HR: gives or takes days of a person's balance, with a note.",
   args: {
-    person: arg.person({ about: "whose balance", positional: true }),
+    person: arg.person({ about: "whose balance", positional: true, anyone: true }),
     days: arg.number({ about: "days to give, negative to take, in quarters", min: -366, max: 366 }),
     note: arg.text({
       about: "why; the person reads it in their ledger, as does whoever may see their balance",
@@ -698,7 +699,7 @@ export const adjust = defineCommand({
 export const accrue = defineCommand({
   about: "HR: writes now what the policies owe by today, as the daily job does.",
   args: {
-    person: arg.person({ about: "one person; everyone unless said", optional: true }),
+    person: arg.person({ about: "one person; everyone unless said", optional: true, anyone: true }),
   },
   roles: [ROLE_HR],
   async run(ctx, args) {
@@ -744,7 +745,7 @@ export async function accrueAll(
 export const enroll = defineCommand({
   about: "HR: writes a person's record and turns their leave on or off.",
   args: {
-    person: arg.person({ about: "whom", positional: true }),
+    person: arg.person({ about: "whom", positional: true, anyone: true }),
     leave: arg.enum(ON_OFF, { about: "whether leave is managed for them", optional: true }),
     "hired-on": arg.day({ about: "the first day of their employment", optional: true }),
     policy: arg.text({
@@ -861,7 +862,7 @@ export const enroll = defineCommand({
 export const offboard = defineCommand({
   about: "HR: writes the day a person leaves; nothing accrues after it.",
   args: {
-    person: arg.person({ about: "who leaves", positional: true }),
+    person: arg.person({ about: "who leaves", positional: true, anyone: true }),
     on: arg.day({ about: "their last day; today unless said", optional: true }),
   },
   roles: [ROLE_HR],
@@ -1715,7 +1716,7 @@ export const recount = defineCommand({
   about:
     "HR: brings a person's lines to the policy as it stands, reversing what it no longer owes.",
   args: {
-    person: arg.person({ about: "whose lines", positional: true }),
+    person: arg.person({ about: "whose lines", positional: true, anyone: true }),
   },
   roles: [ROLE_HR],
   async run(ctx, args) {

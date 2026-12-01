@@ -411,7 +411,7 @@ async function balanceReport(
 export const balance = defineQuery({
   about: "The days left by kind: granted, used, waiting, expiring and available.",
   args: {
-    person: arg.person({ about: "whose; the caller's unless said", optional: true }),
+    person: arg.person({ about: "whose; the caller's unless said", optional: true, anyone: true }),
     on: arg.day({ about: "as of a day; today unless said", optional: true }),
     buckets: arg.boolean({
       about: "with every credit the days come from and what is left of it",
@@ -462,7 +462,7 @@ export const requestsQuery = defineQuery({
         "mine unless said; waiting, those waiting for the caller's decision; team, the people below them; all, everyone's, for HR",
       optional: true,
     }),
-    person: arg.person({ about: "one person's", optional: true }),
+    person: arg.person({ about: "one person's", optional: true, anyone: true }),
     state: arg.enum(REQUEST_STATES as unknown as [string, ...string[]], {
       about: "one state alone",
       optional: true,
@@ -864,7 +864,7 @@ export const holidaysQuery = defineQuery({
 export const ledgerQuery = defineQuery({
   about: "A person's ledger of leave, newest first, each line with the days left after it.",
   args: {
-    person: arg.person({ about: "whose; the caller's unless said", optional: true }),
+    person: arg.person({ about: "whose; the caller's unless said", optional: true, anyone: true }),
     type: arg.text({ about: "one kind of leave; annual unless said", optional: true, max: 32 }),
     limit: arg.number({
       about: `how many at most; ${LINES} unless said`,
@@ -1205,6 +1205,7 @@ export const preview = defineQuery({
     person: arg.person({
       about: "whose leave, for their manager or HR; the caller's unless said",
       optional: true,
+      anyone: true,
     }),
   },
   roles: [ROLE_MEMBER, ROLE_HR],
