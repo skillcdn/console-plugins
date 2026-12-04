@@ -165,8 +165,8 @@ settings:
 catalogs:
   default:
     '@skillcdn/console':
-      specifier: ^0.6.4
-      version: 0.6.4
+      specifier: ^0.6.5
+      version: 0.6.5
     '@types/node':
       specifier: ^24.19.4
       version: 24.19.4
@@ -194,11 +194,11 @@ importers:
         specifier: ^3.1.0
         version: 3.1.0
       '@skillcdn/cli':
-        specifier: ^0.6.4
-        version: 0.6.4
+        specifier: ^0.6.5
+        version: 0.6.5
       '@skillcdn/console':
         specifier: 'catalog:'
-        version: 0.6.4(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        version: 0.6.5(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       esbuild:
         specifier: 'catalog:'
         version: 0.28.2
@@ -216,7 +216,7 @@ importers:
     devDependencies:
       '@skillcdn/console':
         specifier: 'catalog:'
-        version: 0.6.4(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        version: 0.6.5(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@types/node':
         specifier: 'catalog:'
         version: 24.19.4
@@ -234,7 +234,7 @@ importers:
     devDependencies:
       '@skillcdn/console':
         specifier: 'catalog:'
-        version: 0.6.4(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        version: 0.6.5(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@types/node':
         specifier: 'catalog:'
         version: 24.19.4
@@ -276,7 +276,7 @@ importers:
     devDependencies:
       '@skillcdn/console':
         specifier: 'catalog:'
-        version: 0.6.4(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        version: 0.6.5(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@types/node':
         specifier: 'catalog:'
         version: 24.19.4
@@ -736,41 +736,41 @@ packages:
   '@rolldown/pluginutils@1.0.1':
     resolution: {integrity: sha512-2j9bGt5Jh8hj+vPtgzPtl72j0yRxHAyumoo6TNfAjsLB04UtpSvPbPcDcBMxz7n+9CYB0c1GxQFxYRg2jimqGw==}
 
-  '@skillcdn/cli@0.6.4':
-    resolution: {integrity: sha512-xzrVxTlQkEIO5X8jBZoQWzj4P1hMAXbvnhyVX1e7mgTRveEGUUhMLIXNflpBJ1oxWfmGgLKOx2dVIvRLdtd8ug==}
+  '@skillcdn/cli@0.6.5':
+    resolution: {integrity: sha512-XE9j3i3mNHKfgVxkY9yP0OGBowh06oxnIsqrZgosmySqRKBnaBq0qwZfYXsss1T52h1ymPRM/9Px4KhfamXsOg==}
     engines: {node: '>=24'}
     hasBin: true
 
-  '@skillcdn/client@0.6.4':
-    resolution: {integrity: sha512-1pstQ4jOGjCK2Yh0KMfg2c0auSIkqKaqpHZiXgArn5jLH96ZlzXoYFBVNwBvrrCAimZM+ufU0wZutmL6j7I8wA==}
+  '@skillcdn/client@0.6.5':
+    resolution: {integrity: sha512-Wka3io/BIT/Tq3Adh8U1yus6RzKUyuIV9NvUgvtkrY0XGw+sIOl0EI5wOMoFqwKjaf4Hkm22IKLcMxi11vSWcg==}
     engines: {node: '>=24'}
 
-  '@skillcdn/console@0.6.4':
-    resolution: {integrity: sha512-B2OTY1JpTR3uJellnrFAB4S0uzVfr6M6mXXQMFgNWATy5FKr7KnUCfIHtWjZU2V2MPjkjXTZc2sFw1kkYYqQHQ==}
+  '@skillcdn/console@0.6.5':
+    resolution: {integrity: sha512-/ncZwue2FgD6ODbv/fBGuTYmojfNRruybMXFFwJbO9gyQWiFHoL3hgIUEsGce8/XgEN8HHYzgUhKEwAfOPgxEQ==}
     engines: {node: '>=24'}
     hasBin: true
     peerDependencies:
       react: ^19.0.0
       react-dom: ^19.0.0
 
-  '@skillcdn/core@0.6.4':
-    resolution: {integrity: sha512-JSsSZ9W/8EyHVG/9bXEZYRi5PHF1W1jPANhy4lLD+c2PD+zoJ+0DfpnpP/iaLw5W/VJIFwpKWk3HaKJoEwhwmg==}
+  '@skillcdn/core@0.6.5':
+    resolution: {integrity: sha512-bHIKLAHcwT8Z70ZDFFfMY5/eJAQFAh/nCgkc2FRv/slwcRetmVd8sweA9SUYs4UpuRIwXZPnaptqd1rx8Qxl8g==}
     engines: {node: '>=24'}
 
-  '@skillcdn/indexer@0.6.4':
-    resolution: {integrity: sha512-6aNUBQ59+AtDudrEhxB85OIlj9FvmOrCPU9K7xkmHiOuLSHkPd2oABKnE6/O/IBTs1RkKulohHqcNCmPZVN+xA==}
+  '@skillcdn/indexer@0.6.5':
+    resolution: {integrity: sha512-6WG7lPzfDu4qZUn4MQHDAjMmZXV+MxEGkv35VuSCr5KqZHTpM+TaTCyJlXD3HXlP4O1UtPfICTDqzD/eXLjmPw==}
     engines: {node: '>=24'}
 
-  '@skillcdn/inference@0.6.4':
-    resolution: {integrity: sha512-io1pTVJlHXjDBfJHuSK/b9WEg22PuVJGhkcSTG23/Z/M8m5VYTUx7yEKogm68DTDPhiWidrLlolZ38Ef0DHbLA==}
+  '@skillcdn/inference@0.6.5':
+    resolution: {integrity: sha512-Vq7k+ge0Ma9W7EYPhhUUdMty8U5KViTiPBktOt2Oel2Ieo8tAa42pEixPoO/IPEEKOLXdEenHH+3fab1LvUIxA==}
     engines: {node: '>=24'}
 
-  '@skillcdn/reader@0.6.4':
-    resolution: {integrity: sha512-sLdWH3S/O7wjBnKnfigre9KkMgvua02VqTe66z1L08vxZXaG0QGS31MVCBpXet8kvUG27fpLBsLDqvbCCIf5Ig==}
+  '@skillcdn/reader@0.6.5':
+    resolution: {integrity: sha512-psWsdWki3Ms2xqAg3yT+G24eGhE1p+V/Y6u94TPcH48d/vBsJx8rbK2cD3oWUQK4O3hCxHeBEHVGWYFd93BLzQ==}
     engines: {node: '>=24'}
 
-  '@skillcdn/serve@0.6.4':
-    resolution: {integrity: sha512-Fw7/ErUke86HnIXomdU1PA0RyZUCCGiukOCdIdFfR7iUriBRh+KEKJsQSpJ5D9FfbtEYoGpLhZrep/N6RdItaw==}
+  '@skillcdn/serve@0.6.5':
+    resolution: {integrity: sha512-x2scTzmcvLB5FphVul/4OFjS2w7vbaHM1PpB/bNGXH4N/TEZLSbiJapMZkMnZUJpxV61fxQlKPI+kNfUOnWlRQ==}
     engines: {node: '>=24'}
 
   '@turbo/darwin-64@2.11.13':
@@ -2103,23 +2103,23 @@ snapshots:
 
   '@rolldown/pluginutils@1.0.1': {}
 
-  '@skillcdn/cli@0.6.4':
+  '@skillcdn/cli@0.6.5':
     dependencies:
-      '@skillcdn/client': 0.6.4
-      '@skillcdn/core': 0.6.4
-      '@skillcdn/indexer': 0.6.4
-      '@skillcdn/inference': 0.6.4
-      '@skillcdn/reader': 0.6.4
-      '@skillcdn/serve': 0.6.4
+      '@skillcdn/client': 0.6.5
+      '@skillcdn/core': 0.6.5
+      '@skillcdn/indexer': 0.6.5
+      '@skillcdn/inference': 0.6.5
+      '@skillcdn/reader': 0.6.5
+      '@skillcdn/serve': 0.6.5
 
-  '@skillcdn/client@0.6.4':
+  '@skillcdn/client@0.6.5':
     dependencies:
-      '@skillcdn/core': 0.6.4
+      '@skillcdn/core': 0.6.5
 
-  '@skillcdn/console@0.6.4(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@skillcdn/console@0.6.5(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
-      '@skillcdn/cli': 0.6.4
-      '@skillcdn/core': 0.6.4
+      '@skillcdn/cli': 0.6.5
+      '@skillcdn/core': 0.6.5
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
       react-markdown: 10.1.0(@types/react@19.3.0)(react@19.3.1)
@@ -2129,30 +2129,30 @@ snapshots:
       - '@types/react'
       - supports-color
 
-  '@skillcdn/core@0.6.4':
+  '@skillcdn/core@0.6.5':
     dependencies:
       yaml: 2.9.1
       zod: 4.6.7
 
-  '@skillcdn/indexer@0.6.4':
+  '@skillcdn/indexer@0.6.5':
     dependencies:
-      '@skillcdn/core': 0.6.4
+      '@skillcdn/core': 0.6.5
 
-  '@skillcdn/inference@0.6.4':
+  '@skillcdn/inference@0.6.5':
     dependencies:
-      '@skillcdn/core': 0.6.4
+      '@skillcdn/core': 0.6.5
       zod: 4.6.7
 
-  '@skillcdn/reader@0.6.4':
+  '@skillcdn/reader@0.6.5':
     dependencies:
-      '@skillcdn/core': 0.6.4
+      '@skillcdn/core': 0.6.5
 
-  '@skillcdn/serve@0.6.4':
+  '@skillcdn/serve@0.6.5':
     dependencies:
       '@hono/node-server': 2.1.11(hono@4.13.23)
       '@modelcontextprotocol/server': 2.4.0
-      '@skillcdn/core': 0.6.4
-      '@skillcdn/reader': 0.6.4
+      '@skillcdn/core': 0.6.5
+      '@skillcdn/reader': 0.6.5
       hono: 4.13.23
       zod: 4.6.7
 
