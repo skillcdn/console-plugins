@@ -7,10 +7,10 @@ packages:
 # (docs/adr/0003-every-plugin-is-built-against-one-version-of-the-console-and-they-move-together.md).
 catalog:
   "@skillcdn/console": ^0.6.4
-  "@types/node": ^24.19.1
+  "@types/node": ^24.19.4
   esbuild: ^0.28.2
   typescript: ^7.0.2
-  vitest: ^5.1.1
+  vitest: ^5.1.2
 
 # Supply-chain guard: never resolve a version published less than 3 days ago (minutes).
 # For an urgent security fix, list the package under minimumReleaseAgeExclude in the same change
