@@ -1,5 +1,13 @@
 # @skillcdn/console-plugin-hr
 
+## 0.8.1
+
+### Patch Changes
+
+- [`e809f19`](https://github.com/skillcdn/console-plugins/commit/e809f19de1e693e8e50193160959ef478bbe6dcb) Thanks [@samo-lucid](https://github.com/samo-lucid)! - While HR's board project is archived, which a console allows from 0.6.5, a request for leave, and a cancellation that asks a decision, are refused at once in HR's words and the caller's language, `plugin.hr.board_archived`: the board project is archived, so no decision can be raised there until an administrator restores it. HR tried every decider up the line before, each refused alike, and answered with the console's own words in English. Nothing changes while the project is in use, and on a console before 0.6.5, which archives no project.
+
+- [`7711c1d`](https://github.com/skillcdn/console-plugins/commit/7711c1defd8e60ab284e9d5f407ef0577d1a1cd4) Thanks [@samo-lucid](https://github.com/samo-lucid)! - The announcement editor is built with prosemirror-view 1.44.0, whose fixes are of where the mouse puts the cursor: on Safari, a click in the editor before it has the focus, where its cursor already stands, no longer sends the cursor to the start of the text; a click by the point where a line wraps puts the cursor on the line that was clicked. What is written, saved and read back is the same.
+
 ## 0.8.0
 
 ### Minor Changes
