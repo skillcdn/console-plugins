@@ -7,7 +7,12 @@
 // workspace, so a refused decision goes on up the person's managers, to the administrators, to
 // HR, and to where the console sends a decision when nobody is named, with a task for HR to mend
 // the line: the request is not lost.
-import { type PluginContext, PluginError, type PluginRecord } from "@skillcdn/console/plugin";
+import {
+  isPluginRefusal,
+  type PluginContext,
+  PluginError,
+  type PluginRecord,
+} from "@skillcdn/console/plugin";
 import {
   ANNUAL,
   type LeaveRequest,
@@ -124,6 +129,18 @@ function askedOf(decision: RestDecision): string[] {
   return deciders.length > 0 ? deciders : [decision.decider.id];
 }
 
+/**
+ * Whether the console refused because the project is archived (its ADR-0193). Its contract names
+ * the code `project.archived`; console 0.6.5 hands its own refusals to a plugin as
+ * `plugin.invalid_args` with the code first in the words, so both are read.
+ */
+export function archivedBoard(error: unknown): boolean {
+  return (
+    isPluginRefusal(error) &&
+    (error.code === "project.archived" || error.message.startsWith("project.archived:"))
+  );
+}
+
 /** Raises a decision in the words of whoever answers it, trying who may answer it in turn. */
 async function raise(
   ctx: PluginContext,
@@ -171,6 +188,11 @@ async function raise(
     } catch (error) {
       if (error instanceof PluginError) {
         throw error;
+      }
+      // An archived board refuses whoever is named alike (the console's ADR-0193): nobody further
+      // up is tried, and the caller is told in HR's words what stands in the way.
+      if (archivedBoard(error)) {
+        throw new PluginError("board_archived", serverWords(ctx.language).refused.boardArchived);
       }
       failure = error instanceof Error ? error.message : String(error);
     }
