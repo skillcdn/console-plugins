@@ -462,6 +462,7 @@ const EN: Words = {
     kinds: {
       assigned: "Given to you",
       ready: "Ready to begin",
+      review: "Review",
       moved: "Moved",
       changed: "Changed",
       commented: "Comment",
@@ -788,6 +789,7 @@ const KO: Words = {
     kinds: {
       assigned: "나에게 맡겨짐",
       ready: "시작할 수 있음",
+      review: "검토",
       moved: "상태 변경",
       changed: "내용 변경",
       commented: "댓글",

@@ -1,6 +1,7 @@
 // What the console told a member of, sent on to them in Slack (ADR-0017). The console decides who
 // is told of what happens on the board and keeps the record (its ADR-0157): a task given to them,
-// ready to begin, moved, changed, commented or put away, a decision waiting for them or one of
+// ready to begin, up for their verdict or back from review with its verdict (its ADR-0215),
+// moved, changed, commented or put away, a decision waiting for them or one of
 // theirs answered, an agent account that reports to them standing otherwise. With each of its
 // events it hands this plugin whom it told and under which kind, and the messenger sends that
 // on, to nobody else and of nothing more: never to someone the console woke itself, an agent
@@ -87,6 +88,9 @@ const DAY_QUOTES = { count: 2, each: 140 } as const;
 const STATES_AT_MOST = 4;
 /** The state a task waits in for a person's look at what was done. */
 const IN_REVIEW = "in_review";
+/** Where a task passed in review goes, and where one sent back to work on does. */
+const DONE = "done";
+const AT_WORK = new Set(["ready", "in_progress"]);
 /** How an agent account stands whose runner the console does not hear from, and one it does. */
 const UNHEARD = "unheard";
 const RUNNING = "running";
@@ -116,7 +120,8 @@ type PreferenceRecord = PluginRecord<PreferenceData>;
 /**
  * What someone who never chose stands on: everything the console tells them is sent on, as it
  * happens. What they are told at all is the console's to say, and for a person who chose nothing
- * there it is their agent accounts alone.
+ * there it is their agent accounts, the decisions addressed to them and the tasks up for their
+ * verdict, with the verdict on their own (the console's ADR-0215).
  */
 export function defaultPreference(personId: string): PreferenceData {
   return { personId, off: [], cadence: "now", at: "09:00", sentOn: null };
@@ -587,9 +592,28 @@ function wayOf(words: NoticeWords, moves: readonly Happened[]): string {
 }
 
 /**
+ * Where a task stands with its review, by the last line of the kind: up for the reader's verdict,
+ * or out of review, passed, sent back to work on, or to another state, named.
+ */
+function reviewOf(words: NoticeWords, last: Happened): string {
+  if (last.from !== IN_REVIEW) {
+    return words.facts.review.up;
+  }
+  if (last.to === DONE) {
+    return words.facts.review.passed;
+  }
+  if (last.to !== null && AT_WORK.has(last.to)) {
+    return words.facts.review.back;
+  }
+  const to = last.to ?? "";
+  return words.facts.review.out(words.states[to] ?? to);
+}
+
+/**
  * What happened to a thing, each in a few words and each said once, however often it happened:
- * a decision waiting; how an agent account stands now; given to the person, the way its moves
- * went, what changed of it, how many comments, put away.
+ * a decision waiting; how an agent account stands now; given to the person, ready, where it
+ * stands with its review, the way its moves went, what changed of it, how many comments, put
+ * away.
  */
 function factsOf(words: NoticeWords, lines: readonly Line[]): string[] {
   const of = (kind: NoticeKind) =>
@@ -610,6 +634,10 @@ function factsOf(words: NoticeWords, lines: readonly Line[]): string[] {
   }
   if (of("ready").length > 0) {
     facts.push(words.facts.ready);
+  }
+  const reviewed = of("review").at(-1);
+  if (reviewed !== undefined) {
+    facts.push(reviewOf(words, reviewed));
   }
   const moves = of("moved");
   if (moves.length > 0) {
@@ -785,6 +813,17 @@ async function noticesOfBoard(
       actor,
     };
     const state = (value: unknown) => (typeof value === "string" ? clean(value, 40) : null);
+    // A review is told of a task that went up for its judge's verdict, by a move, written so or
+    // given a judge while there; and of one that came out of review, to whoever works on it and
+    // its owner, with the verdict's words where it was given one (the console's ADR-0215).
+    const outOfReview = kind === "task.moved" && data.from === IN_REVIEW;
+    const review: Partial<Happened> = outOfReview
+      ? {
+          from: IN_REVIEW,
+          to: state(data.to) ?? clean(task.state, 40),
+          excerpt: text(data.excerpt, EXCERPT_AT_MOST),
+        }
+      : { to: IN_REVIEW };
     const fields = Array.isArray(data.fields)
       ? (data.fields as unknown[]).filter(
           (field): field is string => typeof field === "string" && TASK_FIELDS.includes(field),
@@ -794,6 +833,7 @@ async function noticesOfBoard(
     const said: Partial<Record<NoticeKind, Partial<Happened>>> = {
       assigned: {},
       ready: {},
+      review,
       moved: { from: state(data.from), to: state(data.to) ?? clean(task.state, 40) },
       changed: { fields },
       commented: { excerpt: text(data.excerpt, EXCERPT_AT_MOST) },
@@ -1435,8 +1475,8 @@ function lineKind(kind: string): NoticeKind {
 
 /**
  * What stands first in a day's message: a decision waiting, an agent account that stands
- * otherwise, a task given to the person, ready for them or put up for their look and a decision
- * of theirs answered, then everything else.
+ * otherwise, a task given to the person, ready for them, up for their verdict or back from one,
+ * or put up for their look, and a decision of theirs answered, then everything else.
  */
 function rankOf(entry: Entry): number {
   const kinds = new Set(entry.lines.map((line) => line.kind));
@@ -1449,6 +1489,7 @@ function rankOf(entry: Entry): number {
   const stands = entry.lines.findLast((line) => line.kind === "moved")?.what.to ?? null;
   return kinds.has("assigned") ||
     kinds.has("ready") ||
+    kinds.has("review") ||
     kinds.has("answered") ||
     stands === IN_REVIEW
     ? 2

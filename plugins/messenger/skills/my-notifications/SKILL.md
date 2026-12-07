@@ -17,7 +17,7 @@ Two places hold what a person is told, and each is of one thing:
 - **The console decides what you are told at all.** Its own settings say which kinds of notification you get, which projects tell you nothing, and whether what your own agents did counts; a task's bell turns one task on or off. What it tells you is listed under the bell on its pages. That is `console notify`, `console task follow <number>` and `console task mute <number>`, and none of it is the messenger's.
 - **The messenger sends that on to Slack**, in a direct message, and lets you keep some of it out of Slack. That is this skill.
 
-So a kind that is off in the console reaches nobody in Slack, whatever is chosen here; and a kind that is on there reaches Slack unless it is turned off here. A person who chose nothing in the console is told of their agent accounts alone.
+So a kind that is off in the console reaches nobody in Slack, whatever is chosen here; and a kind that is on there reaches Slack unless it is turned off here. A person who chose nothing in the console is told of their agent accounts, the decisions addressed to them and the tasks up for their verdict, with the verdict on their own.
 
 ## Commands
 
@@ -30,7 +30,7 @@ So a kind that is off in the console reaches nobody in Slack, whatever is chosen
 | See which workspace a project is told in | `console plugin messenger project-notices <project>` |
 | Choose what you are told at all, which is the console's | `console notify [--on <kind>]... [--off <kind>]...` |
 
-The kinds are the console's own, by its names: `assigned` (a task given to you), `ready` (a task you are at work on is ready to begin), `moved` (a task you own moved), `changed` (a task of yours changed), `commented` (a comment on a task of yours), `archived` (a task of yours put away), `decision` (a decision waits for your answer), `answered` (a decision you raised was answered), `agent` (an agent account that reports to you stopped, was refused or failed, has not been heard from for half an hour, reached its usage limit, with when that resets, or runs again; or it raised a decision for you). Beside them, `followed`: the tasks whose bell you turned on yourself in the console, which tell you of everything on them whatever your kinds, and are kept out of Slack by this one word.
+The kinds are the console's own, by its names: `assigned` (a task given to you), `ready` (a task you are at work on is ready to begin), `review` (a task up for your verdict, or one you work on or own back from review, passed, sent back or out of it otherwise, with the verdict's words), `moved` (a task you own moved), `changed` (a task of yours changed), `commented` (a comment on a task of yours), `archived` (a task of yours put away), `decision` (a decision waits for your answer), `answered` (a decision you raised was answered), `agent` (an agent account that reports to you stopped, was refused or failed, has not been heard from for half an hour, reached its usage limit, with when that resets, or runs again; or it raised a decision for you). Beside them, `followed`: the tasks whose bell you turned on yourself in the console, which tell you of everything on them whatever your kinds, and are kept out of Slack by this one word.
 
 ## What to know
 

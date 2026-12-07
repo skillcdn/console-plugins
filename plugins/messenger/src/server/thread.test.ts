@@ -592,10 +592,10 @@ describe("what stands in the way", () => {
   });
 
   it("leaves a version of HR it was not written for alone", async () => {
-    const { ctx } = setup({ hr: fakeHr({ version: "0.9.0", views: { [REQUEST]: view({}) } }) });
+    const { ctx } = setup({ hr: fakeHr({ version: "0.10.0", views: { [REQUEST]: view({}) } }) });
     await connected(ctx);
     await onLeaveEvent(ctx.as(CONSOLE), event("leave-requested"));
-    expect(ctx.all("deliveries")[0]?.data.note).toBe("outside:0.9.0");
+    expect(ctx.all("deliveries")[0]?.data.note).toBe("outside:0.10.0");
   });
 
   it.each([
@@ -604,6 +604,7 @@ describe("what stands in the way", () => {
     ["0.6.0", "console 0.6.1"],
     ["0.7.0", "console 0.6.3"],
     ["0.8.0", "console 0.6.4"],
+    ["0.9.0", "console 0.6.6"],
   ])("reads HR %s, which moved to %s and kept its contract", async (version) => {
     const slack = fakeSlack();
     const { ctx } = setup({

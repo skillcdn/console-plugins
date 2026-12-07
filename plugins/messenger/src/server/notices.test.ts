@@ -333,6 +333,56 @@ describe("a task's events", () => {
     expect(said().at(-1)).toContain("*내용 변경* · Park Hana");
   });
 
+  it("sends a task up for review to whoever judges it, and the verdict to whoever works on it, with the words it was given with", async () => {
+    const { hook, slack, ctx } = await ready();
+    const said = () => blocksOf(slack.of("chat.postMessage").at(-1));
+    const review = (data: Record<string, unknown>, whom: { readonly id: string }) =>
+      onOwnWork(
+        hook,
+        event("task.moved", { taskId: task().id, number: 12, ...data }, [told(whom, "review")]),
+      );
+    // Up for review as a run ended: whoever judges it is told, here its owner.
+    await review({ from: "in_progress", to: "in_review" }, JIHYE);
+    expect(toWhom(slack)).toEqual(["U0JIHYE01"]);
+    expect(said()).toContain("*Up for your review* · Park Hana");
+    expect(said()).toContain("<https://console.example.test/projects/WEB/tasks/12|WEB-12 Ship");
+    // The button turns off reviews, by the console's name for them.
+    expect(said()).toContain('"value":"review"');
+    // Given a judge while up for review: told as if it had just gone up.
+    await onOwnWork(
+      hook,
+      event("task.updated", { number: 12, fields: ["reviewer"] }, [told(MINSU, "review")]),
+    );
+    expect(said()).toContain("*내 검토를 기다리는 작업* · Park Hana");
+    // Sent back with what is wanted, quoted and never Slack's markup, cut where it is long.
+    await review(
+      {
+        from: "in_review",
+        to: "ready",
+        verdict: "back",
+        excerpt: `Fix <!here> the header ${"again ".repeat(80)}`,
+      },
+      MINSU,
+    );
+    expect(said()).toContain("*검토에서 돌아온 작업* · Park Hana");
+    expect(said()).toContain("\\n> Fix &lt;!here&gt; the header again");
+    expect(said()).not.toContain("<!here>");
+    expect(said()).not.toContain("again ".repeat(40));
+    // Passed, and out of review otherwise, the state it went to named.
+    await review({ from: "in_review", to: "done", verdict: "pass" }, JIHYE);
+    expect(said()).toContain("*Passed review* · Park Hana");
+    await review({ from: "in_review", to: "dropped" }, JIHYE);
+    expect(said()).toContain("*Out of review: Dropped* · Park Hana");
+    // A state that is no word is read as data: the task's own state, at work on it here.
+    await review({ from: "in_review", to: { $ne: "" } }, JIHYE);
+    expect(said()).toContain("*Sent back from review* · Park Hana");
+    // Turned off here, a review reaches Slack no more.
+    const before = toWhom(slack).length;
+    await notify.run(ctx, { off: ["review"] });
+    await review({ from: "in_progress", to: "in_review" }, MINSU);
+    expect(toWhom(slack)).toHaveLength(before);
+  });
+
   it("keeps out of Slack a kind turned off here, sends a task its member turned on whatever their kinds, and lets that be turned off too", async () => {
     const { hook, slack, ctx } = await ready();
     const comment = (whom: readonly Told[]) =>
@@ -1202,6 +1252,38 @@ describe("the message of the day", () => {
     expect(ctx.all("waiting").every((record) => record.archivedAt !== null)).toBe(true);
   });
 
+  it("puts a task up for the person's verdict, or back from one, among what waits on them", async () => {
+    let at = NOW;
+    const titles: Record<number, string> = {
+      15: "Review the copy",
+      16: "Fix the header",
+      17: "Old notes",
+    };
+    const { hook, slack, ctx } = await ready({
+      now: () => at,
+      tasks: (number) => ({ title: titles[number], owner: brief(MINSU), workers: [] }),
+    });
+    await notify.run(ctx, { cadence: "daily", at: "11:30" });
+    const tell = async (data: Record<string, unknown>, under: string, kind = "task.moved") => {
+      at = new Date(at.getTime() + 60_000);
+      await onOwnWork(hook, event(kind, data, [told(MINSU, under)]));
+    };
+    await tell({ number: 17 }, "archived", "task.archived");
+    await tell({ number: 15, from: "in_progress", to: "in_review" }, "review");
+    await tell(
+      { number: 16, from: "in_review", to: "ready", verdict: "back", excerpt: "Bigger, please" },
+      "review",
+    );
+    at = new Date(NOW.getTime() + 2 * 3_600_000); // 12:00 in Seoul
+    await day.run(hook);
+    expect(sectionsOf(slack.of("chat.postMessage").at(-1))).toEqual([
+      "*오늘의 알림 3건*",
+      `*검토에서 돌아온 작업* · Park Hana\n<${WEB}/16|WEB-16 Fix the header>\n> Bigger, please`,
+      `*내 검토를 기다리는 작업* · Park Hana\n<${WEB}/15|WEB-15 Review the copy>`,
+      `*보관된 작업* · Park Hana\n<${WEB}/17|WEB-17 Old notes>`,
+    ]);
+  });
+
   it("counts what is past twenty things, and cuts no thing short", async () => {
     let at = NOW;
     const { hook, slack, ctx } = await ready({
@@ -1395,15 +1477,19 @@ describe("the kinds", () => {
   });
 });
 
-/** What a person who chose nothing in the console is told of: their agent accounts alone. */
+/**
+ * What a person who chose nothing in the console is told of (its ADR-0215): their agent accounts,
+ * the decisions addressed to them, and the tasks up for their verdict or back from one.
+ */
 const PERSON_KINDS = {
   assigned: false,
   ready: false,
+  review: true,
   moved: false,
   changed: false,
   commented: false,
   archived: false,
-  decision: false,
+  decision: true,
   answered: false,
   agent: true,
 };
@@ -1423,6 +1509,7 @@ describe("notify and notices", () => {
     expect(before.kinds).toEqual({
       assigned: true,
       ready: true,
+      review: true,
       moved: true,
       changed: true,
       commented: true,

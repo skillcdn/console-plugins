@@ -286,8 +286,8 @@ export interface ActivityRow {
 /**
  * What a member is told of in a direct message: the console's kinds of notification (ADR-0017),
  * by the console's own names, since the console decides who is told of what and the messenger
- * sends that on. A task given to them; one they are at work on ready to begin; one they own
- * moved; one of theirs changed, commented or put away; a decision waiting for them; one they
+ * sends that on. A task given to them; one they are at work on ready to begin; one up for their
+ * verdict, or one they work on or own back from review with its verdict; one they own moved; one of theirs changed, commented or put away; a decision waiting for them; one they
  * raised answered; an agent account that reports to them standing otherwise. Written out here and
  * held equal to the console's `NOTIFICATION_KINDS` by a test: the module that exports them is
  * the console's whole API, which a bundle of the plugin's has no use for.
@@ -295,6 +295,7 @@ export interface ActivityRow {
 export const NOTICE_KINDS = [
   "assigned",
   "ready",
+  "review",
   "moved",
   "changed",
   "commented",
@@ -321,7 +322,7 @@ export type NoticeChoice = (typeof NOTICE_CHOICES)[number];
  * kind and come whatever the kinds say.
  */
 export const NOTICE_GROUPS = {
-  tasks: ["assigned", "ready", "commented", "moved", "changed", "archived"],
+  tasks: ["assigned", "ready", "review", "commented", "moved", "changed", "archived"],
   decisions: ["decision", "answered"],
   agents: ["agent"],
   followed: [FOLLOWED],

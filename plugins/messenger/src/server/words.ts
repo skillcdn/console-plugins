@@ -201,6 +201,16 @@ export interface ServerWords {
     readonly facts: {
       readonly assigned: string;
       readonly ready: string;
+      /**
+       * A task up for the reader's verdict; and one back from review, passed, sent back to work
+       * on, or out of it otherwise, the state it went to named.
+       */
+      readonly review: {
+        readonly up: string;
+        readonly passed: string;
+        readonly back: string;
+        readonly out: (state: string) => string;
+      };
       readonly changed: (what: string) => string;
       /** A change of which the words name no field. */
       readonly changedSome: string;
@@ -473,6 +483,7 @@ const EN: ServerWords = {
     kinds: {
       assigned: "tasks given to you",
       ready: "tasks ready to begin",
+      review: "reviews and verdicts",
       moved: "your tasks moved",
       changed: "your tasks changed",
       commented: "comments on your tasks",
@@ -488,6 +499,12 @@ const EN: ServerWords = {
     facts: {
       assigned: "Given to you",
       ready: "Ready to begin",
+      review: {
+        up: "Up for your review",
+        passed: "Passed review",
+        back: "Sent back from review",
+        out: (state) => `Out of review: ${state}`,
+      },
       changed: (what) => `Changed: ${what}`,
       changedSome: "Changed",
       commented: "New comment",
@@ -782,6 +799,7 @@ const KO: ServerWords = {
     kinds: {
       assigned: "맡겨진 작업",
       ready: "시작할 수 있는 작업",
+      review: "검토와 판정",
       moved: "상태 변경",
       changed: "내용 변경",
       commented: "댓글",
@@ -797,6 +815,12 @@ const KO: ServerWords = {
     facts: {
       assigned: "새로 맡은 작업",
       ready: "시작할 수 있는 작업",
+      review: {
+        up: "내 검토를 기다리는 작업",
+        passed: "검토를 통과한 작업",
+        back: "검토에서 돌아온 작업",
+        out: (state) => `검토가 끝난 작업: ${state}`,
+      },
       changed: (what) => `${what} 변경`,
       changedSome: "내용 변경",
       commented: "새 댓글",
