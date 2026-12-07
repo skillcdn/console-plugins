@@ -208,8 +208,10 @@ export function markupOf(markdown: string, words: MarkupWords, max: number): Mar
     const bullet = BULLET.exec(source);
     if (bullet !== null) {
       const level = levelOf(bullet[1] ?? "");
+      // A task item's two marks are both Slack's emoji, so that they match: a ballot box with a
+      // check it draws as one, beside an empty box it leaves as a letter.
       const mark =
-        bullet[2] === undefined ? (level === 0 ? "•" : "◦") : bullet[2] === " " ? "☐" : "☑";
+        bullet[2] === undefined ? (level === 0 ? "•" : "◦") : bullet[2] === " " ? "⬜" : "✅";
       return add(`${"    ".repeat(level)}${mark} ${inline(bullet[3] ?? "", words)}`, source);
     }
     const numbered = NUMBERED.exec(source);
