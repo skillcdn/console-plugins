@@ -129,16 +129,9 @@ function askedOf(decision: RestDecision): string[] {
   return deciders.length > 0 ? deciders : [decision.decider.id];
 }
 
-/**
- * Whether the console refused because the project is archived (its ADR-0193). Its contract names
- * the code `project.archived`; console 0.6.5 hands its own refusals to a plugin as
- * `plugin.invalid_args` with the code first in the words, so both are read.
- */
+/** Whether the console refused because the project is archived (its ADR-0193), by its own code. */
 export function archivedBoard(error: unknown): boolean {
-  return (
-    isPluginRefusal(error) &&
-    (error.code === "project.archived" || error.message.startsWith("project.archived:"))
-  );
+  return isPluginRefusal(error) && error.code === "project.archived";
 }
 
 /** Raises a decision in the words of whoever answers it, trying who may answer it in turn. */

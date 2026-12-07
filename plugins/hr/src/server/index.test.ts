@@ -141,11 +141,14 @@ interface Board {
   readonly tasks: { title: string; body: string }[];
   /**
    * The people the console refuses a decision to; "everyone" refuses it to all; "board" is a
-   * caller who may not see the board project, whose tasks are then not found to them;
-   * "archived" is the board project archived, where nothing is written (the console's ADR-0193),
-   * refused as console 0.6.5 hands it to a plugin, and "archived-code" as its contract names it.
+   * caller who may not see the board project, whose tasks are then not found to them.
    */
   readonly refuse: Set<string>;
+  /**
+   * Whether the board project is archived, where nothing is written (the console's ADR-0193): the
+   * test context refuses every write there as a console does, read when the context is made.
+   */
+  archived: boolean;
   /** How many decisions were asked for, those refused among them. */
   readonly asks: { count: number };
   /** The decisions the console does not show the caller. */
@@ -166,6 +169,7 @@ function board(): Board {
     decisions,
     tasks,
     refuse: new Set(),
+    archived: false,
     unseen: new Set(),
     asks: { count: 0 },
     answer(id, option, by, note, agent) {
@@ -269,6 +273,7 @@ function contextWith(
       board: { id: "00000000-0000-7000-8000-00000000b0a4", key: "hr" },
     },
     console: {
+      archived: theBoard.archived ? ["hr"] : [],
       workspace: async () => ({
         name: "Test",
         language: language ?? "en",
@@ -295,18 +300,6 @@ function contextWith(
       decisions: {
         ask: async (_project, ask) => {
           theBoard.asks.count += 1;
-          if (theBoard.refuse.has("archived")) {
-            throw new PluginRefusal(
-              "plugin.invalid_args",
-              "project.archived: the project is archived, and nothing is written in it",
-            );
-          }
-          if (theBoard.refuse.has("archived-code")) {
-            throw new PluginRefusal(
-              "project.archived",
-              "the project is archived, and nothing is written in it",
-            );
-          }
           if (
             theBoard.refuse.has("everyone") ||
             ask.deciderIds?.some((id) => theBoard.refuse.has(id))
@@ -1770,29 +1763,25 @@ describe("the line of a request", () => {
     expect(await requestsQuery.run(ctx.as(ALICE), {})).toEqual([]);
   });
 
-  it.each(["archived", "archived-code"])(
-    "refuses at once, in HR's words, while its board project is %s",
-    async (refusal) => {
-      const theBoard = board();
-      const ctx = await korea(theBoard);
-      theBoard.refuse.add(refusal);
-      const before = theBoard.asks.count;
-      await expect(request.run(ctx.as(KO_ALICE), { from: "2026-11-10" })).rejects.toMatchObject({
-        code: "board_archived",
-        message:
-          "인사의 보드 프로젝트가 보관되어 있어, 관리자가 복원할 때까지 결정을 올릴 수 없습니다.",
-      });
-      // Nobody further up the line is tried: the console refuses everyone there alike.
-      expect(theBoard.asks.count - before).toBe(1);
-      expect(await requestsQuery.run(ctx.as(ALICE), {})).toEqual([]);
-      // Restored, the same request goes to the manager as before.
-      theBoard.refuse.delete(refusal);
-      const result = (await request.run(ctx.as(ALICE), { from: "2026-11-10" })) as {
-        waiting?: string;
-      };
-      expect(result.waiting).toBeDefined();
-    },
-  );
+  it("refuses at once, in HR's words, while its board project is archived", async () => {
+    const theBoard = board();
+    theBoard.archived = true;
+    const ctx = await korea(theBoard);
+    await expect(request.run(ctx.as(KO_ALICE), { from: "2026-11-10" })).rejects.toMatchObject({
+      code: "board_archived",
+      message:
+        "인사의 보드 프로젝트가 보관되어 있어, 관리자가 복원할 때까지 결정을 올릴 수 없습니다.",
+    });
+    // The console refused the first ask, before HR's own, and nobody further up the line is tried.
+    expect(theBoard.asks.count).toBe(0);
+    expect(await requestsQuery.run(ctx.as(ALICE), {})).toEqual([]);
+    // Restored, the same request goes to the manager as before.
+    const restored = await korea(board());
+    const result = (await request.run(restored.as(ALICE), { from: "2026-11-10" })) as {
+      waiting?: string;
+    };
+    expect(result.waiting).toBeDefined();
+  });
 });
 
 describe("how a kind of leave is taken", () => {
