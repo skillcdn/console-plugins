@@ -1,5 +1,11 @@
 # @skillcdn/console-plugin-messenger
 
+## 0.10.1
+
+### Patch Changes
+
+- [`6d27994`](https://github.com/skillcdn/console-plugins/commit/6d27994ca54894475a87a478e77e7701ec177eff) Thanks [@samo-lucid](https://github.com/samo-lucid)! - A decision that waits for someone, sent to them at once, now carries its body under the question, so that what each option leads to is read in Slack before a button is pressed. The body's Markdown is put in Slack's own markup: bold, italics, struck words, code and quotes as Slack draws them, a heading in bold, a list with its bullets, a table a row a line, and a link where it leads to an http(s) address. A picture of the body is named in its place, since the message cannot show the console's file; it is seen on the console. Every word is escaped, so that nothing written in a body becomes a mention, a broadcast or a link of Slack's. A body longer than a message holds, 2,900 characters, is cut at the end of a line with a link to read the rest on the console. Once answered, the message says the answer and the question as before; the day's message is as before. Nothing to grant or do on install.
+
 ## 0.10.0
 
 ### Minor Changes
