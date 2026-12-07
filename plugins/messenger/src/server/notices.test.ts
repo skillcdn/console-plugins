@@ -545,6 +545,130 @@ describe("decisions and agent accounts", () => {
     expect(toWhom(slack)).toHaveLength(before);
   });
 
+  /** A message's blocks as Slack reads them. */
+  type SlackBlock = {
+    readonly type: string;
+    readonly block_id?: string;
+    readonly text?: { readonly text: string };
+    readonly elements?: readonly {
+      readonly action_id?: string;
+      readonly value?: string;
+      readonly text: { readonly text: string } | string;
+    }[];
+  };
+  const blocksIn = (call: { params: Readonly<Record<string, string>> } | undefined) =>
+    JSON.parse(blocksOf(call) || "[]") as SlackBlock[];
+  const buttonsOf = (blocks: readonly SlackBlock[]) =>
+    (blocks.find((block) => block.block_id === "answer")?.elements ?? []).map((button) => ({
+      action: button.action_id,
+      value: button.value,
+      text: typeof button.text === "string" ? button.text : button.text.text,
+    }));
+  const LONG = `Ship the <!channel> page this week? ${"It waits on the copy. ".repeat(18)}`.trim();
+  const raised = (whom = [told(MINSU, "decision")]) =>
+    event("decision.raised", { decisionId: DECISION, question: LONG.slice(0, 200) }, whom);
+
+  it("asks a decision that waits whole in a message sent at once, a button for each option and the console for one's own words", async () => {
+    const { hook, slack } = await ready({
+      decision: {
+        question: LONG,
+        answer: null,
+        options: [
+          { id: "1", label: "Ship it", key: "ship" },
+          { id: "2", label: "Wait a week" },
+        ],
+      },
+    });
+    await onOwnWork(hook, raised());
+    const call = slack.of("chat.postMessage")[0];
+    // The whole question, which the event and a kept line hold to 200 characters.
+    expect(LONG.length).toBeGreaterThan(200);
+    expect(blocksOf(call)).toContain(`${LONG.slice(-30)}>`);
+    expect(blocksOf(call)).toContain("Ship the &lt;!channel&gt; page");
+    expect(blocksOf(call)).not.toContain("<!channel>");
+    expect(buttonsOf(blocksIn(call))).toEqual([
+      { action: "decide-1", value: `${DECISION} 1`, text: "Ship it" },
+      { action: "decide-2", value: `${DECISION} 2`, text: "Wait a week" },
+    ]);
+    expect(blocksOf(call)).toContain(`/decisions/${DECISION}|콘솔에서 직접 답하기>`);
+    // The button that turns off what let it through is there as before.
+    expect(blocksOf(call)).toContain('"value":"decision"');
+  });
+
+  it("lists the options in full where a button cuts one, and offers neither someone's own answer nor an option it cannot name", async () => {
+    const long = "Hold it until the review of the copy is done, then ship it".padEnd(120, "!");
+    const { hook, slack } = await ready({
+      decision: {
+        question: "Ship?",
+        answer: null,
+        options: [
+          { id: "1", label: long },
+          { id: "2", label: "No <!here>" },
+          { id: "3", label: " " },
+          { id: "<4>", label: "Odd" },
+          { id: "5", label: "Mine", own: true },
+        ],
+      },
+    });
+    await onOwnWork(hook, raised());
+    const blocks = blocksIn(slack.of("chat.postMessage")[0]);
+    const buttons = buttonsOf(blocks);
+    expect(buttons.map((button) => button.value)).toEqual([`${DECISION} 1`, `${DECISION} 2`]);
+    expect([...(buttons[0]?.text ?? "")].length).toBe(75);
+    expect(buttons[0]?.text.startsWith("1. Hold it")).toBe(true);
+    expect(buttons[1]?.text).toBe("2. No <!here>");
+    const listed = blocks.find((block) => block.text?.text.startsWith("1. "))?.text?.text;
+    expect(listed).toBe(`1. ${long}\n2. No &lt;!here&gt;`);
+  });
+
+  it("asks as before a decision answered already, one with fewer than two options or one it cannot read, and one in the day's message", async () => {
+    for (const decision of [
+      {
+        question: "Ship?",
+        answer: { option: "Yes" },
+        options: [
+          { id: "1", label: "Yes" },
+          { id: "2", label: "No" },
+        ],
+      },
+      { question: "Ship?", answer: null, options: [{ id: "1", label: "Yes" }] },
+      { question: "Ship?", answer: null, options: "Yes or no" },
+      {
+        question: "Ship?",
+        answer: null,
+        options: Array.from({ length: 12 }, (_, n) => ({ id: String(n), label: "Yes" })),
+      },
+    ]) {
+      const { hook, slack } = await ready({ decision });
+      await onOwnWork(hook, raised());
+      expect(toWhom(slack)).toEqual(["U0MINSU01"]);
+      expect(buttonsOf(blocksIn(slack.of("chat.postMessage")[0]))).toEqual([]);
+    }
+    let at = NOW;
+    const { hook, slack, ctx } = await ready({
+      now: () => at,
+      decision: {
+        question: LONG,
+        answer: null,
+        options: [
+          { id: "1", label: "Yes" },
+          { id: "2", label: "No" },
+        ],
+      },
+    });
+    await notify.run(ctx, { cadence: "daily", at: "11:00" });
+    await onOwnWork(hook, raised());
+    // 01:00 UTC is 10:00 in Seoul: the day's message goes at 11:00 there.
+    at = new Date(NOW.getTime() + 60 * MINUTE);
+    expect(ctx.all("waiting").map((record) => record.data.what)).toMatchObject([
+      { title: LONG.slice(0, 200) },
+    ]);
+    expect(ctx.all("waiting")[0]?.data.what).not.toHaveProperty("choices");
+    await day.run(hook);
+    expect(blocksOf(slack.of("chat.postMessage")[0])).toContain("Ship the &lt;!channel&gt; page");
+    expect(blocksOf(slack.of("chat.postMessage")[0])).not.toContain("decide-");
+  });
+
   it("reads a decision an agent account raised for its manager as the decision it is, under their agent accounts", async () => {
     const { hook, slack, ctx } = await ready();
     // The manager has decisions off in the console, which tells them of it as of their agent account.

@@ -77,6 +77,19 @@ import { serverWords } from "./words.js";
 
 /** The press of a message's button that turns its kind off. */
 export const NOTICE_OFF = "notice-off";
+/** The press of a decision's option in its message: the prefix, the option's place after it. */
+export const DECIDE = "decide-";
+/** An option of a decision, by the id the console numbers it with. */
+export const OPTION_ID = /^[A-Za-z0-9_-]{1,40}$/;
+/**
+ * A decision's question, an option's label and its options as the console holds them at most
+ * (its `MAX_QUESTION_LENGTH`, `MAX_OPTION_LABEL_LENGTH`, `MAX_OPTIONS`); a button's words as
+ * Slack does.
+ */
+const QUESTION_AT_MOST = 500;
+const LABEL_AT_MOST = 120;
+const OPTIONS_AT_MOST = 10;
+const BUTTON_AT_MOST = 75;
 
 /** The things of a day's message, at most; the rest said as a count. */
 const DAY_THINGS_AT_MOST = 20;
@@ -529,6 +542,8 @@ export function toldOf(event: PluginHookEvent): Told[] {
  */
 interface Notice {
   readonly personId: string;
+  /** A decision that waits, its whole question and its options, pressed in a message sent at once. */
+  readonly choices?: Choices;
   /** The console's kind of notification: the member's choice, and the message's button. */
   readonly under: NoticeKind;
   /** Whether they are told because they turned the task on themselves, whatever their kinds. */
@@ -542,6 +557,101 @@ interface Notice {
   readonly projectId: string | null;
   readonly url: string | null;
   readonly what: Happened;
+}
+
+/** A decision that waits, as its message asks it: the whole question, and the options to press. */
+export interface Choices {
+  readonly decisionId: string;
+  readonly question: string;
+  readonly options: readonly { readonly id: string; readonly label: string }[];
+}
+
+/** A decision as the console answers it, read for what its message asks: one that still waits. */
+const waitingDecision = z.object({
+  question: z.string(),
+  options: z
+    .array(
+      z.object({
+        id: z.string(),
+        label: z.string(),
+        own: z.literal(true).optional(),
+      }),
+    )
+    .max(OPTIONS_AT_MOST + 1),
+  answer: z.null(),
+});
+
+/**
+ * A decision that waits, read for its whole question and its options, or none: one answered or
+ * gone, one the messenger may not read, one HR asks in its own thread, and one with fewer than
+ * two options to press, which is answered on the console as before.
+ */
+async function choicesOf(ctx: PluginContext, decisionId: string): Promise<Choices | null> {
+  let read: unknown;
+  try {
+    read = await ctx.console.decisions.get(decisionId);
+  } catch (error) {
+    ctx.log.warn("a decision was not read for its options", { code: refusalCode(error) });
+    return null;
+  }
+  const decision = waitingDecision.safeParse(read);
+  if (!decision.success || (read as { plugin?: unknown }).plugin === HR) {
+    return null;
+  }
+  const options = decision.data.options
+    .filter((option) => option.own !== true && OPTION_ID.test(option.id))
+    .map((option) => ({ id: option.id, label: clean(option.label, LABEL_AT_MOST) }))
+    .filter((option) => option.label.length > 0)
+    .slice(0, OPTIONS_AT_MOST);
+  const question = clean(decision.data.question, QUESTION_AT_MOST);
+  return options.length < 2 || question.length === 0 ? null : { decisionId, question, options };
+}
+
+/**
+ * A decision's options as a message carries them: the options in full where a button cuts one,
+ * a button each, whose value names the decision and the option, and the console's page for an
+ * answer in one's own words.
+ */
+export function choiceBlocks(words: NoticeWords, choices: Choices, url: string | null): Block[] {
+  const cut = choices.options.some((option) => [...option.label].length > BUTTON_AT_MOST);
+  return [
+    ...(cut
+      ? [
+          section(
+            choices.options
+              .map((option, index) => `${index + 1}. ${safe(option.label)}`)
+              .join("\n"),
+          ),
+        ]
+      : []),
+    {
+      type: "actions",
+      block_id: "answer",
+      elements: choices.options.map((option, index) => ({
+        type: "button",
+        action_id: `${DECIDE}${index + 1}`,
+        text: plain(cut ? `${index + 1}. ${option.label}` : option.label, BUTTON_AT_MOST),
+        value: `${choices.decisionId} ${option.id}`,
+      })),
+    },
+    ...(url === null ? [] : [context(link(url, words.decide.own))]),
+  ];
+}
+
+/** A decision's message once the presser answered it there: the question, and their answer. */
+export function answeredBlocks(
+  language: Language,
+  question: string,
+  url: string | null,
+  label: string,
+): { readonly text: string; readonly blocks: Block[] } {
+  const words = serverWords(language).notice;
+  const asked = clean(question, QUESTION_AT_MOST);
+  const said = words.decide.yours(clean(label, LABEL_AT_MOST));
+  return {
+    text: fallback(`${asked} — ${said}`),
+    blocks: [section(`*${safe(said)}*\n${url === null ? safe(asked) : link(url, asked)}`)],
+  };
 }
 
 /** One of the things that happened to a thing: its kind and its parts. */
@@ -876,6 +986,11 @@ async function noticesOfBoard(
   if (ofHr) {
     return [];
   }
+  // One that waits is read for its whole question and its options, pressed where it is told.
+  const choices =
+    answered || !told.some((one) => one.kind === "decision" || one.kind === "agent")
+      ? null
+      : await choicesOf(ctx, decisionId);
   // The decision reaches each of them: its own address is theirs to read.
   const url = origin === null ? null : `${origin}/decisions/${decisionId}`;
   const what: Happened = {
@@ -901,6 +1016,7 @@ async function noticesOfBoard(
             projectId,
             url,
             what,
+            ...(choices === null ? {} : { choices }),
           },
         ]
       : [];
@@ -1192,15 +1308,19 @@ function noticeBlocks(
 ): Block[] {
   const words = serverWords(language).notice;
   const choice: NoticeChoice = notice.followed ? FOLLOWED : notice.under;
+  const { choices } = notice;
+  // A decision that waits is asked whole, which its kept line is not.
+  const what = choices === undefined ? notice.what : { ...notice.what, title: choices.question };
   const blocks: Block[] = [
     section(
       entryMarkup(
         language,
-        { url: notice.url, lines: [notice] },
+        { url: notice.url, lines: [{ kind: notice.kind, what }] },
         { count: 1, each: EXCERPT_AT_MOST },
         timeZone,
       ),
     ),
+    ...(choices === undefined ? [] : choiceBlocks(words, choices, notice.url)),
   ];
   if (origin !== null) {
     blocks.push(context(link(`${origin}/plugins/messenger/notifications`, words.choose)));

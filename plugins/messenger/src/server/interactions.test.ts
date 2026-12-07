@@ -766,6 +766,114 @@ describe("one's upcoming leave, and its cancellation", () => {
   });
 });
 
+/** A decision told at once that waits, as the console answers it to the messenger. */
+const waiting = (overrides: Record<string, unknown> = {}) => ({
+  id: DECISION,
+  question: "Ship the <!channel> page?",
+  options: [
+    { id: "1", label: "Ship it", key: "ship" },
+    { id: "2", label: "Wait a week" },
+  ],
+  answer: null,
+  plugin: null,
+  ...overrides,
+});
+
+describe("an option of a decision told at once", () => {
+  it("answers for whoever pressed, by the option's key or its label, and draws the message again with their answer", async () => {
+    const { ctx, slack, answered } = setup({
+      board: { decisions: { get: async (id) => (id === DECISION ? waiting() : null) } },
+    });
+    await connected(ctx);
+    await linked(ctx, MINSU, "U0MINSU01");
+    const answer = await slackEndpoint.run(ctx, signedRequest(press("decide-2", `${DECISION} 2`)));
+    expect(answer).toEqual({ status: 200 });
+    await slackEndpoint.run(ctx, signedRequest(press("decide-1", `${DECISION} 1`)));
+    expect(answered).toEqual([
+      { decisionId: DECISION, answer: { option: "Wait a week" }, for: MINSU.id },
+      { decisionId: DECISION, answer: { optionKey: "ship" }, for: MINSU.id },
+    ]);
+    const drawn = slack.of("response_url")[0]?.json as {
+      replace_original: boolean;
+      text: string;
+      blocks: { text: { text: string } }[];
+    };
+    expect(drawn.replace_original).toBe(true);
+    expect(drawn.blocks[0]?.text.text).toBe(
+      `*내 답: Wait a week*\n<https://console.example.test/decisions/${DECISION}|Ship the &lt;!channel&gt; page?>`,
+    );
+    expect(drawn.text).toContain("내 답: Wait a week");
+    expect(JSON.stringify(drawn)).not.toContain("<!channel>");
+  });
+
+  it("tells the presser alone where the decision is answered already, gone, not theirs, or has no such option", async () => {
+    const GONE = "0199b000-0000-7000-8000-00000000d002";
+    const OTHER = "0199b000-0000-7000-8000-00000000d003";
+    const { ctx, slack, answered } = setup({
+      board: {
+        decisions: {
+          get: async (id) =>
+            id === GONE
+              ? null
+              : id === OTHER
+                ? waiting({ id: OTHER, answer: { option: "Ship it" } })
+                : waiting(),
+        },
+      },
+      answer: () => {
+        throw new PluginRefusal("plugin.forbidden", "not on their plate");
+      },
+    });
+    await connected(ctx);
+    await linked(ctx, MINSU, "U0MINSU01");
+    for (const value of [`${OTHER} 1`, `${GONE} 1`, `${DECISION} 1`, `${DECISION} 9`]) {
+      await slackEndpoint.run(ctx, signedRequest(press("decide-1", value)));
+    }
+    const told = slack
+      .of("response_url")
+      .map((call) => call.json as { text: string; response_type: string });
+    expect(told.map((one) => one.response_type)).toEqual([
+      "ephemeral",
+      "ephemeral",
+      "ephemeral",
+      "ephemeral",
+    ]);
+    expect(told[0]?.text).toBe("이미 답한 결정입니다.");
+    expect(told[1]?.text).toContain("https://console.example.test/decisions");
+    expect(told[2]?.text).toContain("Slack에서 답할 수 없습니다");
+    expect(told[3]?.text).toContain("답이 전달되지 않았습니다");
+    // Only the one that waits, with an option it has, was put to the console, which refused it.
+    expect(answered).toHaveLength(0);
+  });
+
+  it("answers nothing for a presser with no account, nor for a value that names no decision and option", async () => {
+    const { ctx, slack, answered } = setup({
+      board: { decisions: { get: async () => waiting() } },
+    });
+    await connected(ctx);
+    await slackEndpoint.run(
+      ctx,
+      signedRequest(press("decide-1", `${DECISION} 1`, RESPONSE_URL, "U0NOBODY1")),
+    );
+    expect(answered).toHaveLength(0);
+    expect(slack.of("response_url")).toHaveLength(1);
+    await linked(ctx, MINSU, "U0MINSU01");
+    for (const value of [
+      "",
+      DECISION,
+      `${DECISION}  1`,
+      `${DECISION} 1 2`,
+      `${DECISION} ../1`,
+      `<!channel> 1`,
+      `${DECISION} ${"1".repeat(41)}`,
+    ]) {
+      await slackEndpoint.run(ctx, signedRequest(press("decide-1", value)));
+    }
+    expect(answered).toHaveLength(0);
+    expect(slack.of("response_url")).toHaveLength(1);
+  });
+});
+
 describe("a decision's button", () => {
   it("answers the decision for whoever pressed, by the option's key, and says nothing more", async () => {
     const { ctx, slack, answered } = setup();
@@ -819,7 +927,16 @@ describe("a decision's button", () => {
     expect(answered).toHaveLength(0);
   });
 
-  it("never follows an address of the press's that is not Slack's", async () => {
+  it("never follows an address of the press's that is not Slack's, nor draws its message there", async () => {
+    const asked = setup({ board: { decisions: { get: async () => waiting() } } });
+    await connected(asked.ctx);
+    await linked(asked.ctx, MINSU, "U0MINSU01");
+    await slackEndpoint.run(
+      asked.ctx,
+      signedRequest(press("decide-1", `${DECISION} 1`, "https://attacker.example/collect")),
+    );
+    expect(asked.answered).toHaveLength(1);
+    expect(asked.slack.of("response_url")).toHaveLength(0);
     const { ctx, slack } = setup({
       answer: () => {
         throw new PluginRefusal("plugin.forbidden", "not on their plate");

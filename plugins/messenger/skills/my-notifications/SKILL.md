@@ -38,7 +38,7 @@ The kinds are the console's own, by its names: `assigned` (a task given to you),
 - A project turned off, and whether what one's own agents did counts, are the console's settings: `console notify`.
 - An agent account is sent nothing here, and `notices` says so (`agentAccount`): the console wakes it itself for what it is told, and the messenger sends that to nobody. What wakes it is chosen in the console, with `console notify`.
 - The time of the day's message is `HH:MM` in the workspace's time zone, which `notices` says; the message goes within five minutes after.
-- A message says what happened first, then who did it, and under it the task or the decision by its name, which is the link to it on the console. The day's message says each task, decision or agent account once, with everything that happened to it since the last, what waits on the person first.
+- A message says what happened first, then who did it, and under it the task or the decision by its name, which is the link to it on the console. A decision that waits, sent at once, asks its whole question with a button for each option: pressing one answers it as yours, where it is yours to answer, and the message then says your answer; the console's page is linked for an answer in your own words. The day's message has no buttons. The day's message says each task, decision or agent account once, with everything that happened to it since the last, what waits on the person first.
 - A message sent at once has a button that turns off, for Slack, what let it through: its kind, or the tasks turned on. The console's own list still has it; the page and `notify` send it on again.
 
 ## Rules

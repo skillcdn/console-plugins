@@ -241,6 +241,14 @@ export interface ServerWords {
       readonly unknownOf: (window: string) => string;
       readonly moment: string;
     };
+    /**
+     * A decision that waits, answered in its message: the console's page for an answer in one's
+     * own words, and what the message says once the presser answered.
+     */
+    readonly decide: {
+      readonly own: string;
+      readonly yours: (option: string) => string;
+    };
     readonly open: string;
     readonly choose: string;
     readonly turnOff: (kind: string) => string;
@@ -561,6 +569,10 @@ const EN: ServerWords = {
         `Its product did not say when its ${window} limit resets. It comes back by itself once it does.`,
       moment: "{date_short_pretty} at {time}",
     },
+    decide: {
+      own: "Or answer in your own words on the console",
+      yours: (option) => `Your answer: ${option}`,
+    },
     open: "Open on the console",
     choose: "Choose what reaches you in Slack",
     turnOff: (kind) => `Turn off ${kind}`,
@@ -878,6 +890,10 @@ const KO: ServerWords = {
       unknownOf: (window) =>
         `${windowKo(window)} 한도가 언제 풀리는지 제품이 알려 주지 않았습니다. 풀리면 스스로 돌아옵니다.`,
       moment: "{date_short_pretty} {time}",
+    },
+    decide: {
+      own: "콘솔에서 직접 답하기",
+      yours: (option) => `내 답: ${option}`,
     },
     open: "콘솔에서 열기",
     choose: "Slack으로 받을 알림 정하기",

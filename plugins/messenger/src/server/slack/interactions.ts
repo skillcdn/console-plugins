@@ -1,14 +1,15 @@
 // The endpoint Slack posts to when someone presses: the shortcut, a choice or a cancel button
-// within the form, a form submitted or closed, a decision's button. It answers the request and
-// nothing else (ADR-0011): the signature verified first, the presser matched to a person by their
-// account, the form opened, drawn again, pushed or checked for them, the decision answered for
-// them where it is on their plate; a message of one's own work turned off by its kind. A refusal
-// reaches the presser alone, through the address the press carried. What others read follows from
-// the producer's events.
+// within the form, a form submitted or closed, a decision's button, HR's in its thread or an
+// option of one told at once. It answers the request and nothing else (ADR-0011): the signature
+// verified first, the presser matched to a person by their account, the form opened, drawn again,
+// pushed or checked for them, the decision answered for them where it is on their plate; a
+// message of one's own work turned off by its kind. A refusal reaches the presser alone, through
+// the address the press carried. What others read follows from the producer's events.
 import {
   defineEndpoint,
   type EndpointResponse,
   type PluginContext,
+  PluginRefusal,
 } from "@skillcdn/console/plugin";
 import { type Language, languageOf } from "../../shared/contracts.js";
 import { refusalCode } from "../integrations/hr/contract.js";
@@ -21,7 +22,7 @@ import {
   submitCancel,
   submitLeave,
 } from "../integrations/hr/requests.js";
-import { NOTICE_OFF, turnOff } from "../notices.js";
+import { answeredBlocks, DECIDE, NOTICE_OFF, OPTION_ID, turnOff } from "../notices.js";
 import { languageOfPerson, workspaceLanguage } from "../people.js";
 import { appOf, connectedTeam, linkOfMember } from "../store.js";
 import { serverWords } from "../words.js";
@@ -88,7 +89,36 @@ async function tellPresser(
   }
 }
 
-/** A decision's button: the answer given for the presser, on their own plate alone. */
+/** The console's address, or none where it has none to give. */
+async function originOf(ctx: PluginContext): Promise<string | null> {
+  return (await ctx.console.workspace().catch(() => null))?.url ?? null;
+}
+
+/**
+ * What the presser is told of an answer the console refused: answered already, not theirs to
+ * answer from Slack with their decisions on the console, or that it did not go through.
+ */
+async function refusalSaid(
+  ctx: PluginContext,
+  error: unknown,
+  words: ReturnType<typeof serverWords>,
+): Promise<string> {
+  const code = refusalCode(error);
+  const message = error instanceof Error ? error.message : "";
+  if (code === "plugin.invalid_args" && message.includes("decision.answered")) {
+    return words.press.answered;
+  }
+  if (code === "plugin.forbidden" || code === "plugin.not_found") {
+    const origin = await originOf(ctx);
+    return words.press.notYours(
+      origin === null ? words.decisions : link(`${origin}/decisions`, words.decisions),
+    );
+  }
+  ctx.log.warn("an answer from Slack did not go through", { code });
+  return words.press.failed;
+}
+
+/** A decision's button in HR's thread: the answer given for the presser, on their own plate alone. */
 async function onActions(
   ctx: PluginContext,
   payload: ActionsPayload,
@@ -113,24 +143,94 @@ async function onActions(
       { for: presser.personId },
     );
   } catch (error) {
-    const code = refusalCode(error);
-    const message = error instanceof Error ? error.message : "";
-    const workspace = await ctx.console.workspace().catch(() => null);
-    const decisions =
-      workspace?.url === null || workspace?.url === undefined
-        ? words.decisions
-        : link(`${workspace.url}/decisions`, words.decisions);
-    const said =
-      code === "plugin.invalid_args" && message.includes("decision.answered")
-        ? words.press.answered
-        : code === "plugin.forbidden" || code === "plugin.not_found"
-          ? words.press.notYours(decisions)
-          : words.press.failed;
-    if (said === words.press.failed) {
-      ctx.log.warn("an answer from Slack did not go through", { code });
-    }
-    await tellPresser(ctx, payload.response_url, said);
+    await tellPresser(ctx, payload.response_url, await refusalSaid(ctx, error, words));
   }
+}
+
+/** Draws a message pressed in again in its place, through the address the press carried. */
+async function replacePressed(
+  ctx: PluginContext,
+  url: string | undefined,
+  message: { readonly text: string; readonly blocks: readonly unknown[] },
+): Promise<void> {
+  if (url === undefined || !isResponseUrl(url)) {
+    return;
+  }
+  try {
+    await outbound(ctx, url, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ replace_original: true, ...message }),
+    });
+  } catch (error) {
+    ctx.log.warn("an answered decision's message was not drawn again", {
+      code: refusalCode(error),
+    });
+  }
+}
+
+/**
+ * An option of a decision told at once, pressed in its message: the decision read again for the
+ * option the press names, the answer given for the presser by its key where the raiser gave one
+ * and by its label otherwise, which the console takes only where the decision is on their plate,
+ * and the message drawn again with their answer in place of the options. Answers whether the
+ * press was one.
+ */
+async function onOption(
+  ctx: PluginContext,
+  payload: ActionsPayload,
+  presser: Presser | null,
+  language: Language,
+): Promise<boolean> {
+  const action = payload.actions.find((candidate) => candidate.action_id.startsWith(DECIDE));
+  if (action === undefined) {
+    return false;
+  }
+  const [decisionId = "", optionId = "", ...rest] = (action.value ?? "").split(" ");
+  if (!DECISION.test(decisionId) || !OPTION_ID.test(optionId) || rest.length > 0) {
+    return true;
+  }
+  const words = serverWords(presser?.language ?? language);
+  if (presser === null) {
+    await tellPresser(ctx, payload.response_url, words.form.notLinked);
+    return true;
+  }
+  try {
+    const decision = await ctx.console.decisions.get(decisionId);
+    if (decision === null) {
+      throw new PluginRefusal("plugin.not_found", "the decision is gone");
+    }
+    if (decision.answer !== null) {
+      await tellPresser(ctx, payload.response_url, words.press.answered);
+      return true;
+    }
+    const option = decision.options.find(
+      (candidate) => candidate.id === optionId && candidate.own !== true,
+    );
+    if (option === undefined) {
+      await tellPresser(ctx, payload.response_url, words.press.failed);
+      return true;
+    }
+    await ctx.console.decisions.answer(
+      decisionId,
+      option.key === undefined ? { option: option.label } : { optionKey: option.key },
+      { for: presser.personId },
+    );
+    const origin = await originOf(ctx);
+    await replacePressed(
+      ctx,
+      payload.response_url,
+      answeredBlocks(
+        languageOf(presser.language),
+        decision.question,
+        origin === null ? null : `${origin}/decisions/${decisionId}`,
+        option.label,
+      ),
+    );
+  } catch (error) {
+    await tellPresser(ctx, payload.response_url, await refusalSaid(ctx, error, words));
+  }
+  return true;
 }
 
 export const slackEndpoint = defineEndpoint({
@@ -241,7 +341,9 @@ export const slackEndpoint = defineEndpoint({
           }
           return OK;
         }
-        await onActions(ctx, payload.data, presser, language);
+        if (!(await onOption(ctx, payload.data, presser, language))) {
+          await onActions(ctx, payload.data, presser, language);
+        }
         return OK;
       }
       default:
