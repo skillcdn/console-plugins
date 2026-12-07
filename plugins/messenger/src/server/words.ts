@@ -236,6 +236,9 @@ export interface ServerWords {
     readonly limit: {
       readonly resets: string;
       readonly unknown: string;
+      /** The same of a limit in a window its product named: `5-hour`, `weekly`, `weekly fable`. */
+      readonly resetsOf: (window: string) => string;
+      readonly unknownOf: (window: string) => string;
       readonly moment: string;
     };
     readonly open: string;
@@ -249,6 +252,9 @@ export interface ServerWords {
 
 /** What is said after a sentence in brackets, where there is something to say. */
 const inBrackets = (text: string | null) => (text === null ? "" : ` (${text})`);
+
+/** A window of an allowance as Korean names it: the product's `5-hour` and `weekly`, the rest as it comes. */
+const windowKo = (window: string) => window.replace(/^5-hour/, "5시간").replace(/^weekly/, "주간");
 
 const EN: ServerWords = {
   refused: {
@@ -550,6 +556,9 @@ const EN: ServerWords = {
       resets: "It comes back by itself when the limit resets:",
       unknown:
         "Its product did not say when the limit resets. It comes back by itself once it does.",
+      resetsOf: (window) => `It comes back by itself when its ${window} limit resets:`,
+      unknownOf: (window) =>
+        `Its product did not say when its ${window} limit resets. It comes back by itself once it does.`,
       moment: "{date_short_pretty} at {time}",
     },
     open: "Open on the console",
@@ -865,6 +874,9 @@ const KO: ServerWords = {
     limit: {
       resets: "한도가 풀리면 스스로 돌아옵니다:",
       unknown: "한도가 언제 풀리는지 제품이 알려 주지 않았습니다. 풀리면 스스로 돌아옵니다.",
+      resetsOf: (window) => `${windowKo(window)} 한도가 풀리면 스스로 돌아옵니다:`,
+      unknownOf: (window) =>
+        `${windowKo(window)} 한도가 언제 풀리는지 제품이 알려 주지 않았습니다. 풀리면 스스로 돌아옵니다.`,
       moment: "{date_short_pretty} {time}",
     },
     open: "콘솔에서 열기",

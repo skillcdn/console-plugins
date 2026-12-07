@@ -254,6 +254,11 @@ const happened = z.object({
    * resets. Left out of everything else, and of a line kept before the field was.
    */
   until: instant.optional(),
+  /**
+   * The window of its allowance a usage limit stands in, by the name its product gave it
+   * (`5-hour`, `weekly`), where the console said which. Left out of everything else.
+   */
+  window: z.string().max(40).optional(),
 });
 
 /** A line of a person's message of the day, kept until it is sent; forgotten after a few days. */

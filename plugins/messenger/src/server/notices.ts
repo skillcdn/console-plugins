@@ -114,6 +114,8 @@ const USAGE_LIMIT = "usage_limit";
  * of an allowance, hours on, and not a moment the product names a little otherwise each time.
  */
 const RESET_MOVED_MS = 30 * 60_000;
+/** The longest name of a window the console gives (its ADR-0232); a longer one is no name. */
+const WINDOW_AT_MOST = 40;
 
 type PreferenceRecord = PluginRecord<PreferenceData>;
 
@@ -691,12 +693,13 @@ function hintOf(
     const hint = words.agentHints[stands];
     return hint === undefined ? null : said(hint);
   }
+  const window = last.window;
   const at = last.until === undefined ? Number.NaN : Date.parse(last.until);
   if (last.until === undefined || Number.isNaN(at)) {
-    return said(words.limit.unknown);
+    return said(window === undefined ? words.limit.unknown : words.limit.unknownOf(window));
   }
   const clock = said(clockOf(last.until, timeZone));
-  return `${said(words.limit.resets)} ${
+  return `${said(window === undefined ? words.limit.resets : words.limit.resetsOf(window))} ${
     markup ? `<!date^${Math.floor(at / 1000)}^${words.limit.moment}|${clock}>` : clock
   }`;
 }
@@ -930,6 +933,8 @@ interface AgentEvent {
   /** Why it stands so, in the console's word, and until when where its runner said. */
   readonly detail: unknown;
   readonly until: unknown;
+  /** The window of its allowance a usage limit stands in, where the console said which. */
+  readonly window: unknown;
   /** When the console said so: the event's own time, or now where it has none. */
   readonly at: string;
 }
@@ -956,6 +961,7 @@ async function agentEventOf(
     handle: typeof data.handle === "string" ? data.handle : null,
     detail: data.detail,
     until: data.until,
+    window: data.window,
     at: (Number.isNaN(Date.parse(event.at)) ? ctx.now() : new Date(event.at)).toISOString(),
   };
 }
@@ -980,6 +986,18 @@ async function limitOf(
 function resetOf(value: unknown, at: string): string | null {
   const moment = typeof value === "string" && value.length <= 40 ? Date.parse(value) : Number.NaN;
   return Number.isNaN(moment) || moment <= Date.parse(at) ? null : new Date(moment).toISOString();
+}
+
+/**
+ * The window a limit stands in as an event names it, on one line, or none: a console before 0.6.7
+ * and a product that does not say which name none, and the words then say the limit alone.
+ */
+function windowOf(value: unknown): string | null {
+  if (typeof value !== "string" || [...value].length > WINDOW_AT_MOST) {
+    return null;
+  }
+  const name = clean(value, WINDOW_AT_MOST);
+  return name.length === 0 ? null : name;
 }
 
 /** What an event of an agent account is to its usage limit. */
@@ -1148,6 +1166,7 @@ function noticesOfAgent(agent: AgentEvent, limit: LimitStep, whom: readonly stri
     return [];
   }
   const detail = typeof agent.detail === "string" ? clean(agent.detail, EXCERPT_AT_MOST) : "";
+  const window = limit.tell ? windowOf(agent.window) : null;
   return whom.map((personId) =>
     agentNotice(personId, agent.handle ?? account.name ?? account.login, {
       from: was === null ? null : clean(was, 40),
@@ -1155,6 +1174,7 @@ function noticesOfAgent(agent: AgentEvent, limit: LimitStep, whom: readonly stri
       to: limit.tell ? USAGE_LIMIT : clean(state, 40),
       excerpt: limit.tell ? "" : detail,
       ...(limit.tell && limit.until !== null ? { until: limit.until } : {}),
+      ...(window === null ? {} : { window }),
     }),
   );
 }

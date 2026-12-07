@@ -909,6 +909,69 @@ describe("an agent account stopped by its usage limit", () => {
     expect(toWhom(slack)).toHaveLength(2);
   });
 
+  it("says the window the limit stands in where the console names one, in the manager's words", async () => {
+    const { slack, after, moment, stands } = await watched();
+    const until = moment(300);
+    await stands("failed", "running", { ...limit(until), window: "5-hour" });
+    const told = slack.of("chat.postMessage")[0];
+    expect(blocksOf(told)).toContain(
+      `5시간 한도가 풀리면 스스로 돌아옵니다: <!date^${Date.parse(until) / 1000}^`,
+    );
+    expect(told?.params.text).toContain("5시간 한도가 풀리면 스스로 돌아옵니다: 2026-11-09 15:00");
+    // The week's, a moment later than the manager was told: the window the limit stands in now.
+    after(2);
+    await stands("running", "failed");
+    after(1);
+    await stands("failed", "running", { ...limit(moment(3 * 1440)), window: "weekly" });
+    expect(blocksOf(slack.of("chat.postMessage")[1])).toContain("주간 한도가 풀리면");
+    expect(toWhom(slack)).toHaveLength(2);
+    // A window of one model's, named as it comes, with no moment said.
+    const other = await watched();
+    await other.stands("failed", "running", { ...limit(), window: "weekly fable" });
+    expect(blocksOf(other.slack.of("chat.postMessage")[0])).toContain(
+      "주간 fable 한도가 언제 풀리는지 제품이 알려 주지 않았습니다",
+    );
+  });
+
+  it("says the limit alone where no window is named, or none it can read", async () => {
+    for (const window of [undefined, "", "  ", 42, { name: "5-hour" }, "w".repeat(41)]) {
+      const { slack, moment, stands } = await watched();
+      await stands("failed", "running", { ...limit(moment(300)), window });
+      const said = blocksOf(slack.of("chat.postMessage")[0]);
+      expect(said).toContain(`${RESETS} <!date^`);
+      expect(said).not.toContain("w".repeat(41));
+    }
+    // A name is data: escaped for Slack, on one line, kept with the line for the day's message.
+    const { slack, ctx, moment, stands } = await watched();
+    await stands("failed", "running", {
+      ...limit(moment(300)),
+      window: `<!channel>${String.fromCodePoint(10)}weekly`,
+    });
+    const said = blocksOf(slack.of("chat.postMessage")[0]);
+    expect(said).toContain("&lt;!channel&gt; weekly 한도가 풀리면");
+    expect(said).not.toContain("<!channel>");
+    await notify.run(ctx, { cadence: "daily", at: "11:00" });
+    await stands("running", "failed");
+    await stands("failed", "running", { ...limit(moment(600)), window: "5-hour" });
+    expect(ctx.all("waiting").map((record) => record.data.what)).toMatchObject([
+      { to: "usage_limit", window: "5-hour" },
+    ]);
+  });
+
+  it("says the window in English to a manager who reads English", async () => {
+    const whom = [told(JIHYE, "agent")];
+    const { slack, moment, stands } = await watched();
+    await stands("failed", "running", { ...limit(moment(300)), window: "5-hour" }, whom);
+    expect(blocksOf(slack.of("chat.postMessage")[0])).toContain(
+      "It comes back by itself when its 5-hour limit resets: <!date^",
+    );
+    const other = await watched();
+    await other.stands("failed", "running", { ...limit(), window: "weekly" }, whom);
+    expect(blocksOf(other.slack.of("chat.postMessage")[0])).toContain(
+      "Its product did not say when its weekly limit resets.",
+    );
+  });
+
   it("says nothing more of a limit met again within the ten minutes, but a reset that moved later", async () => {
     const { slack, after, moment, stands, look, limits } = await watched();
     await stands("failed", "running", limit(moment(60)));
