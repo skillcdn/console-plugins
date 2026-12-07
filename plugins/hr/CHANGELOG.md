@@ -1,5 +1,15 @@
 # @skillcdn/console-plugin-hr
 
+## 0.9.0
+
+### Minor Changes
+
+- [`c261358`](https://github.com/skillcdn/console-plugins/commit/c261358a61b071f1cf3379bf120a1eddfb5aedea) Thanks [@samo-lucid](https://github.com/samo-lucid)! - Breaking: built for console 0.6.6 or later. While HR's board project is archived, the console refuses what HR writes there under its own code, `project.archived`, from 0.6.6 on, and HR reads that code alone: a request or a cancellation is refused with `board_archived` in HR's words, as before, until an administrator restores the project. Console 0.6.5 said the same in other words, which HR no longer reads, so this version is installed on a console of 0.6.6 or later. Install the messenger's next version with it: the messenger reads HR 0.9 from that version on.
+
+### Patch Changes
+
+- [`78050e9`](https://github.com/skillcdn/console-plugins/commit/78050e9d6a0544bf4d6aa62473df3c8d72dca04d) Thanks [@samo-lucid](https://github.com/samo-lucid)! - The announcement editor takes the editor's newer fixes (prosemirror-view 1.44.1, prosemirror-history 1.5.3): in Safari, Enter that confirms Korean or other composed input no longer arrives before the input it confirms; a tap on a touchscreen places the cursor again; a click or a double-click between two paragraphs puts the cursor where it was made, with no invalid selection; the cursor no longer flashes at the start of the text when the editor is clicked into; and undo keeps the selection where it was. Nothing to do on install.
+
 ## 0.8.1
 
 ### Patch Changes

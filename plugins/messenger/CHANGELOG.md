@@ -1,5 +1,21 @@
 # @skillcdn/console-plugin-messenger
 
+## 0.10.0
+
+### Minor Changes
+
+- [`e9ac756`](https://github.com/skillcdn/console-plugins/commit/e9ac756f8f44da870127cee67e3b30e695f6e75f) Thanks [@samo-lucid](https://github.com/samo-lucid)! - Breaking: built for console 0.6.6 or later. The console tells a member of a task up for their verdict, and of one they work on or own back from review, under a kind of its own, `review` (its ADR-0215), and the messenger sends it on as it sends the others: "Up for your review", "Passed review", "Sent back from review" or "Out of review" with the state it went to, the task's name the link to it, and the verdict's words quoted where it was given some. `review` is chosen on My Slack notifications and with `notify` as every kind is, and a message's button turns it off; a member who never chose here is sent it, as everything the console tells them.
+  
+  From console 0.6.6 a person who chose nothing in the console is told of the tasks up for their verdict and of the decisions addressed to them, beside their agent accounts, so the messenger sends those on to them too unless they keep them out of Slack. The words of the pages and the skills say so.
+  
+  Reads HR 0.9, which runs on console 0.6.6 and changes nothing the messenger reads. With HR 0.9 and a messenger before this version, the Connection page says HR is in another version and the shortcut is taken away, so the two are installed together. Install it on a console of 0.6.6 or later.
+
+### Patch Changes
+
+- [`4d77df2`](https://github.com/skillcdn/console-plugins/commit/4d77df2615a68f32ae350a6733eed0fd77e7e49a) Thanks [@samo-lucid](https://github.com/samo-lucid)! - A decision that waits for someone, sent to them at once, asks its whole question and carries a button for each of its options: pressing one answers the decision as theirs, through the messenger, where it is on their plate, and the message then says their answer in place of the buttons. The console checks that they may answer, as it does for HR's buttons; a decision answered already, or not theirs to answer, is said to the presser alone. A link to the decision on the console stays for an answer in one's own words. A decision answered before it was told, one with a single option, and the day's message are as before. The messenger already holds what this needs (`people:act`, `board:read`): nothing to grant or do on install.
+
+- [`35fbc88`](https://github.com/skillcdn/console-plugins/commit/35fbc8822eeba9599036b4d7a12b95d9a32eb778) Thanks [@samo-lucid](https://github.com/samo-lucid)! - An agent account stopped by its usage limit is said with the window the limit stands in, where the console names one (from console 0.6.7, for a product that says which): "It comes back by itself when its 5-hour limit resets", "주간 한도가 풀리면 스스로 돌아옵니다", and a window of one model's as the product names it, "weekly fable". Where no window is named, a console before 0.6.7 or a product that does not say, the message reads as before. Nothing to do on install.
+
 ## 0.9.0
 
 ### Minor Changes
