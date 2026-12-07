@@ -37,19 +37,6 @@ Every door the plugin's data leaves by, beside the query above ([conventions](..
 | `skills/`, `SKILLCDN.md` | The skills an agent reads, in the SkillCDN Format |
 | `build.mjs` | The build: two bundles into `dist/` |
 
-## Working on it
-
-From the repository's root, as every workspace here is worked:
-
-```sh
-pnpm install
-pnpm turbo run build --filter @skillcdn/console-plugin-hello     # dist/server/index.js and dist/web/
-pnpm turbo run test --filter @skillcdn/console-plugin-hello      # the server module against an in-memory context, and the package as a console reads it
-pnpm --filter @skillcdn/console-plugin-hello run check           # console-plugin check: what a console, or a store, would refuse
-```
-
-To look at it on a console of this machine, `pnpm plugins-dir` writes the directory a console reads its plugins from, with this plugin in it; [docs/guide/local-console.md](../../docs/guide/local-console.md) says how the console is started with it and the plugin enabled.
-
 ## Enabling it
 
 Nothing to consent to: the plugin asks no capability and needs no board project. Every member holds the role `greeter`, the default; the one setting, `greeting`, has a default and may be left. Once enabled, the tab Operations shows the page and the front page the widget, and `console plugin hello skills` reads the skill.

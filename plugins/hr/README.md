@@ -197,19 +197,6 @@ Every decision the plugin raises carries the option keys `approve` and `reject`,
 | `skills/hr/`, `skills/hr-administration/`, `skills/hr-announcements/`, `SKILLCDN.md` | The skills an agent reads: leave and announcements for the person it works for; keeping leave, for HR; writing announcements, for HR |
 | `build.mjs` | The build: the server module, the web bundle with the editor split off, and its stylesheet into `dist/` |
 
-## Working on it
-
-From the repository's root, as every workspace here is worked:
-
-```sh
-pnpm install
-pnpm turbo run build --filter @skillcdn/console-plugin-hr     # dist/server/index.js and dist/web/
-pnpm turbo run test --filter @skillcdn/console-plugin-hr      # the rules, the settlement, the calendars, the module against the test context, and the package as a console reads it
-pnpm --filter @skillcdn/console-plugin-hr run check           # console-plugin check: what a console, or a store, would refuse
-```
-
-To look at it on a console of this machine, `pnpm plugins-dir` writes the directory a console reads its plugins from, with this plugin in it; [docs/guide/local-console.md](../../docs/guide/local-console.md) says how the console is started with it and the plugin enabled.
-
 ## Make it yours
 
 Most of what an organization wants is a policy, a preset and the fields it overrides, and a line with its exceptions, on the Setup page or with `console plugin hr policy` and `configure`. A rule no field expresses is a change to `src/server/leave/rules.ts` or `approval.ts`, proven in the tests beside them; a country's calendar is a generator in `src/server/leave/holidays.ts`; a preset is an entry of `src/server/leave/presets.ts` with its `about` saying what law or practice it follows; a kind of leave a workspace should start with is a line of `src/server/leave/types.ts`. A fork publishes under its own scope, as [docs/guide/releasing.md](../../docs/guide/releasing.md) says.

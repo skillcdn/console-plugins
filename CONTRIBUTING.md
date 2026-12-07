@@ -2,7 +2,7 @@
 
 Thanks for your interest. The plugins here are pre-alpha, written against a console whose plugin API still moves with its line, so please open an issue before starting anything larger than a small fix: the design may already be changing under you. A plugin of your own belongs in a repository of your own, which this one is a shape for ("Make it yours" in the [README](README.md)); what is welcome here is a fix to a plugin that exists, or a plugin the [roadmap](docs/roadmap.md) plans.
 
-The rules for working in this codebase (conventions, testing, commits, documentation) are in [`AGENTS.md`](AGENTS.md). They apply to people and AI agents alike. This file covers setup and the contribution process.
+The rules for working in this codebase are in [`AGENTS.md`](AGENTS.md), and the pages its last section names (conventions, testing, commits, documentation) in [`docs/agreement/`](docs/agreement/). They apply to people and AI agents alike. This file covers setup and the contribution process.
 
 ## Setup
 
@@ -19,7 +19,7 @@ pnpm check            # lint, text safety, licenses, the skills, the plugins' sh
 
 ## Process
 
-1. Make one logical change. Add tests: one per row of the plugin's design, what it does and what it refuses. Update the docs listed in the "Documentation protocol" table in `AGENTS.md`. A change to a published plugin also adds a changeset: `pnpm changeset`.
+1. Make one logical change. Add tests: one per row of the plugin's design, what it does and what it refuses. Update the docs listed in the table of [`docs/agreement/docs.md`](docs/agreement/docs.md). A change to a published plugin also adds a changeset: `pnpm changeset`.
 2. Commit with [Conventional Commits](https://www.conventionalcommits.org/): `type(scope): summary`, the scope a plugin's key for a change to one plugin.
 3. Run `pnpm check`.
 4. **Maintainers** currently push directly to `main` (`git pull --rebase` first); a pull-request flow will replace this later. **Everyone else:** fork, open a pull request against `main` and fill in the checklist.

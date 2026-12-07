@@ -11,6 +11,7 @@ plugins/<key>/
   console-plugin.json        the manifest, every word for people in English and Korean
   package.json               @skillcdn/console-plugin-<key>; no runtime dependencies; files: dist, skills, SKILLCDN.md, console-plugin.json
   README.md                  what it is, the design table, where things are, what the administrator does when enabling it, what the deployment must provide
+  AGENTS.md                  what working on it asks: the commands from the repository's root, and what was learned of it alone (ADR-0022); not shipped
   SKILLCDN.md, skills/       the skills an agent works it by, in the SkillCDN Format, with their translations
   src/server/index.ts        the server module: definePlugin(...) is its default export, the definitions exported by name for the tests
   src/server/index.test.ts   one test per row of the design, what it does and what it refuses
@@ -47,6 +48,7 @@ Each plugin has a version of its own under semver, from 0.1.0, the same rule as 
 |---|---|
 | `biome ci .` | The formatting of code and configuration (Markdown is left as written, since its front-matter is YAML), and the lint rules the console uses: no default export but the server module's, no `process.env` but in the scripts, no `console`, explicit `.js` extensions, no undeclared dependency |
 | `scripts/check-text-safety.mjs` | No control or invisible character in a tracked or new text file |
+| `scripts/check-agent-files.mjs`, and its own test | Every file an agent is handed without asking, an `AGENTS.md`, `CLAUDE.md` or a rule under `.claude/rules/`, within its size with what it imports: a warning past 8 KiB, a failure past 12 KiB or 200 lines, or past 32 KiB for the `AGENTS.md` of the folders from the root down to one ([ADR-0022](adr/0022-what-an-agent-is-handed-every-session-is-short-and-a-plugins-own-rules-are-an-agents-md-of-its-folder.md)) |
 | `scripts/check-licenses.mjs` | Every package a plugin's bundles pull in under a permissive license, since that is what ships: the bundles are built in memory with a metafile and each input's package read; the `@skillcdn/*` packages under FSL-1.1-ALv2 excepted, and the development tools out of scope |
 | `skillcdn check` | The root manifest, every plugin's manifest of skills and every skill in the SkillCDN Format as the indexer reads them, and the page the root manifest names as the first an agent reads (`start`) |
 | `skillcdn catalog --check README.md` | The README's table of skills, between its two comments, as the command writes it from the skills |

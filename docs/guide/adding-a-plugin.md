@@ -22,6 +22,7 @@ A plugin is written as the console's skill [building-a-plugin](https://github.co
    - `skills/<key>/SKILL.md`: `skillcdn.translations.ko` translated; `metadata.author`.
    - `src/web/words.ts` and `src/web/index.ts`: the words the pages show, in both languages, chosen by `frame.context.language` ([ADR-0004](../adr/0004-every-plugin-speaks-english-and-korean-from-its-first-commit.md)).
    - `README.md`: written from the design ([conventions.md](conventions.md), "A plugin's README"), its section "Who reads what" with it.
+   - `AGENTS.md`: what working on it asks, as `plugins/hello/AGENTS.md` has it ([conventions.md](conventions.md), "A plugin's AGENTS.md"): the commands from the repository's root with its key, and its gotchas as they are learned; `scripts/check-plugins.mjs` fails a plugin without one.
    - `src/server/readers.test.ts`: copied from `plugins/hello`, unchanged; it holds that section to the code. The template's event carries the greeted's name: what an event carries is the id of a record ([conventions.md](conventions.md#who-reads-what)).
    - `.gitignore`, `build.mjs` and `src/check.test.ts` stay as the template wrote them.
 4. **List it.** A row in the table of the root `README.md`, linking `plugins/<key>/`, and its entry in [docs/roadmap.md](../roadmap.md), moved from Next to In progress, and into What exists once it is published; the two checks of `scripts/check-plugins.mjs` that read them fail otherwise.

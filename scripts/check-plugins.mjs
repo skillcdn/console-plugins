@@ -1,7 +1,8 @@
 // What only this repository knows of its plugins, beyond what `console-plugin check` holds a
 // plugin to and `skillcdn check` holds the skills to (docs/guide/conventions.md):
 //   1. every directory under plugins/ is a complete plugin: the manifest, the package, the README,
-//      the skills with their manifest, the server module, the tests and the build;
+//      the AGENTS.md of its folder, the skills with their manifest, the server module, the tests
+//      and the build;
 //   2. the manifest parses as the console parses it, its key is its directory's, its pluginApi
 //      the one the installed console serves, and every word for people is in every language the
 //      repository speaks (en and ko);
@@ -21,7 +22,7 @@
 //      that test is the one plugins/hello has (docs/adr/0019).
 // Dependency-free but for the console's own manifest parser, which the root installs. Part of
 // `pnpm check`. A changed meaning is not caught here: a change to a plugin re-reads its README
-// and its skills by hand (AGENTS.md, documentation protocol).
+// and its skills by hand (docs/agreement/docs.md).
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import process from "node:process";
@@ -39,6 +40,7 @@ const REQUIRED_FILES = [
   "console-plugin.json",
   "package.json",
   "README.md",
+  "AGENTS.md",
   "SKILLCDN.md",
   "build.mjs",
   "tsconfig.json",

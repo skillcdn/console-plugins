@@ -1,4 +1,4 @@
-# What Dependabot proposes, and how (AGENTS.md, "Dependencies"). A proposal is a change like any
+# What Dependabot proposes, and how (docs/agreement/code.md, "Dependencies"). A proposal is a change like any
 # other: CI runs `pnpm check` on it, and it is merged when green.
 version: 2
 

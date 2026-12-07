@@ -9,3 +9,4 @@ What this repository keeps of itself, beside the plugins: how it is shaped, what
 | [roadmap.md](roadmap.md) | What exists, what is being built, what comes next: the plugins, one at a time |
 | [adr/](adr/README.md) | The decisions with lasting consequences, one short file each |
 | [guide/](guide/README.md) | For whoever adds or changes a plugin here: the steps, the conventions on top of the contract, a console on this machine, releasing |
+| [agreement/](agreement/) | The pages of the working agreement that [AGENTS.md](../AGENTS.md) sends to when the work calls for them: the project and the map, rules 3 and 5 whole, the commands, the documentation protocol, code and tests, sharing `main`, the gotchas |

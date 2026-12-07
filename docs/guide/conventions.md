@@ -15,7 +15,11 @@ A plugin's README carries the table of phase 1, and the manifest and the tests a
 
 ## A plugin's README
 
-In this order, so that a reader of one knows where to look in the next: the title and a paragraph saying what the plugin does and for whom; **The design** (above); **Where things are**, the table of files; **Working on it**, the commands from the repository's root; **Enabling it**, what the administrator does, which the hand-over task quotes: the capabilities consented to, the board project made or chosen and the projects the plugin is on, the settings to fill and the secrets to set, the roles and who gets them, and where the skills are once it runs (`console plugin <key> skills`); **What the deployment must provide**, where the plugin asks it: `CREATEROLE` for `storage:sql`, the hosts of `outbound`, a bound on the files; and the version of the console it is built for.
+In this order, so that a reader of one knows where to look in the next: the title and a paragraph saying what the plugin does and for whom; **The design** (above); **Where things are**, the table of files; **Enabling it**, what the administrator does, which the hand-over task quotes: the capabilities consented to, the board project made or chosen and the projects the plugin is on, the settings to fill and the secrets to set, the roles and who gets them, and where the skills are once it runs (`console plugin <key> skills`); **What the deployment must provide**, where the plugin asks it: `CREATEROLE` for `storage:sql`, the hosts of `outbound`, a bound on the files; and the version of the console it is built for.
+
+## A plugin's AGENTS.md
+
+Beside the README, the `AGENTS.md` of the plugin's folder holds what working on it asks ([ADR-0022](../adr/0022-what-an-agent-is-handed-every-session-is-short-and-a-plugins-own-rules-are-an-agents-md-of-its-folder.md)): **Working on it**, the commands from the repository's root, and **Gotchas**, what was learned the hard way of this plugin alone, a gotcha of every plugin's going to [the agreement's page](../agreement/gotchas.md). It is read before anything in the folder changes, so it stays within the bound `pnpm check:agents` holds; a part of it one kind of work needs moves to a page beside it, linked with when to read it.
 
 ## Commands and queries
 

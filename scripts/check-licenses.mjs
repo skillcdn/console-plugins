@@ -4,10 +4,10 @@
 // ships: the development tools (TypeScript, Vitest, esbuild, Biome, Turborepo, the changesets, the
 // skillcdn command) stay on the machine that builds. This builds each plugin's bundles in memory
 // with a metafile, as its build.mjs builds them, reads the package every input file belongs to,
-// and holds each to a permissive license: no copyleft and nothing source-available (AGENTS.md,
-// Dependencies). The one exception is the main repository's own packages, @skillcdn/*, under its
-// license, FSL-1.1-ALv2, should a bundle ever pull one in; @skillcdn/console, which every plugin
-// bundles from, is MIT and needs none. Part of `pnpm check`; no network.
+// and holds each to a permissive license: no copyleft and nothing source-available
+// (docs/agreement/code.md, Dependencies). The one exception is the main repository's own
+// packages, @skillcdn/*, under its license, FSL-1.1-ALv2, should a bundle ever pull one in;
+// @skillcdn/console, which every plugin bundles from, is MIT and needs none. Part of `pnpm check`; no network.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, resolve, sep } from "node:path";
 import process from "node:process";

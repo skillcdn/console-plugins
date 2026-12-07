@@ -113,19 +113,6 @@ Every door the plugin's data leaves by ([conventions](../../docs/guide/conventio
 | `skills/messenger/`, `skills/my-notifications/`, `SKILLCDN.md` | The skills an agent reads: keeping the messenger, and choosing what reaches its person in Slack |
 | `build.mjs` | The build: the server module, the web bundle and its stylesheet into `dist/` |
 
-## Working on it
-
-From the repository's root, as every workspace here is worked:
-
-```sh
-pnpm install
-pnpm turbo run build --filter @skillcdn/console-plugin-messenger     # dist/server/index.js and dist/web/
-pnpm turbo run test --filter @skillcdn/console-plugin-messenger      # the module against a Slack, an HR and a console of the tests' own, and the package as a console reads it
-pnpm --filter @skillcdn/console-plugin-messenger run check           # console-plugin check: what a console, or a store, would refuse
-```
-
-To look at its pages beside HR on a console of this machine, in the console's checkout: `pnpm dev:plugins --plugin <this repository>/plugins/hr --plugin <this repository>/plugins/messenger` ([docs/guide/local-console.md](../../docs/guide/local-console.md)). A console on this machine has no address Slack can reach, so the Connection page says so and connects nothing; trying it with Slack needs a console at a public https address and a workspace to try it in.
-
 ## Enabling it
 
 What the administrator and whoever keeps the messenger do, which the hand-over task quotes. Read the skill first: the package ships it (`skills/messenger/SKILL.md`), and the console serves an installed plugin's skills to an administrator before it is enabled (`console plugin messenger skills`).
