@@ -248,6 +248,10 @@ export interface ServerWords {
     readonly decide: {
       readonly own: string;
       readonly yours: (option: string) => string;
+      /** A picture of its body, which the message names and the console shows. */
+      readonly picture: (name: string) => string;
+      /** The console's page, where a body longer than the message holds is read whole. */
+      readonly more: string;
     };
     readonly open: string;
     readonly choose: string;
@@ -572,6 +576,8 @@ const EN: ServerWords = {
     decide: {
       own: "Or answer in your own words on the console",
       yours: (option) => `Your answer: ${option}`,
+      picture: (name) => `[Picture: ${name}]`,
+      more: "Read the rest on the console",
     },
     open: "Open on the console",
     choose: "Choose what reaches you in Slack",
@@ -894,6 +900,8 @@ const KO: ServerWords = {
     decide: {
       own: "콘솔에서 직접 답하기",
       yours: (option) => `내 답: ${option}`,
+      picture: (name) => `[그림: ${name}]`,
+      more: "이어서 콘솔에서 보기",
     },
     open: "콘솔에서 열기",
     choose: "Slack으로 받을 알림 정하기",

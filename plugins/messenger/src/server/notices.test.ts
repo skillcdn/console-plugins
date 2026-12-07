@@ -621,6 +621,50 @@ describe("decisions and agent accounts", () => {
     expect(listed).toBe(`1. ${long}\n2. No &lt;!here&gt;`);
   });
 
+  it("says a decision's body under its question in Slack's markup, cut at a line with the console's page to read the rest on", async () => {
+    const options = [
+      { id: "1", label: "Yes" },
+      { id: "2", label: "No" },
+    ];
+    const ask = async (body: string) => {
+      const { hook, slack } = await ready({
+        decision: { question: "Ship?", body, answer: null, options },
+      });
+      await onOwnWork(hook, raised());
+      const call = slack.of("chat.postMessage")[0];
+      const blocks = blocksIn(call);
+      const answer = blocks.findIndex((block) => block.block_id === "answer");
+      return { blocks, call, answer };
+    };
+    const short = await ask(
+      ["## 지금", "- HUD가 **화면**의 30%를 가립니다 <!channel>", "![HUD](hud-1080p.png)"].join(
+        "\n",
+      ),
+    );
+    expect(short.blocks[short.answer - 1]?.text?.text).toBe(
+      "*지금*\n• HUD가 *화면*\u200B의 30%를 가립니다 &lt;!channel&gt;\n[그림: HUD]",
+    );
+    expect(blocksOf(short.call)).not.toContain("<!channel>");
+    expect(blocksOf(short.call)).not.toContain("이어서 콘솔에서 보기");
+    // The question comes first, as before.
+    expect(short.blocks[0]?.text?.text).toContain(`/decisions/${DECISION}|Ship?>`);
+
+    const long = await ask(Array.from({ length: 600 }, (_, n) => `줄 ${n}: 근거`).join("\n"));
+    const cut = long.blocks[long.answer - 2]?.text?.text ?? "";
+    expect(cut.length).toBeLessThanOrEqual(3000);
+    expect(cut.startsWith("줄 0: 근거\n줄 1: 근거")).toBe(true);
+    expect(cut.endsWith("근거\n…")).toBe(true);
+    expect(JSON.stringify(long.blocks[long.answer - 1])).toContain(
+      `/decisions/${DECISION}|이어서 콘솔에서 보기>`,
+    );
+
+    // No body, or one of blanks, adds nothing between the question and the buttons.
+    for (const body of ["", " \n\t\n"]) {
+      const none = await ask(body);
+      expect(none.answer).toBe(1);
+    }
+  });
+
   it("asks as before a decision answered already, one with fewer than two options or one it cannot read, and one in the day's message", async () => {
     for (const decision of [
       {
@@ -649,6 +693,7 @@ describe("decisions and agent accounts", () => {
       now: () => at,
       decision: {
         question: LONG,
+        body: "**The artwork** is late",
         answer: null,
         options: [
           { id: "1", label: "Yes" },
@@ -667,6 +712,8 @@ describe("decisions and agent accounts", () => {
     await day.run(hook);
     expect(blocksOf(slack.of("chat.postMessage")[0])).toContain("Ship the &lt;!channel&gt; page");
     expect(blocksOf(slack.of("chat.postMessage")[0])).not.toContain("decide-");
+    // Nor its body, which the day's line of it never carries.
+    expect(blocksOf(slack.of("chat.postMessage")[0])).not.toContain("artwork");
   });
 
   it("reads a decision an agent account raised for its manager as the decision it is, under their agent accounts", async () => {

@@ -64,6 +64,7 @@ import {
   safe,
   section,
 } from "./slack/blocks.js";
+import { markupOf } from "./slack/markdown.js";
 import {
   type ConnectionRecord,
   connectionsOf,
@@ -90,6 +91,12 @@ const QUESTION_AT_MOST = 500;
 const LABEL_AT_MOST = 120;
 const OPTIONS_AT_MOST = 10;
 const BUTTON_AT_MOST = 75;
+/**
+ * A decision's body as the console holds it at most (its `MAX_BODY_LENGTH`), and what of it a
+ * message says: Slack's bound of a section, less room for the mark of a body cut short.
+ */
+const BODY_READ_AT_MOST = 20_000;
+const BODY_AT_MOST = 2900;
 
 /** The things of a day's message, at most; the rest said as a count. */
 const DAY_THINGS_AT_MOST = 20;
@@ -559,16 +566,22 @@ interface Notice {
   readonly what: Happened;
 }
 
-/** A decision that waits, as its message asks it: the whole question, and the options to press. */
+/**
+ * A decision that waits, as its message asks it: the whole question, its body in Markdown as its
+ * raiser wrote it, and the options to press.
+ */
 export interface Choices {
   readonly decisionId: string;
   readonly question: string;
+  readonly body: string;
   readonly options: readonly { readonly id: string; readonly label: string }[];
 }
 
 /** A decision as the console answers it, read for what its message asks: one that still waits. */
 const waitingDecision = z.object({
   question: z.string(),
+  // A console before the body was answered never leaves it out; read as none where it does.
+  body: z.string().optional(),
   options: z
     .array(
       z.object({
@@ -604,7 +617,25 @@ async function choicesOf(ctx: PluginContext, decisionId: string): Promise<Choice
     .filter((option) => option.label.length > 0)
     .slice(0, OPTIONS_AT_MOST);
   const question = clean(decision.data.question, QUESTION_AT_MOST);
-  return options.length < 2 || question.length === 0 ? null : { decisionId, question, options };
+  const body = (decision.data.body ?? "").slice(0, BODY_READ_AT_MOST);
+  return options.length < 2 || question.length === 0
+    ? null
+    : { decisionId, question, body, options };
+}
+
+/**
+ * A decision's body as its message says it, under the question: in Slack's markup, a picture by
+ * its name, held to a section and cut at a line, with the console's page to read the rest on.
+ */
+export function bodyBlocks(words: NoticeWords, body: string, url: string | null): Block[] {
+  const { text, cut } = markupOf(body, { picture: words.decide.picture }, BODY_AT_MOST);
+  if (text.length === 0) {
+    return [];
+  }
+  return [
+    section(cut ? `${text}\n…` : text),
+    ...(cut && url !== null ? [context(link(url, words.decide.more))] : []),
+  ];
 }
 
 /**
@@ -1320,6 +1351,7 @@ function noticeBlocks(
         timeZone,
       ),
     ),
+    ...(choices === undefined ? [] : bodyBlocks(words, choices.body, notice.url)),
     ...(choices === undefined ? [] : choiceBlocks(words, choices, notice.url)),
   ];
   if (origin !== null) {
