@@ -1329,7 +1329,9 @@ function noticesOfAgent(agent: AgentEvent, limit: LimitStep, whom: readonly stri
 /**
  * The message of one notice: what happened to the thing, the page that chooses, and the button
  * that turns off, for Slack, what let it through: its kind, or the tasks the member turned on
- * themselves where it is of one of those.
+ * themselves where it is of one of those. A decision asked with its options has no such button,
+ * so that its buttons are its answers alone; the page turns its kind off. A message sent with one
+ * before still turns it off when pressed.
  */
 function noticeBlocks(
   language: Language,
@@ -1357,18 +1359,20 @@ function noticeBlocks(
   if (origin !== null) {
     blocks.push(context(link(`${origin}/plugins/messenger/notifications`, words.choose)));
   }
-  blocks.push({
-    type: "actions",
-    block_id: "notice",
-    elements: [
-      {
-        type: "button",
-        action_id: NOTICE_OFF,
-        text: plain(words.turnOff(words.kinds[choice]), 75),
-        value: choice,
-      },
-    ],
-  });
+  if (choices === undefined) {
+    blocks.push({
+      type: "actions",
+      block_id: "notice",
+      elements: [
+        {
+          type: "button",
+          action_id: NOTICE_OFF,
+          text: plain(words.turnOff(words.kinds[choice]), 75),
+          value: choice,
+        },
+      ],
+    });
+  }
   return blocks;
 }
 

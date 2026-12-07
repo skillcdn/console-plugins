@@ -591,8 +591,10 @@ describe("decisions and agent accounts", () => {
       { action: "decide-2", value: `${DECISION} 2`, text: "Wait a week" },
     ]);
     expect(blocksOf(call)).toContain(`/decisions/${DECISION}|콘솔에서 직접 답하기>`);
-    // The button that turns off what let it through is there as before.
-    expect(blocksOf(call)).toContain('"value":"decision"');
+    // Its buttons are its answers alone: the kind is turned off on the page it links to.
+    expect(blocksOf(call)).not.toContain("notice-off");
+    expect(blocksIn(call).filter((block) => block.type === "actions")).toHaveLength(1);
+    expect(blocksOf(call)).toContain("/plugins/messenger/notifications|");
   });
 
   it("lists the options in full where a button cuts one, and offers neither someone's own answer nor an option it cannot name", async () => {
@@ -687,6 +689,8 @@ describe("decisions and agent accounts", () => {
       await onOwnWork(hook, raised());
       expect(toWhom(slack)).toEqual(["U0MINSU01"]);
       expect(buttonsOf(blocksIn(slack.of("chat.postMessage")[0]))).toEqual([]);
+      // With no option to press, the button that turns the kind off is there as before.
+      expect(blocksOf(slack.of("chat.postMessage")[0])).toContain('"value":"decision"');
     }
     let at = NOW;
     const { hook, slack, ctx } = await ready({

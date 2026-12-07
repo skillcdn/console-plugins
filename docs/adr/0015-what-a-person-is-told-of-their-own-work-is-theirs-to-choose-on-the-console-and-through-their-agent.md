@@ -1,6 +1,6 @@
 # ADR-0015: What a person is told of their own work is theirs to choose, on the console and through their agent
 
-- Status: Accepted; points 1 and 2 superseded by [ADR-0017](0017-the-console-decides-who-is-told-and-the-messenger-sends-on-what-it-told-of-which-each-member-chooses-what-reaches-them.md); the project page amended by [ADR-0018](0018-the-messenger-has-no-page-on-a-project-and-the-workspace-each-is-told-in-is-said-on-its-connection-page.md)
+- Status: Accepted; points 1 and 2 superseded by [ADR-0017](0017-the-console-decides-who-is-told-and-the-messenger-sends-on-what-it-told-of-which-each-member-chooses-what-reaches-them.md); the project page amended by [ADR-0018](0018-the-messenger-has-no-page-on-a-project-and-the-workspace-each-is-told-in-is-said-on-its-connection-page.md); the button of point 3 amended by [ADR-0023](0023-a-message-that-asks-a-decision-carries-its-answers-and-no-button-that-turns-its-kind-off.md), a message that asks a decision with its options carrying none
 - Date: 2026-11-15
 
 ## Context
