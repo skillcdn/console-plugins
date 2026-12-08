@@ -21,6 +21,11 @@ concurrency:
 # Nothing by default; each job declares what it needs.
 permissions: {}
 
+# No job here restores the pnpm store from the cache. The cache is written by CI's check, which runs
+# every development tool on every push, and a store spoiled there would be installed by the jobs
+# that write the version, build what ships and hold the publishing identity: each installs afresh
+# from the registry, against the lockfile's integrity.
+
 jobs:
   mode:
     name: What is pending
@@ -37,7 +42,6 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
-          cache: pnpm
       - run: pnpm install --frozen-lockfile
       - id: select
         uses: changesets/action/select-mode@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2.1.2
@@ -59,7 +63,6 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
-          cache: pnpm
       - run: pnpm install --frozen-lockfile
       # Runs `changeset version`; each changelog links every entry to its commit.
       - uses: changesets/action/version@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2.1.2
@@ -72,7 +75,7 @@ jobs:
     needs: mode
     if: needs.mode.outputs.mode == 'publish'
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 25
     outputs:
       pack-dir-artifact-id: ${{ steps.pack.outputs.pack-dir-artifact-id }}
     steps:
@@ -83,8 +86,10 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
-          cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # What is published passes what CI holds every change to, whatever CI said of the commit,
+      # which runs beside this workflow and may not have finished.
+      - run: pnpm check
       - run: pnpm turbo run build
       # Packs what the publish plan names; the tarballs travel to the publish job as an artifact,
       # so the job that holds the publishing identity builds nothing.
@@ -110,8 +115,9 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
+      # No install script runs where the publishing identity can be asked for: this job builds
+      # nothing, and needs no package's script to publish the tarballs it is handed.
+      - run: pnpm install --frozen-lockfile --ignore-scripts
       # Runs `changeset publish --from-pack-dir`, which publishes each tarball with `pnpm publish`;
       # pnpm exchanges the job's identity for a short-lived registry token and attaches provenance.
       - uses: changesets/action/publish@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2.1.2
