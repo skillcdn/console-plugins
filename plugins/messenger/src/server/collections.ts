@@ -242,6 +242,12 @@ const happened = z.object({
   title: z.string().max(200),
   /** Who did it, by name; none where the console names nobody. */
   actor: z.string().max(200).nullable(),
+  /**
+   * Who did it, by the console's id of them, so that the message mentions them where they have an
+   * account in its workspace. Left out where the console names nobody, and of a line kept before
+   * the field was, which names them as before.
+   */
+  actorId: id.optional(),
   /** The states of a move, or how an agent account stood and stands. */
   from: z.string().max(40).nullable(),
   to: z.string().max(40).nullable(),

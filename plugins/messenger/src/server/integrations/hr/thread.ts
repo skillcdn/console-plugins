@@ -105,6 +105,43 @@ function nameOf(person: HrPerson): string {
   return person.name !== null && person.name.trim().length > 0 ? person.name : person.login;
 }
 
+/** A line of a message: its markup in its workspace, and its text where blocks are not read. */
+interface Said {
+  readonly markup: string;
+  readonly text: string;
+}
+
+/**
+ * A person as a message in a workspace says them: mentioned where they have an account there,
+ * which Slack writes by the name it knows them by, and which tells them where they are in the
+ * conversation or the channel; else by name. An agent account has no account read here, the
+ * console waking it itself, so it is named and never mentioned.
+ */
+function named(telling: Telling, person: HrPerson, teamId: string | null): string {
+  const account = accountIn(telling.links, person.id, teamId);
+  return account === undefined ? safe(clean(nameOf(person), 200)) : mention(account.data.memberId);
+}
+
+/** A sentence about a person, said in a workspace; "someone" where HR names nobody. */
+function saying(
+  telling: Telling,
+  person: HrPerson | null,
+  teamId: string | null,
+  language: Language,
+  sentence: (name: string) => string,
+): Said {
+  const name = person === null ? serverWords(language).thread.someone : clean(nameOf(person), 200);
+  return {
+    markup: sentence(person === null ? safe(name) : named(telling, person, teamId)),
+    text: sentence(name),
+  };
+}
+
+/** A sentence that names nobody. */
+function plainly(text: string): Said {
+  return { markup: safe(text), text };
+}
+
 function kindNameOf(telling: Telling, language: string): string {
   const kind = telling.kinds.find((candidate) => candidate.key === telling.view.request.type);
   return kind === undefined ? telling.view.request.type : nameIn(kind.name, language, kind.key);
@@ -175,14 +212,15 @@ function requestBlocks(
   language: Language,
   asPerson: boolean,
   struck: boolean,
+  teamId: string | null,
 ): { readonly blocks: Block[]; readonly text: string } {
   const words = serverWords(language);
   const request = telling.view.request;
   const title = asPerson
-    ? words.thread.title
-    : words.thread.requestedBy(safe(clean(nameOf(telling.view.person), 200)));
+    ? plainly(words.thread.title)
+    : saying(telling, telling.view.person, teamId, language, words.thread.requestedBy);
   const what = `${safe(kindNameOf(telling, language))} · ${safe(spanText(telling, language))} · ${safe(daysOf(request.days, language))}`;
-  const lines = [`*${title}*`, what];
+  const lines = [`*${title.markup}*`, what];
   const reason = paragraph(request.reason, 2000);
   if (reason.length > 0) {
     lines.push(`*${words.thread.reason}*: ${safe(reason)}`);
@@ -190,7 +228,7 @@ function requestBlocks(
   const body = lines.join("\n");
   const notes: string[] = [];
   if (telling.view.recordedBy !== null) {
-    notes.push(words.thread.recordedBy(safe(clean(nameOf(telling.view.recordedBy), 200))));
+    notes.push(words.thread.recordedBy(named(telling, telling.view.recordedBy, teamId)));
   }
   if (request.late) {
     notes.push(words.thread.late);
@@ -203,7 +241,7 @@ function requestBlocks(
     blocks.push(context(...notes));
   }
   const text = fallback(
-    `${asPerson ? words.thread.title : title}: ${kindNameOf(telling, language)}, ${spanText(telling, language)}`,
+    `${title.text}: ${kindNameOf(telling, language)}, ${spanText(telling, language)}`,
   );
   return { blocks, text };
 }
@@ -320,7 +358,7 @@ async function ensureThread(telling: Telling): Promise<ThreadRecord> {
   if (channelId === null) {
     throw new SlackError("channel_not_found", "conversations.open");
   }
-  const message = requestBlocks(telling, language, owner !== undefined, false);
+  const message = requestBlocks(telling, language, owner !== undefined, false, teamId);
   const rootTs = await post(ctx, teamId, {
     channel: channelId,
     text: message.text,
@@ -367,20 +405,20 @@ async function askStep(
     return account !== undefined && thread.data.members.includes(account.data.memberId);
   });
   const direct = inSlack.filter((person) => !inConversation.includes(person)).slice(0, DMS_AT_MOST);
-  const who =
-    inConversation.length > 0
-      ? inConversation
-          .map((person) =>
-            mention(accountIn(telling.links, person.id, teamId)?.data.memberId ?? ""),
-          )
-          .join(" ")
-      : asked.map((person) => safe(clean(nameOf(person), 200))).join(", ");
-  const ask =
+  // Those in the conversation are mentioned, which tells them; where none is, everyone asked is
+  // said, mentioned where they have an account in its workspace and asked directly besides.
+  const whom = inConversation.length > 0 ? inConversation : asked;
+  const who = whom
+    .map((person) => named(telling, person, teamId))
+    .join(inConversation.length > 0 ? " " : ", ");
+  const sentence = (names: string) =>
     asked.length === 0
       ? words.thread.askNobody
       : kind === "cancellation"
-        ? words.thread.askCancel(who)
-        : words.thread.ask(who);
+        ? words.thread.askCancel(names)
+        : words.thread.ask(names);
+  const ask = sentence(who);
+  const askText = sentence(whom.map((person) => clean(nameOf(person), 200)).join(", "));
   const notes = [
     ...(outside.length > 0
       ? [
@@ -401,7 +439,7 @@ async function askStep(
     ts = await post(ctx, teamId, {
       channel: thread.data.channelId,
       thread_ts: thread.data.rootTs,
-      text: fallback(ask),
+      text: fallback(askText),
       blocks,
     });
   }
@@ -415,10 +453,11 @@ async function askStep(
     const dmTeam = account.data.teamId;
     const personal = await languageOfPerson(ctx, person.id, language);
     const own = serverWords(personal);
-    const about = own.thread.about(
-      safe(clean(nameOf(view.person), 200)),
-      safe(`${kindNameOf(telling, personal)}, ${spanText(telling, personal)}`),
-    );
+    const span = `${kindNameOf(telling, personal)}, ${spanText(telling, personal)}`;
+    const about: Said = {
+      markup: own.thread.about(named(telling, view.person, dmTeam), safe(span)),
+      text: own.thread.about(clean(nameOf(view.person), 200), span),
+    };
     const reason = paragraph(view.request.reason, 2000);
     const opened = await slack(
       ctx,
@@ -431,7 +470,7 @@ async function askStep(
       continue;
     }
     const lines = [
-      `*${about}*`,
+      `*${about.markup}*`,
       ...(reason.length > 0 ? [`*${own.thread.reason}*: ${safe(reason)}`] : []),
       kind === "cancellation"
         ? own.thread.askCancel(mention(account.data.memberId))
@@ -439,7 +478,7 @@ async function askStep(
     ];
     const dmTs = await post(ctx, dmTeam, {
       channel,
-      text: fallback(about),
+      text: fallback(about.text),
       blocks: [
         section(lines.join("\n")),
         decide(decisionId, { approve: own.thread.approve, reject: own.thread.reject }),
@@ -459,11 +498,14 @@ async function askStep(
   return ctx.records(threads).update(thread.id, { steps: [...thread.data.steps, step] });
 }
 
-/** Closes the steps still open, but one, saying how each ended where it asked. */
+/**
+ * Closes the steps still open, but one, saying how each ended where it asked: in the thread and
+ * in each direct message, each in its own workspace.
+ */
 async function closeSteps(
   telling: Telling,
   thread: ThreadRecord,
-  line: (language: Language) => string,
+  line: (language: Language, teamId: string | null) => Said,
   except: string | null = null,
 ): Promise<ThreadRecord> {
   const { ctx } = telling;
@@ -472,14 +514,22 @@ async function closeSteps(
     return thread;
   }
   for (const step of open) {
-    const said = line(thread.data.language);
     if (step.ts !== null && thread.data.channelId !== null) {
-      await update(telling, thread.data.teamId, thread.data.channelId, step.ts, fallback(said), [
-        section(safe(said)),
-      ]);
+      const said = line(thread.data.language, thread.data.teamId);
+      await update(
+        telling,
+        thread.data.teamId,
+        thread.data.channelId,
+        step.ts,
+        fallback(said.text),
+        [section(said.markup)],
+      );
     }
     for (const dm of step.dms) {
-      await update(telling, dm.teamId, dm.channelId, dm.ts, fallback(said), [section(safe(said))]);
+      const said = line(thread.data.language, dm.teamId);
+      await update(telling, dm.teamId, dm.channelId, dm.ts, fallback(said.text), [
+        section(said.markup),
+      ]);
     }
   }
   const closed = thread.data.steps.map((step) =>
@@ -494,7 +544,7 @@ async function closeSteps(
 async function sayInThread(
   telling: Telling,
   thread: ThreadRecord,
-  text: string,
+  said: Said,
   note: string | null = null,
 ): Promise<void> {
   const teamId = thread.data.teamId;
@@ -502,14 +552,14 @@ async function sayInThread(
     return;
   }
   const words = serverWords(thread.data.language);
-  const blocks: Block[] = [section(text)];
+  const blocks: Block[] = [section(said.markup)];
   if (note !== null && note.trim().length > 0) {
     blocks.push(section(`*${words.thread.note}*: ${safe(paragraph(note, 2000))}`));
   }
   await post(telling.ctx, teamId, {
     channel: thread.data.channelId,
     thread_ts: thread.data.rootTs,
-    text: fallback(text),
+    text: fallback(said.text),
     blocks,
   });
 }
@@ -520,38 +570,46 @@ function lastApprover(view: RequestView): HrPerson | null {
   return done.at(-1)?.approvedBy.at(-1) ?? view.decidedBy;
 }
 
-function nameOrSomeone(person: HrPerson | null, language: Language): string {
-  return person === null ? serverWords(language).thread.someone : clean(nameOf(person), 200);
-}
-
 /**
  * The line a channel reads of an approved leave, in the route's language and under its name. A
  * channel is colleagues, so the kind is said only where HR shows it to them (ADR-0020).
  */
 function channelLine(
   telling: Telling,
-  data: Pick<PostData, "as" | "language">,
+  data: Pick<PostData, "as" | "language" | "teamId">,
   struck: boolean,
 ): { readonly text: string; readonly blocks: Block[] } {
   const words = serverWords(data.language);
   const span = spanText(telling, data.language);
-  const kind = telling.view.typeShown === true ? safe(kindNameOf(telling, data.language)) : null;
-  const said =
+  const kind = telling.view.typeShown === true ? kindNameOf(telling, data.language) : null;
+  const person = telling.view.person;
+  const said: Said =
     data.as === "person"
-      ? words.channel.mine(safe(span), kind)
-      : words.channel.theirs(safe(clean(nameOf(telling.view.person), 200)), safe(span), kind);
+      ? {
+          markup: words.channel.mine(safe(span), kind === null ? null : safe(kind)),
+          text: words.channel.mine(span, kind),
+        }
+      : {
+          // Mentioned in the channel, which tells them their leave was told there.
+          markup: words.channel.theirs(
+            named(telling, person, data.teamId),
+            safe(span),
+            kind === null ? null : safe(kind),
+          ),
+          text: words.channel.theirs(clean(nameOf(person), 200), span, kind),
+        };
   const notes: string[] = [];
   if (telling.view.recordedBy !== null) {
-    notes.push(words.thread.recordedBy(safe(clean(nameOf(telling.view.recordedBy), 200))));
+    notes.push(words.thread.recordedBy(named(telling, telling.view.recordedBy, data.teamId)));
   }
   if (struck) {
     notes.push(words.channel.cancelled);
   }
-  const blocks: Block[] = [section(struck ? strike(said) : said)];
+  const blocks: Block[] = [section(struck ? strike(said.markup) : said.markup)];
   if (notes.length > 0) {
     blocks.push(context(...notes));
   }
-  return { text: fallback(said), blocks };
+  return { text: fallback(said.text), blocks };
 }
 
 /**
@@ -576,7 +634,11 @@ async function tellChannels(
       continue;
     }
     const as = route.data.as === "person" && owner !== undefined ? "person" : "app";
-    const line = channelLine(telling, { as, language: route.data.language }, false);
+    const line = channelLine(
+      telling,
+      { as, language: route.data.language, teamId: route.data.teamId },
+      false,
+    );
     try {
       const ts = await post(ctx, route.data.teamId, {
         channel: route.data.channelId,
@@ -639,11 +701,17 @@ async function tell(telling: Telling, event: LeaveEvent): Promise<string> {
     }
     case "leave-advanced": {
       let thread = await ensureThread(telling);
-      const by = nameOrSomeone(lastApprover(view), thread.data.language);
       thread = await closeSteps(
         telling,
         thread,
-        (language) => serverWords(language).thread.closedApproved(by),
+        (language, teamId) =>
+          saying(
+            telling,
+            lastApprover(view),
+            teamId,
+            language,
+            serverWords(language).thread.closedApproved,
+          ),
         request.decisionId,
       );
       await askStep(telling, thread, "approval", request.decisionId);
@@ -653,11 +721,15 @@ async function tell(telling: Telling, event: LeaveEvent): Promise<string> {
       const found = await threadOf(ctx, view.id);
       let thread = found ?? (await bareThread(telling));
       if (found !== null) {
-        const by = nameOrSomeone(view.decidedBy ?? lastApprover(view), thread.data.language);
-        thread = await closeSteps(telling, thread, (language) =>
-          serverWords(language).thread.closedApproved(by),
+        const by = view.decidedBy ?? lastApprover(view);
+        thread = await closeSteps(telling, thread, (language, teamId) =>
+          saying(telling, by, teamId, language, serverWords(language).thread.closedApproved),
         );
-        await sayInThread(telling, thread, serverWords(thread.data.language).thread.approved);
+        await sayInThread(
+          telling,
+          thread,
+          plainly(serverWords(thread.data.language).thread.approved),
+        );
       }
       const told = await tellChannels(telling, thread);
       await ctx.records(threads).update(told.thread.id, { state: "approved" });
@@ -671,17 +743,28 @@ async function tell(telling: Telling, event: LeaveEvent): Promise<string> {
       if (thread === null) {
         return "no_thread";
       }
-      const by = nameOrSomeone(view.decidedBy, thread.data.language);
-      const closed = await closeSteps(telling, thread, (language) =>
-        event === "leave-rejected"
-          ? serverWords(language).thread.closedRejected(by)
-          : serverWords(language).thread.closedReturned(by),
+      const closed = await closeSteps(telling, thread, (language, teamId) =>
+        saying(
+          telling,
+          view.decidedBy,
+          teamId,
+          language,
+          event === "leave-rejected"
+            ? serverWords(language).thread.closedRejected
+            : serverWords(language).thread.closedReturned,
+        ),
       );
       const words = serverWords(thread.data.language).thread;
       await sayInThread(
         telling,
         closed,
-        event === "leave-rejected" ? words.rejected(safe(by)) : words.returned(safe(by)),
+        saying(
+          telling,
+          view.decidedBy,
+          closed.data.teamId,
+          thread.data.language,
+          event === "leave-rejected" ? words.rejected : words.returned,
+        ),
         request.note,
       );
       await ctx.records(threads).update(closed.id, {
@@ -693,7 +776,11 @@ async function tell(telling: Telling, event: LeaveEvent): Promise<string> {
       // Leave approved as it was written has no conversation yet: its cancellation opens one, of
       // the person and whoever decides it, so that the person reads what becomes of it.
       const thread = await ensureThread(telling);
-      await sayInThread(telling, thread, serverWords(thread.data.language).thread.cancelling);
+      await sayInThread(
+        telling,
+        thread,
+        plainly(serverWords(thread.data.language).thread.cancelling),
+      );
       await askStep(telling, thread, "cancellation", request.cancelDecisionId);
       return "cancel_asked";
     }
@@ -702,10 +789,8 @@ async function tell(telling: Telling, event: LeaveEvent): Promise<string> {
       if (thread === null) {
         return "no_thread";
       }
-      const closed = await closeSteps(
-        telling,
-        thread,
-        (language) => serverWords(language).thread.closedCancelled,
+      const closed = await closeSteps(telling, thread, (language) =>
+        plainly(serverWords(language).thread.closedCancelled),
       );
       if (closed.data.channelId !== null && closed.data.rootTs !== null) {
         const message = requestBlocks(
@@ -713,6 +798,7 @@ async function tell(telling: Telling, event: LeaveEvent): Promise<string> {
           closed.data.language,
           closed.data.rootAs === "person",
           true,
+          closed.data.teamId,
         );
         await update(
           telling,
@@ -722,7 +808,11 @@ async function tell(telling: Telling, event: LeaveEvent): Promise<string> {
           message.text,
           message.blocks,
         );
-        await sayInThread(telling, closed, serverWords(closed.data.language).thread.cancelled);
+        await sayInThread(
+          telling,
+          closed,
+          plainly(serverWords(closed.data.language).thread.cancelled),
+        );
       }
       for (const kept of closed.data.posts) {
         const line = channelLine(telling, kept, true);
@@ -736,12 +826,10 @@ async function tell(telling: Telling, event: LeaveEvent): Promise<string> {
       if (thread === null) {
         return "no_thread";
       }
-      const closed = await closeSteps(
-        telling,
-        thread,
-        (language) => serverWords(language).thread.closedAnswered,
+      const closed = await closeSteps(telling, thread, (language) =>
+        plainly(serverWords(language).thread.closedAnswered),
       );
-      await sayInThread(telling, closed, serverWords(closed.data.language).thread.kept);
+      await sayInThread(telling, closed, plainly(serverWords(closed.data.language).thread.kept));
       return "kept";
     }
   }
@@ -826,7 +914,14 @@ export async function onLeaveEvent(ctx: PluginContext, event: PluginHookEvent): 
   }
   try {
     const kinds = await readKinds(hr).catch(() => []);
-    const people = [view.person, ...view.asked, ...view.line.flatMap((step) => step.deciders)];
+    // Everyone a message of it may name: who asks, who is asked, who decided and who recorded it.
+    const people = [
+      view.person,
+      ...view.asked,
+      ...view.line.flatMap((step) => [...step.deciders, ...step.approvedBy]),
+      ...(view.decidedBy === null ? [] : [view.decidedBy]),
+      ...(view.recordedBy === null ? [] : [view.recordedBy]),
+    ];
     const workspace = await ctx.console.workspace();
     const telling: Telling = {
       ctx,

@@ -185,10 +185,14 @@ describe("a request", () => {
     expect(blocks).toContain("&amp; more");
   });
 
-  it("says who recorded leave for another, under the owner's name", async () => {
+  it("says who recorded leave for another, under the owner's name, mentioned where they have an account there", async () => {
     const { hook, slack } = await ready({ [REQUEST]: view({ recordedBy: brief(JIHYE) }) });
     await onLeaveEvent(hook, event("leave-requested"));
-    expect(blocksOf(slack.of("chat.postMessage")[0])).toContain("Lee Jihye 님이 대신 등록");
+    expect(blocksOf(slack.of("chat.postMessage")[0])).toContain("<@U0JIHYE01> 님이 대신 등록");
+    // Someone with no account in the workspace is named.
+    const other = await ready({ [REQUEST]: view({ recordedBy: brief(HANA) }) });
+    await onLeaveEvent(other.hook, event("leave-requested"));
+    expect(blocksOf(other.slack.of("chat.postMessage")[0])).toContain("Park Hana 님이 대신 등록");
   });
 });
 
@@ -210,10 +214,14 @@ describe("the steps", () => {
     });
     await onLeaveEvent(hook, event("leave-advanced"));
     const closed = slack.of("chat.update")[0];
-    expect(blocksOf(closed)).toContain("Lee Jihye 님이 승인");
+    // Who approved is mentioned in the conversation; a notification says their name.
+    expect(blocksOf(closed)).toContain("<@U0JIHYE01> 님이 승인");
+    expect(closed?.params.text).toBe("Lee Jihye 님이 승인");
     const next = slack.of("chat.postMessage").at(-1);
     expect(blocksOf(next)).toContain("<@U0HANA001>");
     expect(blocksOf(next)).toContain(SECOND);
+    expect(next?.params.text).toContain("Park Hana");
+    expect(next?.params.text).not.toContain("U0HANA001");
   });
 
   it("asks a decider outside the conversation in a direct message, with the request beside the buttons", async () => {
@@ -231,7 +239,8 @@ describe("the steps", () => {
     expect(slack.of("conversations.open").at(-1)?.params.users).toBe("U0HANA001");
     const direct = slack.of("chat.postMessage").at(-1);
     expect(direct?.params.channel).toBe("D0CONV2");
-    expect(blocksOf(direct)).toContain("Kim Minsu 님의 휴가");
+    expect(blocksOf(direct)).toContain("<@U0MINSU01> 님의 휴가");
+    expect(direct?.params.text).toContain("Kim Minsu 님의 휴가");
     expect(blocksOf(direct)).toContain(SECOND);
   });
 });
@@ -393,7 +402,7 @@ describe("the end of a request", () => {
     const { hook, slack, views, ctx } = await requested();
     views[REQUEST] = view({ state: "approved", decidedBy: brief(JIHYE), asked: [] });
     await onLeaveEvent(hook, event("leave-approved"));
-    expect(blocksOf(slack.of("chat.update")[0])).toContain("Lee Jihye 님이 승인");
+    expect(blocksOf(slack.of("chat.update")[0])).toContain("<@U0JIHYE01> 님이 승인");
     const posts = slack.of("chat.postMessage");
     expect(blocksOf(posts.at(-2))).toContain("승인되었습니다.");
     const channel = posts.at(-1);
@@ -417,7 +426,9 @@ describe("the end of a request", () => {
     expect(slack.of("conversations.open")).toHaveLength(0);
     const channel = slack.of("chat.postMessage")[0];
     expect(channel?.params.username).toBe(undefined);
-    expect(blocksOf(channel)).toContain("Kim Minsu 님 휴가");
+    // Mentioned in the channel, which tells them; a notification says their name.
+    expect(blocksOf(channel)).toContain("<@U0MINSU01> 님 휴가");
+    expect(channel?.params.text).toContain("Kim Minsu 님 휴가");
   });
 
   it("says a rejection with its note, and a request sent back", async () => {
@@ -429,8 +440,11 @@ describe("the end of a request", () => {
       asked: [],
     });
     await onLeaveEvent(hook, event("leave-rejected"));
-    expect(blocksOf(slack.of("chat.update")[0])).toContain("Lee Jihye 님이 반려");
-    expect(blocksOf(slack.of("chat.postMessage").at(-1))).toContain("Busy week");
+    expect(blocksOf(slack.of("chat.update")[0])).toContain("<@U0JIHYE01> 님이 반려");
+    const said = slack.of("chat.postMessage").at(-1);
+    expect(blocksOf(said)).toContain("<@U0JIHYE01>");
+    expect(blocksOf(said)).toContain("Busy week");
+    expect(said?.params.text).toContain("Lee Jihye");
   });
 
   it("asks the cancellation of approved leave, and strikes it through once cancelled", async () => {

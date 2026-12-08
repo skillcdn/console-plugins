@@ -461,6 +461,72 @@ describe("a task's events", () => {
   });
 });
 
+describe("who did it, mentioned", () => {
+  const commented = (actor: FakePerson) =>
+    event("task.commented", { number: 12, excerpt: "Looks good", actor: brief(actor) }, [
+      told(MINSU, "commented"),
+    ]);
+
+  it("mentions who did it where they have an account in the message's workspace, and names them in a notification", async () => {
+    const { hook, slack } = await ready();
+    await onOwnWork(hook, commented(JIHYE));
+    const call = slack.of("chat.postMessage")[0];
+    expect(blocksOf(call)).toContain("*새 댓글* · <@U0JIHYE01>");
+    expect(blocksOf(call)).not.toContain("Lee Jihye");
+    expect(call?.params.text).toContain("새 댓글 · Lee Jihye");
+    expect(call?.params.text).not.toContain("U0JIHYE01");
+  });
+
+  it("names who did it where their account is in another workspace, or where they have none", async () => {
+    const { hook, slack, ctx } = await ready();
+    await linked(ctx, HANA, "U0HANA0001", null, OTHER.id);
+    await onOwnWork(hook, commented(HANA));
+    const call = slack.of("chat.postMessage")[0];
+    expect(blocksOf(call)).toContain("*새 댓글* · Park Hana");
+    expect(blocksOf(call)).not.toContain("U0HANA0001");
+  });
+
+  it("keeps who did it with a line of the day's message and mentions them in it; a line kept before names them", async () => {
+    let at = NOW;
+    const { hook, slack, ctx } = await ready({ now: () => at });
+    await notify.run(ctx, { cadence: "daily", at: "11:30" });
+    await onOwnWork(hook, commented(JIHYE));
+    expect(ctx.all("waiting")[0]?.data.what).toMatchObject({
+      actor: "Lee Jihye",
+      actorId: JIHYE.id,
+    });
+    // A line of another task kept before the id was: who did it is said by name.
+    await ctx.records("waiting").create(
+      {
+        personId: MINSU.id,
+        kind: "commented",
+        text: "새 댓글 · Lee Jihye: WEB-13 Write the guide",
+        url: "https://console.example.test/projects/WEB/tasks/13",
+        at: NOW.toISOString(),
+        what: {
+          ref: "WEB-13",
+          title: "Write the guide",
+          actor: "Lee Jihye",
+          from: null,
+          to: null,
+          fields: [],
+          excerpt: "",
+        },
+      },
+      { owner: MINSU.id },
+    );
+    at = new Date(NOW.getTime() + 2 * 3_600_000);
+    await day.run(hook);
+    const sent = blocksOf(slack.of("chat.postMessage").at(-1));
+    expect(sent).toContain(
+      "*새 댓글* · <@U0JIHYE01>\\n<https://console.example.test/projects/WEB/tasks/12|",
+    );
+    expect(sent).toContain(
+      "*새 댓글* · Lee Jihye\\n<https://console.example.test/projects/WEB/tasks/13|",
+    );
+  });
+});
+
 describe("the log of what was sent", () => {
   it("says when, what kind, how it went and why, and never whose it was or what it was about", async () => {
     const { hook, ctx } = await ready();

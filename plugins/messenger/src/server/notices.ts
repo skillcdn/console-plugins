@@ -60,18 +60,21 @@ import {
   context,
   fallback,
   link,
+  mention,
   plain,
   safe,
   section,
 } from "./slack/blocks.js";
 import { markupOf } from "./slack/markdown.js";
 import {
+  accountIn,
   type ConnectionRecord,
   connectionsOf,
   defaultOf,
   deliver,
   deliveryOf,
   type LinkRecord,
+  linksOf,
   linksOfPerson,
 } from "./store.js";
 import { serverWords } from "./words.js";
@@ -481,6 +484,12 @@ interface Who {
   readonly name?: string | null | undefined;
 }
 
+/** The console's id of who did it, kept beside their name; none where it names nobody. */
+function actorIdOf(person: Who | null | undefined): Pick<Happened, "actorId"> {
+  const id = person?.id;
+  return typeof id === "string" && id.length > 0 && id.length <= 64 ? { actorId: id } : {};
+}
+
 /** Who did it, by name; none where the console names nobody, as for a run it gave up on itself. */
 function nameOf(person: Who | null | undefined): string | null {
   if (person === null || person === undefined) {
@@ -845,16 +854,72 @@ function hintOf(
   }`;
 }
 
-/** Who did what happened to a thing: one or two by name, more as the first and a count. */
-function whoOf(words: NoticeWords, lines: readonly Line[]): string {
-  const names = [
-    ...new Set(lines.flatMap((line) => (line.what.actor === null ? [] : [line.what.actor]))),
-  ];
-  const [first] = names;
+/** Someone who did something to a thing: their name, and the console's id of them where kept. */
+interface Actor {
+  readonly name: string;
+  readonly id: string | null;
+}
+
+/**
+ * The Slack account, in the workspace a message is in, of each person who did what it tells, by
+ * the console's id of them: those who have one there.
+ */
+type Members = ReadonlyMap<string, string>;
+
+/** Who did what happened to a thing, each once by name, the first id kept for each. */
+function actorsOf(lines: readonly Line[]): Actor[] {
+  const found = new Map<string, Actor>();
+  for (const { what } of lines) {
+    if (what.actor === null) {
+      continue;
+    }
+    const kept = found.get(what.actor);
+    if (kept === undefined || (kept.id === null && what.actorId !== undefined)) {
+      found.set(what.actor, { name: what.actor, id: what.actorId ?? null });
+    }
+  }
+  return [...found.values()];
+}
+
+/** Who did what happened to a thing, each as `say` puts them: one or two, more as the first and a count. */
+function whoOf(words: NoticeWords, lines: readonly Line[], say: (actor: Actor) => string): string {
+  const actors = actorsOf(lines);
+  const [first] = actors;
   if (first === undefined) {
     return "";
   }
-  return names.length <= 2 ? names.join(", ") : words.others(first, String(names.length - 1));
+  return actors.length <= 2
+    ? actors.map(say).join(", ")
+    : words.others(say(first), String(actors.length - 1));
+}
+
+/**
+ * Someone who did something, as a message's markup says them: mentioned where they have an
+ * account in its workspace, which Slack writes by the name it knows them by and which tells them
+ * nothing, the message being someone else's, else by name.
+ */
+function actorMarkup(members: Members, actor: Actor): string {
+  const member = actor.id === null ? undefined : members.get(actor.id);
+  return member === undefined ? safe(actor.name) : mention(member);
+}
+
+/** The accounts in a workspace of those who did what a message tells, read once for it. */
+async function membersIn(
+  ctx: PluginContext,
+  personIds: readonly (string | undefined)[],
+  teamId: string,
+): Promise<Members> {
+  const wanted = [...new Set(personIds.filter((id): id is string => id !== undefined))];
+  if (wanted.length === 0) {
+    return new Map();
+  }
+  const found = await linksOf(ctx, wanted);
+  return new Map(
+    wanted.flatMap((personId): [string, string][] => {
+      const account = accountIn(found, personId, teamId);
+      return account === undefined ? [] : [[personId, account.data.memberId]];
+    }),
+  );
 }
 
 /** A thing's name: a task's key and number before its title. */
@@ -863,19 +928,20 @@ function labelOf(what: Happened): string {
 }
 
 /**
- * A thing as Slack's markup, to be read at a glance: what happened in bold, and who did it; under
- * it the thing, its name the link to it on the console, and what to look at where an agent
- * account stands so; under that what was said, a comment's words or an agent account's own,
- * quoted, the last few of them.
+ * A thing as Slack's markup, to be read at a glance: what happened in bold, and who did it,
+ * mentioned where they have an account in the message's workspace; under it the thing, its name
+ * the link to it on the console, and what to look at where an agent account stands so; under that
+ * what was said, a comment's words or an agent account's own, quoted, the last few of them.
  */
 function entryMarkup(
   language: Language,
   entry: Entry,
   quotes: { readonly count: number; readonly each: number },
   timeZone: string,
+  members: Members,
 ): string {
   const words = serverWords(language).notice;
-  const who = whoOf(words, entry.lines);
+  const who = whoOf(words, entry.lines, (actor) => actorMarkup(members, actor));
   const facts = safe(factsOf(words, entry.lines).join(" · "));
   const last = entry.lines.at(-1)?.what;
   const label = last === undefined ? "" : labelOf(last);
@@ -886,7 +952,7 @@ function entryMarkup(
     .slice(-quotes.count)
     .map((excerpt) => `> ${safe(clean(excerpt, quotes.each))}`);
   return [
-    who.length === 0 ? `*${facts}*` : `*${facts}* · ${safe(who)}`,
+    who.length === 0 ? `*${facts}*` : `*${facts}* · ${who}`,
     entry.url === null ? safe(label) : link(entry.url, label),
     ...(hint === null ? [] : [hint]),
     ...said,
@@ -896,7 +962,7 @@ function entryMarkup(
 /** The same in one sentence, for where blocks are not read: a notification, and a line kept. */
 function sentenceOf(language: Language, line: Line, timeZone: string): string {
   const words = serverWords(language).notice;
-  const who = whoOf(words, [line]);
+  const who = whoOf(words, [line], (actor) => actor.name);
   const facts = factsOf(words, [line]).join(" · ");
   const hint = hintOf(words, [line], timeZone, false);
   const said = line.what.excerpt.length === 0 ? "" : ` — ${line.what.excerpt}`;
@@ -937,6 +1003,7 @@ async function noticesOfBoard(
   const data = (event.data ?? {}) as Record<string, unknown>;
   const kind = event.kind.slice("console:".length);
   const actor = nameOf((data.actor ?? null) as Who | null);
+  const actorId = actor === null ? {} : actorIdOf(data.actor as Who);
   const projectId = project.id;
   const text = (value: unknown, most: number) =>
     typeof value === "string" ? clean(value, most) : "";
@@ -955,6 +1022,7 @@ async function noticesOfBoard(
       ref: clean(`${project.key}-${task.number}`, 80),
       title: clean(task.title, 200),
       actor,
+      ...actorId,
     };
     const state = (value: unknown) => (typeof value === "string" ? clean(value, 40) : null);
     // A review is told of a task that went up for its judge's verdict, by a move, written so or
@@ -1028,6 +1096,7 @@ async function noticesOfBoard(
     ...NOTHING,
     title: text(data.question, EXCERPT_AT_MOST),
     actor,
+    ...actorId,
     // The option chosen, quoted under the question.
     excerpt: answered ? text(data.option, EXCERPT_AT_MOST) : "",
   };
@@ -1338,6 +1407,7 @@ function noticeBlocks(
   notice: Notice,
   origin: string | null,
   timeZone: string,
+  members: Members,
 ): Block[] {
   const words = serverWords(language).notice;
   const choice: NoticeChoice = notice.followed ? FOLLOWED : notice.under;
@@ -1351,6 +1421,7 @@ function noticeBlocks(
         { url: notice.url, lines: [{ kind: notice.kind, what }] },
         { count: 1, each: EXCERPT_AT_MOST },
         timeZone,
+        members,
       ),
     ),
     ...(choices === undefined ? [] : bodyBlocks(words, choices.body, notice.url)),
@@ -1444,7 +1515,13 @@ async function tellChosen(
       ctx,
       account,
       fallback(sentence),
-      noticeBlocks(language, notice, origin, timeZone),
+      noticeBlocks(
+        language,
+        notice,
+        origin,
+        timeZone,
+        await membersIn(ctx, [notice.what.actorId], account.data.teamId),
+      ),
     );
   }
   return true;
@@ -1683,6 +1760,7 @@ export function dayBlocks(
   kept: readonly PluginRecord<WaitingData>[],
   origin: string | null,
   timeZone: string,
+  members: Members,
 ): { readonly blocks: Block[]; readonly title: string } {
   const words = serverWords(language).notice;
   const things = new Map<
@@ -1727,7 +1805,7 @@ export function dayBlocks(
       ...shown.map((thing) =>
         section(
           thing.said === null
-            ? entryMarkup(language, thing, DAY_QUOTES, timeZone)
+            ? entryMarkup(language, thing, DAY_QUOTES, timeZone, members)
             : thing.url === null
               ? safe(thing.said)
               : `${safe(thing.said)} (${link(thing.url, words.open)})`,
@@ -1797,7 +1875,17 @@ async function sendDays(ctx: PluginContext): Promise<void> {
     const account = whereTold(connected, await accountsOf(ctx, personId), null);
     if (account !== null) {
       const language = await languageOfPerson(ctx, personId, fallbackLanguage);
-      const message = dayBlocks(language, kept, workspace.url, workspace.timeZone);
+      const message = dayBlocks(
+        language,
+        kept,
+        workspace.url,
+        workspace.timeZone,
+        await membersIn(
+          ctx,
+          kept.map((record) => record.data.what?.actorId),
+          account.data.teamId,
+        ),
+      );
       try {
         await directly(ctx, account, fallback(message.title), message.blocks);
       } catch (error) {
