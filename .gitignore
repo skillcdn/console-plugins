@@ -12,6 +12,8 @@ coverage/
 .env
 .env.*
 !.env.example
+# A registry's sign-in is kept in an .npmrc; pnpm's settings are in pnpm-workspace.yaml
+.npmrc
 *.pem
 *.key
 *.p12
@@ -29,8 +31,9 @@ tmp/
 # Logs
 *.log
 
-# What is copied next to a plugin while it is packed (scripts/pack-files.mjs)
+# What is copied next to a plugin while it is packed (scripts/pack-files.mjs), and the tarball
 plugins/*/LICENSE.md
+*.tgz
 
 # The binding of a checkout to a project of a console: it may name the organization's console,
 # so it stays out of a public repository (the console's `console use` says so)
