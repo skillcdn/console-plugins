@@ -36,6 +36,10 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    # An action runs in the jobs that publish: a release is proposed once it has stood as long as a
+    # package's must, so that one taken over is found out before it is proposed.
+    cooldown:
+      default-days: 3
     groups:
       actions:
         patterns: ["*"]
