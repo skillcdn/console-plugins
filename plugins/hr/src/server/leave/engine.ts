@@ -41,11 +41,16 @@ export function lineOf(record: PluginRecord<Entry>): Line {
   return { ...record.data, id: record.id };
 }
 
-/** A person's ledger of one type, and their requests of it still waiting, as the settlement takes them. */
+/**
+ * A person's ledger of one type, and their requests of it still waiting, as the settlement takes
+ * them. With `before`, the id of a request, what the requests written after it brought is left
+ * out, and the request itself: the console's ids are ordered by when they were made.
+ */
 export async function ledgerOf(
   ctx: PluginContext,
   personId: string,
   type: string,
+  before?: string,
 ): Promise<LedgerOf> {
   const entries = await listAll<Entry>(ctx.records(ledger), {
     where: { personId, type },
@@ -54,13 +59,16 @@ export async function ledgerOf(
   const waiting = await listAll<LeaveRequest>(ctx.records(requests), {
     where: { personId, type, state: "requested" },
   });
+  const earlier = (id: string | null) => before === undefined || id === null || id < before;
   return {
-    lines: entries.map(lineOf),
-    pending: waiting.map((request) => ({
-      days: request.data.days,
-      on: request.data.from,
-      period: request.data.period,
-    })),
+    lines: entries.filter((entry) => earlier(entry.data.requestId)).map(lineOf),
+    pending: waiting
+      .filter((request) => earlier(request.id))
+      .map((request) => ({
+        days: request.data.days,
+        on: request.data.from,
+        period: request.data.period,
+      })),
   };
 }
 
@@ -103,7 +111,8 @@ export interface BalanceOf {
 /**
  * A person's balance of a type on a day: the ledger settled with the requests waiting and, for an
  * upfront policy, the grant of the period `day` falls in when it is not written yet, so that leave
- * in a period to come is checked against that period's days. Nothing is written.
+ * in a period to come is checked against that period's days. Nothing is written. `before` counts
+ * the requests as `ledgerOf` does with it.
  */
 export async function balanceOf(
   ctx: PluginContext,
@@ -111,8 +120,9 @@ export async function balanceOf(
   policy: Policy | null,
   type: LeaveType,
   day: string,
+  before?: string,
 ): Promise<BalanceOf> {
-  const { lines, pending } = await ledgerOf(ctx, record.personId, type.key);
+  const { lines, pending } = await ledgerOf(ctx, record.personId, type.key, before);
   const projected =
     policy !== null &&
     record.hiredOn !== null &&

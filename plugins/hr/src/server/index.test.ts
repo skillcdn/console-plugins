@@ -562,6 +562,56 @@ describe("request", () => {
     });
   });
 
+  it("of two requests made at once for the same day, writes the first and refuses the other", async () => {
+    const results = await Promise.allSettled([
+      request.run(ctx.as(ALICE), { from: "2026-11-10" }),
+      request.run(ctx.as(ALICE), { from: "2026-11-10" }),
+    ]);
+    expect(results.filter((result) => result.status === "fulfilled")).toHaveLength(1);
+    expect(results.find((result) => result.status === "rejected")).toMatchObject({
+      reason: { code: "overlap" },
+    });
+    expect(ctx.all("requests").filter((record) => record.archivedAt === null)).toHaveLength(1);
+    // The one refused stepped back before it asked anybody.
+    expect(theBoard.asks.count).toBe(1);
+  });
+
+  it("of requests made at once, writes no more than the balance holds", async () => {
+    // Fifteen days are available: two requests of ten each would take twenty.
+    const results = await Promise.allSettled([
+      request.run(ctx.as(ALICE), { from: "2026-11-09", to: "2026-11-20" }),
+      request.run(ctx.as(ALICE), { from: "2026-11-23", to: "2026-12-04" }),
+    ]);
+    expect(results.filter((result) => result.status === "fulfilled")).toHaveLength(1);
+    expect(results.find((result) => result.status === "rejected")).toMatchObject({
+      reason: { code: "insufficient" },
+    });
+    expect((await annualOf(ctx, ALICE)).available).toBe(5);
+  });
+
+  it("of requests approved as they are written, all made at once, takes no day the balance lacks", async () => {
+    const free = await korea(board(), { line: "[]" });
+    // Twenty working days from November 9, every one a request of its own, all sent at once.
+    const days: string[] = [];
+    for (let day = new Date("2026-11-09T00:00:00Z"); days.length < 20; ) {
+      if (day.getUTCDay() !== 0 && day.getUTCDay() !== 6) {
+        days.push(day.toISOString().slice(0, 10));
+      }
+      day = new Date(day.getTime() + 86_400_000);
+    }
+    const results = await Promise.allSettled(
+      days.map((from) => request.run(free.as(ALICE), { from })),
+    );
+    expect(results.filter((result) => result.status === "fulfilled")).toHaveLength(15);
+    const annual = await annualOf(free, ALICE);
+    expect(annual.available).toBe(0);
+    expect(annual.used).toBe(15);
+    // What stepped back left nothing behind: no use of a day, no request.
+    const uses = free.all("ledger").filter((line) => line.data.kind === "use");
+    expect(uses.filter((line) => line.archivedAt === null)).toHaveLength(15);
+    expect(free.all("requests").filter((record) => record.archivedAt === null)).toHaveLength(15);
+  });
+
   it("asks for a reason where the kind requires one, and keeps none where it hides it", async () => {
     await expect(
       request.run(ctx.as(ALICE), { from: "2026-11-10", type: "sick" }),

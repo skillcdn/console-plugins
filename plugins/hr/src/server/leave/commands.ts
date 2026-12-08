@@ -85,6 +85,7 @@ import {
   balancedTypes,
   type Clock,
   clockOf,
+  type Directory,
   directoryOf,
   holidaysBetween,
   listAll,
@@ -248,6 +249,8 @@ export interface Prepared {
   readonly line: RequestStep[];
   /** Who stands above the person, the nearest first. */
   readonly managers: readonly string[];
+  /** What it was checked against, to check again once it is written. */
+  readonly fit: Fit;
 }
 
 /**
@@ -347,41 +350,17 @@ export async function prepareRequest(
   if (days <= 0) {
     throw new PluginError("no_days", no.noDays);
   }
-  const overlaps = await overlapping(ctx, target.id, asked.from, to);
-  if (overlaps.length > 0) {
-    throw new PluginError("overlap", no.overlap, { requests: overlaps.map((item) => item.id) });
-  }
-  let available: number | null = null;
-  if (balanced && policy !== null) {
-    const balance = await balanceOf(ctx, record.data, policy.data, type, asked.from);
-    available = balance.available;
-    const advance = type.key === ANNUAL ? policy.data.advanceDays : 0;
-    if (days > roundDays(balance.available + advance)) {
-      // Whoever writes for someone learns the figures only where the balance is theirs to see.
-      if (
-        forOther &&
-        !maySeeBalance(
-          actor,
-          target.id,
-          reachOf(actor, directory),
-          config,
-          await sightOf(ctx, actor),
-        )
-      ) {
-        throw new PluginError("insufficient", no.insufficientHidden);
-      }
-      throw new PluginError(
-        "insufficient",
-        no.insufficient(
-          daysText(days, words),
-          daysText(balance.available, words),
-          asked.from,
-          advance > 0 ? daysText(advance, words) : "",
-        ),
-        { available: balance.available, advance },
-      );
-    }
-  }
+  const fit: Fit = {
+    target,
+    record: record.data,
+    policy: balanced ? (policy?.data ?? null) : null,
+    type,
+    from: asked.from,
+    to,
+    days,
+    directory,
+  };
+  const available = await refuseUnfit(ctx, actor, config, fit);
   const asksNobody =
     (asked.approved === true && actor.hr) || approvedAsWritten(type.autoApprove, days, late);
   const ruled = ruleFor(config, {
@@ -403,7 +382,85 @@ export async function prepareRequest(
     rule: asksNobody ? null : ruled.rule,
     line: asksNobody ? [] : lineFor(ruled.steps, standing, staff),
     managers: standing.managers,
+    fit,
   };
+}
+
+/** What a request must fit besides the rules: the other requests of the person, and the balance. */
+interface Fit {
+  readonly target: PersonBrief;
+  readonly record: Person;
+  /** The policy that counts the balance; null for a kind without one. */
+  readonly policy: Policy | null;
+  readonly type: LeaveType;
+  readonly from: string;
+  readonly to: string;
+  readonly days: number;
+  readonly directory: Directory;
+}
+
+/**
+ * Refuses a request whose days overlap another of the person's, or that the balance does not
+ * hold, and answers what is available, null for a kind without a balance. With `before`, the id
+ * of the request once written, only what was written before it counts: of two requests made at
+ * once, each of which passed before the other was written, the later steps back, since it reads
+ * the earlier one (`ledgerOf`).
+ */
+async function refuseUnfit(
+  ctx: PluginContext,
+  actor: Actor,
+  config: Config,
+  fit: Fit,
+  before?: string,
+): Promise<number | null> {
+  const words = serverWords(actor.language);
+  const no = words.refused;
+  const overlaps = (await overlapping(ctx, fit.target.id, fit.from, fit.to)).filter(
+    (item) => before === undefined || item.id < before,
+  );
+  if (overlaps.length > 0) {
+    throw new PluginError("overlap", no.overlap, { requests: overlaps.map((item) => item.id) });
+  }
+  if (fit.policy === null) {
+    return null;
+  }
+  const balance = await balanceOf(ctx, fit.record, fit.policy, fit.type, fit.from, before);
+  const advance = fit.type.key === ANNUAL ? fit.policy.advanceDays : 0;
+  if (fit.days > roundDays(balance.available + advance)) {
+    // Whoever writes for someone learns the figures only where the balance is theirs to see.
+    if (
+      fit.target.id !== actor.id &&
+      !maySeeBalance(
+        actor,
+        fit.target.id,
+        reachOf(actor, fit.directory),
+        config,
+        await sightOf(ctx, actor),
+      )
+    ) {
+      throw new PluginError("insufficient", no.insufficientHidden);
+    }
+    throw new PluginError(
+      "insufficient",
+      no.insufficient(
+        daysText(fit.days, words),
+        daysText(balance.available, words),
+        fit.from,
+        advance > 0 ? daysText(advance, words) : "",
+      ),
+      { available: balance.available, advance },
+    );
+  }
+  return balance.available;
+}
+
+/** Takes back a request that stepped back once written: the request, and the days it took. */
+async function withdraw(ctx: PluginContext, id: string): Promise<void> {
+  const used = await ctx.records(ledger).list({ where: { ref: `use:${id}` }, limit: 1 });
+  for (const line of used.items) {
+    await ctx.records(ledger).archive(line.id);
+  }
+  await ctx.records(requests).archive(id);
 }
 
 export const request = defineCommand({
@@ -486,11 +543,21 @@ export const request = defineCommand({
       },
       { owner: target.id },
     );
+    try {
+      if (next === null) {
+        await writeUse(ctx, created, actor.id);
+      }
+      // Another request made at the same moment passed the same checks before this one was
+      // written: read them again now, so that two of them never take the same days.
+      await refuseUnfit(ctx, actor, config, prepared.fit, created.id);
+    } catch (error) {
+      await withdraw(ctx, created.id);
+      throw error;
+    }
     if (forOther) {
       await emit(ctx, "leave-recorded", { requestId: created.id });
     }
     if (next === null) {
-      await writeUse(ctx, created, actor.id);
       await emit(ctx, "leave-approved", { requestId: created.id });
       return {
         text: forOther ? words.recorded(who, created.id) : words.approved(created.id),
