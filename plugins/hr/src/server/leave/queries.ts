@@ -443,7 +443,7 @@ export const balance = defineQuery({
     // where the console shows them the manager too.
     const manager = managerOf(targetId, directoryMap);
     const close = targetId === actor.id || actor.hr || reach.has(targetId);
-    return balanceReport(
+    const report = await balanceReport(
       ctx,
       target,
       record,
@@ -451,6 +451,9 @@ export const balance = defineQuery({
       args.on ?? clock.today,
       args.buckets === true,
     );
+    // A colleague the balances were opened to reads the figures: when someone was hired, and the
+    // last day HR set for them before anyone was told, stay with them, those above them and HR.
+    return close ? report : { ...report, hiredOn: null, leftOn: null };
   },
 });
 

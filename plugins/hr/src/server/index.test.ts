@@ -1062,6 +1062,20 @@ describe("balances and visibility", () => {
     ).toBe(15);
   });
 
+  it("shows a colleague the balances are opened to the figures, and not the days they were hired or leave", async () => {
+    const open = await korea(board(), { "balance-visibility": "everyone" });
+    await offboard.run(open, { person: personOf(ALICE), on: "2026-12-31" });
+    const seen = (await balance.run(open.as(BOB), { person: personOf(ALICE) })) as BalanceReport;
+    expect(seen.types[0]?.available).toBeGreaterThan(0);
+    expect(seen).toMatchObject({ hiredOn: null, leftOn: null });
+    for (const who of [ALICE, MANAGER, HR]) {
+      const report = (await balance.run(open.as(who), {
+        ...(who === ALICE ? {} : { person: personOf(ALICE) }),
+      })) as BalanceReport;
+      expect(report).toMatchObject({ hiredOn: "2025-03-15", leftOn: "2026-12-31" });
+    }
+  });
+
   it("answers a person not enrolled with no balance", async () => {
     const ctx = await korea(board());
     const report = (await balance.run(ctx.as(BOB), {})) as BalanceReport;
