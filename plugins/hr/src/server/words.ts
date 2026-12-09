@@ -88,6 +88,7 @@ export interface Refusals {
   readonly insufficientHidden: string;
   readonly notTheirManager: string;
   readonly ownLeave: string;
+  readonly ownRecord: string;
   readonly noDecision: (why: string) => string;
   readonly boardArchived: string;
   readonly noSuchRequest: string;
@@ -634,6 +635,8 @@ const ENGLISH: ServerWords = {
     insufficientHidden: "There are not enough days of leave for that.",
     notTheirManager: "You record leave for the people you manage; HR records it for anyone.",
     ownLeave: "Nobody approves their own leave: request it, and it goes to your line.",
+    ownRecord:
+      "HR keeps everyone's leave but their own: another HR, or an administrator of the console, does this for you.",
     noDecision: (why) => `The decision could not be raised: ${why}.`,
     boardArchived:
       "HR's board project is archived, so no decision can be raised there until an administrator restores it.",
@@ -1008,6 +1011,8 @@ const KOREAN: ServerWords = {
     notTheirManager:
       "내가 매니저인 사람의 휴가만 대신 등록할 수 있습니다. 인사 담당은 누구든 등록합니다.",
     ownLeave: "자기 휴가는 직접 승인할 수 없습니다. 신청하면 결재선으로 갑니다.",
+    ownRecord:
+      "인사 담당은 자기 휴가 기록을 직접 바꿀 수 없습니다. 다른 인사 담당이나 콘솔 관리자에게 요청하세요.",
     noDecision: (why) => `결정을 올리지 못했습니다: ${why}.`,
     boardArchived:
       "인사의 보드 프로젝트가 보관되어 있어, 관리자가 복원할 때까지 결정을 올릴 수 없습니다.",

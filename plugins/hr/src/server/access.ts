@@ -93,6 +93,18 @@ export function requireHr(actor: Actor): void {
   }
 }
 
+/**
+ * Refuses HR keeping their own leave: a balance given or taken, a line of it reversed, their record
+ * written or their last day, or their approved leave cancelled past its kind's rule, are another
+ * HR's or an administrator's, as nobody approves their own leave. An administrator of the console,
+ * who answers for everything and may grant HR to anyone, keeps their own.
+ */
+export function requireNotOwn(actor: Actor, personId: string): void {
+  if (actor.isPerson && actor.id === personId && !actor.admin) {
+    throw new PluginError("own_record", serverWords(actor.language).refused.ownRecord);
+  }
+}
+
 /** Refuses a job's, a hook's or a plugin's own caller where a person is needed. */
 export function requirePerson(actor: Actor): void {
   if (!actor.isPerson) {

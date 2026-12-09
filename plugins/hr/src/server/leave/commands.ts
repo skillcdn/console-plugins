@@ -64,6 +64,7 @@ import {
   ROLE_MEMBER,
   reachOf,
   requireHr,
+  requireNotOwn,
   requirePerson,
   standingOf,
   standsInLine,
@@ -681,7 +682,8 @@ export const cancel = defineCommand({
       default:
         throw new PluginError("closed", no.closed);
     }
-    if (actor.hr) {
+    // HR cancels anyone's approved leave at once, and their own by its kind's rule, as anyone does.
+    if (actor.hr && (!own || actor.admin)) {
       return close();
     }
     const rule = cancelRuleOfKind((await typeByKey(ctx, found.data.type))?.data);
@@ -689,6 +691,9 @@ export const cancel = defineCommand({
       case "now":
         return close();
       case "hr":
+        if (actor.hr) {
+          requireNotOwn(actor, found.data.personId);
+        }
         if (clock.today > found.data.from) {
           throw new PluginError("started", no.started);
         }
@@ -742,6 +747,7 @@ export const adjust = defineCommand({
   async run(ctx, args) {
     const actor = actorOf(ctx);
     requireHr(actor);
+    requireNotOwn(actor, args.person.id);
     const words = serverWords(ctx.language);
     const no = words.refused;
     const clock = await clockOf(ctx);
@@ -891,6 +897,7 @@ export const enroll = defineCommand({
   async run(ctx, args) {
     const actor = actorOf(ctx);
     requireHr(actor);
+    requireNotOwn(actor, args.person.id);
     const words = serverWords(ctx.language);
     const no = words.refused;
     const clock = await clockOf(ctx);
@@ -982,6 +989,7 @@ export const offboard = defineCommand({
   async run(ctx, args) {
     const actor = actorOf(ctx);
     requireHr(actor);
+    requireNotOwn(actor, args.person.id);
     const words = serverWords(ctx.language);
     const clock = await clockOf(ctx);
     const existing = await personRecord(ctx, args.person.id);
@@ -1928,6 +1936,7 @@ export const reverse = defineCommand({
     if (found === null) {
       throw new PluginError("not_found", no.noSuchLine);
     }
+    requireNotOwn(actor, found.data.personId);
     if (!isHandRef(found.data.ref)) {
       throw new PluginError("not_reversible", no.notReversible);
     }

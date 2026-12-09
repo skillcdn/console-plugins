@@ -1239,7 +1239,11 @@ describe("requests, calendar and the overview", () => {
 
   it("refuses HR its own leave as approved: nobody approves their own", async () => {
     const ctx = await korea(board());
-    await enroll.run(ctx, { person: personOf(HR), leave: "on", "hired-on": "2024-01-02" });
+    await enroll.run(ctx.as(ADMIN), {
+      person: personOf(HR),
+      leave: "on",
+      "hired-on": "2024-01-02",
+    });
     await expect(request.run(ctx, { from: "2026-11-10", approved: true })).rejects.toMatchObject({
       code: "own_leave",
     });
@@ -1247,6 +1251,54 @@ describe("requests, calendar and the overview", () => {
       request.run(ctx, { from: "2026-11-10", person: personOf(HR), approved: true }),
     ).rejects.toMatchObject({ code: "own_leave" });
     expect(ctx.all("requests")).toEqual([]);
+  });
+
+  it("leaves HR's own leave to another HR or an administrator, as nobody approves their own", async () => {
+    const ctx = await korea(board());
+    const own = { person: personOf(HR) };
+    await expect(
+      enroll.run(ctx, { ...own, leave: "on", "hired-on": "2020-01-02" }),
+    ).rejects.toMatchObject({ code: "own_record", message: expect.stringContaining("another HR") });
+    expect(ctx.all("people").some((record) => record.data.personId === personOf(HR).id)).toBe(
+      false,
+    );
+    // An administrator keeps their own, and enrolls HR.
+    await enroll.run(ctx.as(ADMIN), { ...own, leave: "on", "hired-on": "2025-03-15" });
+    const before = await annualOf(ctx, HR);
+    await expect(adjust.run(ctx, { ...own, days: 5, note: "Mine" })).rejects.toMatchObject({
+      code: "own_record",
+    });
+    await expect(offboard.run(ctx, { ...own, on: "2026-12-31" })).rejects.toMatchObject({
+      code: "own_record",
+    });
+    // A line another wrote of their balance stays as it was written.
+    const taken = await adjust.run(ctx.as(ADMIN), { ...own, days: -2, note: "Correction" });
+    const line = (taken.data as { id: string }).id;
+    await expect(reverse.run(ctx, { line, note: "Not so" })).rejects.toMatchObject({
+      code: "own_record",
+    });
+    expect((await annualOf(ctx, HR)).available).toBe(before.available - 2);
+    // Their approved leave goes by its kind's rule, as anyone's: at once before it begins, and not
+    // by HR's hand once it has.
+    const ids: string[] = [];
+    for (const from of ["2026-11-02", "2026-11-12"]) {
+      const written = await request.run(ctx.as(ADMIN), { ...own, from, approved: true });
+      ids.push((written.data as { id: string }).id);
+    }
+    const [past, ahead] = ids as [string, string];
+    const view = (await requestView.run(ctx, { id: past })) as RequestView;
+    expect(view.cancellation).toBe(null);
+    await expect(cancel.run(ctx, { id: past })).rejects.toMatchObject({ code: "own_record" });
+    expect(((await requestView.run(ctx, { id: ahead })) as RequestView).cancellation).toBe("now");
+    await cancel.run(ctx, { id: ahead });
+    // Everyone else's, HR keeps as before.
+    await adjust.run(ctx, { person: personOf(ALICE), days: 1, note: "Overtime" });
+    const alices = await request.run(ctx, {
+      person: personOf(ALICE),
+      from: "2026-11-02",
+      approved: true,
+    });
+    await cancel.run(ctx, { id: (alices.data as { id: string }).id });
   });
 
   it("refuses --approved to anyone but HR, rather than leave it unread", async () => {
@@ -1687,7 +1739,11 @@ describe("the line of a request", () => {
     const hana = restPerson(personOf(HR).id, "hana", "HANA");
     const ctx = contextWith(theBoard, [hana]);
     await setup.run(ctx, { country: "kr" });
-    await enroll.run(ctx, { person: personOf(HR), leave: "on", "hired-on": "2025-03-15" });
+    await enroll.run(ctx.as(ADMIN), {
+      person: personOf(HR),
+      leave: "on",
+      "hired-on": "2025-03-15",
+    });
     const own = await request.run(ctx, { from: "2026-11-10" });
     expect(stored(ctx).steps[0]?.deciderIds).toEqual([]);
     expect(own.waiting).toBeDefined();

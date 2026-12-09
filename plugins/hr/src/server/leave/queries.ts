@@ -237,7 +237,7 @@ function cancellationOf(
     case "returned":
       return "now";
     case "approved": {
-      if (actor.hr) {
+      if (actor.hr && (!own || actor.admin)) {
         return "now";
       }
       const rule = cancelRuleOfKind(terms.kinds.get(request.type));
