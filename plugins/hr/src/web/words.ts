@@ -559,7 +559,8 @@ const ENGLISH = {
   balanceVisibilityLabel: "Who sees a balance",
   balanceVisibilityHint: "Their history follows the same rule.",
   calendarVisibilityLabel: "Who sees who is out",
-  calendarVisibilityHint: "A reason is never shown on the calendar.",
+  calendarVisibilityHint:
+    "A reason is never shown on the calendar. Where anyone may read it, as a messenger's channel, leave is told only when Everyone sees it.",
   calendarKindLabel: "What colleagues read",
   calendarKindHint:
     "Without it, only that a person is out: on the calendar, and where another plugin tells of leave.",
@@ -1181,7 +1182,8 @@ const KOREAN: Words = {
   balanceVisibilityLabel: "잔여를 보는 사람",
   balanceVisibilityHint: "신청 내역도 같은 범위를 따릅니다.",
   calendarVisibilityLabel: "누가 휴가인지 보는 사람",
-  calendarVisibilityHint: "사유는 캘린더에 나오지 않습니다.",
+  calendarVisibilityHint:
+    "사유는 캘린더에 나오지 않습니다. 메신저 채널처럼 누구나 읽는 곳에는 모든 구성원이 볼 때만 휴가를 알립니다.",
   calendarKindLabel: "동료에게 보이는 것",
   calendarKindHint:
     "표시하지 않으면 휴가 중이라는 사실만 보입니다. 캘린더와, 다른 플러그인이 알리는 휴가에 적용됩니다.",
