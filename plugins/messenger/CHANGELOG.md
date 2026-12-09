@@ -1,5 +1,46 @@
 # @skillcdn/console-plugin-messenger
 
+## 0.11.0
+
+### Minor Changes
+
+- [`46645af`](https://github.com/skillcdn/console-plugins/commit/46645af940330e86f85c2695862301fc8d91e0cc) Thanks [@samo-lucid](https://github.com/samo-lucid)! - Breaking: only an administrator of the console now accepts a Slack workspace that installed the app through a link, on the Connection page or with `workspace <id> --accept`.
+  
+  Once a workspace is accepted, an account there with the email address of one of the console's people is that person to the messenger. It requests and cancels their leave, answers the decisions on their plate and receives their direct messages. Whoever keeps the messenger need not administer the console, and could so far accept a workspace of their own making.
+  
+  - Whoever keeps the messenger and administers nothing is refused (`administrator_only`).
+  - For them, `status` and the Connection page say the workspace waits for an administrator. The page shows no Accept button.
+  - Everything else stays theirs: the app, the links, taking a workspace away, the default, and the projects told in each.
+  - A workspace accepted before this version stays connected.
+  - An administrator who accepts a waiting workspace answers for its accounts too, as an administrator's acceptance did before.
+
+- [`802d346`](https://github.com/skillcdn/console-plugins/commit/802d346f85329627ce479cae1c70c047ef47ca92) Thanks [@samo-lucid](https://github.com/samo-lucid)! - A channel is now told of approved leave only where HR's calendar shows leave to everyone. Anyone of the workspace may join a channel, so leave that HR keeps to a team, or to HR and managers, is no longer told there.
+  
+  - The person and whoever decides still read it in their conversation, as before.
+  - `activity` says `approved_unshown`, and HR's Setup page says it beside who sees who is out.
+  - This needs HR 0.9.1 or later, which says whether its calendar shows leave to everyone. With an older HR, no channel is told.
+  
+  A channel line no longer says who recorded the leave for the person, which HR's calendar shows nobody.
+  
+  A channel shared with another organization in Slack, or being shared with one, can no longer be a route:
+  - `route` refuses it (`shared_channel`), and `channels` no longer lists it.
+  - Each channel is asked about again before it is told. One shared since its route was written is passed over, and `activity` names it.
+
+- [`203f09f`](https://github.com/skillcdn/console-plugins/commit/203f09f628f6beba616c2b25417591b6b238c306) Thanks [@samo-lucid](https://github.com/samo-lucid)! - A person a message names is now mentioned where they have an account in the workspace the message is in, so that Slack shows them by the name people there know, a click away from their profile; someone with no account there is named as before.
+  
+  - In a direct message of a member's own work and in the day's message, who did it is mentioned. They are not in that conversation, so nothing reaches them.
+  - In a leave request's conversation, who asks, who recorded it for them, who is asked and who approved, rejected or sent it back are mentioned, and Slack tells them. A direct message asking a decider mentions whose leave it is.
+  - In a channel a route tells of approved leave, the person on leave is mentioned, and Slack tells them each time their leave is told there or struck through.
+  - Where Slack shows no blocks, a notification says the name. An agent account is never mentioned in a conversation or a channel.
+  
+  A line of the day's message keeps who did it by the console's id as well, an optional field, so the data version stays: a line kept before names them.
+
+### Patch Changes
+
+- [`fe5c88e`](https://github.com/skillcdn/console-plugins/commit/fe5c88ebab3f5b6c604073f09389586851908281) Thanks [@samo-lucid](https://github.com/samo-lucid)! - A decision that waits for someone, sent to them at once with a button for each option, no longer carries the button that turns decisions off for Slack, so that its buttons are its answers alone and a press meant for an answer cannot turn off every decision to come. The link to My Slack notifications stays under them, where decisions are turned off as before, as `console plugin messenger notify` does. Every other message keeps its button, and one sent with it before still turns its kind off when pressed.
+
+- [`3d46857`](https://github.com/skillcdn/console-plugins/commit/3d46857b31623293509a6fa43edc677b1ff4b7dd) Thanks [@samo-lucid](https://github.com/samo-lucid)! - A task item in a decision's body, `- [ ]` or `- [x]`, is drawn in Slack as a white square or a check mark, both of Slack's emoji, so that the two match. The ballot box with a check drawn before was turned into an emoji by Slack, beside an empty box it left as a letter.
+
 ## 0.10.1
 
 ### Patch Changes
