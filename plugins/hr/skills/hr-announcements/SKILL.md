@@ -27,7 +27,7 @@ What HR tells everyone, on the page `announcements` and on the front page. It ne
 ## How one goes out
 
 1. Write the draft, and show the person what it says unless they gave you the words.
-2. For a picture, attach it, then change the body so that the line the command printed stands on a line of its own. Publishing takes away the pictures the body no longer shows.
+2. For a picture, attach it, then change the body so that the line the command printed stands on a line of its own. Publishing takes away the pictures the body no longer shows. A picture is kept as its file is, with whatever a camera or a phone wrote beside the image, where and when it was taken among it, which everyone who reads the announcement could read: attach a screenshot, or a copy saved without that, never a photo as a camera wrote it, and say so to the person where you have only that.
 3. Publish what the person asked you to publish, and say what went out, with the id.
 
 ## The body

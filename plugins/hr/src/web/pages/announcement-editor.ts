@@ -27,6 +27,7 @@ import {
 import { isSafeHref, type Mark, parseText, writeText } from "../../shared/rich-text.js";
 import { blocksOf, docOf, schema } from "../editor/schema.js";
 import { inputRulesOfText, trailingParagraph } from "../editor/typing.js";
+import { withoutMetadata } from "../metadata.js";
 import { keepPicture, picture } from "../rich-text.js";
 import {
   button,
@@ -89,16 +90,24 @@ interface Saved {
   readonly state: AnnouncementState;
 }
 
-/** A picture as it is sent: smaller where it is large, redrawn where the camera wrote into it. */
+/**
+ * A picture as it is sent: smaller where it is large, redrawn where the camera wrote into it, and
+ * never with what was written beside the image, where it was taken among it: a GIF, which a
+ * redrawing would stop, and a small picture of another type are sent without it, and one whose
+ * layout is not its type's is redrawn.
+ */
 async function prepared(file: File): Promise<Blob> {
-  if (file.type === "image/gif") {
-    return file;
-  }
   const bitmap = await createImageBitmap(file);
   const scale = Math.min(1, PICTURE_WIDEST / bitmap.width);
-  if (scale === 1 && file.type !== "image/jpeg" && file.size <= PICTURE_LIGHT_BYTES) {
-    bitmap.close();
-    return file;
+  if (
+    file.type === "image/gif" ||
+    (scale === 1 && file.type !== "image/jpeg" && file.size <= PICTURE_LIGHT_BYTES)
+  ) {
+    const bare = withoutMetadata(new Uint8Array(await file.arrayBuffer()), file.type);
+    if (bare !== null) {
+      bitmap.close();
+      return new Blob([bare], { type: file.type });
+    }
   }
   const canvas = document.createElement("canvas");
   canvas.width = Math.round(bitmap.width * scale);
@@ -106,13 +115,18 @@ async function prepared(file: File): Promise<Blob> {
   const context = canvas.getContext("2d");
   if (context === null) {
     bitmap.close();
-    return file;
+    throw new Error("no canvas");
   }
   context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
   bitmap.close();
   const type = file.type === "image/jpeg" ? "image/jpeg" : "image/webp";
-  return new Promise((resolve) => {
-    canvas.toBlob((blob) => resolve(blob ?? file), type, PICTURE_QUALITY);
+  // A picture that could not be redrawn is refused, rather than sent as the camera wrote it.
+  return new Promise((resolve, reject) => {
+    canvas.toBlob(
+      (blob) => (blob === null ? reject(new Error("not redrawn")) : resolve(blob)),
+      type,
+      PICTURE_QUALITY,
+    );
   });
 }
 
