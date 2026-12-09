@@ -1,6 +1,6 @@
 # ADR-0016: A workspace installed through a link waits until whoever keeps the messenger accepts it
 
-- Status: Accepted
+- Status: Accepted; who accepts, of point 2, superseded by ADR-0025
 - Date: 2026-11-16
 - Adds to [ADR-0014](0014-several-slack-workspaces-are-one-app-installed-in-each-and-a-project-is-told-in-the-workspace-it-is-for.md), whose decision it keeps: the return of an installation is still verified by its state alone.
 

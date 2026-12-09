@@ -43,6 +43,7 @@ export interface ServerWords {
     readonly noPerson: string;
     readonly awaitingAccept: (name: string) => string;
     readonly notPending: (team: string) => string;
+    readonly acceptIsAdministrators: string;
     readonly busy: string;
     readonly noticeAt: string;
     readonly noticeBoth: (kinds: string) => string;
@@ -85,6 +86,7 @@ export interface ServerWords {
     readonly app: string;
     readonly install: string;
     readonly accept: (names: string) => string;
+    readonly acceptAsked: (names: string) => string;
     readonly hrRole: string;
     readonly noEmail: (count: string) => string;
     readonly noRoute: string;
@@ -314,8 +316,10 @@ const EN: ServerWords = {
       "The app is installed in one workspace at a time, not in a whole Enterprise Grid organization: install it in a workspace.",
     noPerson: "This is a person's own choice: it is made as a person, or through their agent.",
     awaitingAccept: (name) =>
-      `The app is installed in ${name}. Nothing is told there until whoever keeps the messenger accepts it on the console; you may close this page.`,
+      `The app is installed in ${name}. Nothing is told there until an administrator of the console accepts it; you may close this page.`,
     notPending: (team) => `No workspace ${team} waits to be accepted.`,
+    acceptIsAdministrators:
+      "Only an administrator of the console accepts a workspace, since its members' email addresses then stand for the console's people, who press buttons and are told their work there: ask one to accept it on the Connection page.",
     busy: "The app's record changed meanwhile, again and again: try again.",
     noticeAt: "The time of the day's message is HH:MM, as 09:00.",
     noticeBoth: (kinds) => `${kinds} cannot be both on and off.`,
@@ -378,6 +382,8 @@ const EN: ServerWords = {
       "Someone who may install apps in a Slack workspace opens the address `connect` or `install` gives, within a day, and approves.",
     accept: (names) =>
       `${names} installed the app and waits: accept it on the Connection page or with \`workspace <id> --accept\` if it is a workspace of yours, else disconnect it.`,
+    acceptAsked: (names) =>
+      `${names} installed the app and waits for an administrator of the console to accept it, on the Connection page or with \`workspace <id> --accept\`: ask one, if it is a workspace of yours, else disconnect it.`,
     hrRole:
       "Grant HR's role `hr` to the messenger on the plugin's settings page: until then the shortcut works and no thread is begun.",
     noEmail: (count) =>
@@ -635,8 +641,10 @@ const KO: ServerWords = {
       "앱은 Enterprise Grid 조직 전체가 아니라 워크스페이스 하나씩 설치합니다. 워크스페이스에 설치하세요.",
     noPerson: "본인이 정하는 것입니다. 본인이나 본인의 에이전트로 정하세요.",
     awaitingAccept: (name) =>
-      `${name}에 앱을 설치했습니다. 메신저 담당이 콘솔에서 수락하기 전에는 그곳에 아무것도 알리지 않습니다. 이 페이지는 닫아도 됩니다.`,
+      `${name}에 앱을 설치했습니다. 콘솔 관리자가 수락하기 전에는 그곳에 아무것도 알리지 않습니다. 이 페이지는 닫아도 됩니다.`,
     notPending: (team) => `수락을 기다리는 워크스페이스 중에 ${asSubject(team)} 없습니다.`,
+    acceptIsAdministrators:
+      "워크스페이스는 콘솔 관리자만 수락할 수 있습니다. 수락하면 그곳 구성원의 이메일 주소로 콘솔의 사람을 알아보고, 그 사람으로서 버튼을 누르고 업무를 알리기 때문입니다. 관리자에게 연결 페이지에서 수락해 달라고 하세요.",
     busy: "그사이 앱 기록이 계속 바뀌었습니다. 다시 시도하세요.",
     noticeAt: "하루 알림 시각은 09:00처럼 HH:MM으로 씁니다.",
     noticeBoth: (kinds) => `${asObject(kinds)} 활성화와 비활성화를 함께 할 수 없습니다.`,
@@ -701,6 +709,8 @@ const KO: ServerWords = {
       "워크스페이스에 앱을 설치할 수 있는 사람이 `connect`나 `install`이 주는 주소를 하루 안에 열어 승인해야 합니다.",
     accept: (names) =>
       `${names}에 앱이 설치되어 수락을 기다립니다. 우리 워크스페이스가 맞으면 연결 페이지나 \`workspace <id> --accept\`로 수락하고, 아니면 연결을 해제하세요.`,
+    acceptAsked: (names) =>
+      `${names}에 앱이 설치되어 콘솔 관리자의 수락을 기다립니다. 우리 워크스페이스가 맞으면 관리자에게 연결 페이지나 \`workspace <id> --accept\`로 수락해 달라고 하고, 아니면 연결을 해제하세요.`,
     hrRole:
       "플러그인 설정 페이지에서 HR의 역할 `hr`을 메신저에 부여하세요. 그 전에는 단축키는 되지만 결재 스레드가 시작되지 않습니다.",
     noEmail: (count) =>

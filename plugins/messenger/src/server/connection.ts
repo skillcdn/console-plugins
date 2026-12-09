@@ -699,6 +699,12 @@ export const workspace = defineCommand({
       const found = await connectionOfTeam(ctx, args.team.trim().toUpperCase());
       const acceptedBy = callerPerson(ctx)?.id ?? null;
       if (found?.data.state === "pending") {
+        // Its members' addresses then stand for the console's people, who press buttons, answer
+        // decisions and are told their work there: so an administrator of the console accepts it,
+        // as they allow each workspace's accounts (ADR-0025).
+        if (!administers(ctx)) {
+          throw new PluginError("administrator_only", words.refused.acceptIsAdministrators);
+        }
         // Accepted by a person who knows which workspace it is: its people are matched within the
         // hour, the first one accepted the default (ADR-0016).
         const first = (await connectionsOf(ctx)).length === 0;
@@ -885,7 +891,7 @@ async function workspaceViews(
       connectedBy,
       installedBy: data.installedBy,
       accounts,
-      mayAccept: data.state === "pending" || (accounts === "administrator" && administers(ctx)),
+      mayAccept: administers(ctx) && (data.state === "pending" || accounts === "administrator"),
       problem: data.problem,
       problemAt: data.problemAt,
       matchedAt: data.matchedAt,
@@ -956,7 +962,7 @@ function nextText(
   const words = serverWords(ctx.language).next;
   switch (step) {
     case "accept":
-      return words.accept(pending);
+      return administers(ctx) ? words.accept(pending) : words.acceptAsked(pending);
     case "address":
       return words.address;
     case "config_token":

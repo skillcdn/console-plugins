@@ -1,6 +1,6 @@
 # ADR-0021: The messenger tells the console whose an account is from a link the matching wrote, and nothing else
 
-- Status: Accepted
+- Status: Accepted; point 3 amended by ADR-0025
 - Date: 2026-11-25
 - Adds to [ADR-0009](0009-a-message-about-a-persons-own-action-is-shown-as-theirs-under-the-apps-mark-and-as-the-plugins-where-nobody-matches.md), point 5, which matches people to their accounts by email, and to [ADR-0014](0014-several-slack-workspaces-are-one-app-installed-in-each-and-a-project-is-told-in-the-workspace-it-is-for.md) and [ADR-0016](0016-a-workspace-installed-through-a-link-waits-until-whoever-keeps-the-messenger-accepts-it.md).
 

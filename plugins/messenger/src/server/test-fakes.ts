@@ -259,6 +259,12 @@ export const KEEPER: PluginCaller = {
   project: null,
 };
 
+/** Whoever keeps the messenger and administers the console, who alone accepts a workspace. */
+export const KEEPER_ADMIN: PluginCaller = {
+  ...KEEPER,
+  person: { id: JIHYE.id, login: JIHYE.login, name: JIHYE.name, language: "en", admin: true },
+};
+
 /** Whoever keeps the messenger, reading in Korean. */
 export const KEEPER_KO: PluginCaller = {
   kind: "person",

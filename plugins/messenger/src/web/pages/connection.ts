@@ -151,7 +151,10 @@ function workspaceRow(
   }
   const said = statusLine();
   const acts = el("span", "workspace-actions");
-  if (waiting) {
+  if (waiting && !workspace.mayAccept) {
+    // Accepting it is an administrator's (ADR-0025): whoever else keeps the messenger is told so.
+    acts.append(el("span", "sc-muted small", w.acceptedByAdministrator));
+  } else if (waiting) {
     const accept = button(
       w.accept,
       () => {

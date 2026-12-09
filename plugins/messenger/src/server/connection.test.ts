@@ -30,6 +30,7 @@ import {
   fakeSlack,
   HANA,
   JIHYE,
+  KEEPER_ADMIN,
   KEEPER_KO,
   linked,
   MINSU,
@@ -640,7 +641,7 @@ describe("an installation's return", () => {
     );
     expect(answer).toMatchObject({
       status: 200,
-      body: expect.stringContaining("until whoever keeps the messenger accepts it"),
+      body: expect.stringContaining("until an administrator of the console accepts it"),
     });
     const call = slack.of("oauth.v2.access")[0];
     expect(call?.params).toMatchObject({ code: "code-1", client_id: "1234.5678" });
@@ -675,11 +676,27 @@ describe("an installation's return", () => {
     await expect(test.run(ctx, { channel: "C0GENERAL" })).rejects.toMatchObject({
       code: "not_connected",
     });
-    // Accepted by whoever keeps the messenger, it is the default, its people matched within the hour.
-    const accepted = await workspace.run(ctx, { team: TEAM, accept: true });
-    expect(accepted.text).toContain("Acme is accepted");
-    expect(workspaceOf(ctx, TEAM)?.data).toMatchObject({ state: "connected", default: true });
+    // Its members' addresses would stand for the console's people: whoever keeps the messenger
+    // and administers nothing asks an administrator, and may not accept it themselves.
+    expect(waiting.text).toContain("waits for an administrator of the console");
+    expect(waiting.workspaces[0]?.mayAccept).toBe(false);
     await expect(workspace.run(ctx, { team: TEAM, accept: true })).rejects.toMatchObject({
+      code: "administrator_only",
+    });
+    expect(workspaceOf(ctx, TEAM)?.data).toMatchObject({ state: "pending", acceptedBy: null });
+    // Accepted by an administrator, it is the default, its people matched within the hour.
+    const admin = ctx.as(KEEPER_ADMIN);
+    const asked = (await status.run(admin, {})) as StatusReport;
+    expect(asked.text).toContain("accept it on the Connection page");
+    expect(asked.workspaces[0]?.mayAccept).toBe(true);
+    const accepted = await workspace.run(admin, { team: TEAM, accept: true });
+    expect(accepted.text).toContain("Acme is accepted");
+    expect(workspaceOf(ctx, TEAM)?.data).toMatchObject({
+      state: "connected",
+      default: true,
+      acceptedBy: JIHYE.id,
+    });
+    await expect(workspace.run(admin, { team: TEAM, accept: true })).rejects.toMatchObject({
       code: "not_pending",
     });
   });
@@ -745,7 +762,7 @@ describe("an installation's return", () => {
     await connect.run(ctx, {});
     await slackOauthEndpoint.run(ctx.as(CONSOLE), request({ code: "code-2", state: stateOf(ctx) }));
     expect(workspaceOf(ctx, OTHER.id)?.data.state).toBe("pending");
-    await workspace.run(ctx, { team: OTHER.id, accept: true });
+    await workspace.run(ctx.as(KEEPER_ADMIN), { team: OTHER.id, accept: true });
     expect(workspaceOf(ctx, TEAM)?.data).toMatchObject({ state: "connected", default: true });
     expect(workspaceOf(ctx, OTHER.id)?.data).toMatchObject({
       state: "connected",
@@ -765,7 +782,7 @@ describe("an installation's return", () => {
     await slackOauthEndpoint.run(ctx.as(CONSOLE), request({ code: "code-3", state: stateOf(ctx) }));
     // Taken away once, it waits to be accepted again.
     expect(workspaceOf(ctx, TEAM)?.data.state).toBe("pending");
-    await workspace.run(ctx, { team: TEAM, accept: true });
+    await workspace.run(ctx.as(KEEPER_ADMIN), { team: TEAM, accept: true });
     expect(workspaceOf(ctx, TEAM)?.data).toMatchObject({ state: "connected", default: true });
     expect(ctx.all("connections")).toHaveLength(1);
     expect(kept(ctx, "routes")).toBe(1);

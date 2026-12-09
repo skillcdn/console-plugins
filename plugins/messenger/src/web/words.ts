@@ -82,6 +82,7 @@ export interface Words {
     readonly removeSure: string;
     readonly waiting: string;
     readonly accept: string;
+    readonly acceptedByAdministrator: string;
     readonly acceptHint: string;
     readonly accountsTitle: string;
     readonly accounts: Readonly<Record<"told" | "administrator", string>>;
@@ -300,8 +301,9 @@ const EN: Words = {
     removeSure: "Press again to uninstall",
     waiting: "Waiting",
     accept: "Accept",
+    acceptedByAdministrator: "An administrator accepts it",
     acceptHint:
-      "A workspace that installed the app through a link waits until you accept it: nothing is matched or told there before. Accept a workspace you know; disconnect any other.",
+      "A workspace that installed the app through a link waits until an administrator of the console accepts it, since its members' email addresses then stand for people here: nothing is matched or told there before. Accept only a workspace you know; disconnect any other.",
     accountsTitle: "Whose account is whose, for agent accounts",
     accounts: { told: "On", administrator: "Not until an administrator accepts it" },
     accountsHint:
@@ -629,8 +631,9 @@ const KO: Words = {
     removeSure: "한 번 더 누르면 제거합니다",
     waiting: "수락 대기",
     accept: "수락",
+    acceptedByAdministrator: "관리자가 수락합니다",
     acceptHint:
-      "링크로 앱을 설치한 워크스페이스는 수락할 때까지 기다립니다. 그 전에는 계정을 연결하지도, 알리지도 않습니다. 아는 워크스페이스만 수락하고, 아니면 연결을 해제하세요.",
+      "링크로 앱을 설치한 워크스페이스는 콘솔 관리자가 수락할 때까지 기다립니다. 수락하면 그곳 구성원의 이메일 주소로 콘솔의 사람을 알아보기 때문입니다. 그 전에는 계정을 연결하지도, 알리지도 않습니다. 아는 워크스페이스만 수락하고, 아니면 연결을 해제하세요.",
     accountsTitle: "에이전트 계정에 알리는 계정 연결",
     accounts: { told: "활성", administrator: "관리자의 수락이 필요함" },
     accountsHint:

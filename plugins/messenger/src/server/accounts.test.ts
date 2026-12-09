@@ -204,15 +204,15 @@ describe("what the console is told of an account", () => {
   it("is nothing of a workspace no administrator accepted, until one does", async () => {
     const { ctx, accounts } = setup({ capabilities: WITH, slack: everyone(), caller: HANA_KEEPS });
     await connected(ctx);
-    // Installed again, it waits; whoever keeps the messenger, no administrator, accepts it.
-    await ctx
-      .records("connections")
-      .update(ctx.all("connections")[0]?.id ?? "", { state: "pending", acceptedBy: null });
-    await workspace.run(ctx, { team: TEAM, accept: true });
-    expect(ctx.all("connections")[0]?.data).toMatchObject({
-      state: "connected",
-      acceptedBy: HANA.id,
+    // Installed again, it waits, and whoever keeps the messenger, no administrator, may not accept it.
+    const id = ctx.all("connections")[0]?.id ?? "";
+    await ctx.records("connections").update(id, { state: "pending", acceptedBy: null });
+    await expect(workspace.run(ctx, { team: TEAM, accept: true })).rejects.toMatchObject({
+      code: "administrator_only",
     });
+    // One that a keeper accepted before only an administrator might stays connected, and its
+    // accounts are not told.
+    await ctx.records("connections").update(id, { state: "connected", acceptedBy: HANA.id });
     await match.run(ctx, {});
     await keep.run?.(ctx);
     expect(ctx.all("links")).toHaveLength(2);
