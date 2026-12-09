@@ -119,6 +119,15 @@ import { cancelRuleFor, cancelRuleOfKind, DEFAULT_TYPES, TYPE_RULES } from "./ty
 const PRESET_KEYS = PRESETS.map((preset) => preset.key) as [string, ...string[]];
 const ON_OFF = ["on", "off"] as const;
 const SPAN_DAYS_AT_MOST = 366;
+/** How far ahead leave may be asked for, past any leave a person plans, HR aside. */
+const AHEAD_DAYS_AT_MOST = 730;
+/**
+ * How many requests one person's leave is asked for within a day, by them or for them, HR aside:
+ * more than a day of planning takes, fewer than a loop of asking and cancelling would make, which
+ * fills the records and every decider's plate.
+ */
+const REQUESTS_A_DAY_AT_MOST = 30;
+const DAY_MS = 24 * 60 * 60 * 1000;
 const TIME = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
 
 /** The leave period a day falls in for a person: the policy's, else the calendar year. */
@@ -311,6 +320,10 @@ export async function prepareRequest(
   if (!actor.hr && asked.from < addDays(clock.today, -config.backdatingDays)) {
     throw new PluginError("too_far_back", no.tooFarBack(config.backdatingDays));
   }
+  if (!actor.hr && asked.from > addDays(clock.today, AHEAD_DAYS_AT_MOST)) {
+    throw new PluginError("too_far_ahead", no.tooFarAhead(AHEAD_DAYS_AT_MOST));
+  }
+  await refuseFlood(ctx, actor, clock, target.id);
   const typeRecord = await typeByKey(ctx, asked.type ?? ANNUAL);
   if (typeRecord === null || !typeRecord.data.enabled) {
     throw new PluginError("unknown_type", no.unknownType(asked.type ?? ANNUAL));
@@ -384,6 +397,36 @@ export async function prepareRequest(
     managers: standing.managers,
     fit,
   };
+}
+
+/**
+ * Refuses a request where the person's leave was asked for as often as a day holds already, by
+ * them or for them; HR writes what it must. With `before`, the id of the request once written,
+ * only those written before it count, so that many made at once leave no more than the bound.
+ */
+async function refuseFlood(
+  ctx: PluginContext,
+  actor: Actor,
+  clock: Clock,
+  personId: string,
+  before?: string,
+): Promise<void> {
+  if (actor.hr) {
+    return;
+  }
+  const latest = await ctx.records(requests).list({
+    where: before === undefined ? { personId } : { personId, id: { lt: before } },
+    order: { field: "id", descending: true },
+    limit: REQUESTS_A_DAY_AT_MOST,
+  });
+  const oldest = latest.items[REQUESTS_A_DAY_AT_MOST - 1];
+  const since = new Date(clock.now.getTime() - DAY_MS).toISOString();
+  if (oldest !== undefined && oldest.data.requestedAt >= since) {
+    throw new PluginError(
+      "too_many_requests",
+      serverWords(actor.language).refused.tooManyRequests(REQUESTS_A_DAY_AT_MOST),
+    );
+  }
 }
 
 /** What a request must fit besides the rules: the other requests of the person, and the balance. */
@@ -550,6 +593,7 @@ export const request = defineCommand({
       // Another request made at the same moment passed the same checks before this one was
       // written: read them again now, so that two of them never take the same days.
       await refuseUnfit(ctx, actor, config, prepared.fit, created.id);
+      await refuseFlood(ctx, actor, clock, target.id, created.id);
     } catch (error) {
       await withdraw(ctx, created.id);
       throw error;

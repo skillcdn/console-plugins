@@ -612,6 +612,55 @@ describe("request", () => {
     expect(free.all("requests").filter((record) => record.archivedAt === null)).toHaveLength(15);
   });
 
+  it("refuses leave that starts more than two years ahead, but to HR", async () => {
+    const asked = { type: "unpaid", reason: "A long trip" };
+    await expect(
+      request.run(ctx.as(ALICE), { from: "2028-11-06", ...asked }),
+    ).rejects.toMatchObject({ code: "too_far_ahead", message: expect.stringContaining("730") });
+    await request.run(ctx.as(ALICE), { from: "2028-11-03", ...asked });
+    await request.run(ctx, { person: personOf(ALICE), from: "2028-11-06", ...asked });
+    expect(ctx.all("requests")).toHaveLength(2);
+  });
+
+  it("refuses one person's leave asked for more often than a day holds, cancelled requests counted, but to HR", async () => {
+    // Asked and cancelled again and again, as a loop would, filling the records and the plates.
+    for (let time = 0; time < 30; time += 1) {
+      const asked = await request.run(ctx.as(ALICE), { from: "2026-11-10" });
+      await cancel.run(ctx.as(ALICE), { id: (asked.data as { id: string }).id });
+    }
+    await expect(request.run(ctx.as(ALICE), { from: "2026-11-10" })).rejects.toMatchObject({
+      code: "too_many_requests",
+    });
+    // Counted by whose leave it is, whoever asks for it.
+    await expect(
+      request.run(ctx.as(MANAGER), { person: personOf(ALICE), from: "2026-11-10" }),
+    ).rejects.toMatchObject({ code: "too_many_requests" });
+    expect(ctx.all("requests")).toHaveLength(30);
+    // HR records what it must.
+    await request.run(ctx, { person: personOf(ALICE), from: "2026-11-10", approved: true });
+    // A day after them, the person asks again.
+    const dayBefore = new Date(NOW.getTime() - 25 * 60 * 60 * 1000).toISOString();
+    for (const record of ctx.all("requests")) {
+      await ctx.records("requests").update(record.id, { requestedAt: dayBefore });
+    }
+    await request.run(ctx.as(ALICE), { from: "2026-11-11" });
+  });
+
+  it("of requests made at once past what a day holds, writes no more than it holds", async () => {
+    for (let time = 0; time < 28; time += 1) {
+      const asked = await request.run(ctx.as(ALICE), { from: "2026-11-10" });
+      await cancel.run(ctx.as(ALICE), { id: (asked.data as { id: string }).id });
+    }
+    const results = await Promise.allSettled(
+      ["2026-11-11", "2026-11-12", "2026-11-13", "2026-11-16"].map((from) =>
+        request.run(ctx.as(ALICE), { from }),
+      ),
+    );
+    expect(results.filter((result) => result.status === "fulfilled")).toHaveLength(2);
+    expect(results.filter((result) => result.status === "rejected")).toHaveLength(2);
+    expect(ctx.all("requests").filter((record) => record.archivedAt === null)).toHaveLength(30);
+  });
+
   it("asks for a reason where the kind requires one, and keeps none where it hides it", async () => {
     await expect(
       request.run(ctx.as(ALICE), { from: "2026-11-10", type: "sick" }),

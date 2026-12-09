@@ -53,7 +53,7 @@ Whoever someone reports to in the console holds the role `manager`, which nobody
 
 ## Rules
 
-- Request what the person asked, once: a request repeated overlaps the first.
+- Request what the person asked, once: a request repeated overlaps the first. Leave starts at most two years ahead, and one person's leave is asked for at most thirty times a day, cancelled requests counted (`too_many_requests`): never request and cancel in a loop.
 - Act for someone else only where the person you work for manages them, and cancel only their own requests: HR cancels for others. HR's work is the skill `hr-administration`, and writing announcements the skill `hr-announcements`.
 - Say the numbers the plugin says, with the day they hold for. Do not compute a balance, and do not promise days the plugin has not promised.
 - The reason is the person's: give it as they gave it, and add nothing.

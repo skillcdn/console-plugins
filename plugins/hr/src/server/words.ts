@@ -73,6 +73,8 @@ export interface Refusals {
   readonly partNotTaken: (type: string) => string;
   readonly afterLeaving: (day: string) => string;
   readonly tooFarBack: (days: number) => string;
+  readonly tooFarAhead: (days: number) => string;
+  readonly tooManyRequests: (count: number) => string;
   readonly tooLate: (notice: string) => string;
   readonly lateForManagers: (notice: string) => string;
   readonly afterTheFact: string;
@@ -613,6 +615,10 @@ const ENGLISH: ServerWords = {
     afterLeaving: (day) => `The person leaves on ${day}.`,
     tooFarBack: (days) =>
       `A request starts at most ${days} days before today; HR records older leave.`,
+    tooFarAhead: (days) =>
+      `A request starts at most ${days} days after today: ask again nearer the time.`,
+    tooManyRequests: (count) =>
+      `One person's leave is asked for at most ${count} times within a day: try again tomorrow, or ask HR to record it.`,
     tooLate: (notice) => `This kind of leave is requested ${notice}.`,
     lateForManagers: (notice) =>
       `This kind of leave is requested ${notice}; past that, a manager or HR writes it.`,
@@ -983,6 +989,10 @@ const KOREAN: ServerWords = {
     afterLeaving: (day) => `이 사람의 퇴직일은 ${day}입니다.`,
     tooFarBack: (days) =>
       `오늘보다 ${days}일 전까지만 신청할 수 있습니다. 더 오래된 휴가는 인사 담당이 기록합니다.`,
+    tooFarAhead: (days) =>
+      `오늘부터 ${days}일 안에 시작하는 휴가만 신청할 수 있습니다. 날짜가 가까워지면 다시 신청하세요.`,
+    tooManyRequests: (count) =>
+      `한 사람의 휴가는 하루에 ${count}번까지 신청할 수 있습니다. 내일 다시 하거나 인사 담당에게 기록해 달라고 하세요.`,
     tooLate: (notice) => `이 휴가는 ${notice} 신청해야 합니다.`,
     lateForManagers: (notice) =>
       `이 휴가는 ${notice} 신청해야 합니다. 기한이 지나면 매니저나 인사 담당이 등록합니다.`,
