@@ -482,6 +482,11 @@ export interface RequestView {
    * them of the leave, another plugin among them, says the kind only where they may.
    */
   readonly typeShown: boolean;
+  /**
+   * Whether HR's calendar shows the person's leave to everyone (`calendarVisibility` `everyone`):
+   * whoever tells it where anyone may read it, a channel, tells it only then.
+   */
+  readonly shownToAll: boolean;
   /** Who wrote it, where that is not the person whose leave it is. */
   readonly recordedBy: PersonBrief | null;
   /** Who decided it, once someone has. */

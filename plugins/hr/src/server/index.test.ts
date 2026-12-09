@@ -1170,6 +1170,24 @@ describe("requests, calendar and the overview", () => {
     );
   });
 
+  it("says whether HR's calendar shows the leave to everyone, for whoever tells it in a channel", async () => {
+    const ctx = await korea(board());
+    const asked = await request.run(ctx.as(ALICE), { from: "2026-11-10" });
+    const { id } = asked.data as { id: string };
+    const read = async () => (await requestView.run(ctx.as(ALICE), { id })) as RequestView;
+    expect((await read()).shownToAll).toBe(true);
+    for (const [visibility, shown] of [
+      ["team", false],
+      ["hr", false],
+      ["everyone", true],
+    ] as const) {
+      await configure.run(ctx, { "calendar-visibility": visibility });
+      expect((await read()).shownToAll).toBe(shown);
+      const listed = (await requestsQuery.run(ctx.as(ALICE), {})) as RequestView[];
+      expect(listed[0]?.shownToAll).toBe(shown);
+    }
+  });
+
   it("refuses HR its own leave as approved: nobody approves their own", async () => {
     const ctx = await korea(board());
     await enroll.run(ctx, { person: personOf(HR), leave: "on", "hired-on": "2024-01-02" });

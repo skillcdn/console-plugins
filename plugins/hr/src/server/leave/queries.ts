@@ -183,8 +183,8 @@ function inLine(request: LeaveRequest, id: string): boolean {
 
 /**
  * What a request's view reads beyond the record: the day and the time, the kinds with their rules
- * of cancelling, the administrators, who stand in for a manager nobody has, and whether HR shows
- * the kind to colleagues.
+ * of cancelling, the administrators, who stand in for a manager nobody has, whether HR shows the
+ * kind to colleagues and whether it shows the leave to everyone.
  */
 interface Terms {
   readonly today: string;
@@ -192,6 +192,7 @@ interface Terms {
   readonly kinds: ReadonlyMap<string, LeaveType>;
   readonly admins: readonly string[];
   readonly typeShown: boolean;
+  readonly shownToAll: boolean;
 }
 
 async function termsOf(
@@ -210,6 +211,7 @@ async function termsOf(
     kinds,
     admins,
     typeShown: config.calendarShowsType,
+    shownToAll: config.calendarVisibility === "everyone",
   };
 }
 
@@ -334,6 +336,7 @@ function viewOf(
       decidedAt: data.decidedAt,
     },
     typeShown: terms.typeShown,
+    shownToAll: terms.shownToAll,
     recordedBy:
       data.requestedBy === data.personId || !named(data.requestedBy)
         ? null
