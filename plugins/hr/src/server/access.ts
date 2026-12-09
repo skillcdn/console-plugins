@@ -3,7 +3,7 @@
 // it reads or writes another person's leave, so that the pages and the command line refuse the
 // same things.
 import { type PluginContext, PluginError } from "@skillcdn/console/plugin";
-import type { Config } from "../shared/contracts.js";
+import type { ApprovalStep, Config } from "../shared/contracts.js";
 import { lineFor, type Staff, type Standing } from "./leave/approval.js";
 import type { Directory } from "./store.js";
 import { serverWords } from "./words.js";
@@ -158,29 +158,45 @@ export function reachOf(actor: Actor, directory: Directory): ReadonlySet<string>
 }
 
 /**
- * Whether the actor stands in a person's line, by any rule: above them in the console, or asked by
- * a step of the default line or of an exception that takes in the person's teams. Such a person
- * may record leave for them, though not through a plugin, which calls as a member (see `reachOf`).
+ * Whether the actor may stand in a person's line for leave of a kind: above them in the console,
+ * or asked by a step of the default line or of an exception for that kind that takes in the
+ * person's teams, whatever its length or lateness. The first question of a request for someone,
+ * asked before anything of them is read; `standsInSteps` asks it again of the one line that holds
+ * once the request is counted. Such a person may record leave for them, though not through a
+ * plugin, which calls as a member (see `reachOf`).
  */
 export function standsInLine(
   actor: Actor,
   standing: Standing,
   teams: readonly string[],
+  kind: string,
   config: Pick<Config, "line" | "rules">,
   staff: Staff,
 ): boolean {
   if (actor.via !== null) {
     return false;
   }
-  if (standing.managers.includes(actor.id)) {
-    return true;
-  }
   const rules = config.rules.filter(
-    (rule) => rule.teams.length === 0 || rule.teams.some((team) => teams.includes(team)),
+    (rule) =>
+      (rule.kinds.length === 0 || rule.kinds.includes(kind)) &&
+      (rule.teams.length === 0 || rule.teams.some((team) => teams.includes(team))),
   );
-  const lines = [config.line, ...rules.map((rule) => rule.steps)];
-  return lines.some((steps) =>
-    lineFor(steps, standing, staff).some((step) => step.deciderIds.includes(actor.id)),
+  return [config.line, ...rules.map((rule) => rule.steps)].some((steps) =>
+    standsInSteps(actor, standing, steps, staff),
+  );
+}
+
+/** Whether the actor is above a person in the console, or asked by a step of a line for them. */
+export function standsInSteps(
+  actor: Actor,
+  standing: Standing,
+  steps: readonly ApprovalStep[],
+  staff: Staff,
+): boolean {
+  return (
+    actor.via === null &&
+    (standing.managers.includes(actor.id) ||
+      lineFor(steps, standing, staff).some((step) => step.deciderIds.includes(actor.id)))
   );
 }
 

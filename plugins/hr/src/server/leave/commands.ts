@@ -67,6 +67,7 @@ import {
   requirePerson,
   standingOf,
   standsInLine,
+  standsInSteps,
 } from "../access.js";
 import {
   rules as approvalRules,
@@ -298,7 +299,7 @@ export async function prepareRequest(
   if (
     forOther &&
     !actor.hr &&
-    (found === null || !standsInLine(actor, standing, teams, config, staff))
+    (found === null || !standsInLine(actor, standing, teams, asked.type ?? ANNUAL, config, staff))
   ) {
     throw new PluginError("not_their_manager", no.notTheirManager);
   }
@@ -314,9 +315,6 @@ export async function prepareRequest(
     throw new PluginError("part", no.partOneDay);
   }
   const record = await enrolledRecord(ctx, target.id, words);
-  if (record.data.leftOn !== null && to > record.data.leftOn) {
-    throw new PluginError("after_leaving", no.afterLeaving(record.data.leftOn));
-  }
   if (!actor.hr && asked.from < addDays(clock.today, -config.backdatingDays)) {
     throw new PluginError("too_far_back", no.tooFarBack(config.backdatingDays));
   }
@@ -363,6 +361,16 @@ export async function prepareRequest(
   if (days <= 0) {
     throw new PluginError("no_days", no.noDays);
   }
+  const ruled = ruleFor(config, { kind: type.key, days, late, teams });
+  // An exception asks its deciders of some lengths of leave, or of late requests: whoever stands
+  // in no line but one that does not hold for this request does not write it, and learns nothing
+  // more of the person than the first question let them.
+  if (forOther && !actor.hr && !standsInSteps(actor, standing, ruled.steps, staff)) {
+    throw new PluginError("not_their_manager", no.notTheirManager);
+  }
+  if (record.data.leftOn !== null && to > record.data.leftOn) {
+    throw new PluginError("after_leaving", no.afterLeaving(record.data.leftOn));
+  }
   const fit: Fit = {
     target,
     record: record.data,
@@ -376,12 +384,6 @@ export async function prepareRequest(
   const available = await refuseUnfit(ctx, actor, config, fit);
   const asksNobody =
     (asked.approved === true && actor.hr) || approvedAsWritten(type.autoApprove, days, late);
-  const ruled = ruleFor(config, {
-    kind: type.key,
-    days,
-    late,
-    teams: directory.get(target.id)?.teams ?? [],
-  });
   return {
     target,
     type,

@@ -3770,6 +3770,47 @@ describe("what the review before 0.3.0 found", () => {
     ).resolves.toBeTruthy();
   });
 
+  it("lets an exception's approver write only the leave its exception holds for, and tells them nothing else", async () => {
+    const ctx = await korea(board());
+    // BOB is named in one exception alone: sick leave of five days or more.
+    await configure.run(ctx, {
+      rules: JSON.stringify([
+        {
+          name: "Long sickness",
+          kinds: ["sick"],
+          daysAtLeast: 5,
+          lateOnly: false,
+          steps: [{ sources: [], people: [personOf(BOB).id], mode: "any" }],
+        },
+      ]),
+    });
+    await offboard.run(ctx, { person: personOf(ALICE), on: "2026-11-30" });
+    const forAlice = { person: personOf(ALICE), reason: "flu" };
+    // Another kind, or sick leave too short for the exception: refused before anything of ALICE
+    // is said, her last day among it, by the request or by its preview.
+    for (const asked of [
+      { from: "2026-12-01", type: "annual" },
+      { from: "2026-12-01", type: "sick" },
+      { from: "2026-11-10", type: "sick" },
+    ]) {
+      const refused = request.run(ctx.as(BOB), { ...forAlice, ...asked });
+      await expect(refused).rejects.toMatchObject({ code: "not_their_manager" });
+      const said = await refused.catch((error: Error) => error.message);
+      const previewed = (await preview.run(ctx.as(BOB), {
+        ...forAlice,
+        ...asked,
+      })) as RequestPreview;
+      expect(previewed.refusal).toBe(said);
+    }
+    // What the exception holds for, BOB writes, and reads why it cannot be past her last day.
+    await expect(
+      request.run(ctx.as(BOB), { ...forAlice, from: "2026-11-30", to: "2026-12-04", type: "sick" }),
+    ).rejects.toMatchObject({ code: "after_leaving" });
+    await expect(
+      request.run(ctx.as(BOB), { ...forAlice, from: "2026-11-16", to: "2026-11-20", type: "sick" }),
+    ).resolves.toBeTruthy();
+  });
+
   it("shows a manager writing for someone the balance only where the configuration shows it them", async () => {
     const ctx = await korea(board(), { "balance-visibility": "self" });
     const hidden = (await preview.run(ctx.as(MANAGER), {
