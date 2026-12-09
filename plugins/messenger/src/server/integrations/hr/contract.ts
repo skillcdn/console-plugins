@@ -24,7 +24,8 @@ export const HR = "hr";
  * every name of it as before, so it is read as 0.6. 0.8.0 moved to console 0.6.4 and lets HR name
  * anyone of the workspace by login, changing nothing read here, so it is read as 0.7; and 0.9.0
  * moved to console 0.6.6 and reads the console's refusal of an archived board by its code,
- * changing nothing read here either, so it is read as 0.8.
+ * changing nothing read here either, so it is read as 0.8. 0.9.1 says whether its calendar
+ * shows the leave to everyone (`shownToAll`), without which no channel is told.
  */
 export const HR_VERSIONS = ">=0.2.0 <0.10.0";
 /** The role the messenger asks of HR, to read a request whole for its thread. */
@@ -69,6 +70,11 @@ export const requestView = z.object({
   }),
   /** Whether the person's colleagues may read the kind, from HR 0.6.0; where HR does not say, no. */
   typeShown: z.boolean().optional(),
+  /**
+   * Whether HR's calendar shows the leave to everyone, from HR 0.9.1; where HR does not say, no:
+   * a channel is told only where it does (ADR-0026).
+   */
+  shownToAll: z.boolean().optional(),
   recordedBy: personBrief.nullable(),
   decidedBy: personBrief.nullable(),
   line: z

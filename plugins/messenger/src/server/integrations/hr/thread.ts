@@ -27,6 +27,7 @@ import {
   threads,
 } from "../../collections.js";
 import { languageOfPerson } from "../../people.js";
+import { channelNow, sharedOutside } from "../../routes.js";
 import { bot, isTokenGone, SlackError, slack, textOf } from "../../slack/api.js";
 import {
   type Block,
@@ -572,7 +573,8 @@ function lastApprover(view: RequestView): HrPerson | null {
 
 /**
  * The line a channel reads of an approved leave, in the route's language and under its name. A
- * channel is colleagues, so the kind is said only where HR shows it to them (ADR-0020).
+ * channel is colleagues, so the kind is said only where HR shows it to them (ADR-0020), and who
+ * recorded it for the person, which HR's calendar does not show them, is not said (ADR-0026).
  */
 function channelLine(
   telling: Telling,
@@ -598,16 +600,9 @@ function channelLine(
           ),
           text: words.channel.theirs(clean(nameOf(person), 200), span, kind),
         };
-  const notes: string[] = [];
-  if (telling.view.recordedBy !== null) {
-    notes.push(words.thread.recordedBy(named(telling, telling.view.recordedBy, data.teamId)));
-  }
-  if (struck) {
-    notes.push(words.channel.cancelled);
-  }
   const blocks: Block[] = [section(struck ? strike(said.markup) : said.markup)];
-  if (notes.length > 0) {
-    blocks.push(context(...notes));
+  if (struck) {
+    blocks.push(context(words.channel.cancelled));
   }
   return { text: fallback(said.text), blocks };
 }
@@ -634,6 +629,20 @@ async function tellChannels(
       continue;
     }
     const as = route.data.as === "person" && owner !== undefined ? "person" : "app";
+    try {
+      // Asked again before each telling: a channel shared since with another organization in
+      // Slack is read by people nobody here governs (ADR-0026).
+      if (sharedOutside(await channelNow(ctx, route.data.teamId, route.data.channelId))) {
+        failed.push(`#${route.data.channelName}: shared_channel`);
+        continue;
+      }
+    } catch (error) {
+      if (error instanceof SlackError) {
+        failed.push(`#${route.data.channelName}: ${error.code}`);
+        continue;
+      }
+      throw error;
+    }
     const line = channelLine(
       telling,
       { as, language: route.data.language, teamId: route.data.teamId },
@@ -719,7 +728,13 @@ async function tell(telling: Telling, event: LeaveEvent): Promise<string> {
     }
     case "leave-approved": {
       const found = await threadOf(ctx, view.id);
-      let thread = found ?? (await bareThread(telling));
+      // Anyone may join a channel: it is told only where HR's calendar shows the leave to
+      // everyone, never where HR keeps it to a team or to HR, nor where HR does not say (ADR-0026).
+      const shown = view.shownToAll === true;
+      let thread = found ?? (shown ? await bareThread(telling) : null);
+      if (thread === null) {
+        return "unshown";
+      }
       if (found !== null) {
         const by = view.decidedBy ?? lastApprover(view);
         thread = await closeSteps(telling, thread, (language, teamId) =>
@@ -730,6 +745,10 @@ async function tell(telling: Telling, event: LeaveEvent): Promise<string> {
           thread,
           plainly(serverWords(thread.data.language).thread.approved),
         );
+      }
+      if (!shown) {
+        await ctx.records(threads).update(thread.id, { state: "approved" });
+        return "approved_unshown";
       }
       const told = await tellChannels(telling, thread);
       await ctx.records(threads).update(told.thread.id, { state: "approved" });
@@ -942,7 +961,7 @@ export async function onLeaveEvent(ctx: PluginContext, event: PluginHookEvent): 
     };
     const said = await tell(telling, leaveEvent);
     // Nobody of it in Slack, or the end of what was never told there: nothing was sent.
-    const unsaid = said === "nobody" || said === "no_thread";
+    const unsaid = said === "nobody" || said === "no_thread" || said === "unshown";
     await deliver(ctx, event, unsaid ? "skipped" : "sent", said, requestId);
   } catch (error) {
     await deliver(ctx, event, "failed", describe(error), requestId);

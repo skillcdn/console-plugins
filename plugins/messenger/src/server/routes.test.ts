@@ -14,6 +14,19 @@ const workspace = fakeSlack({
         channel: { id: "C0SECRET1", name: "secret", is_private: true, is_member: false },
       },
       C0OLD0001: { ok: true, channel: { id: "C0OLD0001", name: "old", is_archived: true } },
+      C0SHARED1: {
+        ok: true,
+        channel: { id: "C0SHARED1", name: "partners", is_private: false, is_ext_shared: true },
+      },
+      C0INVITE1: {
+        ok: true,
+        channel: {
+          id: "C0INVITE1",
+          name: "vendor",
+          is_private: false,
+          is_pending_ext_shared: true,
+        },
+      },
     })[params.channel ?? ""] ?? { ok: false, error: "channel_not_found" },
   "conversations.list": () => ({
     ok: true,
@@ -22,6 +35,13 @@ const workspace = fakeSlack({
       { id: "C0GENERAL", name: "general", is_private: false, is_member: true },
       { id: "C0SECRET1", name: "secret", is_private: true, is_member: false },
       { id: "C0TEAM001", name: "team-leave", is_private: true, is_member: true },
+      {
+        id: "C0SHARED1",
+        name: "partners",
+        is_private: false,
+        is_member: true,
+        is_ext_shared: true,
+      },
       { id: "not a channel" },
     ],
   }),
@@ -84,6 +104,18 @@ describe("route", () => {
     expect(ctx.all("routes")).toHaveLength(0);
   });
 
+  it("refuses a channel shared with another organization in Slack, or being shared with one", async () => {
+    const { ctx } = setup({ slack: workspace });
+    await connected(ctx);
+    for (const channel of ["C0SHARED1", "C0INVITE1"]) {
+      await expect(route.run(ctx, { channel })).rejects.toMatchObject({
+        code: "shared_channel",
+        message: expect.stringContaining("another organization"),
+      });
+    }
+    expect(ctx.all("routes")).toHaveLength(0);
+  });
+
   it("refuses before Slack is connected, and to whoever does not hold the role", async () => {
     const { ctx } = setup({ slack: workspace });
     await expect(route.run(ctx, { channel: "C0GENERAL" })).rejects.toMatchObject({
@@ -129,7 +161,7 @@ describe("unroute and routes", () => {
 });
 
 describe("channels", () => {
-  it("lists the public channels and the private ones the app is in, by name", async () => {
+  it("lists the public channels and the private ones the app is in, by name, none shared outside", async () => {
     const { ctx } = setup({ slack: workspace });
     await connected(ctx);
     const found = (await channels.run(ctx, {})) as ChannelView[];

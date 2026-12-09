@@ -26,6 +26,7 @@ export interface ServerWords {
     readonly slackWait: (seconds: string) => string;
     readonly unknownChannel: (channel: string) => string;
     readonly privateNotMember: (channel: string) => string;
+    readonly sharedChannel: (channel: string) => string;
     readonly unknownRoute: string;
     readonly unknownPerson: string;
     readonly oauthStale: string;
@@ -294,6 +295,8 @@ const EN: ServerWords = {
     unknownChannel: (channel) => `Slack knows no channel ${channel} that the app can see.`,
     privateNotMember: (channel) =>
       `#${channel} is private and the app is not in it: invite the app to the channel in Slack first.`,
+    sharedChannel: (channel) =>
+      `#${channel} is shared with another organization in Slack, whose people would read who is on leave: choose a channel of your own workspace.`,
     unknownRoute: "There is no such route.",
     unknownPerson: "There is nobody with that login in the console.",
     oauthStale:
@@ -619,6 +622,8 @@ const KO: ServerWords = {
     unknownChannel: (channel) => `앱이 볼 수 있는 채널 중에 ${asSubject(channel)} 없습니다.`,
     privateNotMember: (channel) =>
       `${asSubject(`#${channel}`)} 비공개 채널이고 앱이 들어가 있지 않습니다. Slack에서 먼저 앱을 채널에 초대하세요.`,
+    sharedChannel: (channel) =>
+      `${asSubject(`#${channel}`)} Slack에서 다른 조직과 공유된 채널이라 그 조직 사람들도 누가 휴가인지 읽게 됩니다. 우리 워크스페이스의 채널을 고르세요.`,
     unknownRoute: "그런 경로가 없습니다.",
     unknownPerson: "콘솔에 그 로그인을 쓰는 사람이 없습니다.",
     oauthStale:

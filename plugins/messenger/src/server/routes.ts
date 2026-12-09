@@ -32,7 +32,31 @@ const channelInfo = z.object({
   is_private: z.boolean().optional(),
   is_member: z.boolean().optional(),
   is_archived: z.boolean().optional(),
+  is_ext_shared: z.boolean().optional(),
+  is_pending_ext_shared: z.boolean().optional(),
 });
+
+/**
+ * Whether a channel is shared with another organization in Slack, or is being: its people there
+ * read what is told in it, and they are nobody the console's settings speak of.
+ */
+export function sharedOutside(channel: z.infer<typeof channelInfo>): boolean {
+  return channel.is_ext_shared === true || channel.is_pending_ext_shared === true;
+}
+
+/** A channel as Slack says it now, in its workspace: a route's, before it is told. */
+export async function channelNow(
+  ctx: PluginContext,
+  teamId: string,
+  channelId: string,
+): Promise<z.infer<typeof channelInfo>> {
+  const answer = await slack(ctx, "conversations.info", { channel: channelId }, bot(teamId));
+  const parsed = channelInfo.safeParse(answer.channel);
+  if (!parsed.success) {
+    throw new SlackError("channel_not_found", "conversations.info");
+  }
+  return parsed.data;
+}
 
 const channelsPage = z.object({
   channels: z.array(z.unknown()).max(1000),
@@ -127,6 +151,9 @@ export const route = defineCommand({
     if (channel.is_private === true && channel.is_member !== true) {
       throw new PluginError("not_member", words.refused.privateNotMember(name));
     }
+    if (sharedOutside(channel)) {
+      throw new PluginError("shared_channel", words.refused.sharedChannel(name));
+    }
     const kind = args.kind ?? "hr:leave-approved";
     const data = {
       kind,
@@ -217,7 +244,7 @@ export const channels = defineQuery({
         );
         for (const raw of answer.channels) {
           const parsed = channelInfo.safeParse(raw);
-          if (parsed.success && parsed.data.is_archived !== true) {
+          if (parsed.success && parsed.data.is_archived !== true && !sharedOutside(parsed.data)) {
             found.push({
               id: parsed.data.id,
               name: parsed.data.name ?? parsed.data.id,

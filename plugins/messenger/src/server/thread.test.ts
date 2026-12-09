@@ -42,6 +42,8 @@ function view(overrides: {
   readonly note?: string | null;
   readonly recordedBy?: { id: string; login: string; name: string | null } | null;
   readonly typeShown?: boolean;
+  /** Whether HR's calendar shows the leave to everyone; yes unless said, and `absent` as HR before 0.9.1. */
+  readonly shownToAll?: boolean | "absent";
 }) {
   return {
     id: REQUEST,
@@ -75,6 +77,7 @@ function view(overrides: {
     cancelDecisionPath: null,
     cancellable: true,
     ...(overrides.typeShown === undefined ? {} : { typeShown: overrides.typeShown }),
+    ...(overrides.shownToAll === "absent" ? {} : { shownToAll: overrides.shownToAll ?? true }),
   };
 }
 
@@ -429,6 +432,112 @@ describe("the end of a request", () => {
     // Mentioned in the channel, which tells them; a notification says their name.
     expect(blocksOf(channel)).toContain("<@U0MINSU01> 님 휴가");
     expect(channel?.params.text).toContain("Kim Minsu 님 휴가");
+  });
+
+  it.each([
+    [false, "HR keeps leave to a team or to HR"],
+    ["absent", "HR does not say, being older than 0.9.1"],
+  ] as const)("tells no channel where %s: %s", async (shown, _why) => {
+    const { hook, slack, views, ctx } = await requested();
+    views[REQUEST] = view({
+      state: "approved",
+      decidedBy: brief(JIHYE),
+      asked: [],
+      shownToAll: shown,
+    });
+    await onLeaveEvent(hook, event("leave-approved"));
+    // The person and whoever decides are told in their conversation, and no channel is.
+    const posts = slack.of("chat.postMessage");
+    expect(blocksOf(posts.at(-1))).toContain("승인되었습니다.");
+    expect(posts.some((call) => call.params.channel === "C0GENERAL")).toBe(false);
+    expect(slack.of("conversations.info")).toHaveLength(0);
+    expect(ctx.all("threads")[0]?.data).toMatchObject({ state: "approved", posts: [] });
+    expect(ctx.all("deliveries").at(-1)?.data).toMatchObject({
+      outcome: "sent",
+      note: "approved_unshown",
+    });
+    // Leave approved as it was written, with no conversation, writes nothing at all.
+    const bare = await ready({
+      [REQUEST]: view({ state: "approved", asked: [], shownToAll: shown }),
+    });
+    await bare.ctx.records("routes").create({
+      kind: "hr:leave-approved",
+      teamId: TEAM,
+      channelId: "C0GENERAL",
+      channelName: "general",
+      language: "en",
+      as: "app",
+    });
+    await onLeaveEvent(bare.hook, event("leave-approved"));
+    expect(bare.slack.calls).toHaveLength(0);
+    expect(bare.ctx.all("threads")).toHaveLength(0);
+    expect(bare.ctx.all("deliveries")[0]?.data).toMatchObject({
+      outcome: "skipped",
+      note: "unshown",
+    });
+  });
+
+  it("names nobody in a channel who recorded the leave for its person", async () => {
+    const { hook, slack, ctx } = await ready({
+      [REQUEST]: view({ state: "approved", asked: [], recordedBy: brief(JIHYE) }),
+    });
+    await ctx.records("routes").create({
+      kind: "hr:leave-approved",
+      teamId: TEAM,
+      channelId: "C0GENERAL",
+      channelName: "general",
+      language: "en",
+      as: "app",
+    });
+    await onLeaveEvent(hook, event("leave-approved"));
+    const channel = slack
+      .of("chat.postMessage")
+      .find((call) => call.params.channel === "C0GENERAL");
+    expect(blocksOf(channel)).toContain("<@U0MINSU01>");
+    for (const words of [blocksOf(channel), channel?.params.text ?? ""]) {
+      expect(words).not.toContain("U0JIHYE01");
+      expect(words).not.toContain("Lee Jihye");
+      expect(words).not.toContain("Recorded by");
+    }
+  });
+
+  it("tells no channel shared with another organization since its route was written", async () => {
+    const slack = fakeSlack({
+      "conversations.info": (params) => ({
+        ok: true,
+        channel: {
+          id: params.channel,
+          name: params.channel === "C0SHARED1" ? "partners" : "general",
+          is_ext_shared: params.channel === "C0SHARED1",
+        },
+      }),
+    });
+    const made = setup({
+      slack,
+      hr: fakeHr({ views: { [REQUEST]: view({ state: "approved", asked: [] }) } }),
+    });
+    await connected(made.ctx);
+    await linked(made.ctx, MINSU, "U0MINSU01");
+    for (const [channelId, channelName] of [
+      ["C0SHARED1", "partners"],
+      ["C0GENERAL", "general"],
+    ]) {
+      await made.ctx.records("routes").create({
+        kind: "hr:leave-approved",
+        teamId: TEAM,
+        channelId,
+        channelName,
+        language: "en",
+        as: "app",
+      });
+    }
+    await onLeaveEvent(made.ctx.as(CONSOLE), event("leave-approved"));
+    const told = slack.of("chat.postMessage").map((call) => call.params.channel);
+    expect(told).toEqual(["C0GENERAL"]);
+    expect(made.ctx.all("deliveries")[0]?.data).toMatchObject({
+      outcome: "sent",
+      note: "approved_partly:#partners: shared_channel",
+    });
   });
 
   it("says a rejection with its note, and a request sent back", async () => {

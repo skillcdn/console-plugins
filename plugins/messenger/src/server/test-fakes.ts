@@ -138,6 +138,11 @@ export function fakeSlack(
       return { ok: true, channel: { id: `${several ? "G" : "D"}0CONV${conversations}` } };
     },
     "views.open": () => ({ ok: true }),
+    // A channel of the workspace's own, which a route's telling asks about first.
+    "conversations.info": (params) => ({
+      ok: true,
+      channel: { id: params.channel, name: "general", is_private: false },
+    }),
   };
   const fetch = async (url: string, init?: PluginFetchInit): Promise<PluginFetchResponse> => {
     const slackApi = "https://slack.com/api/";

@@ -1,6 +1,6 @@
 # ADR-0020: What a channel is told of leave follows HR's own settings
 
-- Status: Accepted
+- Status: Accepted; carried to the leave itself by ADR-0026
 - Date: 2026-11-25
 - Adds to [ADR-0009](0009-a-message-about-a-persons-own-action-is-shown-as-theirs-under-the-apps-mark-and-as-the-plugins-where-nobody-matches.md) and [ADR-0019](0019-what-a-plugin-holds-is-read-door-by-door-by-whoever-its-work-needs-it.md).
 
