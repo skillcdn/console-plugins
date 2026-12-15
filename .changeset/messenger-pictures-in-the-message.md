@@ -10,3 +10,5 @@ A decision's pictures now show in the Slack message that asks it, not in a secon
 - A WebP, which Slack cannot show inside a message, still comes after it in a message of its own. So does every picture where Slack refuses the message with them; the message is then sent without them, as before.
 
 Nothing changes for an administrator: the same optional `outbound:files.slack.com` and `files:write`.
+
+On console 0.7.0 a picture over about 340 KB does not reach Slack, which most screenshots are: the console refuses to carry it from the plugin. The message names it with the console's link, and it is no longer tried a second time after the message. The console counting a picture's bytes as they are lifts this.

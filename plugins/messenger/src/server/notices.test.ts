@@ -2592,6 +2592,31 @@ describe("a decision's files and pictures", () => {
     );
   });
 
+  it("names a picture that could not be copied, and tries it no second time after the message", async () => {
+    const { hook, slack, ctx } = await ready({
+      decision,
+      file: bytesOf,
+      capabilities: WITH_PICTURES,
+      slack: fakeSlack({
+        // What the console answers a plugin whose call carries more than it takes.
+        upload: () => {
+          throw Object.assign(new Error("the arguments of ctx.fetch are over 4194304 bytes"), {
+            code: "plugin.too_many",
+          });
+        },
+      }),
+    });
+    await onOwnWork(hook, raised());
+    expect(slack.of("chat.postMessage")).toHaveLength(1);
+    const message = blocksOf(slack.of("chat.postMessage")[0]);
+    expect(message).not.toContain("slack_file");
+    expect(message).toContain("파일: hud.png, plan &lt;!here&gt;.pdf, fake.png");
+    expect(slack.of("upload")).toHaveLength(1);
+    expect(slack.of("files.completeUploadExternal")).toHaveLength(0);
+    expect(JSON.stringify(ctx.logged)).toContain("plugin.too_many");
+    expect(ctx.all("deliveries")[0]?.data.outcome).toBe("sent");
+  });
+
   it("sends a WebP after the message, which an image block does not show", async () => {
     const WEBP = new TextEncoder().encode("RIFF\u0000\u0000\u0000\u0000WEBPVP8 ");
     const files = [

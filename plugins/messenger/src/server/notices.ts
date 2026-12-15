@@ -74,6 +74,7 @@ import {
   type Shown,
   sendPictures,
   showPictures,
+  toFollow,
 } from "./pictures.js";
 import { bot, SlackError, slack, textOf } from "./slack/api.js";
 import {
@@ -1816,7 +1817,10 @@ async function tellChosen(
     shown = [];
     channel = await directly(ctx, account, fallback(sentence), blocksWith(shown));
   }
-  const rest = pictures.filter((file) => !shown.some((one) => one.fileId === file.id));
+  const rest =
+    choices === undefined
+      ? []
+      : toFollow(box, account.data.teamId, choices.decisionId, pictures, shown);
   return rest.length === 0 || choices === undefined
     ? { told: true }
     : {

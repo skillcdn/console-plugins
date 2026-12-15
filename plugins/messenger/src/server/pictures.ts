@@ -51,17 +51,18 @@ export interface Shown {
 
 /**
  * What one hook read of the console's files and gave each workspace, so that a picture told to
- * several people is read once and copied to a workspace once, and a workspace that may not take
- * files is asked once.
+ * several people is read once and copied to a workspace once, a workspace that may not take files
+ * is asked once, and a picture that could not be copied is not tried again after the message.
  */
 export interface PictureBox {
   readonly read: Map<string, Picture | null>;
   readonly copies: Map<string, string | null>;
   readonly refused: Set<string>;
+  readonly failed: Set<string>;
 }
 
 export function pictureBox(): PictureBox {
-  return { read: new Map(), copies: new Map(), refused: new Set() };
+  return { read: new Map(), copies: new Map(), refused: new Set(), failed: new Set() };
 }
 
 /** What a picture is by its first bytes. */
@@ -214,6 +215,9 @@ export async function showPictures(
           }
         }
       } catch (error) {
+        // Sent after the message, it would be refused the same way: a picture over what the
+        // console carries from a plugin, say, which no try of the plugin's gets through.
+        box.failed.add(key);
         failed(ctx, box, teamId, error);
       }
       box.copies.set(key, copy);
@@ -224,6 +228,24 @@ export async function showPictures(
     }
   }
   return shown;
+}
+
+/**
+ * The pictures of a decision that follow its message to a reader in a workspace: those it did not
+ * show, but a picture that could not be copied, which stays named in the message.
+ */
+export function toFollow(
+  box: PictureBox,
+  teamId: string,
+  decisionId: string,
+  files: readonly DecisionFileRef[],
+  shown: readonly Shown[],
+): DecisionFileRef[] {
+  return files.filter(
+    (file) =>
+      !shown.some((one) => one.fileId === file.id) &&
+      !box.failed.has(`${teamId}:${decisionId}:${file.id}`),
+  );
 }
 
 /** Copies Slack would not show in a message: shown to no other reader in the hook either. */
