@@ -64,7 +64,17 @@ import {
 } from "./details.js";
 import { HR, refusalCode } from "./integrations/hr/contract.js";
 import { languageOfPerson } from "./people.js";
-import { type DecisionFileRef, picturesOf, type Share, sendPictures } from "./pictures.js";
+import {
+  type DecisionFileRef,
+  notShown,
+  type PictureBox,
+  pictureBox,
+  picturesOf,
+  type Share,
+  type Shown,
+  sendPictures,
+  showPictures,
+} from "./pictures.js";
 import { bot, SlackError, slack, textOf } from "./slack/api.js";
 import {
   type Block,
@@ -77,7 +87,7 @@ import {
   safe,
   section,
 } from "./slack/blocks.js";
-import { markupOf } from "./slack/markdown.js";
+import { markupOf, SHOWN } from "./slack/markdown.js";
 import {
   accountIn,
   type ConnectionRecord,
@@ -114,6 +124,8 @@ const BUTTON_AT_MOST = 75;
  */
 const BODY_READ_AT_MOST = 20_000;
 const BODY_AT_MOST = 2900;
+/** What Slack answers a message whose blocks it will not take, a copy it does not show among them. */
+const REFUSED_BLOCKS = new Set(["invalid_blocks", "invalid_blocks_format"]);
 
 /** The things of a day's message, at most; the rest said as a count. */
 const DAY_THINGS_AT_MOST = 20;
@@ -691,19 +703,20 @@ async function choicesOf(ctx: PluginContext, decisionId: string): Promise<Choice
 }
 
 /**
- * The files put on a decision by name, and the console's page, in one line under its message:
- * under its buttons always, and under one asked without them where it has files.
+ * The files put on a decision by name, but the pictures its message shows, and the console's page,
+ * in one line under its message: under its buttons always, and under one asked without them where
+ * it has files.
  */
 export function filesBlocks(
   words: NoticeWords,
   choices: Choices,
   url: string | null,
   always: boolean,
+  shown: readonly Shown[] = [],
 ): Block[] {
+  const named = choices.files.filter((file) => !shown.some((one) => one.fileId === file.id));
   const names =
-    choices.files.length === 0
-      ? null
-      : safe(words.decide.files(choices.files.map((file) => file.name).join(", ")));
+    named.length === 0 ? null : safe(words.decide.files(named.map((file) => file.name).join(", ")));
   if (names === null && !always) {
     return [];
   }
@@ -713,17 +726,90 @@ export function filesBlocks(
   return line.length === 0 ? [] : [context(line.join(" — "))];
 }
 
-/**
- * A decision's body as its message says it, under the question: in Slack's markup, a picture by
- * its name, held to a section and cut at a line, with the console's page to read the rest on.
- */
-export function bodyBlocks(words: NoticeWords, body: string, url: string | null): Block[] {
-  const { text, cut } = markupOf(body, { picture: words.decide.picture }, BODY_AT_MOST);
-  if (text.length === 0) {
-    return [];
+/** Whether a picture of a body, by where it is, is a file of the decision: its id, or its name. */
+function isFile(source: string, one: Shown): boolean {
+  const path = source.split(/[?#]/, 1)[0] ?? "";
+  const last = path.slice(path.lastIndexOf("/") + 1);
+  let name = last;
+  try {
+    name = decodeURIComponent(last);
+  } catch {
+    // Read as it is written.
   }
+  return last === one.fileId || (name.length > 0 && clean(name, 200) === one.name);
+}
+
+/** A picture the message shows, by its copy in Slack, under its file's name. */
+function pictureBlock(one: Shown, words: string): Block {
+  return {
+    type: "image",
+    slack_file: { id: one.slackId },
+    alt_text: clean(words, 2000) || one.name,
+    title: plain(one.name, 2000),
+  };
+}
+
+/**
+ * A decision's body as its message says it, under the question: in Slack's markup, held to
+ * Slack's bound of a section and cut at a line, with the console's page to read the rest on. A
+ * picture the message shows stands in place of the line that is that picture alone, the body's
+ * sections around it, and after the body where no line is; any other picture is said by its name.
+ */
+export function bodyBlocks(
+  words: NoticeWords,
+  body: string,
+  url: string | null,
+  shown: readonly Shown[] = [],
+): Block[] {
+  const left = [...shown];
+  const said = new Map<string, string>();
+  const { text, cut } = markupOf(
+    body,
+    {
+      picture: words.decide.picture,
+      shown: (source, alt) => {
+        const at = left.findIndex((one) => isFile(source, one));
+        const one = at < 0 ? undefined : left.splice(at, 1)[0];
+        if (one === undefined) {
+          return null;
+        }
+        said.set(one.fileId, alt);
+        return one.fileId;
+      },
+    },
+    BODY_AT_MOST,
+  );
+  const blocks: Block[] = [];
+  let lines: string[] = [];
+  // The lines between two pictures as one section, without the blank lines at its ends, the
+  // indent of its first line kept.
+  const flush = () => {
+    while (lines[0]?.trim() === "") {
+      lines.shift();
+    }
+    while (lines.at(-1)?.trim() === "") {
+      lines.pop();
+    }
+    if (lines.length > 0) {
+      blocks.push(section(lines.join("\n")));
+    }
+    lines = [];
+  };
+  for (const line of text.length === 0 ? [] : [...text.split("\n"), ...(cut ? ["…"] : [])]) {
+    const one = line.startsWith(SHOWN)
+      ? shown.find((picture) => picture.fileId === line.slice(SHOWN.length))
+      : undefined;
+    if (one === undefined) {
+      lines.push(line);
+      continue;
+    }
+    flush();
+    blocks.push(pictureBlock(one, said.get(one.fileId) ?? ""));
+  }
+  flush();
   return [
-    section(cut ? `${text}\n…` : text),
+    ...blocks,
+    ...left.map((one) => pictureBlock(one, "")),
     ...(cut && url !== null ? [context(link(url, words.decide.more))] : []),
   ];
 }
@@ -1588,6 +1674,7 @@ function noticeBlocks(
   members: Members,
   detail: Detail | null,
   now: Date,
+  shown: readonly Shown[] = [],
 ): Block[] {
   const words = serverWords(language).notice;
   const choice: NoticeChoice = notice.followed ? FOLLOWED : notice.under;
@@ -1609,9 +1696,9 @@ function noticeBlocks(
     ...(detail === null
       ? []
       : detailBlocks(words, detail, notice.url, Number(clockIn(now, timeZone).day.slice(0, 4)))),
-    ...(choices === undefined ? [] : bodyBlocks(words, choices.body, notice.url)),
+    ...(choices === undefined ? [] : bodyBlocks(words, choices.body, notice.url, shown)),
     ...(choices !== undefined && asks ? choiceBlocks(words, choices) : []),
-    ...(choices === undefined ? [] : filesBlocks(words, choices, notice.url, asks)),
+    ...(choices === undefined ? [] : filesBlocks(words, choices, notice.url, asks, shown)),
   ];
   if (origin !== null) {
     blocks.push(context(link(`${origin}/plugins/messenger/notifications`, words.choose)));
@@ -1664,7 +1751,7 @@ async function directly(
  * Sends a notice on to its member as they chose: at once, or kept for the day's message. Answers
  * whether it was, which it is not where they turned off, for Slack, its kind or the tasks they
  * turned on themselves, nor with no account in a workspace the app is in; and, for a decision
- * sent at once with pictures put on it, where they go after it.
+ * sent at once with pictures put on it, where those its message did not show go after it.
  */
 async function tellChosen(
   ctx: PluginContext,
@@ -1673,6 +1760,7 @@ async function tellChosen(
   origin: string | null,
   timeZone: string,
   fallbackLanguage: Language,
+  box: PictureBox = pictureBox(),
 ): Promise<{ readonly told: boolean; readonly share?: Share }> {
   const choice = await choiceOf(ctx, notice.personId);
   // A task a member turned on tells them of everything on it, whatever their kinds: it is sent
@@ -1701,31 +1789,44 @@ async function tellChosen(
     return { told: true };
   }
   const detail = notice.detail === undefined ? null : await notice.detail();
-  const channel = await directly(
-    ctx,
-    account,
-    fallback(sentence),
-    noticeBlocks(
-      language,
-      notice,
-      origin,
-      timeZone,
-      await membersIn(ctx, [notice.what.actorId], account.data.teamId),
-      detail,
-      ctx.now(),
-    ),
-  );
-  const pictures = notice.choices === undefined ? [] : picturesOf(notice.choices.files);
-  return pictures.length === 0 || notice.choices === undefined
+  const members = await membersIn(ctx, [notice.what.actorId], account.data.teamId);
+  const { choices } = notice;
+  const pictures = choices === undefined ? [] : picturesOf(choices.files);
+  const blocksWith = (shown: readonly Shown[]) =>
+    noticeBlocks(language, notice, origin, timeZone, members, detail, ctx.now(), shown);
+  let shown =
+    choices === undefined
+      ? []
+      : await showPictures(ctx, box, account.data.teamId, choices.decisionId, pictures);
+  let channel: string;
+  try {
+    channel = await directly(ctx, account, fallback(sentence), blocksWith(shown));
+  } catch (error) {
+    if (shown.length === 0 || !(error instanceof SlackError && REFUSED_BLOCKS.has(error.code))) {
+      throw error;
+    }
+    // Slack would not show a copy in the message: it is sent as it was before the pictures were
+    // shown in it, and they follow it.
+    ctx.log.warn("a decision's pictures were not shown in its message", {
+      code: `slack:${error.code}`,
+    });
+    if (choices !== undefined) {
+      notShown(box, account.data.teamId, choices.decisionId, shown);
+    }
+    shown = [];
+    channel = await directly(ctx, account, fallback(sentence), blocksWith(shown));
+  }
+  const rest = pictures.filter((file) => !shown.some((one) => one.fileId === file.id));
+  return rest.length === 0 || choices === undefined
     ? { told: true }
     : {
         told: true,
         share: {
           teamId: account.data.teamId,
           channel,
-          decisionId: notice.choices.decisionId,
+          decisionId: choices.decisionId,
           language,
-          files: pictures,
+          files: rest,
         },
       };
 }
@@ -1744,6 +1845,7 @@ async function tellAll(
   timeZone: string,
   fallbackLanguage: Language,
   sent: string[],
+  box: PictureBox,
 ): Promise<Share[]> {
   const seen = new Set<string>(sent);
   const shares: Share[] = [];
@@ -1753,7 +1855,7 @@ async function tellAll(
       continue;
     }
     seen.add(key);
-    const told = await tellChosen(ctx, notice, connected, origin, timeZone, fallbackLanguage);
+    const told = await tellChosen(ctx, notice, connected, origin, timeZone, fallbackLanguage, box);
     if (told.told) {
       sent.push(key);
     }
@@ -1807,6 +1909,7 @@ export async function onOwnWork(ctx: PluginContext, event: PluginHookEvent): Pro
     await followSilence(ctx, agent, limit, whom);
   }
   const connected = await connectionsOf(ctx);
+  const box = pictureBox();
   let shares: Share[] = [];
   if (connected.length === 0) {
     if (told.length > 0) {
@@ -1839,6 +1942,7 @@ export async function onOwnWork(ctx: PluginContext, event: PluginHookEvent): Pro
         workspace.timeZone,
         fallbackLanguage,
         sent,
+        box,
       );
     }
     // Kept once whoever was to be told was, and where the console told nobody: the limit stands
@@ -1858,9 +1962,9 @@ export async function onOwnWork(ctx: PluginContext, event: PluginHookEvent): Pro
     await deliver(ctx, event, "failed", describe(error), thing, sent);
     throw error;
   }
-  // A decision's pictures, once the event is kept as sent: a hook ended while they go is not
-  // tried again, and sends no message twice.
-  await sendPictures(ctx, shares);
+  // A decision's pictures its message did not show, once the event is kept as sent: a hook ended
+  // while they go is not tried again, and sends no message twice.
+  await sendPictures(ctx, box, shares);
 }
 
 /** The console's events a member may be told of. */

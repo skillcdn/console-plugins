@@ -1,7 +1,9 @@
 // A decision's body, written in Markdown on the console, said in a Slack message in Slack's own
 // markup: what Slack draws alike kept (bold, italics, struck through, code, a quote, a link), a
 // heading in bold, a list with its bullets, a table a row a line, and a picture by its name, since
-// the message cannot show a file of the console's. Every word is escaped first, as everything a
+// a message cannot show a file of the console's: but a picture on a line of its own that the
+// message shows itself, from a copy in Slack, is a line of its own marked for it, which the message
+// puts the picture in place of. Every word is escaped first, as everything a
 // person writes is here (`safe`): Slack reads `<`, `>` and `&` as the start of a mention, a link or
 // a broadcast, so the only markup Slack reads is what this module writes. A link is kept where it
 // leads to an http(s) address, and is its words alone otherwise. What it writes is held to a
@@ -11,7 +13,18 @@ import { safe } from "./blocks.js";
 export interface MarkupWords {
   /** A picture of the body, by its words or else its file's name. */
   readonly picture: (name: string) => string;
+  /**
+   * The key of a picture the message shows itself, for a line that is that picture alone, by
+   * where it is and its words; null where it is named as any other.
+   */
+  readonly shown?: (source: string, words: string) => string | null;
 }
+
+/**
+ * The start of a line of what `markupOf` writes that stands for a picture the message shows, its
+ * key after it: a control character, which no line holds once tidied.
+ */
+export const SHOWN = "\u0005";
 
 export interface Markup {
   readonly text: string;
@@ -27,6 +40,8 @@ const BULLET = /^([ \t]*)[-*+][ \t]+(?:\[([ xX])\][ \t]+)?(.*)$/;
 const NUMBERED = /^([ \t]*)(\d{1,9})([.)])[ \t]+(.*)$/;
 const TABLE_ROW = /^ {0,3}\|/;
 const TABLE_RULE = /^ {0,3}\|?[ \t]*:?-+:?[ \t]*(?:\|[ \t]*:?-+:?[ \t]*)*\|?[ \t]*$/;
+/** A line that is a picture and nothing else. */
+const PICTURE_ALONE = /^ {0,3}!\[([^\]\n]*)\]\(([^()\s]*)(?:[ \t]+"[^"\n]*")?\)[ \t]*$/;
 /**
  * The marks within a line, outside of which the words are escaped and their emphasis written as
  * Slack writes it: a code span, a picture, a link, and an address in angle brackets.
@@ -193,6 +208,11 @@ export function markupOf(markdown: string, words: MarkupWords, max: number): Mar
   };
   /** Each kind of line, said in Slack's markup; whether it fitted. */
   const said = (source: string): boolean => {
+    const alone = PICTURE_ALONE.exec(source);
+    const key = alone === null ? null : (words.shown?.(alone[2] ?? "", alone[1] ?? "") ?? null);
+    if (key !== null) {
+      return add(`${SHOWN}${key}`, source);
+    }
     const heading = HEADING.exec(source);
     if (heading !== null) {
       const title = inline(heading[1] ?? "", words, true).trim();

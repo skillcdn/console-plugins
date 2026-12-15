@@ -85,6 +85,48 @@ describe("a body in Slack's markup", () => {
     expect(said("![<!channel>](x.png)")).toBe("[Picture: &lt;!channel&gt;]");
   });
 
+  it("marks a line that is a picture the message shows alone, and names it anywhere else", () => {
+    const asked: string[][] = [];
+    const showing = {
+      ...words,
+      shown: (source: string, alt: string) => {
+        asked.push([source, alt]);
+        return source.endsWith("hud.png") ? "f1" : null;
+      },
+    };
+    const body = [
+      "Before",
+      "",
+      '  ![The HUD](shots/hud.png "at 1080p")  ',
+      "See ![HUD](hud.png) here",
+      "> ![HUD](hud.png)",
+      "- ![HUD](hud.png)",
+      "```",
+      "![HUD](hud.png)",
+      "```",
+      "![Other](other.png)",
+    ].join("\n");
+    expect(markupOf(body, showing, 2900).text.split("\n")).toEqual([
+      "Before",
+      "",
+      "\u0005f1",
+      "See [Picture: HUD] here",
+      "> [Picture: HUD]",
+      "• [Picture: HUD]",
+      "```",
+      "![HUD](hud.png)",
+      "```",
+      "[Picture: Other]",
+    ]);
+    // Only a line that is a picture alone is asked of, with its words as written.
+    expect(asked).toEqual([
+      ["shots/hud.png", "The HUD"],
+      ["other.png", "Other"],
+    ]);
+    // A mark can only come from the module: what was written loses its control characters.
+    expect(markupOf("\u0005f1", showing, 2900).text).toBe("f1");
+  });
+
   it("makes nothing written a mention, a broadcast or a link Slack would read", () => {
     const out = said(
       [

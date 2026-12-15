@@ -2434,33 +2434,186 @@ describe("a decision's files and pictures", () => {
       told(MINSU, "decision"),
     ]);
 
-  it("names every file under the message, and sends its pictures after it, by their bytes, where the capability is on", async () => {
+  it("shows its pictures in the message that asks it, from a copy in the workspace shared nowhere, where the capability is on", async () => {
     const { hook, slack, ctx } = await ready({
       decision,
       file: bytesOf,
       capabilities: WITH_PICTURES,
     });
     await onOwnWork(hook, raised());
-    const message = blocksOf(slack.of("chat.postMessage")[0]);
-    expect(message).toContain("파일: hud.png, plan &lt;!here&gt;.pdf, fake.png");
-    expect(message).not.toContain("<!here>");
-    // The picture follows the message: the one PNG by its bytes, never a file that only says it is one.
+    // The one PNG by its bytes is copied first, never a file that only says it is one.
     const order = slack.calls.map((call) => call.method);
-    expect(order.indexOf("chat.postMessage")).toBeLessThan(
-      order.indexOf("files.getUploadURLExternal"),
+    expect(order.indexOf("files.completeUploadExternal")).toBeLessThan(
+      order.indexOf("chat.postMessage"),
     );
     expect(slack.of("files.getUploadURLExternal").map((call) => call.params)).toEqual([
       { filename: "hud.png", length: "11", alt_txt: "hud.png" },
     ]);
     expect(slack.of("upload").map((call) => [call.url, call.params.bytes])).toEqual([
-      ["https://files.slack.com/upload/v1/A1002", "11"],
+      ["https://files.slack.com/upload/v1/A1001", "11"],
     ]);
-    const shared = slack.of("files.completeUploadExternal")[0]?.params;
-    expect(shared?.channel_id).toBe("D0CONV1");
-    expect(JSON.parse(shared?.files ?? "[]")).toEqual([{ id: "F0FILE1002", title: "hud.png" }]);
-    expect(shared?.initial_comment).toBe("위 결정에 붙은 그림");
-    // The event is kept as sent before the pictures go.
+    // Completed into no conversation: the copy is shared nowhere, and no message of its own goes.
+    expect(slack.of("files.completeUploadExternal").map((call) => call.params)).toEqual([
+      { files: JSON.stringify([{ id: "F0FILE1001", title: "hud.png" }]) },
+    ]);
+    expect(slack.of("chat.postMessage")).toHaveLength(1);
+    const blocks = JSON.parse(blocksOf(slack.of("chat.postMessage")[0])) as Record<
+      string,
+      unknown
+    >[];
+    expect(blocks.filter((block) => block.type === "image")).toEqual([
+      {
+        type: "image",
+        slack_file: { id: "F0FILE1001" },
+        alt_text: "hud.png",
+        title: { type: "plain_text", text: "hud.png" },
+      },
+    ]);
+    // Within the message, after its body and before its buttons; the files it does not show named.
+    expect(blocks.map((block) => block.type)).toEqual([
+      "section",
+      "section",
+      "image",
+      "actions",
+      "context",
+      "context",
+    ]);
+    const message = blocksOf(slack.of("chat.postMessage")[0]);
+    expect(message).toContain("See [그림: HUD]");
+    expect(message).toContain("파일: plan &lt;!here&gt;.pdf, fake.png — ");
+    expect(message).not.toContain("파일: hud.png");
+    expect(message).not.toContain("<!here>");
     expect(ctx.all("deliveries")[0]?.data.outcome).toBe("sent");
+  });
+
+  it("puts a picture that is a line of the body alone in that line's place, by its file's name or id", async () => {
+    const { hook, slack } = await ready({
+      decision: {
+        ...decision,
+        body: [
+          "Before",
+          "",
+          "![The HUD](hud.png)",
+          "",
+          "  - after, indented",
+          `![Again](/api/v1/projects/game/files/${FILES[0]?.id}?x=1#y)`,
+          "![Broken](%E0%A4%A)",
+        ].join("\n"),
+      },
+      file: bytesOf,
+      capabilities: WITH_PICTURES,
+    });
+    await onOwnWork(hook, raised());
+    const blocks = JSON.parse(blocksOf(slack.of("chat.postMessage")[0])) as {
+      type: string;
+      text?: { text: string };
+      alt_text?: string;
+    }[];
+    // Shown once, where the body first puts it, between the body's sections; named where it
+    // comes again, and a source that is not a file's named as any other.
+    expect(blocks.slice(1, 4)).toEqual([
+      { type: "section", text: { type: "mrkdwn", text: "Before" } },
+      {
+        type: "image",
+        slack_file: { id: "F0FILE1001" },
+        alt_text: "The HUD",
+        title: { type: "plain_text", text: "hud.png" },
+      },
+      {
+        type: "section",
+        text: {
+          type: "mrkdwn",
+          text: "    ◦ after, indented\n[그림: Again]\n[그림: Broken]",
+        },
+      },
+    ]);
+    expect(blocks.filter((block) => block.type === "image")).toHaveLength(1);
+  });
+
+  it("copies a picture once for every reader in the workspace, and shows it to each", async () => {
+    const { hook, slack } = await ready({
+      decision,
+      file: bytesOf,
+      capabilities: WITH_PICTURES,
+    });
+    await onOwnWork(
+      hook,
+      event("decision.raised", { decisionId: DECISION, question: "Ship?" }, [
+        told(MINSU, "decision"),
+        told(JIHYE, "decision"),
+      ]),
+    );
+    expect(toWhom(slack).sort()).toEqual(["U0JIHYE01", "U0MINSU01"]);
+    expect(slack.of("files.getUploadURLExternal")).toHaveLength(1);
+    expect(slack.of("files.completeUploadExternal")).toHaveLength(1);
+    for (const call of slack.of("chat.postMessage")) {
+      expect(blocksOf(call)).toContain('"slack_file":{"id":"F0FILE1001"}');
+    }
+  });
+
+  it("sends the message as before and its pictures after it, where Slack will not show a copy in it", async () => {
+    const { hook, slack, ctx } = await ready({
+      decision,
+      file: bytesOf,
+      capabilities: WITH_PICTURES,
+      slack: fakeSlack({
+        "chat.postMessage": (params) =>
+          (params.blocks ?? "").includes("slack_file")
+            ? { ok: false, error: "invalid_blocks" }
+            : { ok: true, channel: params.channel, ts: "1794186999.000100" },
+      }),
+    });
+    await onOwnWork(
+      hook,
+      event("decision.raised", { decisionId: DECISION, question: "Ship?" }, [
+        told(MINSU, "decision"),
+        told(JIHYE, "decision"),
+      ]),
+    );
+    // Refused once in the workspace: the second reader is sent no copy to be refused again.
+    const posted = slack.of("chat.postMessage");
+    expect(posted).toHaveLength(3);
+    expect(blocksOf(posted[2])).not.toContain("slack_file");
+    const message = blocksOf(posted[1]);
+    expect(message).not.toContain("slack_file");
+    expect(message).toContain("파일: hud.png, plan &lt;!here&gt;.pdf, fake.png");
+    // The pictures in a message of their own after each, in the same conversation.
+    const shared = slack
+      .of("files.completeUploadExternal")
+      .filter((call) => call.params.channel_id !== undefined);
+    expect(shared.map((call) => call.params.channel_id)).toEqual([
+      posted[1]?.params.channel,
+      posted[2]?.params.channel,
+    ]);
+    expect(shared[0]?.params.initial_comment).toBe("위 결정에 붙은 그림");
+    expect(ctx.all("deliveries")[0]?.data.outcome).toBe("sent");
+    expect(JSON.stringify(ctx.logged)).toContain(
+      "a decision's pictures were not shown in its message",
+    );
+  });
+
+  it("sends a WebP after the message, which an image block does not show", async () => {
+    const WEBP = new TextEncoder().encode("RIFF\u0000\u0000\u0000\u0000WEBPVP8 ");
+    const files = [
+      {
+        id: "0199f000-0000-7000-8000-0000000000f4",
+        file: { name: "shot.webp", size: 16, contentType: "image/webp", sha256: "d" },
+      },
+    ];
+    const { hook, slack } = await ready({
+      decision: { ...decision, body: "![Shot](shot.webp)", files },
+      file: (_decisionId: string, fileId: string) =>
+        fileId === files[0]?.id ? { id: fileId, ...files[0].file, bytes: WEBP } : null,
+      capabilities: WITH_PICTURES,
+    });
+    await onOwnWork(hook, raised());
+    const message = blocksOf(slack.of("chat.postMessage")[0]);
+    expect(message).not.toContain("slack_file");
+    expect(message).toContain("[그림: Shot]");
+    expect(message).toContain("파일: shot.webp");
+    const shared = slack.of("files.completeUploadExternal");
+    expect(shared).toHaveLength(1);
+    expect(shared[0]?.params.initial_comment).toBe("위 결정에 붙은 그림");
   });
 
   it("sends no picture where the capability is off, an upload address that is not Slack's, nor to a workspace that refused one", async () => {

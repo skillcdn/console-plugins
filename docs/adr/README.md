@@ -46,3 +46,4 @@ One short file per decision that has lasting consequences and that a future cont
 | ADR | Decision | Status |
 |---|---|---|
 | [0026](0026-a-channel-is-told-of-leave-only-where-hr-shows-it-to-everyone.md) | A Slack channel is told of approved leave only where HR's calendar shows leave to everyone, as HR's view of a request now says (`shownToAll`); a channel line never says who recorded the leave; a channel shared with another organization in Slack is no route, and is asked again before each telling | Accepted; adds to ADR-0020 |
+| [0027](0027-a-decisions-pictures-are-shown-in-its-message-from-a-copy-shared-in-no-conversation.md) | A decision's PNG, JPEG or GIF is shown in the message that asks it, from a copy in the workspace completed into no conversation, in place of a body line that is that picture alone, else after the body; a WebP, and every picture where Slack refuses the message with them, follow it as files | Accepted |
