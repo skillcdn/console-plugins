@@ -1,5 +1,46 @@
 # @skillcdn/console-plugin-hr
 
+## 0.10.0
+
+### Minor Changes
+
+- [`47c2188`](https://github.com/skillcdn/console-plugins/commit/47c218826a21fc8493d8f3d0bf4fb14e2d0a73c6) Thanks [@samo-lucid](https://github.com/samo-lucid)! - Built for console 0.7. The manifest's `console` is now `>=0.7.0 <0.8.0`.
+  
+  - A console of the 0.7 line refuses a plugin built for the 0.6 line, so HR 0.9 stopped on it as `failed`. Install this version before or with the move to console 0.7.0, and HR runs again with its records as they were; nothing is upgraded.
+  - A console before 0.7.0 refuses this version: move the console first.
+  - Every picture added to an announcement, on the page or by an agent, is kept without what a camera, a phone or an editor wrote beside the image, such as where and when it was taken: console 0.7.0 does it for every file handed to it.
+
+### Patch Changes
+
+- [`b09dcfb`](https://github.com/skillcdn/console-plugins/commit/b09dcfb2aad6b4b94d5e5b984bb61215de88b13f) Thanks [@samo-lucid](https://github.com/samo-lucid)! - Where HR opened the balances to everyone, a colleague who reads someone's balance with `balance --person` now reads the figures alone, and no longer the day that person was hired or the last day HR set for them, which told a leaver's last day before anyone was told of it. The person, whoever stands above them and HR read both as before; no page shows a colleague's balance, so nothing changes on the pages.
+
+- [`a67d291`](https://github.com/skillcdn/console-plugins/commit/a67d291c70007b1a7e5b6da5a42348aff50ee755) Thanks [@samo-lucid](https://github.com/samo-lucid)! - The Setup page now says, beside who sees who is out, that leave is told where anyone may read it, as a messenger's channel, only when everyone sees it.
+
+- [`9ccbe16`](https://github.com/skillcdn/console-plugins/commit/9ccbe16f3c10be35b5ba7e6e7d68b2de3b32ccf8) Thanks [@samo-lucid](https://github.com/samo-lucid)! - Someone named only in an exception of the line now records leave for others only where that exception holds: its kinds, its length, late requests where it says so, and the people of its teams.
+  
+  Until now they could record any leave for those people. They could also use the request, or its preview, to read things of the person they would not decide, such as their last day, leave already on the same days, or whether leave is kept for them at all. Asked for anything else, they are now refused as anyone who stands in no line is, with nothing said of the person.
+
+- [`237fbe3`](https://github.com/skillcdn/console-plugins/commit/237fbe336c349e1cc7a8478741474e1018d498a3) Thanks [@samo-lucid](https://github.com/samo-lucid)! - HR no longer keeps their own leave. Doing any of the following to one's own record is now refused (`own_record`), and another HR or an administrator of the console does it:
+  - giving or taking days of one's own balance with `adjust`;
+  - reversing a line of it with `reverse`;
+  - writing one's own record with `enroll`, the hire day and the policy among it;
+  - writing one's own last day with `offboard`;
+  - cancelling one's own approved leave past its kind's rule.
+  
+  HR's own approved leave is now cancelled by its kind's rule, as anyone's is, and a request's view says so.
+  
+  An administrator of the console, who answers for everything and may grant HR to anyone, keeps their own as before. So in an organization whose one HR person administers the console, nothing changes.
+
+- [`d39ecf7`](https://github.com/skillcdn/console-plugins/commit/d39ecf73003c22929a8f940882f8624bb7d789b4) Thanks [@samo-lucid](https://github.com/samo-lucid)! - Two requests of leave made at the same moment no longer take the same days, or more days than the balance holds. Each passed its checks before the other was written, so that a person, or their agent, sending many at once could book one day twice or, where a kind is approved as it is written, go below zero. A request is now checked again once written, against the requests written before it, and the later of two that overlap, or that the balance holds only one of, steps back and is refused as it would have been one after the other, leaving no request, no decision and no day taken behind.
+
+- [`a3399e9`](https://github.com/skillcdn/console-plugins/commit/a3399e9deb594a36b453bb6e033414e4d4d7d3b7) Thanks [@samo-lucid](https://github.com/samo-lucid)! - Leave is asked for within bounds that a loop cannot pass:
+  - A request starts at most two years (730 days) after today (`too_far_ahead`).
+  - One person's leave is asked for at most thirty times within a day, by them or for them, cancelled requests counted (`too_many_requests`). Of several made at once, those past the thirtieth step back.
+  
+  HR is held to neither. Until now, asking and cancelling again and again, by hand or by an agent, wrote a request and raised a decision each time, until the plugin's records were full and every decider's plate was flooded.
+
+- [`0ee9121`](https://github.com/skillcdn/console-plugins/commit/0ee9121045f0e4ef7d5ff564bf4a120110fe41a4) Thanks [@samo-lucid](https://github.com/samo-lucid)! - A request's view, from the query `request-view` and the `api`, now says whether HR's calendar shows the leave to everyone (`shownToAll`), beside whether it shows the kind (`typeShown`). A plugin that tells colleagues of leave where anyone may read it, as the messenger tells a Slack channel, now tells it only where HR shows leave to everyone, and not where HR keeps it to a team or to HR.
+
 ## 0.9.0
 
 ### Minor Changes
