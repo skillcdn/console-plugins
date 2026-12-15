@@ -7,8 +7,12 @@ import { type Words, wordsFor } from "./words.js";
 interface Greeting {
   readonly to: string;
   readonly text: string;
-  readonly by: string;
+  /** The greeter, by their id; none where the console itself greeted. */
+  readonly personId?: string;
 }
+
+/** A greeting as the query `latest` answers it: with who greeted, by their name as it is now. */
+type Shown = PluginRecord<Greeting> & { readonly by: string };
 
 /**
  * An element with its classes: the console's parts give it its look (sc-...), and a class of the
@@ -27,18 +31,15 @@ function element<K extends keyof HTMLElementTagNameMap>(
   return node;
 }
 
-async function latestGreetings(
-  frame: PluginFrame,
-  limit: number,
-): Promise<readonly PluginRecord<Greeting>[]> {
-  return (await frame.query("latest", { limit })) as readonly PluginRecord<Greeting>[];
+async function latestGreetings(frame: PluginFrame, limit: number): Promise<readonly Shown[]> {
+  return (await frame.query("latest", { limit })) as readonly Shown[];
 }
 
-function greetingItem(record: PluginRecord<Greeting>, words: Words): HTMLLIElement {
+function greetingItem(record: Shown, words: Words): HTMLLIElement {
   const item = element("li", "sc-task-row");
   item.append(
     element("span", "sc-task-row-title", record.data.text),
-    element("span", "sc-task-row-meta sc-muted", `${words.by} ${record.data.by}`),
+    element("span", "sc-task-row-meta sc-muted", `${words.by} ${record.by}`),
   );
   return item;
 }

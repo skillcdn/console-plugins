@@ -10,7 +10,7 @@ export interface Words {
   readonly greet: string;
   readonly nobodyYet: string;
   readonly refused: string;
-  /** Before the login of whoever greeted: "by alice". */
+  /** Before the name of whoever greeted, as it is now: "by Alice". */
   readonly by: string;
 }
 
