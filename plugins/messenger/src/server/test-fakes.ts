@@ -139,6 +139,17 @@ export function fakeSlack(
       return { ok: true, channel: { id: `${several ? "G" : "D"}0CONV${conversations}` } };
     },
     "views.open": () => ({ ok: true }),
+    // An upload address of Slack's for each file, the bytes taken there, and the files shared.
+    "files.getUploadURLExternal": () => {
+      counter += 1;
+      return {
+        ok: true,
+        upload_url: `https://files.slack.com/upload/v1/A${counter}`,
+        file_id: `F0FILE${counter}`,
+      };
+    },
+    upload: () => ({ status: 200, headers: { "content-type": "text/plain" }, body: "OK" }),
+    "files.completeUploadExternal": () => ({ ok: true, files: [] }),
     // A channel of the workspace's own, which a route's telling asks about first.
     "conversations.info": (params) => ({
       ok: true,
@@ -147,14 +158,23 @@ export function fakeSlack(
   };
   const fetch = async (url: string, init?: PluginFetchInit): Promise<PluginFetchResponse> => {
     const slackApi = "https://slack.com/api/";
-    const method = url.startsWith(slackApi) ? url.slice(slackApi.length) : "response_url";
+    const method = url.startsWith(slackApi)
+      ? url.slice(slackApi.length)
+      : url.startsWith("https://files.slack.com/")
+        ? "upload"
+        : "response_url";
     const text =
       typeof init?.body === "string"
         ? init.body
         : init?.body === undefined
           ? ""
           : new TextDecoder().decode(init.body);
-    const params = method === "response_url" ? {} : Object.fromEntries(new URLSearchParams(text));
+    const params =
+      method === "response_url"
+        ? {}
+        : method === "upload"
+          ? { bytes: String(init?.body === undefined ? 0 : init.body.length) }
+          : Object.fromEntries(new URLSearchParams(text));
     let json: unknown = null;
     if (method === "response_url") {
       try {
@@ -483,12 +503,19 @@ export function setup(
     }>;
     /** The language an administrator set for the workspace; none set unless said. */
     readonly workspaceLanguage?: "en" | "ko";
+    /** The workspace's categories of tasks; none unless said. */
+    readonly categories?: readonly { readonly key: string; readonly name: string }[];
     /** The console's clock; the tests' moment unless said. */
     readonly now?: () => Date;
     /** The boards as the console answers them: tasks, decisions and projects. */
     readonly board?: {
       readonly tasks?: { readonly get?: (project: string, number: number) => Promise<unknown> };
-      readonly decisions?: { readonly get?: (id: string) => Promise<unknown> };
+      readonly decisions?: {
+        readonly get?: (id: string) => Promise<unknown>;
+        readonly file?: (decisionId: string, fileId: string) => Promise<unknown>;
+      };
+      readonly comments?: { readonly get?: (id: string) => Promise<unknown> };
+      readonly runs?: { readonly get?: (id: string) => Promise<unknown> };
       readonly projects?: { readonly list?: () => Promise<unknown[]> };
     };
   } = {},
@@ -536,7 +563,7 @@ export function setup(
         timeZoneSet: true,
         weekStart: "auto",
         url,
-        categories: [],
+        categories: (options.categories ?? []).map((one) => ({ ...one, color: "blue" })),
       }),
       people: {
         list: async (query) =>
@@ -611,10 +638,17 @@ export function setup(
         : { notifications: { settings: options.settings as never } }),
       ...(options.board?.tasks === undefined ? {} : { tasks: options.board.tasks as never }),
       projects: (options.board?.projects ?? { list: async () => [] }) as never,
+      ...(options.board?.comments === undefined
+        ? {}
+        : { comments: options.board.comments as never }),
+      ...(options.board?.runs === undefined ? {} : { runs: options.board.runs as never }),
       decisions: {
         ...(options.board?.decisions?.get === undefined
           ? {}
           : { get: options.board.decisions.get as never }),
+        ...(options.board?.decisions?.file === undefined
+          ? {}
+          : { file: options.board.decisions.file as never }),
         answer: async (decisionId, given, as) => {
           options.answer?.(decisionId, as.for);
           answered.push({ decisionId, answer: given, for: as.for });

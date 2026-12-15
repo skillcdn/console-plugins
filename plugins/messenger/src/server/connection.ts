@@ -42,6 +42,7 @@ import { type Chosen, chosenOf, handleOf, manifestRefusal } from "./identity.js"
 import { HR, HR_ROLE, HR_VERSIONS, hrState, refusalCode } from "./integrations/hr/contract.js";
 import { chosenWorkspace, namedWorkspace, withoutEmail, workspaceArg } from "./matching.js";
 import { workspaceLanguage } from "./people.js";
+import { PICTURES } from "./pictures.js";
 import { bot, isTokenGone, refusalOf, SlackError, slack, slackCall, textOf } from "./slack/api.js";
 import { appManifest, appNamesOf, authorizeUrlOf, digestOf } from "./slack/manifest.js";
 import {
@@ -1076,6 +1077,25 @@ async function appLanguage(ctx: PluginContext): Promise<Language> {
 }
 
 /**
+ * Whether a workspace's installation lacks `files:write` where the pictures of a decision are to
+ * be sent: Slack names what a token may do with each answer (`x-oauth-scopes`), and nothing is
+ * said where it names nothing.
+ */
+function needsFiles(ctx: PluginContext, headers: Readonly<Record<string, string>>): boolean {
+  if (!ctx.plugin.capabilities.includes(PICTURES)) {
+    return false;
+  }
+  const scopes = Object.entries(headers).find(([name]) => name.toLowerCase() === "x-oauth-scopes");
+  return (
+    scopes !== undefined &&
+    !scopes[1]
+      .split(",")
+      .map((scope) => scope.trim())
+      .includes("files:write")
+  );
+}
+
+/**
  * Whether each workspace still has the app: its bot token, moved under the workspace's key where
  * it was kept from before it was keyed, and Slack's word that the token is good. A workspace that
  * took the app away is forgotten, and the app says so.
@@ -1087,8 +1107,14 @@ async function keepWorkspaces(ctx: PluginContext): Promise<void> {
       await ctx.secrets.move(BOT_TOKEN, teamId).catch(() => false);
     }
     try {
-      await slack(ctx, "auth.test", {}, bot(teamId));
-      await noteTeamProblem(ctx, connection, null);
+      const checked = await slackCall(ctx, "auth.test", {}, { auth: bot(teamId) });
+      await noteTeamProblem(
+        ctx,
+        connection,
+        needsFiles(ctx, checked.headers)
+          ? serverWords(await appLanguage(ctx)).refused.needsFiles
+          : null,
+      );
     } catch (error) {
       if (isTokenGone(error)) {
         const name = connection.data.teamName ?? teamId;

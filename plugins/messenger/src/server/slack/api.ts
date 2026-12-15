@@ -157,6 +157,8 @@ function retryAfterOf(response: PluginFetchResponse): number {
 export interface SlackAnswer {
   readonly body: Record<string, unknown>;
   readonly sealed: PluginFetchResponse["sealed"];
+  /** The answer's headers: Slack's `x-oauth-scopes`, what the token may do, among them. */
+  readonly headers: PluginFetchResponse["headers"];
 }
 
 /**
@@ -218,7 +220,7 @@ export async function slackCall(
     const code = typeof answer.error === "string" ? answer.error.slice(0, 80) : "unknown_error";
     throw new SlackError(code, method, problemsOf(answer.errors));
   }
-  return { body: answer, sealed: response.sealed };
+  return { body: answer, sealed: response.sealed, headers: response.headers };
 }
 
 /** The same, for the answer alone. */

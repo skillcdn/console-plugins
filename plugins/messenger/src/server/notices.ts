@@ -51,8 +51,20 @@ import {
   type WaitingData,
   waiting,
 } from "./collections.js";
+import {
+  changesOf,
+  commentOf,
+  DESCRIPTION,
+  type Detail,
+  detailBlocks,
+  excerptOf,
+  noteOf,
+  SAID,
+  summaryOf,
+} from "./details.js";
 import { HR, refusalCode } from "./integrations/hr/contract.js";
 import { languageOfPerson } from "./people.js";
+import { type DecisionFileRef, picturesOf, type Share, sendPictures } from "./pictures.js";
 import { bot, SlackError, slack, textOf } from "./slack/api.js";
 import {
   type Block,
@@ -83,6 +95,8 @@ import { serverWords } from "./words.js";
 export const NOTICE_OFF = "notice-off";
 /** The press of a decision's option in its message: the prefix, the option's place after it. */
 export const DECIDE = "decide-";
+/** The press that opens the form of an answer in one's own words; its value the decision's id. */
+export const ANSWER_OWN = "answer-own";
 /** An option of a decision, by the id the console numbers it with. */
 export const OPTION_ID = /^[A-Za-z0-9_-]{1,40}$/;
 /**
@@ -563,8 +577,17 @@ export function toldOf(event: PluginHookEvent): Told[] {
  */
 interface Notice {
   readonly personId: string;
-  /** A decision that waits, its whole question and its options, pressed in a message sent at once. */
+  /**
+   * A decision that waits, its whole question, its body, its options and its files, asked in a
+   * message sent at once, its options pressed there where it has two or more.
+   */
   readonly choices?: Choices;
+  /**
+   * What a message sent at once says of the thing beyond its line, read the first time someone
+   * is sent one and once for the event; none where there is nothing more to say or it cannot be
+   * read.
+   */
+  readonly detail?: () => Promise<Detail | null>;
   /** The console's kind of notification: the member's choice, and the message's button. */
   readonly under: NoticeKind;
   /** Whether they are told because they turned the task on themselves, whatever their kinds. */
@@ -582,14 +605,19 @@ interface Notice {
 
 /**
  * A decision that waits, as its message asks it: the whole question, its body in Markdown as its
- * raiser wrote it, and the options to press.
+ * raiser wrote it, the options to press, fewer than two where it has no others the message can
+ * name, and the files put on it.
  */
 export interface Choices {
   readonly decisionId: string;
   readonly question: string;
   readonly body: string;
   readonly options: readonly { readonly id: string; readonly label: string }[];
+  readonly files: readonly DecisionFileRef[];
 }
+
+/** The files a decision carries at most (the console's `MAX_FILES_PER_DECISION`). */
+const FILES_AT_MOST = 10;
 
 /** A decision as the console answers it, read for what its message asks: one that still waits. */
 const waitingDecision = z.object({
@@ -606,12 +634,31 @@ const waitingDecision = z.object({
     )
     .max(OPTIONS_AT_MOST + 1),
   answer: z.null(),
+  // A console before files were listed with a decision says none.
+  files: z
+    .array(
+      z.object({
+        id: z.string().min(1).max(64),
+        file: z.object({
+          name: z.string(),
+          size: z.number().int().min(0),
+          contentType: z.string().max(200),
+        }),
+      }),
+    )
+    .max(FILES_AT_MOST)
+    .optional(),
 });
 
+/** Whether a decision's message presses its options: two or more it can name. */
+function pressable(choices: Choices): boolean {
+  return choices.options.length >= 2;
+}
+
 /**
- * A decision that waits, read for its whole question and its options, or none: one answered or
- * gone, one the messenger may not read, one HR asks in its own thread, and one with fewer than
- * two options to press, which is answered on the console as before.
+ * A decision that waits, read for its whole question, its body, its options and its files, or
+ * none: one answered or gone, one the messenger may not read, and one HR asks in its own thread.
+ * One with fewer than two options to press is asked with its body, and answered on the console.
  */
 async function choicesOf(ctx: PluginContext, decisionId: string): Promise<Choices | null> {
   let read: unknown;
@@ -632,9 +679,24 @@ async function choicesOf(ctx: PluginContext, decisionId: string): Promise<Choice
     .slice(0, OPTIONS_AT_MOST);
   const question = clean(decision.data.question, QUESTION_AT_MOST);
   const body = (decision.data.body ?? "").slice(0, BODY_READ_AT_MOST);
-  return options.length < 2 || question.length === 0
+  const files = (decision.data.files ?? []).map((one) => ({
+    id: one.id,
+    name: clean(one.file.name, 200),
+    contentType: one.file.contentType,
+    size: one.file.size,
+  }));
+  return question.length === 0
     ? null
-    : { decisionId, question, body, options };
+    : { decisionId, question, body, options: options.length < 2 ? [] : options, files };
+}
+
+/** The files put on a decision, by name, under its message, with the console's page to see them. */
+export function filesBlocks(words: NoticeWords, choices: Choices, url: string | null): Block[] {
+  if (choices.files.length === 0) {
+    return [];
+  }
+  const names = safe(words.decide.files(choices.files.map((file) => file.name).join(", ")));
+  return [context(url === null ? names : `${names} — ${link(url, words.open)}`)];
 }
 
 /**
@@ -654,8 +716,8 @@ export function bodyBlocks(words: NoticeWords, body: string, url: string | null)
 
 /**
  * A decision's options as a message carries them: the options in full where a button cuts one,
- * a button each, whose value names the decision and the option, and the console's page for an
- * answer in one's own words.
+ * a button each, whose value names the decision and the option, one after them that opens a form
+ * for an answer in one's own words, whose value names the decision alone, and the console's page.
  */
 export function choiceBlocks(words: NoticeWords, choices: Choices, url: string | null): Block[] {
   const cut = choices.options.some((option) => [...option.label].length > BUTTON_AT_MOST);
@@ -672,14 +734,22 @@ export function choiceBlocks(words: NoticeWords, choices: Choices, url: string |
     {
       type: "actions",
       block_id: "answer",
-      elements: choices.options.map((option, index) => ({
-        type: "button",
-        action_id: `${DECIDE}${index + 1}`,
-        text: plain(cut ? `${index + 1}. ${option.label}` : option.label, BUTTON_AT_MOST),
-        value: `${choices.decisionId} ${option.id}`,
-      })),
+      elements: [
+        ...choices.options.map((option, index) => ({
+          type: "button",
+          action_id: `${DECIDE}${index + 1}`,
+          text: plain(cut ? `${index + 1}. ${option.label}` : option.label, BUTTON_AT_MOST),
+          value: `${choices.decisionId} ${option.id}`,
+        })),
+        {
+          type: "button",
+          action_id: ANSWER_OWN,
+          text: plain(words.decide.own, BUTTON_AT_MOST),
+          value: choices.decisionId,
+        },
+      ],
     },
-    ...(url === null ? [] : [context(link(url, words.decide.own))]),
+    ...(url === null ? [] : [context(link(url, words.open))]),
   ];
 }
 
@@ -964,7 +1034,8 @@ function entryMarkup(
   const said = entry.lines
     .map((line) => line.what.excerpt)
     .filter((excerpt) => excerpt.length > 0)
-    .slice(-quotes.count)
+    // None asked for is none: a slice from minus nothing would keep them all.
+    .slice(quotes.count === 0 ? Number.POSITIVE_INFINITY : -quotes.count)
     .map((excerpt) => `> ${safe(clean(excerpt, quotes.each))}`);
   return [
     who.length === 0 ? `*${facts}*` : `*${facts}* · ${who}`,
@@ -986,8 +1057,18 @@ function sentenceOf(language: Language, line: Line, timeZone: string): string {
   }${said}`;
 }
 
+/** A read made the first time it is asked for, and answered from then on as it came. */
+function once<T>(read: () => Promise<T>): () => Promise<T> {
+  let made: Promise<T> | undefined;
+  return () => {
+    made ??= read();
+    return made;
+  };
+}
+
 /** The fields of a task a change may name, as the console's event names them. */
 const TASK_FIELDS = [
+  "reviewer",
   "title",
   "body",
   "priority",
@@ -1010,6 +1091,7 @@ async function noticesOfBoard(
   event: PluginHookEvent,
   origin: string | null,
   told: readonly Told[],
+  categories: readonly { readonly key: string; readonly name: string }[],
 ): Promise<Notice[]> {
   const project = event.project;
   if (project === null || told.length === 0) {
@@ -1066,8 +1148,43 @@ async function noticesOfBoard(
       commented: { excerpt: text(data.excerpt, EXCERPT_AT_MOST) },
       archived: {},
     };
+    // What a message sent at once says beyond its line, by the kind: a task given or ready, its
+    // standing and its description's first lines; up for review, the closing words of the run
+    // that put it there; out of it, the verdict's words; a change, what each field was and
+    // became; a comment, its words.
+    const description = excerptOf(task.body, DESCRIPTION);
+    const { priority, dueOn } = task as { readonly priority?: unknown; readonly dueOn?: unknown };
+    const standing: Detail = {
+      standing: {
+        priority: typeof priority === "string" ? clean(priority, 20) : "normal",
+        dueOn: typeof dueOn === "string" && /^\d{4}-\d{2}-\d{2}$/.test(dueOn) ? dueOn : null,
+        state: clean(task.state, 40),
+      },
+      ...(description === undefined ? {} : { text: description }),
+    };
+    const details: Partial<Record<NoticeKind, () => Promise<Detail | null>>> = {
+      assigned: async () => standing,
+      ready: async () => standing,
+      review: once(async () => {
+        const words = outOfReview
+          ? await commentOf(ctx, data.commentId)
+          : ((await summaryOf(ctx, data.runId)) ?? excerptOf(data.excerpt, SAID));
+        return words === undefined ? null : { text: words };
+      }),
+      changed: once(async () =>
+        changesOf(ctx, data.changes, categories).catch((error: unknown) => {
+          ctx.log.warn("a change was not read for what it was", { code: refusalCode(error) });
+          return null;
+        }),
+      ),
+      commented: once(async () => {
+        const words = await commentOf(ctx, data.commentId);
+        return words === undefined ? null : { text: words };
+      }),
+    };
     return told.flatMap((one) => {
       const more = said[one.kind];
+      const detail = details[one.kind];
       return more === undefined
         ? []
         : [
@@ -1079,6 +1196,7 @@ async function noticesOfBoard(
               projectId,
               url,
               what: { ...about, ...more },
+              ...(detail === undefined ? {} : { detail }),
             },
           ];
     });
@@ -1094,12 +1212,14 @@ async function noticesOfBoard(
   // HR's decisions are asked in their request's thread, with the buttons that answer them, and
   // their answers said there: an event names the plugin that caused it, which for an answer is
   // whoever carried it, so the decision is read for the plugin that raised it.
-  const ofHr = answered
-    ? (await ctx.console.decisions.get(decisionId))?.plugin === HR
-    : event.plugin === HR;
+  const read = answered ? await ctx.console.decisions.get(decisionId) : null;
+  const ofHr = answered ? read?.plugin === HR : event.plugin === HR;
   if (ofHr) {
     return [];
   }
+  // An answer's note, said under the option in a message sent at once.
+  const note = noteOf((read?.answer as { readonly note?: unknown } | null | undefined)?.note);
+  const answerDetail = note === undefined ? undefined : async () => ({ note });
   // One that waits is read for its whole question and its options, pressed where it is told.
   const choices =
     answered || !told.some((one) => one.kind === "decision" || one.kind === "agent")
@@ -1132,6 +1252,7 @@ async function noticesOfBoard(
             url,
             what,
             ...(choices === null ? {} : { choices }),
+            ...(answered && answerDetail !== undefined ? { detail: answerDetail } : {}),
           },
         ]
       : [];
@@ -1452,29 +1573,37 @@ function noticeBlocks(
   origin: string | null,
   timeZone: string,
   members: Members,
+  detail: Detail | null,
+  now: Date,
 ): Block[] {
   const words = serverWords(language).notice;
   const choice: NoticeChoice = notice.followed ? FOLLOWED : notice.under;
   const { choices } = notice;
   // A decision that waits is asked whole, which its kept line is not.
   const what = choices === undefined ? notice.what : { ...notice.what, title: choices.question };
+  const asks = choices !== undefined && pressable(choices);
   const blocks: Block[] = [
     section(
       entryMarkup(
         language,
         { url: notice.url, lines: [{ kind: notice.kind, what }] },
-        { count: 1, each: EXCERPT_AT_MOST },
+        // What was said read whole is said under the line, in place of its first line quoted.
+        { count: detail?.text === undefined ? 1 : 0, each: EXCERPT_AT_MOST },
         timeZone,
         members,
       ),
     ),
+    ...(detail === null
+      ? []
+      : detailBlocks(words, detail, notice.url, Number(clockIn(now, timeZone).day.slice(0, 4)))),
     ...(choices === undefined ? [] : bodyBlocks(words, choices.body, notice.url)),
-    ...(choices === undefined ? [] : choiceBlocks(words, choices, notice.url)),
+    ...(choices !== undefined && asks ? choiceBlocks(words, choices, notice.url) : []),
+    ...(choices === undefined ? [] : filesBlocks(words, choices, notice.url)),
   ];
   if (origin !== null) {
     blocks.push(context(link(`${origin}/plugins/messenger/notifications`, words.choose)));
   }
-  if (choices === undefined) {
+  if (!asks) {
     blocks.push({
       type: "actions",
       block_id: "notice",
@@ -1491,13 +1620,13 @@ function noticeBlocks(
   return blocks;
 }
 
-/** A direct message to an account, in its workspace. */
+/** A direct message to an account, in its workspace; answers the conversation it is in. */
 async function directly(
   ctx: PluginContext,
   account: LinkRecord,
   text: string,
   blocks: readonly Block[],
-): Promise<void> {
+): Promise<string> {
   const teamId = account.data.teamId;
   const opened = await slack(
     ctx,
@@ -1515,12 +1644,14 @@ async function directly(
     { channel, text, blocks, unfurl_links: false, unfurl_media: false },
     bot(teamId),
   );
+  return channel;
 }
 
 /**
  * Sends a notice on to its member as they chose: at once, or kept for the day's message. Answers
  * whether it was, which it is not where they turned off, for Slack, its kind or the tasks they
- * turned on themselves, nor with no account in a workspace the app is in.
+ * turned on themselves, nor with no account in a workspace the app is in; and, for a decision
+ * sent at once with pictures put on it, where they go after it.
  */
 async function tellChosen(
   ctx: PluginContext,
@@ -1529,16 +1660,16 @@ async function tellChosen(
   origin: string | null,
   timeZone: string,
   fallbackLanguage: Language,
-): Promise<boolean> {
+): Promise<{ readonly told: boolean; readonly share?: Share }> {
   const choice = await choiceOf(ctx, notice.personId);
   // A task a member turned on tells them of everything on it, whatever their kinds: it is sent
   // on by a choice of its own, and no kind turned off here holds it back.
   if (choice.off.includes(notice.followed ? FOLLOWED : notice.under)) {
-    return false;
+    return { told: false };
   }
   const account = whereTold(connected, await accountsOf(ctx, notice.personId), notice.projectId);
   if (account === null) {
-    return false;
+    return { told: false };
   }
   const language = await languageOfPerson(ctx, notice.personId, fallbackLanguage);
   const sentence = sentenceOf(language, notice, timeZone);
@@ -1554,27 +1685,43 @@ async function tellChosen(
       },
       { owner: notice.personId },
     );
-  } else {
-    await directly(
-      ctx,
-      account,
-      fallback(sentence),
-      noticeBlocks(
-        language,
-        notice,
-        origin,
-        timeZone,
-        await membersIn(ctx, [notice.what.actorId], account.data.teamId),
-      ),
-    );
+    return { told: true };
   }
-  return true;
+  const detail = notice.detail === undefined ? null : await notice.detail();
+  const channel = await directly(
+    ctx,
+    account,
+    fallback(sentence),
+    noticeBlocks(
+      language,
+      notice,
+      origin,
+      timeZone,
+      await membersIn(ctx, [notice.what.actorId], account.data.teamId),
+      detail,
+      ctx.now(),
+    ),
+  );
+  const pictures = notice.choices === undefined ? [] : picturesOf(notice.choices.files);
+  return pictures.length === 0 || notice.choices === undefined
+    ? { told: true }
+    : {
+        told: true,
+        share: {
+          teamId: account.data.teamId,
+          channel,
+          decisionId: notice.choices.decisionId,
+          language,
+          files: pictures,
+        },
+      };
 }
 
 /**
  * Sends each notice on to its member as they chose. Each one sent is put in `sent`, as
  * `<person>:<kind>`, and one found there already, by an earlier try of the same delivery, is
- * passed over, so that a retry tells nobody twice.
+ * passed over, so that a retry tells nobody twice. Answers the pictures of the decisions sent,
+ * which go once the delivery is kept.
  */
 async function tellAll(
   ctx: PluginContext,
@@ -1584,18 +1731,24 @@ async function tellAll(
   timeZone: string,
   fallbackLanguage: Language,
   sent: string[],
-): Promise<void> {
+): Promise<Share[]> {
   const seen = new Set<string>(sent);
+  const shares: Share[] = [];
   for (const notice of found) {
-    const once = `${notice.personId}:${notice.under}`;
-    if (seen.has(once)) {
+    const key = `${notice.personId}:${notice.under}`;
+    if (seen.has(key)) {
       continue;
     }
-    seen.add(once);
-    if (await tellChosen(ctx, notice, connected, origin, timeZone, fallbackLanguage)) {
-      sent.push(once);
+    seen.add(key);
+    const told = await tellChosen(ctx, notice, connected, origin, timeZone, fallbackLanguage);
+    if (told.told) {
+      sent.push(key);
+    }
+    if (told.share !== undefined) {
+      shares.push(told.share);
     }
   }
+  return shares;
 }
 
 /** What a delivery line says of a failure: Slack's refusal, Slack asking to wait, or the console's. */
@@ -1641,6 +1794,7 @@ export async function onOwnWork(ctx: PluginContext, event: PluginHookEvent): Pro
     await followSilence(ctx, agent, limit, whom);
   }
   const connected = await connectionsOf(ctx);
+  let shares: Share[] = [];
   if (connected.length === 0) {
     if (told.length > 0) {
       await deliver(ctx, event, "skipped", "not_connected", thing);
@@ -1657,14 +1811,14 @@ export async function onOwnWork(ctx: PluginContext, event: PluginHookEvent): Pro
         : noticesOfAgent(agent, limit, whom)
       : event.kind === "console:agent.sign_in_ending"
         ? await noticesOfSignIn(ctx, event, whom)
-        : await noticesOfBoard(ctx, event, workspace.url, told);
+        : await noticesOfBoard(ctx, event, workspace.url, told, workspace.categories);
     if (found.length > 0) {
       const fallbackLanguage = workspace.languageSet
         ? languageOf(workspace.language)
         : (((await ctx.records("apps").list({ limit: 1 })).items[0]?.data.language as
             | Language
             | undefined) ?? "en");
-      await tellAll(
+      shares = await tellAll(
         ctx,
         found,
         connected,
@@ -1691,6 +1845,9 @@ export async function onOwnWork(ctx: PluginContext, event: PluginHookEvent): Pro
     await deliver(ctx, event, "failed", describe(error), thing, sent);
     throw error;
   }
+  // A decision's pictures, once the event is kept as sent: a hook ended while they go is not
+  // tried again, and sends no message twice.
+  await sendPictures(ctx, shares);
 }
 
 /** The console's events a member may be told of. */

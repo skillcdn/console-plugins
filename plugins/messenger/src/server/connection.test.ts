@@ -1217,6 +1217,40 @@ describe("the hourly job and HR's lifecycle", () => {
     expect(workspaceOf(busy.ctx, TEAM)?.data.problem).toContain("fatal_error");
   });
 
+  it("says a workspace must install the app again to send a decision's pictures, where they are to be sent and it may not", async () => {
+    const scoped = (scopes: string | null) =>
+      fakeSlack({
+        ...rotating,
+        "auth.test": () => ({
+          status: 200,
+          headers: {
+            "content-type": "application/json",
+            ...(scopes === null ? {} : { "X-OAuth-Scopes": scopes }),
+          },
+          body: { ok: true, team_id: TEAM },
+        }),
+      });
+    const before = SCOPES.filter((scope) => scope !== "files:write").join(",");
+    const problemOf = async (
+      slack: ReturnType<typeof fakeSlack>,
+      capabilities?: readonly string[],
+    ) => {
+      const { ctx } = setup({
+        slack,
+        ...(capabilities === undefined ? {} : { capabilities }),
+      });
+      await connected(ctx);
+      await keepConnection(ctx.as(CONSOLE));
+      return workspaceOf(ctx, TEAM)?.data.problem ?? null;
+    };
+    const pictures = ["outbound:slack.com", "outbound:files.slack.com", "jobs"];
+    expect(await problemOf(scoped(before), pictures)).toContain("files:write");
+    // Installed again, or with pictures off, or where Slack names nothing, there is nothing to say.
+    expect(await problemOf(scoped(SCOPES.join(",")), pictures)).toBeNull();
+    expect(await problemOf(scoped(before))).toBeNull();
+    expect(await problemOf(scoped(null), pictures)).toBeNull();
+  });
+
   it("moves a bot token kept from before it was keyed under its workspace", async () => {
     const { ctx } = setup({
       slack: fakeSlack(rotating),

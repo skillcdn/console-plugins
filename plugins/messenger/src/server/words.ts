@@ -39,6 +39,8 @@ export interface ServerWords {
     readonly unknownWorkspace: (team: string) => string;
     readonly workspaceNeeded: string;
     readonly workspaceGone: (name: string) => string;
+    /** A workspace whose installation does not let the app send a decision's pictures. */
+    readonly needsFiles: string;
     readonly tooManyWorkspaces: string;
     readonly orgInstall: string;
     readonly noPerson: string;
@@ -251,12 +253,47 @@ export interface ServerWords {
      * own words, and what the message says once the presser answered.
      */
     readonly decide: {
+      /** The button that opens the form of an answer in one's own words. */
       readonly own: string;
       readonly yours: (option: string) => string;
       /** A picture of its body, which the message names and the console shows. */
       readonly picture: (name: string) => string;
       /** The console's page, where a body longer than the message holds is read whole. */
       readonly more: string;
+      /** The files put on it, by name, under it. */
+      readonly files: (names: string) => string;
+      /** The message its pictures come in, after it. */
+      readonly pictures: (count: string) => string;
+    };
+    /**
+     * The form of an answer in one's own words: its title, the answer and the note asked, its
+     * buttons, and what it says of an answer it cannot take.
+     */
+    readonly own: {
+      readonly title: string;
+      readonly answer: string;
+      readonly hint: string;
+      readonly note: string;
+      readonly submit: string;
+      readonly close: string;
+      readonly tooLong: string;
+      readonly empty: string;
+    };
+    /**
+     * What a message sent at once says of a thing beyond its line: a task's priority, due day and
+     * state; what was and became of what changed, none where it was none; how many more lines of
+     * a diff or a text the console shows; an answer's note.
+     */
+    readonly detail: {
+      readonly priorities: Readonly<Record<string, string>>;
+      /** A field of a task named before what it was and became. */
+      readonly labels: Readonly<Record<string, string>>;
+      readonly priority: (word: string) => string;
+      readonly due: (day: string) => string;
+      readonly none: string;
+      readonly day: (month: number, date: number, year: number | null) => string;
+      readonly moreLines: (count: string) => string;
+      readonly note: string;
     };
     readonly open: string;
     readonly choose: string;
@@ -315,6 +352,8 @@ const EN: ServerWords = {
       "The app is installed in several workspaces: name one with --workspace, as status lists them.",
     workspaceGone: (name) =>
       `${name} took the app away in Slack, so nothing is told there now: install it there again to bring it back.`,
+    needsFiles:
+      "The app here may not send the pictures of a decision yet: install it in this workspace again, with the link above, so that it may (files:write).",
     tooManyWorkspaces:
       "The app is installed in as many workspaces as the console keeps a token for: disconnect one before installing it in another.",
     orgInstall:
@@ -559,6 +598,7 @@ const EN: ServerWords = {
       startsOn: "the start",
       dueOn: "the due day",
       links: "the links",
+      reviewer: "the reviewer",
     },
     states: {
       idea: "Idea",
@@ -590,10 +630,44 @@ const EN: ServerWords = {
       moment: "{date_short_pretty} at {time}",
     },
     decide: {
-      own: "Or answer in your own words on the console",
+      own: "Write my own answer",
       yours: (option) => `Your answer: ${option}`,
       picture: (name) => `[Picture: ${name}]`,
       more: "Read the rest on the console",
+      files: (names) => `Files: ${names}`,
+      pictures: (count) =>
+        count === "1"
+          ? "The picture of the decision above"
+          : `The ${count} pictures of the decision above`,
+    },
+    own: {
+      title: "Your own answer",
+      answer: "Your answer",
+      hint: "One line, 120 characters at most. It is kept as an option of the decision.",
+      note: "Note",
+      submit: "Answer",
+      close: "Cancel",
+      tooLong: "An answer is 120 characters at most.",
+      empty: "Write an answer first.",
+    },
+    detail: {
+      priorities: { low: "Low", normal: "Normal", high: "High", urgent: "Urgent" },
+      labels: {
+        title: "Title",
+        priority: "Priority",
+        startsOn: "Start",
+        dueOn: "Due",
+        category: "Category",
+        reviewer: "Reviewer",
+        workers: "Workers",
+      },
+      priority: (word) => `Priority: ${word}`,
+      due: (day) => `Due ${day}`,
+      none: "none",
+      day: (month, date, year) =>
+        `${["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][month - 1] ?? month} ${date}${year === null ? "" : `, ${year}`}`,
+      moreLines: (count) => `${count} more lines`,
+      note: "Note",
     },
     open: "Open on the console",
     choose: "Choose what reaches you in Slack",
@@ -647,6 +721,8 @@ const KO: ServerWords = {
       "앱이 여러 워크스페이스에 설치되어 있습니다. status에 나온 대로 --workspace로 하나를 정하세요.",
     workspaceGone: (name) =>
       `${name}에서 Slack 앱을 제거해 이제 그곳에는 아무것도 알리지 않습니다. 다시 설치하면 돌아옵니다.`,
+    needsFiles:
+      "이 워크스페이스의 앱은 아직 결정의 그림을 보낼 수 없습니다. 위의 링크로 이 워크스페이스에 앱을 다시 설치하면 보냅니다(files:write).",
     tooManyWorkspaces:
       "콘솔이 토큰을 보관할 수 있는 만큼 워크스페이스에 앱이 설치되어 있습니다. 다른 곳에 설치하려면 먼저 하나를 연결 해제하세요.",
     orgInstall:
@@ -895,6 +971,7 @@ const KO: ServerWords = {
       startsOn: "시작일",
       dueOn: "마감일",
       links: "링크",
+      reviewer: "검토자",
     },
     states: {
       idea: "아이디어",
@@ -925,10 +1002,41 @@ const KO: ServerWords = {
       moment: "{date_short_pretty} {time}",
     },
     decide: {
-      own: "콘솔에서 직접 답하기",
+      own: "직접 답하기",
       yours: (option) => `내 답: ${option}`,
       picture: (name) => `[그림: ${name}]`,
       more: "이어서 콘솔에서 보기",
+      files: (names) => `파일: ${names}`,
+      pictures: (count) =>
+        count === "1" ? "위 결정에 붙은 그림" : `위 결정에 붙은 그림 ${count}개`,
+    },
+    own: {
+      title: "직접 답하기",
+      answer: "내 답",
+      hint: "한 줄, 120자까지. 결정의 선택지로 기록됩니다.",
+      note: "메모",
+      submit: "답하기",
+      close: "취소",
+      tooLong: "답은 120자까지 쓸 수 있습니다.",
+      empty: "답을 먼저 써 주세요.",
+    },
+    detail: {
+      priorities: { low: "낮음", normal: "보통", high: "높음", urgent: "긴급" },
+      labels: {
+        title: "제목",
+        priority: "우선순위",
+        startsOn: "시작일",
+        dueOn: "마감",
+        category: "카테고리",
+        reviewer: "검토자",
+        workers: "작업자",
+      },
+      priority: (word) => `우선순위 ${word}`,
+      due: (day) => `마감 ${day}`,
+      none: "없음",
+      day: (month, date, year) => `${year === null ? "" : `${year}년 `}${month}월 ${date}일`,
+      moreLines: (count) => `외 ${count}줄`,
+      note: "메모",
     },
     open: "콘솔에서 열기",
     choose: "Slack으로 받을 알림 정하기",

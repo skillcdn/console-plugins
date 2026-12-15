@@ -1,6 +1,6 @@
 // The endpoint Slack posts to when someone presses: the shortcut, a choice or a cancel button
 // within the form, a form submitted or closed, a decision's button, HR's in its thread or an
-// option of one told at once. It answers the request and nothing else (ADR-0011): the signature
+// option of one told at once, or the form of an answer in one's own words. It answers the request and nothing else (ADR-0011): the signature
 // verified first, the presser matched to a person by their account, the form opened, drawn again,
 // pushed or checked for them, the decision answered for them where it is on their plate; a
 // message of one's own work turned off by its kind. A refusal reaches the presser alone, through
@@ -10,6 +10,7 @@ import {
   type EndpointResponse,
   type PluginContext,
   PluginRefusal,
+  z,
 } from "@skillcdn/console/plugin";
 import { type Language, languageOf } from "../../shared/contracts.js";
 import { refusalCode } from "../integrations/hr/contract.js";
@@ -22,12 +23,12 @@ import {
   submitCancel,
   submitLeave,
 } from "../integrations/hr/requests.js";
-import { answeredBlocks, DECIDE, NOTICE_OFF, OPTION_ID, turnOff } from "../notices.js";
+import { ANSWER_OWN, answeredBlocks, DECIDE, NOTICE_OFF, OPTION_ID, turnOff } from "../notices.js";
 import { languageOfPerson, workspaceLanguage } from "../people.js";
 import { appOf, connectedTeam, linkOfMember } from "../store.js";
 import { serverWords } from "../words.js";
-import { outbound } from "./api.js";
-import { link } from "./blocks.js";
+import { bot, outbound, slack } from "./api.js";
+import { clean, link, paragraph, plain, safe, section } from "./blocks.js";
 import { LEAVE_SHORTCUT } from "./manifest.js";
 import {
   type ActionsPayload,
@@ -35,6 +36,7 @@ import {
   closedPayload,
   isResponseUrl,
   payloadKind,
+  type SubmissionPayload,
   shortcutPayload,
   submissionPayload,
   teamOf,
@@ -45,6 +47,20 @@ import { verifiedFromSlack } from "./signature.js";
 const OK: EndpointResponse = { status: 200 };
 const JSON_TYPE = { "content-type": "application/json" } as const;
 const DECISION = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** The form of an answer in one's own words, as its submission names it. */
+export const OWN_FORM = "decision-own";
+/**
+ * An answer in one's own words as the console holds one, a line of an option's length (its
+ * `MAX_OPTION_LABEL_LENGTH`), and a note of an answer (its `MAX_NOTE_LENGTH`).
+ */
+const OWN_AT_MOST = 120;
+const NOTE_AT_MOST = 2000;
+/** Where the message asked from is, kept in its form: the decision, the conversation, the moment. */
+const ownMetadata = z.object({
+  d: z.string().regex(DECISION),
+  c: z.string().regex(/^[CDG][A-Z0-9]{2,39}$/),
+  t: z.string().regex(/^\d{1,12}\.\d{1,8}$/),
+});
 
 /**
  * The person who pressed, by their account in the workspace they pressed in, with the language
@@ -102,6 +118,7 @@ async function refusalSaid(
   ctx: PluginContext,
   error: unknown,
   words: ReturnType<typeof serverWords>,
+  markup = true,
 ): Promise<string> {
   const code = refusalCode(error);
   const message = error instanceof Error ? error.message : "";
@@ -110,8 +127,9 @@ async function refusalSaid(
   }
   if (code === "plugin.forbidden" || code === "plugin.not_found") {
     const origin = await originOf(ctx);
+    const page = origin === null ? null : `${origin}/decisions`;
     return words.press.notYours(
-      origin === null ? words.decisions : link(`${origin}/decisions`, words.decisions),
+      page === null ? words.decisions : markup ? link(page, words.decisions) : page,
     );
   }
   ctx.log.warn("an answer from Slack did not go through", { code });
@@ -233,6 +251,174 @@ async function onOption(
   return true;
 }
 
+/**
+ * The button after a decision's options: a form that asks the question, an answer of one line and
+ * a note, opened for the presser with the press's trigger, where they are matched and the
+ * decision still waits; the message's conversation and moment kept in it, since its submission
+ * carries no address to answer through. What it cannot open for is said to the presser alone.
+ * Answers whether the press was one.
+ */
+async function onOwnPress(
+  ctx: PluginContext,
+  payload: ActionsPayload,
+  presser: Presser | null,
+  language: Language,
+  teamId: string,
+): Promise<boolean> {
+  const action = payload.actions.find((candidate) => candidate.action_id === ANSWER_OWN);
+  if (action === undefined) {
+    return false;
+  }
+  const decisionId = action.value ?? "";
+  const channel = payload.container?.channel_id;
+  const ts = payload.container?.message_ts;
+  const metadata = ownMetadata.safeParse({ d: decisionId, c: channel, t: ts });
+  if (!metadata.success || payload.trigger_id === undefined) {
+    return true;
+  }
+  const words = serverWords(presser?.language ?? language);
+  if (presser === null) {
+    await tellPresser(ctx, payload.response_url, words.form.notLinked);
+    return true;
+  }
+  try {
+    const decision = await ctx.console.decisions.get(decisionId);
+    if (decision === null) {
+      throw new PluginRefusal("plugin.not_found", "the decision is gone");
+    }
+    if (decision.answer !== null) {
+      await tellPresser(ctx, payload.response_url, words.press.answered);
+      return true;
+    }
+    const own = words.notice.own;
+    await slack(
+      ctx,
+      "views.open",
+      {
+        trigger_id: payload.trigger_id,
+        view: {
+          type: "modal",
+          callback_id: OWN_FORM,
+          private_metadata: JSON.stringify(metadata.data),
+          title: plain(own.title, 24),
+          submit: plain(own.submit, 24),
+          close: plain(own.close, 24),
+          blocks: [
+            section(`*${safe(clean(decision.question, 500))}*`),
+            {
+              type: "input",
+              block_id: "own",
+              label: plain(own.answer, 2000),
+              hint: plain(own.hint, 2000),
+              element: {
+                type: "plain_text_input",
+                action_id: "own",
+                max_length: OWN_AT_MOST,
+              },
+            },
+            {
+              type: "input",
+              block_id: "note",
+              optional: true,
+              label: plain(own.note, 2000),
+              element: {
+                type: "plain_text_input",
+                action_id: "note",
+                multiline: true,
+                max_length: NOTE_AT_MOST,
+              },
+            },
+          ],
+        },
+      },
+      bot(teamId),
+    );
+  } catch (error) {
+    await tellPresser(ctx, payload.response_url, await refusalSaid(ctx, error, words));
+  }
+  return true;
+}
+
+/** What a form answers its submission with: nothing, which closes it, or what to say in it. */
+type OwnAnswered =
+  | { readonly response_action: "clear" }
+  | { readonly response_action: "errors"; readonly errors: Readonly<Record<string, string>> };
+
+/**
+ * The form of an answer in one's own words, submitted: the answer read as a line of an option's
+ * length, the note as the console holds one, the decision read again, and the answer given for
+ * the presser in their words, on their plate alone, which the console holds; then the message
+ * asked from drawn again with their answer, in the conversation and at the moment the form kept.
+ * What it cannot take is said in the form, and nothing is answered.
+ */
+async function submitOwn(
+  ctx: PluginContext,
+  payload: SubmissionPayload,
+  presser: Presser | null,
+  language: Language,
+  teamId: string,
+): Promise<OwnAnswered> {
+  const words = serverWords(presser?.language ?? language);
+  const said = (text: string): OwnAnswered => ({
+    response_action: "errors",
+    errors: { own: text },
+  });
+  let kept: unknown;
+  try {
+    kept = JSON.parse(payload.view.private_metadata ?? "");
+  } catch {
+    kept = null;
+  }
+  const metadata = ownMetadata.safeParse(kept);
+  if (!metadata.success) {
+    return said(words.press.failed);
+  }
+  if (presser === null) {
+    return said(words.form.notLinked);
+  }
+  const values = payload.view.state.values;
+  const own = clean(values.own?.own?.value ?? "", OWN_AT_MOST + 1);
+  if (own.length === 0) {
+    return said(words.notice.own.empty);
+  }
+  if (own.length > OWN_AT_MOST) {
+    return said(words.notice.own.tooLong);
+  }
+  const note = paragraph(values.note?.note?.value ?? "", NOTE_AT_MOST);
+  const { d: decisionId, c: channel, t: ts } = metadata.data;
+  try {
+    const decision = await ctx.console.decisions.get(decisionId);
+    if (decision === null) {
+      throw new PluginRefusal("plugin.not_found", "the decision is gone");
+    }
+    if (decision.answer !== null) {
+      return said(words.press.answered);
+    }
+    await ctx.console.decisions.answer(
+      decisionId,
+      { own, ...(note.length === 0 ? {} : { note }) },
+      { for: presser.personId },
+    );
+    const origin = await originOf(ctx);
+    const answered = answeredBlocks(
+      languageOf(presser.language),
+      decision.question,
+      origin === null ? null : `${origin}/decisions/${decisionId}`,
+      own,
+    );
+    try {
+      await slack(ctx, "chat.update", { channel, ts, ...answered }, bot(teamId));
+    } catch (error) {
+      ctx.log.warn("an answered decision's message was not drawn again", {
+        code: refusalCode(error),
+      });
+    }
+  } catch (error) {
+    return said(await refusalSaid(ctx, error, words, false));
+  }
+  return { response_action: "clear" };
+}
+
 export const slackEndpoint = defineEndpoint({
   auth: "webhook",
   methods: ["POST"],
@@ -284,16 +470,18 @@ export const slackEndpoint = defineEndpoint({
         const form = payload.success ? payload.data.view.callback_id : null;
         if (
           !payload.success ||
-          (form !== LEAVE_SHORTCUT && form !== CANCEL_FORM) ||
+          (form !== LEAVE_SHORTCUT && form !== CANCEL_FORM && form !== OWN_FORM) ||
           teamOf(payload.data) !== teamId
         ) {
           return OK;
         }
         const presser = await presserOf(ctx, teamId, payload.data.user.id, language);
         const answer =
-          form === CANCEL_FORM
-            ? await submitCancel(ctx, payload.data, presser, language)
-            : await submitLeave(ctx, payload.data, presser, language);
+          form === OWN_FORM
+            ? await submitOwn(ctx, payload.data, presser, language, teamId)
+            : form === CANCEL_FORM
+              ? await submitCancel(ctx, payload.data, presser, language)
+              : await submitLeave(ctx, payload.data, presser, language);
         return answer.response_action === "clear"
           ? OK
           : { status: 200, headers: JSON_TYPE, body: answer };
@@ -341,7 +529,10 @@ export const slackEndpoint = defineEndpoint({
           }
           return OK;
         }
-        if (!(await onOption(ctx, payload.data, presser, language))) {
+        if (
+          !(await onOwnPress(ctx, payload.data, presser, language, teamId)) &&
+          !(await onOption(ctx, payload.data, presser, language))
+        ) {
           await onActions(ctx, payload.data, presser, language);
         }
         return OK;

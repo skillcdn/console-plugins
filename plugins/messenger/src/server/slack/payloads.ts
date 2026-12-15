@@ -70,6 +70,14 @@ export const actionsPayload = z.object({
   /** For a press within a form: it lets another form open over it within three seconds. */
   trigger_id: z.string().min(1).max(255).optional(),
   response_url: z.string().max(1000).optional(),
+  /** The message a press was made in: its conversation and its moment, which `chat.update` names. */
+  container: z
+    .object({
+      type: z.string().max(40),
+      channel_id: slackId.optional(),
+      message_ts: z.string().max(40).optional(),
+    })
+    .optional(),
   /** The form a press was made in; none for a button in a message. */
   view: view.optional(),
   actions: z

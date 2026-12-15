@@ -115,12 +115,21 @@ async function ready(
     /** What the console answers of the caller's own settings; refused unless given. */
     readonly settings?: NonNullable<Parameters<typeof setup>[0]>["settings"];
     readonly people?: readonly FakePerson[];
+    /** A comment and a run as the console answers them by id; none unless said. */
+    readonly comment?: (id: string) => unknown;
+    readonly run?: (id: string) => unknown;
+    /** A file of a decision, with its bytes, as the console answers it; none unless said. */
+    readonly file?: (decisionId: string, fileId: string) => unknown;
+    readonly capabilities?: readonly string[];
+    readonly categories?: readonly { readonly key: string; readonly name: string }[];
   } = {},
 ) {
   const slack = options.slack ?? fakeSlack();
   const made = setup({
     slack,
     caller: MEMBER_MINSU,
+    ...(options.capabilities === undefined ? {} : { capabilities: options.capabilities }),
+    ...(options.categories === undefined ? {} : { categories: options.categories }),
     ...(options.now === undefined ? {} : { now: options.now }),
     ...(options.settings === undefined ? {} : { settings: options.settings }),
     people: options.people ?? [
@@ -148,7 +157,11 @@ async function ready(
           plugin: null,
           ...options.decision,
         }),
+        file: async (decisionId: string, fileId: string) =>
+          options.file?.(decisionId, fileId) ?? null,
       },
+      comments: { get: async (id: string) => options.comment?.(id) ?? null },
+      runs: { get: async (id: string) => options.run?.(id) ?? null },
       projects: { list: async () => [{ id: PROJECT.id, key: PROJECT.key, name: "Web" }] },
     },
   });
@@ -657,8 +670,10 @@ describe("decisions and agent accounts", () => {
     expect(buttonsOf(blocksIn(call))).toEqual([
       { action: "decide-1", value: `${DECISION} 1`, text: "Ship it" },
       { action: "decide-2", value: `${DECISION} 2`, text: "Wait a week" },
+      // An answer in one's own words, in a form the button opens: its value the decision alone.
+      { action: "answer-own", value: DECISION, text: "직접 답하기" },
     ]);
-    expect(blocksOf(call)).toContain(`/decisions/${DECISION}|콘솔에서 직접 답하기>`);
+    expect(blocksOf(call)).toContain(`/decisions/${DECISION}|콘솔에서 열기>`);
     // Its buttons are its answers alone: the kind is turned off on the page it links to.
     expect(blocksOf(call)).not.toContain("notice-off");
     expect(blocksIn(call).filter((block) => block.type === "actions")).toHaveLength(1);
@@ -683,7 +698,11 @@ describe("decisions and agent accounts", () => {
     await onOwnWork(hook, raised());
     const blocks = blocksIn(slack.of("chat.postMessage")[0]);
     const buttons = buttonsOf(blocks);
-    expect(buttons.map((button) => button.value)).toEqual([`${DECISION} 1`, `${DECISION} 2`]);
+    expect(buttons.map((button) => button.value)).toEqual([
+      `${DECISION} 1`,
+      `${DECISION} 2`,
+      DECISION,
+    ]);
     expect([...(buttons[0]?.text ?? "")].length).toBe(75);
     expect(buttons[0]?.text.startsWith("1. Hold it")).toBe(true);
     expect(buttons[1]?.text).toBe("2. No <!here>");
@@ -2117,5 +2136,409 @@ describe("the button of a message", () => {
       commented: false,
       moved: true,
     });
+  });
+});
+
+describe("what a message sent at once says beyond its line", () => {
+  /** A message's blocks, and the text of each, as Slack reads them. */
+  const textsOf = (call: { params: Readonly<Record<string, string>> } | undefined) =>
+    (
+      JSON.parse(blocksOf(call) || "[]") as {
+        readonly type: string;
+        readonly text?: { readonly text: string };
+        readonly elements?: readonly { readonly text?: string }[];
+      }[]
+    ).map((block) =>
+      block.type === "context"
+        ? (block.elements ?? []).map((element) => element.text ?? "").join(" ")
+        : (block.text?.text ?? ""),
+    );
+  const updated = (changes: unknown, whom = [told(MINSU, "changed")]) =>
+    event(
+      "task.updated",
+      { taskId: task().id, number: 12, fields: ["dueOn", "priority", "workers", "body"], changes },
+      whom,
+    );
+
+  it("says what each field of a task was and became, whoever was put on it or taken off, and the lines its description changed by", async () => {
+    const { hook, slack } = await ready({ categories: [{ key: "design", name: "디자인" }] });
+    await onOwnWork(
+      hook,
+      updated({
+        dueOn: { from: "2026-12-20", to: "2027-01-03" },
+        priority: { from: "normal", to: "urgent" },
+        category: { from: null, to: "design" },
+        reviewer: { from: null, to: JIHYE.id },
+        title: { from: "Old <!here>", to: "Ship the page" },
+        workers: { added: [JIHYE.id], removed: [MINSU.id] },
+        body: {
+          diff: "--- a\n+++ b\n@@ -1,3 +1,3 @@\n keep\n-the old <!channel> line\n+the new ```line``` & more\n   +  indented",
+          added: 1,
+          removed: 1,
+        },
+      }),
+    );
+    const texts = textsOf(slack.of("chat.postMessage")[0]);
+    // The line first, as before, the fields it changed by their names.
+    expect(texts[0]).toContain("*마감일, 우선순위, 작업자, 설명 변경* · Park Hana");
+    expect(texts[1]).toBe(
+      [
+        "*제목*: Old &lt;!here&gt; → Ship the page",
+        "*우선순위*: 보통 → 긴급",
+        "*마감*: 12월 20일 → 2027년 1월 3일",
+        "*카테고리*: 없음 → 디자인",
+        "*검토자*: 없음 → Lee Jihye",
+        "*작업자*: +Lee Jihye, −Kim Minsu",
+      ].join("\n"),
+    );
+    // The lines taken out and put in, in a block of code that nothing written ends early.
+    expect(texts[2]).toBe(
+      "```\n-the old &lt;!channel&gt; line\n+the new ˋˋˋlineˋˋˋ &amp; more\n```",
+    );
+    expect(JSON.stringify(texts)).not.toContain("<!channel>");
+    expect(JSON.stringify(texts)).not.toContain("<!here>");
+  });
+
+  it("shows eight changed lines at most, and says how many more with the console's page", async () => {
+    const { hook, slack } = await ready();
+    const lines = Array.from({ length: 30 }, (_, n) => `+line ${n}`);
+    await onOwnWork(hook, updated({ body: { diff: lines.join("\n"), added: 30, removed: 0 } }));
+    const texts = textsOf(slack.of("chat.postMessage")[0]);
+    const diff = texts.find((text) => text.startsWith("```")) ?? "";
+    expect(diff.split("\n").filter((line) => line.startsWith("+"))).toHaveLength(8);
+    expect(texts).toContainEqual(
+      expect.stringContaining(
+        "외 22줄 — <https://console.example.test/projects/WEB/tasks/12|콘솔에서 열기>",
+      ),
+    );
+    // A thousand characters at most, however long its lines.
+    const { hook: hook2, slack: slack2 } = await ready();
+    const long = Array.from({ length: 8 }, (_, n) => `+${String(n).repeat(199)}`);
+    await onOwnWork(hook2, updated({ body: { diff: long.join("\n"), added: 8, removed: 0 } }));
+    const cut = textsOf(slack2.of("chat.postMessage")[0]).find((text) => text.startsWith("```"));
+    expect((cut ?? "").length).toBeLessThanOrEqual(1000 + 8);
+  });
+
+  it("says the fields alone where the console says nothing of what they were, or says it in a shape it cannot read", async () => {
+    for (const changes of [
+      undefined,
+      "everything",
+      { dueOn: "2026-12-24" },
+      { body: { diff: 7 } },
+    ]) {
+      const { hook, slack } = await ready();
+      await onOwnWork(hook, updated(changes));
+      const texts = textsOf(slack.of("chat.postMessage")[0]);
+      expect(texts[0]).toContain("*마감일, 우선순위, 작업자, 설명 변경*");
+      expect(texts.some((text) => text.includes("→") || text.startsWith("```"))).toBe(false);
+    }
+  });
+
+  it("says a comment's first lines in Slack's markup, read whole, in place of its first line", async () => {
+    const COMMENT = "0199f000-0000-7000-8000-0000000000c1";
+    const words = [
+      "**Looks good** <!channel>",
+      "",
+      ...Array.from({ length: 9 }, (_, n) => `- point ${n}`),
+    ].join("\n");
+    const { hook, slack } = await ready({
+      comment: (id) =>
+        id === COMMENT ? { id, body: words, author: brief(HANA), files: [] } : null,
+    });
+    const commented = (commentId: unknown) =>
+      onOwnWork(
+        hook,
+        event(
+          "task.commented",
+          { taskId: task().id, number: 12, commentId, excerpt: "Looks good" },
+          [told(MINSU, "commented")],
+        ),
+      );
+    await commented(COMMENT);
+    const texts = textsOf(slack.of("chat.postMessage")[0]);
+    expect(texts[0]).not.toContain("> Looks good");
+    expect(texts[1]).toBe(
+      "*Looks good* &lt;!channel&gt;\n\n• point 0\n• point 1\n• point 2\n• point 3\n• point 4\n…",
+    );
+    expect(texts[2]).toContain("|이어서 콘솔에서 보기>");
+    // A comment it cannot read, or an id of no shape, is quoted by its first line as before.
+    for (const id of ["0199f000-0000-7000-8000-0000000000c2", "<!channel>", 12]) {
+      await commented(id);
+      const kept = textsOf(slack.of("chat.postMessage").at(-1));
+      expect(kept[0]).toContain("\n> Looks good");
+      expect(kept).toHaveLength(3);
+    }
+  });
+
+  it("says the closing words of the run that put a task up for review, and the words of a verdict", async () => {
+    const RUN = "0199f000-0000-7000-8000-0000000000a1";
+    const COMMENT = "0199f000-0000-7000-8000-0000000000c3";
+    const { hook, slack } = await ready({
+      run: (id) => (id === RUN ? { id, summary: "Done: the page ships.\nTests pass." } : null),
+      comment: (id) => (id === COMMENT ? { id, body: "Fix the *header* first." } : null),
+    });
+    const moved = (data: Record<string, unknown>) =>
+      onOwnWork(
+        hook,
+        event("task.moved", { taskId: task().id, number: 12, ...data }, [told(MINSU, "review")]),
+      );
+    await moved({ from: "in_progress", to: "in_review", runId: RUN, excerpt: "Done" });
+    expect(textsOf(slack.of("chat.postMessage")[0])[1]).toBe("Done: the page ships.\nTests pass.");
+    // A run it cannot read leaves the first words the event quotes.
+    await moved({
+      from: "in_progress",
+      to: "in_review",
+      runId: "0199f000-0000-7000-8000-0000000000a2",
+      excerpt: "Done, see PR",
+    });
+    expect(textsOf(slack.of("chat.postMessage")[1])[1]).toBe("Done, see PR");
+    await moved({
+      from: "in_review",
+      to: "in_progress",
+      commentId: COMMENT,
+      excerpt: "Fix the header first.",
+    });
+    const verdict = textsOf(slack.of("chat.postMessage")[2]);
+    expect(verdict[0]).toContain("*검토에서 돌아온 작업*");
+    expect(verdict[0]).not.toContain("> Fix");
+    expect(verdict[1]).toBe("Fix the _header_ first.");
+  });
+
+  it("says a task given or ready with its priority where it is not normal, its due day, its state and its description's first lines", async () => {
+    const { hook, slack } = await ready({
+      task: {
+        priority: "high",
+        dueOn: "2026-12-20",
+        state: "ready",
+        body: "## Goal\nShip it\nThen\nTell\nEveryone\nAfter",
+      },
+    });
+    await onOwnWork(
+      hook,
+      event("task.created", { taskId: task().id, number: 12 }, [told(MINSU, "assigned")]),
+    );
+    const texts = textsOf(slack.of("chat.postMessage")[0]);
+    expect(texts[1]).toBe("우선순위 높음 · 마감 12월 20일 · 준비");
+    expect(texts[2]).toBe("*Goal*\nShip it\nThen\nTell\n…");
+    const plain = await ready({
+      task: { priority: "normal", dueOn: null, state: "ready", body: "" },
+    });
+    await onOwnWork(
+      plain.hook,
+      event("task.moved", { taskId: task().id, number: 12, from: "idea", to: "ready" }, [
+        told(JIHYE, "ready"),
+      ]),
+    );
+    const ready2 = textsOf(plain.slack.of("chat.postMessage")[0]);
+    expect(ready2[1]).toBe("Ready");
+    expect(ready2.join("\n")).not.toContain("Goal");
+  });
+
+  it("says an answer's note under the option, and nothing of it in the day's message", async () => {
+    let at = NOW;
+    const { hook, slack, ctx } = await ready({
+      now: () => at,
+      decision: {
+        answer: {
+          option: "Ship it",
+          note: "Only after <!here> the copy.\nTell Hana.",
+          by: brief(JIHYE),
+        },
+      },
+    });
+    const answered = event(
+      "decision.answered",
+      { decisionId: DECISION, question: "Ship it?", option: "Ship it" },
+      [told(MINSU, "answered")],
+    );
+    await onOwnWork(hook, answered);
+    const texts = textsOf(slack.of("chat.postMessage")[0]);
+    expect(texts[0]).toContain("\n> Ship it");
+    expect(texts[1]).toBe("*메모*\n> Only after &lt;!here&gt; the copy.\n> Tell Hana.");
+    await notify.run(ctx, { cadence: "daily", at: "11:00" });
+    await onOwnWork(hook, { ...answered, id: "console:9001" });
+    expect(JSON.stringify(ctx.all("waiting"))).not.toContain("Tell Hana");
+    at = new Date(NOW.getTime() + 60 * MINUTE);
+    await day.run(hook);
+    expect(blocksOf(slack.of("chat.postMessage").at(-1))).not.toContain("Tell Hana");
+  });
+
+  it("reads nothing more where nobody is sent the message at once", async () => {
+    const read: string[] = [];
+    const { hook, ctx } = await ready({
+      comment: (id) => {
+        read.push(id);
+        return { id, body: "words" };
+      },
+    });
+    await notify.run(ctx, { cadence: "daily", at: "11:00" });
+    await onOwnWork(
+      hook,
+      event(
+        "task.commented",
+        { taskId: task().id, number: 12, commentId: "0199f000-0000-7000-8000-0000000000c4" },
+        [told(MINSU, "commented")],
+      ),
+    );
+    expect(read).toEqual([]);
+  });
+});
+
+describe("a decision's files and pictures", () => {
+  const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
+  const PDF = new TextEncoder().encode("%PDF-1.7 ...");
+  const FILES = [
+    {
+      id: "0199f000-0000-7000-8000-0000000000f1",
+      file: { name: "hud.png", size: 11, contentType: "image/png", sha256: "a" },
+    },
+    {
+      id: "0199f000-0000-7000-8000-0000000000f2",
+      file: { name: "plan <!here>.pdf", size: 12, contentType: "application/pdf", sha256: "b" },
+    },
+    {
+      id: "0199f000-0000-7000-8000-0000000000f3",
+      file: { name: "fake.png", size: 12, contentType: "image/png", sha256: "c" },
+    },
+  ];
+  const decision = {
+    question: "Ship?",
+    body: "See ![HUD](hud.png)",
+    answer: null,
+    options: [
+      { id: "1", label: "Yes" },
+      { id: "2", label: "No" },
+    ],
+    files: FILES,
+  };
+  const bytesOf = (_decisionId: string, fileId: string) => {
+    const found = FILES.find((one) => one.id === fileId);
+    if (found === undefined) {
+      return null;
+    }
+    const bytes = found.file.name === "hud.png" ? PNG : PDF;
+    return { id: fileId, ...found.file, bytes };
+  };
+  const WITH_PICTURES = [
+    "people:read",
+    "people:read:all",
+    "board:read",
+    "events:console",
+    "notifications:read",
+    "outbound:slack.com",
+    "outbound:hooks.slack.com",
+    "outbound:files.slack.com",
+  ];
+  const raised = () =>
+    event("decision.raised", { decisionId: DECISION, question: "Ship?" }, [
+      told(MINSU, "decision"),
+    ]);
+
+  it("names every file under the message, and sends its pictures after it, by their bytes, where the capability is on", async () => {
+    const { hook, slack, ctx } = await ready({
+      decision,
+      file: bytesOf,
+      capabilities: WITH_PICTURES,
+    });
+    await onOwnWork(hook, raised());
+    const message = blocksOf(slack.of("chat.postMessage")[0]);
+    expect(message).toContain("파일: hud.png, plan &lt;!here&gt;.pdf, fake.png");
+    expect(message).not.toContain("<!here>");
+    // The picture follows the message: the one PNG by its bytes, never a file that only says it is one.
+    const order = slack.calls.map((call) => call.method);
+    expect(order.indexOf("chat.postMessage")).toBeLessThan(
+      order.indexOf("files.getUploadURLExternal"),
+    );
+    expect(slack.of("files.getUploadURLExternal").map((call) => call.params)).toEqual([
+      { filename: "hud.png", length: "11", alt_txt: "hud.png" },
+    ]);
+    expect(slack.of("upload").map((call) => [call.url, call.params.bytes])).toEqual([
+      ["https://files.slack.com/upload/v1/A1002", "11"],
+    ]);
+    const shared = slack.of("files.completeUploadExternal")[0]?.params;
+    expect(shared?.channel_id).toBe("D0CONV1");
+    expect(JSON.parse(shared?.files ?? "[]")).toEqual([{ id: "F0FILE1002", title: "hud.png" }]);
+    expect(shared?.initial_comment).toBe("위 결정에 붙은 그림");
+    // The event is kept as sent before the pictures go.
+    expect(ctx.all("deliveries")[0]?.data.outcome).toBe("sent");
+  });
+
+  it("sends no picture where the capability is off, an upload address that is not Slack's, nor to a workspace that refused one", async () => {
+    const off = await ready({ decision, file: bytesOf });
+    await onOwnWork(off.hook, raised());
+    expect(off.slack.of("files.getUploadURLExternal")).toHaveLength(0);
+    expect(blocksOf(off.slack.of("chat.postMessage")[0])).toContain("파일: hud.png");
+
+    const elsewhere = await ready({
+      decision,
+      file: bytesOf,
+      capabilities: WITH_PICTURES,
+      slack: fakeSlack({
+        "files.getUploadURLExternal": () => ({
+          ok: true,
+          upload_url: "https://files.example.test/upload",
+          file_id: "F0FILE9",
+        }),
+      }),
+    });
+    await onOwnWork(elsewhere.hook, raised());
+    expect(elsewhere.slack.of("upload")).toHaveLength(0);
+    expect(elsewhere.slack.of("response_url")).toHaveLength(0);
+    expect(elsewhere.slack.of("files.completeUploadExternal")).toHaveLength(0);
+
+    const refused = await ready({
+      decision,
+      file: bytesOf,
+      capabilities: WITH_PICTURES,
+      slack: fakeSlack({
+        "files.getUploadURLExternal": () => ({ ok: false, error: "missing_scope" }),
+      }),
+    });
+    await onOwnWork(
+      refused.hook,
+      event("decision.raised", { decisionId: DECISION, question: "Ship?" }, [
+        told(MINSU, "decision"),
+        told(JIHYE, "decision"),
+      ]),
+    );
+    // Both are sent the message; the workspace is asked once, and the event stands as sent.
+    expect(toWhom(refused.slack).sort()).toEqual(["U0JIHYE01", "U0MINSU01"]);
+    expect(refused.slack.of("files.getUploadURLExternal")).toHaveLength(1);
+    expect(refused.ctx.all("deliveries")[0]?.data.outcome).toBe("sent");
+  });
+
+  it("sends nothing more once the hook's time runs short, and nothing twice when the event comes again", async () => {
+    const { hook, slack, ctx } = await ready({
+      decision,
+      file: bytesOf,
+      capabilities: WITH_PICTURES,
+    });
+    const first = raised();
+    const controller = new AbortController();
+    controller.abort();
+    // A context whose time is up: what it says of its signal, and the rest as it is.
+    const short = new Proxy(hook, {
+      get: (target, key) =>
+        key === "signal" ? controller.signal : Reflect.get(target, key, target),
+    });
+    await onOwnWork(short, first);
+    expect(toWhom(slack)).toEqual(["U0MINSU01"]);
+    expect(slack.of("files.getUploadURLExternal")).toHaveLength(0);
+    await onOwnWork(hook, { ...first, attempt: 2 });
+    expect(toWhom(slack)).toEqual(["U0MINSU01"]);
+    expect(slack.of("files.getUploadURLExternal")).toHaveLength(0);
+    expect(ctx.all("deliveries")).toHaveLength(1);
+  });
+
+  it("asks a decision with fewer than two options to press with its body, and no button but the one that turns its kind off", async () => {
+    const { hook, slack } = await ready({
+      decision: { ...decision, options: [{ id: "1", label: "Yes" }], files: [] },
+    });
+    await onOwnWork(hook, raised());
+    const message = blocksOf(slack.of("chat.postMessage")[0]);
+    expect(message).toContain("See [그림: HUD]");
+    expect(message).not.toContain("answer-own");
+    expect(message).not.toContain("decide-");
+    expect(message).toContain('"value":"decision"');
   });
 });

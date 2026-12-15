@@ -951,3 +951,196 @@ describe("a decision's button", () => {
     expect(slack.of("response_url")).toHaveLength(0);
   });
 });
+
+describe("an answer in one's own words", () => {
+  const CHANNEL = "D0CONV01";
+  const TS = "1794186001.000100";
+  /** The button after a decision's options pressed in its message. */
+  const ownPress = (value: string, user = "U0MINSU01") => ({
+    ...press("answer-own", value, RESPONSE_URL, user),
+    trigger_id: "trigger-own",
+    container: { type: "message", channel_id: CHANNEL, message_ts: TS },
+  });
+  /** Its form submitted, with what it kept of where the message is. */
+  const ownSubmission = (
+    own: string | null,
+    note: string | null,
+    metadata: string = JSON.stringify({ d: DECISION, c: CHANNEL, t: TS }),
+    user = "U0MINSU01",
+  ) => ({
+    type: "view_submission",
+    user: { id: user, team_id: TEAM },
+    team: { id: TEAM },
+    view: {
+      id: "V0OWN0001",
+      callback_id: "decision-own",
+      private_metadata: metadata,
+      state: {
+        values: {
+          own: { own: { type: "plain_text_input", value: own } },
+          note: { note: { type: "plain_text_input", value: note } },
+        },
+      },
+    },
+  });
+
+  it("opens a form for whoever pressed that asks the question, an answer of one line and a note", async () => {
+    const { ctx, slack, answered } = setup({
+      board: { decisions: { get: async (id) => (id === DECISION ? waiting() : null) } },
+    });
+    await connected(ctx);
+    await linked(ctx, MINSU, "U0MINSU01");
+    const answer = await slackEndpoint.run(ctx, signedRequest(ownPress(DECISION)));
+    expect(answer).toEqual({ status: 200 });
+    const opened = slack.of("views.open")[0];
+    expect(opened?.params.trigger_id).toBe("trigger-own");
+    const view = viewOf(opened);
+    expect(view.callback_id).toBe("decision-own");
+    expect(JSON.parse(view.private_metadata ?? "{}")).toEqual({ d: DECISION, c: CHANNEL, t: TS });
+    expect(view.title.text).toBe("직접 답하기");
+    expect(view.blocks[0]?.text?.text).toBe("*Ship the &lt;!channel&gt; page?*");
+    expect(blockOf(view, "own")?.label?.text).toBe("내 답");
+    expect(JSON.stringify(blockOf(view, "own"))).toContain('"max_length":120');
+    expect(blockOf(view, "note")?.optional).toBe(true);
+    // Opening it answers nothing.
+    expect(answered).toHaveLength(0);
+  });
+
+  it("answers for whoever submitted in their own words, with the note, and draws the message again with their answer", async () => {
+    const { ctx, slack, answered } = setup({
+      board: { decisions: { get: async (id) => (id === DECISION ? waiting() : null) } },
+    });
+    await connected(ctx);
+    await linked(ctx, MINSU, "U0MINSU01");
+    const answer = await slackEndpoint.run(
+      ctx,
+      signedRequest(ownSubmission("  Ship it   next <!here> week ", "After the copy.\nTell Hana.")),
+    );
+    // Nothing to say: the form closes.
+    expect(answer).toEqual({ status: 200 });
+    expect(answered).toEqual([
+      {
+        decisionId: DECISION,
+        answer: { own: "Ship it next <!here> week", note: "After the copy.\nTell Hana." },
+        for: MINSU.id,
+      },
+    ]);
+    const update = slack.of("chat.update")[0]?.params;
+    expect(update?.channel).toBe(CHANNEL);
+    expect(update?.ts).toBe(TS);
+    expect(update?.text).toContain("내 답: Ship it next &lt;!here&gt; week");
+    expect(update?.blocks).toContain(
+      `*내 답: Ship it next &lt;!here&gt; week*\\n<https://console.example.test/decisions/${DECISION}|Ship the &lt;!channel&gt; page?>`,
+    );
+    expect(JSON.stringify(update)).not.toContain("<!here>");
+    // No note is none.
+    await slackEndpoint.run(ctx, signedRequest(ownSubmission("Wait", "  ")));
+    expect(answered[1]?.answer).toEqual({ own: "Wait" });
+  });
+
+  it("says in the form an answer too long or of nothing, and one answered already, gone or not theirs, and answers nothing", async () => {
+    const GONE = "0199b000-0000-7000-8000-00000000d002";
+    const OTHER = "0199b000-0000-7000-8000-00000000d003";
+    const NOT_THEIRS = "0199b000-0000-7000-8000-00000000d004";
+    const { ctx, slack, answered } = setup({
+      board: {
+        decisions: {
+          get: async (id) =>
+            id === GONE
+              ? null
+              : id === OTHER
+                ? waiting({ id: OTHER, answer: { option: "Ship it" } })
+                : waiting({ id }),
+        },
+      },
+      answer: (decisionId) => {
+        if (decisionId === NOT_THEIRS) {
+          throw new PluginRefusal("plugin.forbidden", "not on their plate");
+        }
+      },
+    });
+    await connected(ctx);
+    await linked(ctx, MINSU, "U0MINSU01");
+    const errorOf = async (submission: unknown) => {
+      const answer = (await slackEndpoint.run(ctx, signedRequest(submission))) as {
+        readonly body?: { readonly response_action?: string; readonly errors?: { own?: string } };
+      };
+      expect(answer.body?.response_action).toBe("errors");
+      return answer.body?.errors?.own ?? "";
+    };
+    const at = (decisionId: string) => JSON.stringify({ d: decisionId, c: CHANNEL, t: TS });
+    expect(await errorOf(ownSubmission("가".repeat(121), null))).toBe(
+      "답은 120자까지 쓸 수 있습니다.",
+    );
+    expect(await errorOf(ownSubmission(" \n\t ", null))).toBe("답을 먼저 써 주세요.");
+    expect(await errorOf(ownSubmission("Yes", null, at(OTHER)))).toBe("이미 답한 결정입니다.");
+    expect(await errorOf(ownSubmission("Yes", null, at(GONE)))).toContain(
+      "Slack에서 답할 수 없습니다",
+    );
+    const notTheirs = await errorOf(ownSubmission("Yes", null, at(NOT_THEIRS)));
+    // A form shows its words as they are: the page by its address, never Slack's markup.
+    expect(notTheirs).toContain("https://console.example.test/decisions");
+    expect(notTheirs).not.toContain("<https://");
+    expect(answered.filter((one) => one.decisionId !== NOT_THEIRS)).toHaveLength(0);
+    expect(slack.of("chat.update")).toHaveLength(0);
+    // 120 characters is an answer.
+    await slackEndpoint.run(ctx, signedRequest(ownSubmission("가".repeat(120), null)));
+    expect(answered.at(-1)?.answer).toEqual({ own: "가".repeat(120) });
+  });
+
+  it("answers nothing for what the form did not carry, nor for a presser with no account", async () => {
+    const { ctx, slack, answered } = setup({
+      board: { decisions: { get: async () => waiting() } },
+    });
+    await connected(ctx);
+    for (const metadata of [
+      "",
+      "not json",
+      JSON.stringify({ d: "<!channel>", c: CHANNEL, t: TS }),
+      JSON.stringify({ d: DECISION, c: "#general", t: TS }),
+      JSON.stringify({ d: DECISION, c: CHANNEL, t: "now" }),
+    ]) {
+      const answer = (await slackEndpoint.run(
+        ctx,
+        signedRequest(ownSubmission("Yes", null, metadata)),
+      )) as { readonly body?: { readonly errors?: { own?: string } } };
+      expect(answer.body?.errors?.own).toContain("답이 전달되지 않았습니다");
+    }
+    const unmatched = (await slackEndpoint.run(
+      ctx,
+      signedRequest(ownSubmission("Yes", null, undefined, "U0NOBODY1")),
+    )) as { readonly body?: { readonly errors?: { own?: string } } };
+    expect(unmatched.body?.errors?.own).toBeDefined();
+    // Pressing for it opens nothing for a presser with no account, nor for a value that is no decision.
+    await slackEndpoint.run(ctx, signedRequest(ownPress(DECISION, "U0NOBODY1")));
+    await linked(ctx, MINSU, "U0MINSU01");
+    for (const value of ["", "<!channel>", `${DECISION} 1`]) {
+      await slackEndpoint.run(ctx, signedRequest(ownPress(value)));
+    }
+    expect(slack.of("views.open")).toHaveLength(0);
+    expect(slack.of("response_url")).toHaveLength(1);
+    expect(answered).toHaveLength(0);
+  });
+
+  it("opens no form for a decision answered already or gone, and says so to the presser alone", async () => {
+    const GONE = "0199b000-0000-7000-8000-00000000d002";
+    const { ctx, slack } = setup({
+      board: {
+        decisions: {
+          get: async (id) => (id === GONE ? null : waiting({ answer: { option: "Ship it" } })),
+        },
+      },
+    });
+    await connected(ctx);
+    await linked(ctx, MINSU, "U0MINSU01");
+    await slackEndpoint.run(ctx, signedRequest(ownPress(DECISION)));
+    await slackEndpoint.run(ctx, signedRequest(ownPress(GONE)));
+    expect(slack.of("views.open")).toHaveLength(0);
+    const told = slack
+      .of("response_url")
+      .map((call) => call.json as { text: string; response_type: string });
+    expect(told.map((one) => one.response_type)).toEqual(["ephemeral", "ephemeral"]);
+    expect(told[0]?.text).toBe("이미 답한 결정입니다.");
+    expect(told[1]?.text).toContain("Slack에서 답할 수 없습니다");
+  });
+});

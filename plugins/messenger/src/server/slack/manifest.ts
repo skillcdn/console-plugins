@@ -13,7 +13,9 @@ export const LEAVE_SHORTCUT = "leave-request";
 /**
  * What the app may do in Slack: post (to a public channel without joining it, under a person's
  * name and picture), offer a shortcut, list the channels for a route, read the members and their
- * addresses for the matching, and open a direct or a group conversation for a thread.
+ * addresses for the matching, open a direct or a group conversation for a thread, and put the
+ * pictures of a decision in the direct message that asks it. A workspace that installed the app
+ * before `files:write` was asked for gives it once it installs the app again.
  */
 export const SCOPES = [
   "chat:write",
@@ -26,6 +28,7 @@ export const SCOPES = [
   "users:read.email",
   "im:write",
   "mpim:write",
+  "files:write",
 ] as const;
 
 /** The names the app shows in Slack: those someone chose, else the language's own. */
