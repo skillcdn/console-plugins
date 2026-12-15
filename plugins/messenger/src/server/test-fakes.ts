@@ -30,6 +30,7 @@ export interface SlackCall {
     readonly as: string;
   }[];
   readonly seal: Readonly<Record<string, unknown>> | undefined;
+  readonly withhold: readonly string[] | undefined;
 }
 
 /** What a fake method answers: Slack's JSON, or a status of its own with headers. */
@@ -169,6 +170,7 @@ export function fakeSlack(
       json,
       secrets: [...(init?.secret === undefined ? [] : [init.secret]), ...(init?.secrets ?? [])],
       seal: init?.seal,
+      withhold: init?.withhold,
     });
     const handler = given[method] ?? usual[method] ?? (() => ({ ok: true }));
     const reply = handler(params);

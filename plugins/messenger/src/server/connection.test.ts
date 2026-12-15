@@ -121,6 +121,9 @@ describe("connect", () => {
       slackClientSecret: "$.credentials.client_secret",
       slackSigningSecret: "$.credentials.signing_secret",
     });
+    // The legacy verification token is withheld: the console keeps it nowhere and nothing reads it.
+    expect(call?.withhold).toEqual(["$.credentials.verification_token"]);
+    expect(JSON.stringify(ctx.all("apps"))).not.toContain("legacy-value");
     const manifest = manifestOf(call?.params ?? {});
     expect(manifest.settings.interactivity.request_url).toBe(
       `${PUBLIC_URL}/api/v1/plugins/messenger/x/slack`,

@@ -65,6 +65,8 @@ import { serverWords } from "./words.js";
 export const CONFIG_TOKEN = "slackConfigToken";
 export const CONFIG_REFRESH = "slackConfigRefreshToken";
 export const CLIENT_SECRET = "slackClientSecret";
+/** Where Slack answers the legacy verification token of an app it made, withheld from the plugin. */
+const VERIFICATION_TOKEN = "$.credentials.verification_token";
 export const BOT_TOKEN = "slackBotToken";
 
 /** How long a configuration token lasts once renewed: twelve hours, as Slack issues them. */
@@ -426,6 +428,9 @@ export const connect = defineCommand({
                 [CLIENT_SECRET]: "$.credentials.client_secret",
                 slackSigningSecret: "$.credentials.signing_secret",
               },
+              // Slack hands out its legacy verification token beside the secrets: the plugin
+              // verifies with the signing secret and has no use for it, so nothing reads it.
+              withhold: [VERIFICATION_TOKEN],
             },
           ),
         );

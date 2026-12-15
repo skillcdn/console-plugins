@@ -122,6 +122,8 @@ export interface SlackCallOptions {
   /** More secrets, a client secret in the body, say, besides the token. */
   readonly secrets?: readonly SecretUse[];
   readonly seal?: Readonly<Record<string, SecretSeal>>;
+  /** Values of the answer the plugin is never to read, which the console keeps nowhere. */
+  readonly withhold?: readonly string[];
 }
 
 /** The arguments as a form: text as it is, numbers and flags as words, the rest as JSON. */
@@ -177,6 +179,7 @@ export async function slackCall(
     body: formOf(params),
     ...(secrets.length === 0 ? {} : { secrets }),
     ...(options.seal === undefined ? {} : { seal: options.seal }),
+    ...(options.withhold === undefined ? {} : { withhold: [...options.withhold] }),
   };
   let response: PluginFetchResponse;
   try {
