@@ -690,13 +690,27 @@ async function choicesOf(ctx: PluginContext, decisionId: string): Promise<Choice
     : { decisionId, question, body, options: options.length < 2 ? [] : options, files };
 }
 
-/** The files put on a decision, by name, under its message, with the console's page to see them. */
-export function filesBlocks(words: NoticeWords, choices: Choices, url: string | null): Block[] {
-  if (choices.files.length === 0) {
+/**
+ * The files put on a decision by name, and the console's page, in one line under its message:
+ * under its buttons always, and under one asked without them where it has files.
+ */
+export function filesBlocks(
+  words: NoticeWords,
+  choices: Choices,
+  url: string | null,
+  always: boolean,
+): Block[] {
+  const names =
+    choices.files.length === 0
+      ? null
+      : safe(words.decide.files(choices.files.map((file) => file.name).join(", ")));
+  if (names === null && !always) {
     return [];
   }
-  const names = safe(words.decide.files(choices.files.map((file) => file.name).join(", ")));
-  return [context(url === null ? names : `${names} — ${link(url, words.open)}`)];
+  const line = [names, url === null ? null : link(url, words.open)].filter(
+    (part): part is string => part !== null,
+  );
+  return line.length === 0 ? [] : [context(line.join(" — "))];
 }
 
 /**
@@ -717,9 +731,9 @@ export function bodyBlocks(words: NoticeWords, body: string, url: string | null)
 /**
  * A decision's options as a message carries them: the options in full where a button cuts one,
  * a button each, whose value names the decision and the option, one after them that opens a form
- * for an answer in one's own words, whose value names the decision alone, and the console's page.
+ * for an answer in one's own words, whose value names the decision alone.
  */
-export function choiceBlocks(words: NoticeWords, choices: Choices, url: string | null): Block[] {
+export function choiceBlocks(words: NoticeWords, choices: Choices): Block[] {
   const cut = choices.options.some((option) => [...option.label].length > BUTTON_AT_MOST);
   return [
     ...(cut
@@ -749,7 +763,6 @@ export function choiceBlocks(words: NoticeWords, choices: Choices, url: string |
         },
       ],
     },
-    ...(url === null ? [] : [context(link(url, words.open))]),
   ];
 }
 
@@ -1597,8 +1610,8 @@ function noticeBlocks(
       ? []
       : detailBlocks(words, detail, notice.url, Number(clockIn(now, timeZone).day.slice(0, 4)))),
     ...(choices === undefined ? [] : bodyBlocks(words, choices.body, notice.url)),
-    ...(choices !== undefined && asks ? choiceBlocks(words, choices, notice.url) : []),
-    ...(choices === undefined ? [] : filesBlocks(words, choices, notice.url)),
+    ...(choices !== undefined && asks ? choiceBlocks(words, choices) : []),
+    ...(choices === undefined ? [] : filesBlocks(words, choices, notice.url, asks)),
   ];
   if (origin !== null) {
     blocks.push(context(link(`${origin}/plugins/messenger/notifications`, words.choose)));
