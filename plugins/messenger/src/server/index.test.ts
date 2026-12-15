@@ -37,6 +37,7 @@ describe("the module", () => {
   it("hears every leave event of HR's contract, the lifecycle of HR, and the boards' events the console tells a member of", () => {
     expect(Object.keys(plugin.on).sort()).toEqual(
       [
+        "console:agent.sign_in_ending",
         "console:agent.state_changed",
         "console:decision.addressed",
         "console:decision.answered",

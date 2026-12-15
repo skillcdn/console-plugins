@@ -6,7 +6,7 @@ A channel is now told of approved leave only where HR's calendar shows leave to 
 
 - The person and whoever decides still read it in their conversation, as before.
 - `activity` says `approved_unshown`, and HR's Setup page says it beside who sees who is out.
-- This needs HR 0.9.1 or later, which says whether its calendar shows leave to everyone. With an older HR, no channel is told.
+- This needs HR 0.10.0 or later, which says whether its calendar shows leave to everyone. With an older HR, no channel is told.
 
 A channel line no longer says who recorded the leave for the person, which HR's calendar shows nobody.
 

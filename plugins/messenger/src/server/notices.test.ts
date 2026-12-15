@@ -11,6 +11,7 @@ import {
   NOTICE_CHOICES,
   NOTICE_GROUPS,
   NOTICE_KINDS,
+  NOTICE_KINDS_NOT_CARRIED,
   type NoticesView,
   type ProjectNoticesView,
 } from "../shared/contracts.js";
@@ -21,6 +22,7 @@ import {
   dueDay,
   notices,
   notify,
+  OWN_WORK_EVENTS,
   onOwnWork,
   projectNotices,
   slackEndpoint,
@@ -872,6 +874,46 @@ describe("decisions and agent accounts", () => {
       event("agent.state_changed", stopped, [told(MINSU, "agent", { woken: true })]),
     );
     expect(toWhom(slack)).toHaveLength(2);
+  });
+
+  it("sends a manager that their agent account's sign-in ends soon, with the day, and to nobody else", async () => {
+    const { hook, slack, ctx } = await ready();
+    const ends = { login: "bot-runner", handle: "runner", until: "2026-11-27T00:00:00.000Z" };
+    const first = event("agent.sign_in_ending", ends, [told(MINSU, "agent")]);
+    await onOwnWork(hook, first);
+    expect(toWhom(slack)).toEqual(["U0MINSU01"]);
+    const said = blocksOf(slack.of("chat.postMessage")[0]);
+    expect(said).toContain("에이전트 계정이 곧 제품 로그인이 끝난다고 알렸습니다");
+    expect(said).toContain("runner");
+    expect(said).toContain("계정이 스스로 로그인을 새로 하고");
+    // The day as Slack writes it to each reader, with the workspace's clock where it cannot.
+    expect(said).toContain("<!date^1795737600^");
+    expect(said).toContain("2026-11-27 09:00 (Asia/Seoul)");
+    // Once, however often it is delivered.
+    await onOwnWork(hook, { ...first, attempt: 2 });
+    expect(toWhom(slack)).toHaveLength(1);
+    // A day that is none says what the account does, and no day.
+    await onOwnWork(
+      hook,
+      event("agent.sign_in_ending", { login: "bot-runner", until: "never" }, [
+        told(MINSU, "agent"),
+      ]),
+    );
+    expect(blocksOf(slack.of("chat.postMessage")[1])).not.toContain("<!date");
+    // Nobody the console told, an account nobody knows, and one the console woke: nothing.
+    await onOwnWork(hook, event("agent.sign_in_ending", ends));
+    await onOwnWork(
+      hook,
+      event("agent.sign_in_ending", { login: "nobody-here" }, [told(MINSU, "agent")]),
+    );
+    await onOwnWork(
+      hook,
+      event("agent.sign_in_ending", ends, [told(MINSU, "agent", { woken: true })]),
+    );
+    expect(toWhom(slack)).toHaveLength(2);
+    // Kept nowhere: the account's silences and limits are its state's alone.
+    expect(ctx.all("silences")).toEqual([]);
+    expect(ctx.all("limits")).toEqual([]);
   });
 });
 
@@ -1770,7 +1812,14 @@ describe("the kinds", () => {
   it("are the console's own, each by its name and in its order", () => {
     // What the console tells a member under is what they choose by here: a kind it adds is one
     // the messenger has no words for until this list has it.
-    expect([...NOTICE_KINDS]).toEqual([...NOTIFICATION_KINDS]);
+    expect([...NOTICE_KINDS]).toEqual(
+      NOTIFICATION_KINDS.filter(
+        (kind) => !(NOTICE_KINDS_NOT_CARRIED as readonly string[]).includes(kind),
+      ),
+    );
+    // A kind left out is the console's, and is no event a plugin's hook hears.
+    expect(NOTIFICATION_KINDS).toEqual(expect.arrayContaining([...NOTICE_KINDS_NOT_CARRIED]));
+    expect(OWN_WORK_EVENTS).not.toContain("workspace.directory_changed");
   });
 
   it("stand in one group of the page each, with the tasks a member turned on", () => {

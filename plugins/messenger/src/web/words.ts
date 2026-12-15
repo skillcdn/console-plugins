@@ -518,6 +518,7 @@ const EN: Words = {
       "console:decision.addressed": "Decision addressed",
       "console:decision.answered": "Decision answered",
       "console:agent.state_changed": "Agent account state",
+      "console:agent.sign_in_ending": "Agent account sign-in ending",
     },
     notes: {
       told: (count) => (count === "1" ? "Sent on to 1 person." : `Sent on to ${count} people.`),
@@ -846,6 +847,7 @@ const KO: Words = {
       "console:decision.addressed": "결정 담당 지정",
       "console:decision.answered": "결정 답변",
       "console:agent.state_changed": "에이전트 계정 상태",
+      "console:agent.sign_in_ending": "에이전트 계정 로그인 종료 예정",
     },
     notes: {
       told: (count) => `${count}명에게 전달했습니다.`,

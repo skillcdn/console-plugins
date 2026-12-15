@@ -42,7 +42,7 @@ function view(overrides: {
   readonly note?: string | null;
   readonly recordedBy?: { id: string; login: string; name: string | null } | null;
   readonly typeShown?: boolean;
-  /** Whether HR's calendar shows the leave to everyone; yes unless said, and `absent` as HR before 0.9.1. */
+  /** Whether HR's calendar shows the leave to everyone; yes unless said, and `absent` as HR before 0.10.0. */
   readonly shownToAll?: boolean | "absent";
 }) {
   return {
@@ -436,7 +436,7 @@ describe("the end of a request", () => {
 
   it.each([
     [false, "HR keeps leave to a team or to HR"],
-    ["absent", "HR does not say, being older than 0.9.1"],
+    ["absent", "HR does not say, being older than 0.10.0"],
   ] as const)("tells no channel where %s: %s", async (shown, _why) => {
     const { hook, slack, views, ctx } = await requested();
     views[REQUEST] = view({
@@ -715,10 +715,10 @@ describe("what stands in the way", () => {
   });
 
   it("leaves a version of HR it was not written for alone", async () => {
-    const { ctx } = setup({ hr: fakeHr({ version: "0.10.0", views: { [REQUEST]: view({}) } }) });
+    const { ctx } = setup({ hr: fakeHr({ version: "0.11.0", views: { [REQUEST]: view({}) } }) });
     await connected(ctx);
     await onLeaveEvent(ctx.as(CONSOLE), event("leave-requested"));
-    expect(ctx.all("deliveries")[0]?.data.note).toBe("outside:0.10.0");
+    expect(ctx.all("deliveries")[0]?.data.note).toBe("outside:0.11.0");
   });
 
   it.each([

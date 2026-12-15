@@ -6,7 +6,7 @@ It holds what every session needs, within a bound `pnpm check` keeps (ADR-0022);
 
 ## Project
 
-The reference plugins of the SkillCDN Console: each an area of an organization's work (HR, CRM, finance) as one npm package a deployment installs and an administrator turns on, worked by agents through `console plugin <key>` and seen by people in the console's tabs, under the console's rule that people decide and agents work. One directory and one package per plugin under `plugins/`, published as `@skillcdn/console-plugin-<key>`. Pre-alpha, on console 0.6 (from 0.6.6) and SkillCDN 0.6: [docs/roadmap.md](docs/roadmap.md) says what exists by area, what is in progress and what is next, and [project.md](docs/agreement/project.md) the rest of the project and the map of the repository.
+The reference plugins of the SkillCDN Console: each an area of an organization's work (HR, CRM, finance) as one npm package a deployment installs and an administrator turns on, worked by agents through `console plugin <key>` and seen by people in the console's tabs, under the console's rule that people decide and agents work. One directory and one package per plugin under `plugins/`, published as `@skillcdn/console-plugin-<key>`. Pre-alpha, on console 0.7 and SkillCDN 0.7: [docs/roadmap.md](docs/roadmap.md) says what exists by area, what is in progress and what is next, and [project.md](docs/agreement/project.md) the rest of the project and the map of the repository.
 
 ## Non-negotiables
 

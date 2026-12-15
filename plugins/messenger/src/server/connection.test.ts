@@ -871,7 +871,7 @@ describe("status", () => {
     expect(report.hr).toEqual({
       state: "on",
       version: "0.2.0",
-      range: ">=0.2.0 <0.10.0",
+      range: ">=0.2.0 <0.11.0",
       granted: ["hr"],
       asked: ["hr"],
     });
@@ -948,7 +948,7 @@ describe("status", () => {
     expect(((await status.run(movedThrice.ctx, {})) as StatusReport).hr.state).toBe("on");
     const movedFourTimes = setup({ hr: fakeHr({ version: "0.9.0" }) });
     expect(((await status.run(movedFourTimes.ctx, {})) as StatusReport).hr.state).toBe("on");
-    const later = setup({ hr: fakeHr({ version: "0.10.0" }) });
+    const later = setup({ hr: fakeHr({ version: "0.11.0" }) });
     expect(((await status.run(later.ctx, {})) as StatusReport).hr.state).toBe("outside");
     const bare = setup({ grants: [] });
     expect(((await status.run(bare.ctx, {})) as StatusReport).hr.granted).toEqual([]);

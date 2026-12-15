@@ -304,6 +304,18 @@ export const NOTICE_KINDS = [
   "answered",
   "agent",
 ] as const satisfies readonly NotificationKind[];
+
+/**
+ * The console's kinds the messenger cannot send on, since the console hands a plugin no event of
+ * them: `workspace`, who is in that can no longer be checked, is told of by
+ * `workspace.directory_changed`, an event of no project and of nobody's doing, which reaches no
+ * plugin's hook (its dispatcher hands a plugin the people's, the teams' and the agent accounts'
+ * events of the workspace alone). Not offered on the page, so that nothing is chosen that never
+ * comes; the console's own list tells the administrators of it.
+ */
+export const NOTICE_KINDS_NOT_CARRIED = [
+  "workspace",
+] as const satisfies readonly NotificationKind[];
 export type NoticeKind = (typeof NOTICE_KINDS)[number];
 
 /**

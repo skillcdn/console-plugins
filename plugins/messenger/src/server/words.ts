@@ -224,6 +224,8 @@ export interface ServerWords {
       readonly answered: string;
       readonly agent: (state: string) => string;
     };
+    /** Under an agent account whose sign-in to its product ends soon: what it does, and when. */
+    readonly signIn: { readonly renews: string; readonly ends: string };
     /** Who did it, where more than two did. */
     readonly others: (name: string, count: string) => string;
     readonly fields: Readonly<Record<string, string>>;
@@ -541,6 +543,10 @@ const EN: ServerWords = {
       answered: "Your question was answered",
       agent: (state) => `Your agent account ${state}`,
     },
+    signIn: {
+      renews: "It renews the sign-in itself and asks a person only for a step a person must take.",
+      ends: "It ends",
+    },
     others: (name, count) => `${name} and ${count} more`,
     fields: {
       title: "the title",
@@ -569,6 +575,7 @@ const EN: ServerWords = {
       running: "runs again",
       unheard: "has not been heard from for over 30 minutes",
       usage_limit: "reached its usage limit",
+      sign_in_ending: "says its sign-in to its product ends soon",
     },
     agentHints: {
       unheard: "Check that its machine is on and awake, and that its account is logged in there.",
@@ -872,6 +879,10 @@ const KO: ServerWords = {
       answered: "내 질문에 답변",
       agent: (state) => `에이전트 계정이 ${state}`,
     },
+    signIn: {
+      renews: "계정이 스스로 로그인을 새로 하고, 사람이 해야 하는 단계만 부탁합니다.",
+      ends: "끝나는 때:",
+    },
     others: (name, count) => `${name} 외 ${count}명`,
     fields: {
       title: "제목",
@@ -900,6 +911,7 @@ const KO: ServerWords = {
       running: "다시 돌아갑니다",
       unheard: "30분 넘게 응답이 없습니다",
       usage_limit: "사용량 한도에 닿아 멈췄습니다",
+      sign_in_ending: "곧 제품 로그인이 끝난다고 알렸습니다",
     },
     agentHints: {
       unheard: "머신이 켜져 있고 깨어 있는지, 거기에 계정이 로그인되어 있는지 확인하세요.",

@@ -139,6 +139,11 @@ const USAGE_LIMIT = "usage_limit";
 const RESET_MOVED_MS = 30 * 60_000;
 /** The longest name of a window the console gives (its ADR-0232); a longer one is no name. */
 const WINDOW_AT_MOST = 40;
+/**
+ * An agent account whose sign-in to its product ends within days, as its runner said (the
+ * console's ADR-0261): told under the account's kind, with the day it ends.
+ */
+const SIGN_IN_ENDING = "sign_in_ending";
 
 type PreferenceRecord = PluginRecord<PreferenceData>;
 
@@ -839,6 +844,16 @@ function hintOf(
     return null;
   }
   const said = (text: string) => (markup ? safe(text) : text);
+  if (stands === SIGN_IN_ENDING) {
+    const at = last.until === undefined ? Number.NaN : Date.parse(last.until);
+    if (last.until === undefined || Number.isNaN(at)) {
+      return said(words.signIn.renews);
+    }
+    const clock = said(clockOf(last.until, timeZone));
+    return `${said(words.signIn.renews)} ${said(words.signIn.ends)} ${
+      markup ? `<!date^${Math.floor(at / 1000)}^${words.limit.moment}|${clock}>` : clock
+    }`;
+  }
   if (stands !== USAGE_LIMIT) {
     const hint = words.agentHints[stands];
     return hint === undefined ? null : said(hint);
@@ -1353,6 +1368,35 @@ async function followSilence(
   await ctx.records(silences).archive(found.id);
 }
 
+/**
+ * An agent account whose sign-in to its product ends within days, for each member the console
+ * told of it under their agent accounts: the account by the name it is called by, and the day.
+ */
+async function noticesOfSignIn(
+  ctx: PluginContext,
+  event: PluginHookEvent,
+  whom: readonly string[],
+): Promise<Notice[]> {
+  const data = (event.data ?? {}) as Record<string, unknown>;
+  const login = typeof data.login === "string" ? data.login : null;
+  if (login === null || whom.length === 0) {
+    return [];
+  }
+  const account = await agentOf(ctx, login);
+  if (account === undefined) {
+    return [];
+  }
+  const ends = typeof data.until === "string" && data.until.length <= 40 ? data.until : "";
+  const until = Number.isNaN(Date.parse(ends)) ? null : new Date(Date.parse(ends)).toISOString();
+  const handle = typeof data.handle === "string" ? data.handle : null;
+  return whom.map((personId) =>
+    agentNotice(personId, handle ?? account.name ?? account.login, {
+      to: SIGN_IN_ENDING,
+      ...(until === null ? {} : { until }),
+    }),
+  );
+}
+
 /** How an agent account stands, as one thing to tell one member. */
 function agentNotice(personId: string, title: string, stands: Partial<Happened>): Notice {
   return {
@@ -1611,7 +1655,9 @@ export async function onOwnWork(ctx: PluginContext, event: PluginHookEvent): Pro
       ? agent === null
         ? []
         : noticesOfAgent(agent, limit, whom)
-      : await noticesOfBoard(ctx, event, workspace.url, told);
+      : event.kind === "console:agent.sign_in_ending"
+        ? await noticesOfSignIn(ctx, event, whom)
+        : await noticesOfBoard(ctx, event, workspace.url, told);
     if (found.length > 0) {
       const fallbackLanguage = workspace.languageSet
         ? languageOf(workspace.language)
@@ -1658,6 +1704,7 @@ export const OWN_WORK_EVENTS = [
   "decision.addressed",
   "decision.answered",
   "agent.state_changed",
+  "agent.sign_in_ending",
 ] as const;
 
 export const ownWorkHooks: Readonly<Record<string, HookHandler>> = Object.fromEntries(
