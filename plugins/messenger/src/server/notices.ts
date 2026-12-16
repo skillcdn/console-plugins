@@ -1859,7 +1859,6 @@ async function tellChosen(
           teamId: account.data.teamId,
           channel,
           decisionId: choices.decisionId,
-          language,
           files: rest,
         },
       };

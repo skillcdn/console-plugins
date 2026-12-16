@@ -2661,7 +2661,8 @@ describe("a decision's files and pictures", () => {
       posted[4]?.params.channel,
       posted[5]?.params.channel,
     ]);
-    expect(shared[0]?.params.initial_comment).toBe("위 결정에 붙은 그림");
+    // The pictures alone, with no words of their own.
+    expect(shared[0]?.params.initial_comment).toBeUndefined();
     expect(ctx.all("deliveries")[0]?.data.outcome).toBe("sent");
     expect(JSON.stringify(ctx.logged)).toContain(
       "a decision's pictures were not shown in its message",
@@ -2824,7 +2825,8 @@ describe("a decision's files and pictures", () => {
     expect(message).toContain("파일: shot.webp");
     const shared = slack.of("files.completeUploadExternal");
     expect(shared).toHaveLength(1);
-    expect(shared[0]?.params.initial_comment).toBe("위 결정에 붙은 그림");
+    // The pictures alone, with no words of their own.
+    expect(shared[0]?.params.initial_comment).toBeUndefined();
   });
 
   it("sends no picture where the capability is off, an upload address that is not Slack's, nor to a workspace that refused one", async () => {

@@ -15,11 +15,9 @@
 // nothing more goes once the hook's time runs short: a picture not sent stays named in the
 // message, as every file is, and the console shows it.
 import type { PluginContext, PreviewEdge } from "@skillcdn/console/plugin";
-import type { Language } from "../shared/contracts.js";
 import { refusalCode } from "./integrations/hr/contract.js";
 import { bot, outbound, SlackError, slack, textOf } from "./slack/api.js";
 import { clean } from "./slack/blocks.js";
-import { serverWords } from "./words.js";
 
 /** The capability that lets the plugin send a picture to Slack; optional, off until turned on. */
 export const PICTURES = "outbound:files.slack.com";
@@ -46,7 +44,6 @@ export interface Share {
   readonly teamId: string;
   readonly channel: string;
   readonly decisionId: string;
-  readonly language: Language;
   readonly files: readonly DecisionFileRef[];
 }
 
@@ -341,11 +338,10 @@ export async function sendPictures(
           ctx,
           "files.completeUploadExternal",
           {
+            // The pictures alone, right under the message they belong to: words of their own would
+            // say only what their place says.
             files: sent,
             channel_id: share.channel,
-            initial_comment: serverWords(share.language).notice.decide.pictures(
-              String(sent.length),
-            ),
           },
           bot(share.teamId),
         );

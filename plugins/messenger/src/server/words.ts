@@ -262,8 +262,6 @@ export interface ServerWords {
       readonly more: string;
       /** The files put on it, by name, under it. */
       readonly files: (names: string) => string;
-      /** The message its pictures come in, after it. */
-      readonly pictures: (count: string) => string;
     };
     /**
      * The form of an answer in one's own words: its title, the answer and the note asked, its
@@ -635,10 +633,6 @@ const EN: ServerWords = {
       picture: (name) => `[Picture: ${name}]`,
       more: "Read the rest on the console",
       files: (names) => `Files: ${names}`,
-      pictures: (count) =>
-        count === "1"
-          ? "The picture of the decision above"
-          : `The ${count} pictures of the decision above`,
     },
     own: {
       title: "Your own answer",
@@ -1007,8 +1001,6 @@ const KO: ServerWords = {
       picture: (name) => `[그림: ${name}]`,
       more: "이어서 콘솔에서 보기",
       files: (names) => `파일: ${names}`,
-      pictures: (count) =>
-        count === "1" ? "위 결정에 붙은 그림" : `위 결정에 붙은 그림 ${count}개`,
     },
     own: {
       title: "직접 답하기",
