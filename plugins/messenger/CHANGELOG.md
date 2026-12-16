@@ -1,5 +1,21 @@
 # @skillcdn/console-plugin-messenger
 
+## 0.14.0
+
+### Minor Changes
+
+- [`9a75b9b`](https://github.com/skillcdn/console-plugins/commit/9a75b9baf69558ae8a731f65682373f71b902a9f) Thanks [@samo-lucid](https://github.com/samo-lucid)! - A decision's message in Slack stays whole once it is answered: the answer goes above the question in place of the buttons, and the body, the pictures and the files stay as they were. Before, an answer given in Slack left two lines, the answer and the question.
+  
+  The message is drawn again wherever the decision is answered: on the console, by another of its deciders, or in Slack. The answer is said as whose it is, "내 답" or "Your answer" for the reader's own, else the name of whoever gave it. A press on a decision answered already draws its message so, where before it said "이미 답한 결정입니다" to the presser alone.
+  
+  To do this, the messenger keeps each decision message it sends, until the decision is answered, in a new collection, `asked`: the decision, whom it asks and where the message is in Slack. Only an administrator reads it, and it is forgotten after 90 days. Nothing to change on installing it: no new capability, scope or setting, and no reinstall of the app in Slack.
+
+### Patch Changes
+
+- [`f3016ca`](https://github.com/skillcdn/console-plugins/commit/f3016ca4921e1f990303100fcf128ad38f83ed6e) Thanks [@samo-lucid](https://github.com/samo-lucid)! - A leave request's step asked of someone in a direct message, outside the request's conversation, now closes in that person's language, with the request (whose leave, its kind, its days and its reason) kept above how it ended. Before, it closed as a bare line in the requester's language. Where HR names nobody who decided, a step says "승인됨" or "Approved" alone, no longer "누군가 님이 승인" or "Approved by someone". A cancellation rejected says "취소 반려됨", and a channel's line of leave cancelled says "Cancelled" in English.
+  
+  The records go to data version 5: each direct message kept on a leave thread is given the thread's language, which it closed in before. The console runs the upgrade when it installs the version. Nothing to change on installing it: no new capability, scope or setting, and no reinstall of the app in Slack.
+
 ## 0.13.0
 
 ### Minor Changes
