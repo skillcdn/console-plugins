@@ -2,9 +2,11 @@
 // within the form, a form submitted or closed, a decision's button, HR's in its thread or an
 // option of one told at once, or the form of an answer in one's own words. It answers the request and nothing else (ADR-0011): the signature
 // verified first, the presser matched to a person by their account, the form opened, drawn again,
-// pushed or checked for them, the decision answered for them where it is on their plate; a
-// message of one's own work turned off by its kind. A refusal reaches the presser alone, through
-// the address the press carried. What others read follows from the producer's events.
+// pushed or checked for them, the decision answered for them where it is on their plate and its
+// message drawn again with the answer, the presser's own message, as is one whose decision was
+// answered already; a message of one's own work turned off by its kind. A refusal reaches the
+// presser alone, through the address the press carried. What others read follows from the
+// producer's events.
 import {
   defineEndpoint,
   type EndpointResponse,
@@ -23,7 +25,15 @@ import {
   submitCancel,
   submitLeave,
 } from "../integrations/hr/requests.js";
-import { ANSWER_OWN, answeredBlocks, DECIDE, NOTICE_OFF, OPTION_ID, turnOff } from "../notices.js";
+import {
+  ANSWER_OWN,
+  answeredMessage,
+  DECIDE,
+  NOTICE_OFF,
+  OPTION_ID,
+  shownKept,
+  turnOff,
+} from "../notices.js";
 import { languageOfPerson, workspaceLanguage } from "../people.js";
 import { appOf, connectedTeam, linkOfMember } from "../store.js";
 import { serverWords } from "../words.js";
@@ -187,18 +197,54 @@ async function replacePressed(
   }
 }
 
+/** Who pressed, as a decision's message is drawn again for them: in their workspace and language. */
+interface Reader {
+  readonly personId: string;
+  readonly teamId: string;
+  readonly language: Language;
+}
+
+/**
+ * A press in the message of a decision answered already, on the console or by someone else: the
+ * message drawn again with that answer in place of its buttons, which says why the press did
+ * nothing (ADR-0030); said to the presser alone where it cannot be drawn.
+ */
+async function drawAnsweredAlready(
+  ctx: PluginContext,
+  payload: ActionsPayload,
+  decisionId: string,
+  decision: unknown,
+  reader: Reader,
+): Promise<void> {
+  const at = { channel: payload.container?.channel_id, ts: payload.container?.message_ts };
+  const drawn = await answeredMessage(
+    ctx,
+    decisionId,
+    decision,
+    reader,
+    await originOf(ctx),
+    await shownKept(ctx, decisionId, reader, at),
+  );
+  if (drawn === null) {
+    await tellPresser(ctx, payload.response_url, serverWords(reader.language).press.answered);
+    return;
+  }
+  await replacePressed(ctx, payload.response_url, drawn);
+}
+
 /**
  * An option of a decision told at once, pressed in its message: the decision read again for the
  * option the press names, the answer given for the presser by its key where the raiser gave one
  * and by its label otherwise, which the console takes only where the decision is on their plate,
- * and the message drawn again with their answer in place of the options. Answers whether the
- * press was one.
+ * and the message drawn again with their answer in place of its buttons, all else as it was
+ * (ADR-0030). Answers whether the press was one.
  */
 async function onOption(
   ctx: PluginContext,
   payload: ActionsPayload,
   presser: Presser | null,
   language: Language,
+  teamId: string,
 ): Promise<boolean> {
   const action = payload.actions.find((candidate) => candidate.action_id.startsWith(DECIDE));
   if (action === undefined) {
@@ -218,8 +264,9 @@ async function onOption(
     if (decision === null) {
       throw new PluginRefusal("plugin.not_found", "the decision is gone");
     }
+    const reader = { personId: presser.personId, teamId, language: languageOf(presser.language) };
     if (decision.answer !== null) {
-      await tellPresser(ctx, payload.response_url, words.press.answered);
+      await drawAnsweredAlready(ctx, payload, decisionId, decision, reader);
       return true;
     }
     const option = decision.options.find(
@@ -234,17 +281,19 @@ async function onOption(
       option.key === undefined ? { option: option.label } : { optionKey: option.key },
       { for: presser.personId },
     );
-    const origin = await originOf(ctx);
-    await replacePressed(
+    const at = { channel: payload.container?.channel_id, ts: payload.container?.message_ts };
+    const drawn = await answeredMessage(
       ctx,
-      payload.response_url,
-      answeredBlocks(
-        languageOf(presser.language),
-        decision.question,
-        origin === null ? null : `${origin}/decisions/${decisionId}`,
-        option.label,
-      ),
+      decisionId,
+      decision,
+      reader,
+      await originOf(ctx),
+      await shownKept(ctx, decisionId, reader, at),
+      { label: option.label },
     );
+    if (drawn !== null) {
+      await replacePressed(ctx, payload.response_url, drawn);
+    }
   } catch (error) {
     await tellPresser(ctx, payload.response_url, await refusalSaid(ctx, error, words));
   }
@@ -287,7 +336,8 @@ async function onOwnPress(
       throw new PluginRefusal("plugin.not_found", "the decision is gone");
     }
     if (decision.answer !== null) {
-      await tellPresser(ctx, payload.response_url, words.press.answered);
+      const reader = { personId: presser.personId, teamId, language: languageOf(presser.language) };
+      await drawAnsweredAlready(ctx, payload, decisionId, decision, reader);
       return true;
     }
     const own = words.notice.own;
@@ -399,15 +449,20 @@ async function submitOwn(
       { own, ...(note.length === 0 ? {} : { note }) },
       { for: presser.personId },
     );
-    const origin = await originOf(ctx);
-    const answered = answeredBlocks(
-      languageOf(presser.language),
-      decision.question,
-      origin === null ? null : `${origin}/decisions/${decisionId}`,
-      own,
+    const reader = { personId: presser.personId, teamId, language: languageOf(presser.language) };
+    const answered = await answeredMessage(
+      ctx,
+      decisionId,
+      decision,
+      reader,
+      await originOf(ctx),
+      await shownKept(ctx, decisionId, reader, { channel, ts }),
+      { label: own },
     );
     try {
-      await slack(ctx, "chat.update", { channel, ts, ...answered }, bot(teamId));
+      if (answered !== null) {
+        await slack(ctx, "chat.update", { channel, ts, ...answered }, bot(teamId));
+      }
     } catch (error) {
       ctx.log.warn("an answered decision's message was not drawn again", {
         code: refusalCode(error),
@@ -531,7 +586,7 @@ export const slackEndpoint = defineEndpoint({
         }
         if (
           !(await onOwnPress(ctx, payload.data, presser, language, teamId)) &&
-          !(await onOption(ctx, payload.data, presser, language))
+          !(await onOption(ctx, payload.data, presser, language, teamId))
         ) {
           await onActions(ctx, payload.data, presser, language);
         }

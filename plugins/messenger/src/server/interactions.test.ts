@@ -71,6 +71,10 @@ function own(
 
 const leaveId = (n: number) => `0199c000-0000-7000-8000-0000000000${String(n).padStart(2, "0")}`;
 const JIHYE_BRIEF = { id: JIHYE.id, login: JIHYE.login, name: JIHYE.name };
+const MINSU_BRIEF = { id: MINSU.id, login: MINSU.login, name: MINSU.name };
+/** The conversation and the moment of a decision's message, as a press in it names them. */
+const CHANNEL = "D0CONV01";
+const TS = "1794186001.000100";
 
 /** A leave's cancel button pressed in the form, the form on a kind. */
 const cancelPress = (requestId: string, user = "U0MINSU01") => ({
@@ -200,6 +204,12 @@ const press = (action: string, value: string, url = RESPONSE_URL, user = "U0MINS
   team: { id: TEAM },
   response_url: url,
   actions: [{ action_id: action, value, type: "button" }],
+});
+
+/** A press as Slack sends one made in a message: with the message's conversation and moment. */
+const inMessage = <T extends object>(made: T) => ({
+  ...made,
+  container: { type: "message", channel_id: CHANNEL, message_ts: TS },
 });
 
 describe("the signature", () => {
@@ -804,44 +814,125 @@ describe("an option of a decision told at once", () => {
     );
     expect(drawn.text).toContain("내 답: Wait a week");
     expect(JSON.stringify(drawn)).not.toContain("<!channel>");
+    // No button is left to press.
+    expect(JSON.stringify(drawn)).not.toContain('"actions"');
   });
 
-  it("tells the presser alone where the decision is answered already, gone, not theirs, or has no such option", async () => {
-    const GONE = "0199b000-0000-7000-8000-00000000d002";
-    const OTHER = "0199b000-0000-7000-8000-00000000d003";
+  it("draws the message again whole: its body, the pictures it showed by their copies, its files, and no button", async () => {
+    const PICTURE = "0199f000-0000-7000-8000-0000000000f1";
+    const decision = waiting({
+      body: "Why:\n\n![HUD](hud.png)\n\nAfter <!here>",
+      files: [
+        { id: PICTURE, file: { name: "hud.png", size: 11, contentType: "image/png", sha256: "a" } },
+        {
+          id: "0199f000-0000-7000-8000-0000000000f2",
+          file: { name: "plan.pdf", size: 12, contentType: "application/pdf", sha256: "b" },
+        },
+      ],
+    });
+    const { ctx, slack } = setup({ board: { decisions: { get: async () => decision } } });
+    await connected(ctx);
+    await linked(ctx, MINSU, "U0MINSU01");
+    // Where the message was sent and what it showed, as the hook that sent it kept it.
+    await ctx.records("asked").create({
+      decisionId: DECISION,
+      personId: MINSU.id,
+      teamId: TEAM,
+      channelId: CHANNEL,
+      ts: TS,
+      shown: [{ fileId: PICTURE, slackId: "F0COPY0001" }],
+    });
+    await slackEndpoint.run(ctx, signedRequest(inMessage(press("decide-1", `${DECISION} 1`))));
+    const drawn = slack.of("response_url")[0]?.json as {
+      blocks: { type: string; text?: { text: string }; slack_file?: { id: string } }[];
+    };
+    expect(drawn.blocks.map((block) => block.type)).toEqual([
+      "section",
+      "section",
+      "image",
+      "section",
+      "context",
+      "context",
+    ]);
+    expect(drawn.blocks[0]?.text?.text).toContain("*내 답: Ship it*");
+    expect(drawn.blocks[1]?.text?.text).toBe("Why:");
+    expect(drawn.blocks[2]?.slack_file).toEqual({ id: "F0COPY0001" });
+    expect(drawn.blocks[3]?.text?.text).toBe("After &lt;!here&gt;");
+    // The files line names what the message did not show, as it did.
+    expect(JSON.stringify(drawn.blocks[4])).toContain("파일: plan.pdf — ");
+    expect(JSON.stringify(drawn)).not.toContain("<!here>");
+    // A message the record does not know, as one sent before it was kept, names its picture.
+    const elsewhere = {
+      ...press("decide-1", `${DECISION} 1`),
+      container: { type: "message", channel_id: CHANNEL, message_ts: "1794186002.000100" },
+    };
+    await slackEndpoint.run(ctx, signedRequest(elsewhere));
+    const before = JSON.stringify(slack.of("response_url")[1]?.json);
+    expect(before).not.toContain("slack_file");
+    expect(before).toContain("[그림: HUD]");
+  });
+
+  it("draws the message again with the answer where the decision is answered already, and answers nothing", async () => {
+    const BY_JIHYE = "0199b000-0000-7000-8000-00000000d003";
+    const BY_MINSU = "0199b000-0000-7000-8000-00000000d004";
+    const BY_NOBODY = "0199b000-0000-7000-8000-00000000d005";
     const { ctx, slack, answered } = setup({
       board: {
         decisions: {
           get: async (id) =>
-            id === GONE
-              ? null
-              : id === OTHER
-                ? waiting({ id: OTHER, answer: { option: "Ship it" } })
-                : waiting(),
+            waiting({
+              id,
+              answer: {
+                option: "Ship <!here>",
+                note: null,
+                by: id === BY_JIHYE ? JIHYE_BRIEF : id === BY_MINSU ? MINSU_BRIEF : null,
+              },
+            }),
         },
       },
+    });
+    await connected(ctx);
+    await linked(ctx, MINSU, "U0MINSU01");
+    await linked(ctx, JIHYE, "U0JIHYE01");
+    for (const id of [BY_JIHYE, BY_MINSU, BY_NOBODY]) {
+      await slackEndpoint.run(ctx, signedRequest(press("decide-1", `${id} 1`)));
+    }
+    const drawn = slack
+      .of("response_url")
+      .map(
+        (call) => call.json as { replace_original: boolean; blocks: { text: { text: string } }[] },
+      );
+    expect(drawn.map((one) => one.replace_original)).toEqual([true, true, true]);
+    // Someone else's, mentioned where they have an account in the workspace; the presser's own;
+    // and one the console names nobody for.
+    expect(drawn.map((one) => one.blocks[0]?.text.text.split("\n")[0])).toEqual([
+      "*<@U0JIHYE01> 님의 답: Ship &lt;!here&gt;*",
+      "*내 답: Ship &lt;!here&gt;*",
+      "*답: Ship &lt;!here&gt;*",
+    ]);
+    expect(answered).toHaveLength(0);
+  });
+
+  it("tells the presser alone where the decision is gone, not theirs, or has no such option", async () => {
+    const GONE = "0199b000-0000-7000-8000-00000000d002";
+    const { ctx, slack, answered } = setup({
+      board: { decisions: { get: async (id) => (id === GONE ? null : waiting()) } },
       answer: () => {
         throw new PluginRefusal("plugin.forbidden", "not on their plate");
       },
     });
     await connected(ctx);
     await linked(ctx, MINSU, "U0MINSU01");
-    for (const value of [`${OTHER} 1`, `${GONE} 1`, `${DECISION} 1`, `${DECISION} 9`]) {
+    for (const value of [`${GONE} 1`, `${DECISION} 1`, `${DECISION} 9`]) {
       await slackEndpoint.run(ctx, signedRequest(press("decide-1", value)));
     }
     const told = slack
       .of("response_url")
       .map((call) => call.json as { text: string; response_type: string });
-    expect(told.map((one) => one.response_type)).toEqual([
-      "ephemeral",
-      "ephemeral",
-      "ephemeral",
-      "ephemeral",
-    ]);
-    expect(told[0]?.text).toBe("이미 답한 결정입니다.");
-    expect(told[1]?.text).toContain("https://console.example.test/decisions");
-    expect(told[2]?.text).toContain("Slack에서 답할 수 없습니다");
-    expect(told[3]?.text).toContain("답이 전달되지 않았습니다");
+    expect(told.map((one) => one.response_type)).toEqual(["ephemeral", "ephemeral", "ephemeral"]);
+    expect(told[0]?.text).toContain("https://console.example.test/decisions");
+    expect(told[1]?.text).toContain("Slack에서 답할 수 없습니다");
+    expect(told[2]?.text).toContain("답이 전달되지 않았습니다");
     // Only the one that waits, with an option it has, was put to the console, which refused it.
     expect(answered).toHaveLength(0);
   });
@@ -953,13 +1044,10 @@ describe("a decision's button", () => {
 });
 
 describe("an answer in one's own words", () => {
-  const CHANNEL = "D0CONV01";
-  const TS = "1794186001.000100";
   /** The button after a decision's options pressed in its message. */
   const ownPress = (value: string, user = "U0MINSU01") => ({
-    ...press("answer-own", value, RESPONSE_URL, user),
+    ...inMessage(press("answer-own", value, RESPONSE_URL, user)),
     trigger_id: "trigger-own",
-    container: { type: "message", channel_id: CHANNEL, message_ts: TS },
   });
   /** Its form submitted, with what it kept of where the message is. */
   const ownSubmission = (
@@ -1008,7 +1096,12 @@ describe("an answer in one's own words", () => {
 
   it("answers for whoever submitted in their own words, with the note, and draws the message again with their answer", async () => {
     const { ctx, slack, answered } = setup({
-      board: { decisions: { get: async (id) => (id === DECISION ? waiting() : null) } },
+      board: {
+        decisions: {
+          get: async (id) =>
+            id === DECISION ? waiting({ body: "Ship it <!channel> once the copy is in." }) : null,
+        },
+      },
     });
     await connected(ctx);
     await linked(ctx, MINSU, "U0MINSU01");
@@ -1032,6 +1125,9 @@ describe("an answer in one's own words", () => {
     expect(update?.blocks).toContain(
       `*내 답: Ship it next &lt;!here&gt; week*\\n<https://console.example.test/decisions/${DECISION}|Ship the &lt;!channel&gt; page?>`,
     );
+    // Its body as it was asked, and no button.
+    expect(update?.blocks).toContain("Ship it &lt;!channel&gt; once the copy is in.");
+    expect(update?.blocks).not.toContain('"actions"');
     expect(JSON.stringify(update)).not.toContain("<!here>");
     // No note is none.
     await slackEndpoint.run(ctx, signedRequest(ownSubmission("Wait", "  ")));
@@ -1122,12 +1218,15 @@ describe("an answer in one's own words", () => {
     expect(answered).toHaveLength(0);
   });
 
-  it("opens no form for a decision answered already or gone, and says so to the presser alone", async () => {
+  it("opens no form for a decision answered already, drawing its message again with the answer, nor for one gone", async () => {
     const GONE = "0199b000-0000-7000-8000-00000000d002";
     const { ctx, slack } = setup({
       board: {
         decisions: {
-          get: async (id) => (id === GONE ? null : waiting({ answer: { option: "Ship it" } })),
+          get: async (id) =>
+            id === GONE
+              ? null
+              : waiting({ answer: { option: "Ship it", note: null, by: JIHYE_BRIEF } }),
         },
       },
     });
@@ -1136,11 +1235,18 @@ describe("an answer in one's own words", () => {
     await slackEndpoint.run(ctx, signedRequest(ownPress(DECISION)));
     await slackEndpoint.run(ctx, signedRequest(ownPress(GONE)));
     expect(slack.of("views.open")).toHaveLength(0);
-    const told = slack
-      .of("response_url")
-      .map((call) => call.json as { text: string; response_type: string });
-    expect(told.map((one) => one.response_type)).toEqual(["ephemeral", "ephemeral"]);
-    expect(told[0]?.text).toBe("이미 답한 결정입니다.");
+    const told = slack.of("response_url").map(
+      (call) =>
+        call.json as {
+          text: string;
+          response_type?: string;
+          replace_original: boolean;
+          blocks?: { text: { text: string } }[];
+        },
+    );
+    expect(told[0]?.replace_original).toBe(true);
+    expect(told[0]?.blocks?.[0]?.text.text).toContain("*Lee Jihye 님의 답: Ship it*");
+    expect(told[1]?.response_type).toBe("ephemeral");
     expect(told[1]?.text).toContain("Slack에서 답할 수 없습니다");
   });
 });

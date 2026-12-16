@@ -40,6 +40,8 @@ import {
 } from "../shared/contracts.js";
 import { MEMBER, ROLE } from "./access.js";
 import {
+  asked,
+  channelId,
   type HappenedData,
   type LimitData,
   limits,
@@ -47,6 +49,7 @@ import {
   preferences,
   type SilenceData,
   silences,
+  slackTs,
   TOLD_AT_MOST,
   type WaitingData,
   waiting,
@@ -638,9 +641,11 @@ export interface Choices {
 
 /** The files a decision carries at most (the console's `MAX_FILES_PER_DECISION`). */
 const FILES_AT_MOST = 10;
+/** The messages one decision is asked in at once, at most: one for each member it is sent on to. */
+const ASKED_AT_MOST = TOLD_AT_MOST;
 
-/** A decision as the console answers it, read for what its message asks: one that still waits. */
-const waitingDecision = z.object({
+/** A decision as the console answers it, read for what its message says, answered or not. */
+const askedDecision = z.object({
   question: z.string(),
   // A console before the body was answered never leaves it out; read as none where it does.
   body: z.string().optional(),
@@ -653,7 +658,6 @@ const waitingDecision = z.object({
       }),
     )
     .max(OPTIONS_AT_MOST + 1),
-  answer: z.null(),
   // A console before files were listed with a decision says none.
   files: z
     .array(
@@ -668,6 +672,24 @@ const waitingDecision = z.object({
     )
     .max(FILES_AT_MOST)
     .optional(),
+});
+
+/** The same, read for what its message asks: one that still waits. */
+const waitingDecision = askedDecision.extend({ answer: z.null() });
+
+/** A decision's answer as the console answers it: the option chosen, and who chose it. */
+const answerOfDecision = z.object({
+  answer: z.object({
+    option: z.string(),
+    by: z
+      .object({
+        id: z.string().min(1).max(64),
+        login: z.string().max(200).optional(),
+        name: z.string().nullable().optional(),
+      })
+      .nullable()
+      .optional(),
+  }),
 });
 
 /** Whether a decision's message presses its options: two or more it can name. */
@@ -688,7 +710,16 @@ async function choicesOf(ctx: PluginContext, decisionId: string): Promise<Choice
     ctx.log.warn("a decision was not read for its options", { code: refusalCode(error) });
     return null;
   }
-  const decision = waitingDecision.safeParse(read);
+  return choicesFrom(decisionId, read, true);
+}
+
+/**
+ * A decision as its message says it, read from what the console answered: its whole question, its
+ * body, its options and its files; none where it does not read as one, where it is HR's, and,
+ * where it is to wait, where it is answered.
+ */
+function choicesFrom(decisionId: string, read: unknown, waits: boolean): Choices | null {
+  const decision = (waits ? waitingDecision : askedDecision).safeParse(read);
   if (!decision.success || (read as { plugin?: unknown }).plugin === HR) {
     return null;
   }
@@ -860,20 +891,152 @@ export function choiceBlocks(words: NoticeWords, choices: Choices): Block[] {
   ];
 }
 
-/** A decision's message once the presser answered it there: the question, and their answer. */
-export function answeredBlocks(
-  language: Language,
-  question: string,
-  url: string | null,
-  label: string,
-): { readonly text: string; readonly blocks: Block[] } {
-  const words = serverWords(language).notice;
-  const asked = clean(question, QUESTION_AT_MOST);
-  const said = words.decide.yours(clean(label, LABEL_AT_MOST));
-  return {
-    text: fallback(`${asked} — ${said}`),
-    blocks: [section(`*${safe(said)}*\n${url === null ? safe(asked) : link(url, asked)}`)],
-  };
+/** A picture a message showed, as its record keeps it: the decision's file, its copy in Slack. */
+export interface ShownKept {
+  readonly fileId: string;
+  readonly slackId: string;
+}
+
+/** The pictures a message showed, by the files of the decision they are, named as those are. */
+function shownOf(choices: Choices, kept: readonly ShownKept[]): Shown[] {
+  return kept.flatMap((one) => {
+    const file = choices.files.find((candidate) => candidate.id === one.fileId);
+    return file === undefined ? [] : [{ fileId: file.id, name: file.name, slackId: one.slackId }];
+  });
+}
+
+/**
+ * A decision's message drawn again once it is answered, for one reader (ADR-0030): what the answer
+ * is first, the reader's own or someone else's by name, in place of what happened; then its
+ * question, its body with the pictures the message showed, its files and the console's page, as
+ * the message asked it, and no button. Answers none where the decision does not read as one, or
+ * names no answer and none is given: the answer just given for the reader, where the decision was
+ * read before it.
+ */
+export async function answeredMessage(
+  ctx: PluginContext,
+  decisionId: string,
+  read: unknown,
+  reader: { readonly personId: string; readonly teamId: string; readonly language: Language },
+  origin: string | null,
+  kept: readonly ShownKept[],
+  given?: { readonly label: string },
+): Promise<{ readonly text: string; readonly blocks: Block[] } | null> {
+  const choices = choicesFrom(decisionId, read, false);
+  const answer = answerOfDecision.safeParse(read);
+  const label = given?.label ?? (answer.success ? answer.data.answer.option : null);
+  if (choices === null || label === null) {
+    return null;
+  }
+  // Who chose it: the reader, where they just did; else whom the console names, or nobody.
+  const by =
+    given !== undefined ? { id: reader.personId } : answer.success ? answer.data.answer.by : null;
+  const words = serverWords(reader.language).notice;
+  const option = clean(label, LABEL_AT_MOST);
+  let said = { markup: words.decide.answer(safe(option)), text: words.decide.answer(option) };
+  if (by?.id === reader.personId) {
+    said = { markup: words.decide.yours(safe(option)), text: words.decide.yours(option) };
+  } else if (by !== null && by !== undefined) {
+    const name = nameOf(by) ?? "";
+    const members = await membersIn(ctx, [by.id], reader.teamId);
+    said = {
+      markup: words.decide.theirs(actorMarkup(members, { name, id: by.id }), safe(option)),
+      text: words.decide.theirs(name, option),
+    };
+  }
+  const url = origin === null ? null : `${origin}/decisions/${decisionId}`;
+  const shown = shownOf(choices, kept);
+  const blocks: Block[] = [
+    section(
+      `*${said.markup}*\n${url === null ? safe(choices.question) : link(url, choices.question)}`,
+    ),
+    ...bodyBlocks(words, choices.body, url, shown),
+    ...filesBlocks(words, choices, url, pressable(choices), shown),
+  ];
+  if (origin !== null) {
+    blocks.push(context(link(`${origin}/plugins/messenger/notifications`, words.choose)));
+  }
+  return { text: fallback(`${choices.question} — ${said.text}`), blocks };
+}
+
+/**
+ * Where a decision's message to one reader is, as its record keeps it: the pictures it showed,
+ * none where no record is, as for a message sent before they were kept. A press names the
+ * message's conversation and moment, a form kept them; either picks the reader's own.
+ */
+export async function shownKept(
+  ctx: PluginContext,
+  decisionId: string,
+  reader: { readonly personId: string; readonly teamId: string },
+  at: { readonly channel?: string | undefined; readonly ts?: string | undefined },
+): Promise<ShownKept[]> {
+  const found = await ctx.records(asked).list({ where: { decisionId }, limit: ASKED_AT_MOST });
+  const record = found.items.find(
+    (one) =>
+      one.data.personId === reader.personId &&
+      one.data.teamId === reader.teamId &&
+      (at.channel === undefined || one.data.channelId === at.channel) &&
+      (at.ts === undefined || one.data.ts === at.ts),
+  );
+  return record === undefined ? [] : [...record.data.shown];
+}
+
+/**
+ * A decision answered, wherever that was: each message that asked it at once drawn again with the
+ * answer in place of its buttons (ADR-0030), in its workspace while the app is installed there,
+ * and its record put away. One that cannot be drawn again, Slack refusing it or the message gone,
+ * is left as it is, and a press draws it then.
+ */
+async function drawAnswered(
+  ctx: PluginContext,
+  decisionId: string,
+  connected: readonly ConnectionRecord[],
+  origin: string | null,
+  fallbackLanguage: Language,
+): Promise<void> {
+  const found = await ctx.records(asked).list({ where: { decisionId }, limit: ASKED_AT_MOST });
+  if (found.items.length === 0) {
+    return;
+  }
+  let read: unknown;
+  try {
+    read = await ctx.console.decisions.get(decisionId);
+  } catch (error) {
+    ctx.log.warn("a decision answered was not read to draw its messages again", {
+      code: refusalCode(error),
+    });
+    return;
+  }
+  for (const record of found.items) {
+    const { personId, teamId } = record.data;
+    if (connected.some((connection) => connection.data.teamId === teamId)) {
+      const language = await languageOfPerson(ctx, personId, fallbackLanguage);
+      const drawn = await answeredMessage(
+        ctx,
+        decisionId,
+        read,
+        { personId, teamId, language },
+        origin,
+        record.data.shown,
+      );
+      if (drawn === null) {
+        return;
+      }
+      try {
+        await slack(
+          ctx,
+          "chat.update",
+          { channel: record.data.channelId, ts: record.data.ts, ...drawn },
+          bot(teamId),
+        );
+      } catch (error) {
+        ctx.log.warn("an answered decision's message was not drawn again", {
+          code: error instanceof SlackError ? `slack:${error.code}` : refusalCode(error),
+        });
+      }
+    }
+    await ctx.records(asked).archive(record.id);
+  }
 }
 
 /** One of the things that happened to a thing: its kind and its parts. */
@@ -1728,13 +1891,13 @@ function noticeBlocks(
   return blocks;
 }
 
-/** A direct message to an account, in its workspace; answers the conversation it is in. */
+/** A direct message to an account, in its workspace; answers the conversation it is in, and its moment. */
 async function directly(
   ctx: PluginContext,
   account: LinkRecord,
   text: string,
   blocks: readonly Block[],
-): Promise<string> {
+): Promise<{ readonly channel: string; readonly ts: string | null }> {
   const teamId = account.data.teamId;
   const opened = await slack(
     ctx,
@@ -1746,13 +1909,13 @@ async function directly(
   if (channel === null) {
     throw new SlackError("channel_not_found", "conversations.open");
   }
-  await slack(
+  const posted = await slack(
     ctx,
     "chat.postMessage",
     { channel, text, blocks, unfurl_links: false, unfurl_media: false },
     bot(teamId),
   );
-  return channel;
+  return { channel, ts: textOf(posted, "ts") };
 }
 
 /** A wait of so many milliseconds, ended at once where the hook's time runs short. */
@@ -1821,10 +1984,10 @@ async function tellChosen(
     choices === undefined
       ? []
       : await showPictures(ctx, box, account.data.teamId, choices.decisionId, pictures);
-  let channel: string | null = null;
-  for (let tried = 0; channel === null; tried += 1) {
+  let sent: { readonly channel: string; readonly ts: string | null } | null = null;
+  for (let tried = 0; sent === null; tried += 1) {
     try {
-      channel = await directly(ctx, account, fallback(sentence), blocksWith(shown));
+      sent = await directly(ctx, account, fallback(sentence), blocksWith(shown));
     } catch (error) {
       if (shown.length === 0 || !(error instanceof SlackError && REFUSED_BLOCKS.has(error.code))) {
         throw error;
@@ -1847,11 +2010,23 @@ async function tellChosen(
       shown = [];
     }
   }
-  const rest =
-    choices === undefined
-      ? []
-      : toFollow(box, account.data.teamId, choices.decisionId, pictures, shown);
-  return rest.length === 0 || choices === undefined
+  const { channel, ts } = sent;
+  if (choices === undefined) {
+    return { told: true };
+  }
+  // Where the message is, to draw it again once the decision is answered (ADR-0030).
+  if (ts !== null && slackTs.safeParse(ts).success && channelId.safeParse(channel).success) {
+    await ctx.records(asked).create({
+      decisionId: choices.decisionId,
+      personId: notice.personId,
+      teamId: account.data.teamId,
+      channelId: channel,
+      ts,
+      shown: shown.map((one) => ({ fileId: one.fileId, slackId: one.slackId })),
+    });
+  }
+  const rest = toFollow(box, account.data.teamId, choices.decisionId, pictures, shown);
+  return rest.length === 0
     ? { told: true }
     : {
         told: true,
@@ -1897,6 +2072,18 @@ async function tellAll(
     }
   }
   return shares;
+}
+
+/** The language of whom the console knows no language of: the workspace's, else the app's. */
+async function fallbackLanguageOf(
+  ctx: PluginContext,
+  workspace: { readonly languageSet: boolean; readonly language: string },
+): Promise<Language> {
+  return workspace.languageSet
+    ? languageOf(workspace.language)
+    : (((await ctx.records("apps").list({ limit: 1 })).items[0]?.data.language as
+        | Language
+        | undefined) ?? "en");
 }
 
 /** What a delivery line says of a failure: Slack's refusal, Slack asking to wait, or the console's. */
@@ -1954,6 +2141,15 @@ export async function onOwnWork(ctx: PluginContext, event: PluginHookEvent): Pro
   }
   try {
     const workspace = await ctx.console.workspace();
+    if (event.kind === "console:decision.answered" && thing !== null) {
+      await drawAnswered(
+        ctx,
+        thing,
+        connected,
+        workspace.url,
+        await fallbackLanguageOf(ctx, workspace),
+      );
+    }
     const found = ofAgent
       ? agent === null
         ? []
@@ -1962,18 +2158,13 @@ export async function onOwnWork(ctx: PluginContext, event: PluginHookEvent): Pro
         ? await noticesOfSignIn(ctx, event, whom)
         : await noticesOfBoard(ctx, event, workspace.url, told, workspace.categories);
     if (found.length > 0) {
-      const fallbackLanguage = workspace.languageSet
-        ? languageOf(workspace.language)
-        : (((await ctx.records("apps").list({ limit: 1 })).items[0]?.data.language as
-            | Language
-            | undefined) ?? "en");
       shares = await tellAll(
         ctx,
         found,
         connected,
         workspace.url,
         workspace.timeZone,
-        fallbackLanguage,
+        await fallbackLanguageOf(ctx, workspace),
         sent,
         box,
       );

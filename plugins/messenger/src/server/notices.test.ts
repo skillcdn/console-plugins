@@ -763,7 +763,7 @@ describe("decisions and agent accounts", () => {
   });
 
   it("asks as before a decision answered already, one with fewer than two options or one it cannot read, and one in the day's message", async () => {
-    for (const decision of [
+    for (const [index, decision] of [
       {
         question: "Ship?",
         answer: { option: "Yes" },
@@ -779,11 +779,14 @@ describe("decisions and agent accounts", () => {
         answer: null,
         options: Array.from({ length: 12 }, (_, n) => ({ id: String(n), label: "Yes" })),
       },
-    ]) {
-      const { hook, slack } = await ready({ decision });
+    ].entries()) {
+      const { hook, slack, ctx } = await ready({ decision });
       await onOwnWork(hook, raised());
       expect(toWhom(slack)).toEqual(["U0MINSU01"]);
       expect(buttonsOf(blocksIn(slack.of("chat.postMessage")[0]))).toEqual([]);
+      // A message that asks the decision whole is kept, to be drawn again once it is answered:
+      // the one with a single option is, with no button; one answered or unread is not.
+      expect(ctx.all("asked")).toHaveLength(index === 1 ? 1 : 0);
       // With no option to press, the button that turns the kind off is there as before.
       expect(blocksOf(slack.of("chat.postMessage")[0])).toContain('"value":"decision"');
     }
@@ -853,6 +856,111 @@ describe("decisions and agent accounts", () => {
     const ofHr = await ready({ decision: { plugin: "hr" } });
     await onOwnWork(ofHr.hook, event("decision.answered", answer, answered));
     expect(ofHr.slack.calls).toHaveLength(0);
+  });
+
+  it("draws each message that asked a decision again once it is answered, wherever that was, and keeps nothing of it after", async () => {
+    let answer: unknown = null;
+    const { hook, slack, ctx } = await ready({
+      decision: {
+        question: "Ship <!channel>?",
+        body: "Why <!here>",
+        options: [
+          { id: "1", label: "Yes" },
+          { id: "2", label: "No" },
+        ],
+        get answer() {
+          return answer;
+        },
+      },
+    });
+    await onOwnWork(
+      hook,
+      event("decision.raised", { decisionId: DECISION, question: "Ship?" }, [
+        told(MINSU, "decision"),
+        told(JIHYE, "decision"),
+      ]),
+    );
+    const live = () => ctx.all("asked").filter((record) => record.archivedAt === null);
+    const sent = slack.of("chat.postMessage");
+    // Where each message is, by its conversation and its moment, kept for whom it asks.
+    expect(live().map((record) => record.data)).toEqual(
+      ["U0MINSU01", "U0JIHYE01"].map((_, at) => ({
+        decisionId: DECISION,
+        personId: at === 0 ? MINSU.id : JIHYE.id,
+        teamId: TEAM,
+        channelId: sent[at]?.params.channel,
+        ts: expect.stringMatching(/^\d+\.\d+$/),
+        shown: [],
+      })),
+    );
+    // Answered on the console by Jihye, which tells nobody here: both messages are drawn again.
+    answer = { option: "Yes", note: null, by: brief(JIHYE) };
+    const answered = event("decision.answered", {
+      decisionId: DECISION,
+      question: "Ship?",
+      option: "Yes",
+    });
+    await onOwnWork(hook, answered);
+    const updates = slack.of("chat.update").map((call) => call.params);
+    expect(updates.map((update) => update.channel)).toEqual(
+      sent.map((call) => call.params.channel),
+    );
+    // Minsu reads whose answer it is, Jihye, in her language, that it is hers; the question and
+    // the body as they were.
+    expect(updates[0]?.blocks).toContain(
+      `*<@U0JIHYE01> 님의 답: Yes*\\n<https://console.example.test/decisions/${DECISION}|Ship &lt;!channel&gt;?>`,
+    );
+    expect(updates[0]?.text).toContain("Lee Jihye 님의 답: Yes");
+    expect(updates[1]?.blocks).toContain("*Your answer: Yes*");
+    for (const update of updates) {
+      expect(update.blocks).toContain("Why &lt;!here&gt;");
+      expect(update.blocks).not.toContain('"actions"');
+      expect(JSON.stringify(update)).not.toMatch(/<!(here|channel)>/);
+    }
+    expect(live()).toEqual([]);
+    // Delivered again, it draws nothing more.
+    await onOwnWork(hook, answered);
+    expect(slack.of("chat.update")).toHaveLength(2);
+  });
+
+  it("leaves a message as it is where its workspace is gone or Slack will not change it, and puts its record away", async () => {
+    let answer: unknown = null;
+    const slack = fakeSlack({
+      "chat.update": () => ({ ok: false, error: "message_not_found" }),
+    });
+    const { hook, ctx } = await ready({
+      slack,
+      decision: {
+        question: "Ship?",
+        options: [
+          { id: "1", label: "Yes" },
+          { id: "2", label: "No" },
+        ],
+        get answer() {
+          return answer;
+        },
+      },
+    });
+    await onOwnWork(
+      hook,
+      event("decision.raised", { decisionId: DECISION }, [told(MINSU, "decision")]),
+    );
+    // A message of a workspace taken away since.
+    await ctx.records("asked").create({
+      decisionId: DECISION,
+      personId: JIHYE.id,
+      teamId: OTHER.id,
+      channelId: "D0ELSEWHERE",
+      ts: "1794186000.000100",
+      shown: [],
+    });
+    answer = { option: "Yes", note: null, by: brief(MINSU) };
+    await onOwnWork(hook, event("decision.answered", { decisionId: DECISION, option: "Yes" }));
+    // Asked once, of the workspace still there; neither is kept after.
+    expect(slack.of("chat.update").map((call) => call.params.channel)).toEqual([
+      slack.of("chat.postMessage")[0]?.params.channel,
+    ]);
+    expect(ctx.all("asked").every((record) => record.archivedAt !== null)).toBe(true);
   });
 
   it("sends a manager that their agent account stopped, and ran again, and nothing of a run that goes on", async () => {
@@ -2526,6 +2634,42 @@ describe("a decision's files and pictures", () => {
     expect(ctx.all("deliveries")[0]?.data.outcome).toBe("sent");
   });
 
+  it("keeps the copies a message showed, and shows them again in it once the decision is answered", async () => {
+    let answer: unknown = null;
+    const { hook, slack, ctx } = await ready({
+      decision: {
+        ...decision,
+        get answer() {
+          return answer;
+        },
+      },
+      file: bytesOf,
+      capabilities: WITH_PICTURES,
+    });
+    await onOwnWork(hook, raised());
+    expect(ctx.all("asked").map((record) => record.data.shown)).toEqual([
+      [{ fileId: FILES[0]?.id, slackId: "F0FILE1001" }],
+    ]);
+    answer = { option: "No", note: null, by: brief(MINSU) };
+    await onOwnWork(hook, event("decision.answered", { decisionId: DECISION, option: "No" }));
+    // The same copy, read already: nothing is sent to Slack again but the message.
+    expect(slack.of("files.getUploadURLExternal")).toHaveLength(1);
+    const blocks = JSON.parse(slack.of("chat.update")[0]?.params.blocks ?? "[]") as Record<
+      string,
+      unknown
+    >[];
+    expect(blocks.map((block) => block.type)).toEqual([
+      "section",
+      "section",
+      "image",
+      "context",
+      "context",
+    ]);
+    expect(blocks[2]).toMatchObject({ slack_file: { id: "F0FILE1001" } });
+    expect(JSON.stringify(blocks)).toContain("*내 답: No*");
+    expect(JSON.stringify(blocks)).toContain("파일: plan &lt;!here&gt;.pdf, fake.png — ");
+  });
+
   it("puts a picture that is a line of the body alone in that line's place, by its file's name or id", async () => {
     const { hook, slack } = await ready({
       decision: {
@@ -2663,6 +2807,8 @@ describe("a decision's files and pictures", () => {
     ]);
     // The pictures alone, with no words of their own.
     expect(shared[0]?.params.initial_comment).toBeUndefined();
+    // Neither message shows a copy, so neither is kept with one to show again.
+    expect(ctx.all("asked").map((record) => record.data.shown)).toEqual([[], []]);
     expect(ctx.all("deliveries")[0]?.data.outcome).toBe("sent");
     expect(JSON.stringify(ctx.logged)).toContain(
       "a decision's pictures were not shown in its message",

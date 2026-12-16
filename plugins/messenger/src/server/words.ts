@@ -259,7 +259,10 @@ export interface ServerWords {
     readonly decide: {
       /** The button that opens the form of an answer in one's own words. */
       readonly own: string;
+      /** The answer, once given: the reader's own, someone else's by name, or one of nobody named. */
       readonly yours: (option: string) => string;
+      readonly theirs: (name: string, option: string) => string;
+      readonly answer: (option: string) => string;
       /** A picture of its body, which the message names and the console shows. */
       readonly picture: (name: string) => string;
       /** The console's page, where a body longer than the message holds is read whole. */
@@ -633,6 +636,8 @@ const EN: ServerWords = {
     decide: {
       own: "Write my own answer",
       yours: (option) => `Your answer: ${option}`,
+      theirs: (name, option) => `${name}'s answer: ${option}`,
+      answer: (option) => `Answer: ${option}`,
       picture: (name) => `[Picture: ${name}]`,
       more: "Read the rest on the console",
       files: (names) => `Files: ${names}`,
@@ -1001,6 +1006,8 @@ const KO: ServerWords = {
     decide: {
       own: "직접 답하기",
       yours: (option) => `내 답: ${option}`,
+      theirs: (name, option) => `${name} 님의 답: ${option}`,
+      answer: (option) => `답: ${option}`,
       picture: (name) => `[그림: ${name}]`,
       more: "이어서 콘솔에서 보기",
       files: (names) => `파일: ${names}`,

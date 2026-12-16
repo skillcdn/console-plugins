@@ -2,9 +2,10 @@
 // installed in each workspace that takes it (ADR-0014); a connection per workspace it is installed
 // in, the default one for every project no other names; the routes the role holders write, each
 // to a channel of a workspace; the links of people to their accounts, one per workspace, written
-// by the matching; a thread per thing told, what was written about it and where; and the
-// deliveries, a line per event heard, forgotten after a month. Every schema bounds what it holds,
-// since what Slack and other plugins answer is data from elsewhere.
+// by the matching; a thread per thing told, what was written about it and where; the deliveries,
+// a line per event heard, forgotten after a month; and where each message that asks a decision is,
+// until the decision is answered. Every schema bounds what it holds, since what Slack and other
+// plugins answer is data from elsewhere.
 //
 // The console's own record routes answer none of them to whoever keeps the messenger, who reads what
 // the role needs through the queries: whom a message reached, who asked for leave and who decided it
@@ -359,6 +360,28 @@ export const limits = defineCollection("limits", {
   retention: { days: 30, by: "updatedAt" },
 });
 
+/**
+ * A decision's message sent at once to someone it asks: where it is in Slack, and the pictures it
+ * shows by their copies there, so that it is drawn again once the decision is answered, wherever
+ * that was, and the record put away then (ADR-0030). Which decision was asked of whom is the
+ * administrator's to read, as a delivery is. Forgotten three months after it was made: a decision
+ * still waiting that long keeps its message as it is, which a press draws again.
+ */
+export const asked = defineCollection("asked", {
+  schema: z.object({
+    decisionId: id,
+    personId: id,
+    teamId: slackId,
+    channelId,
+    ts: slackTs,
+    /** The pictures the message shows: each a file of the decision, and its copy in the workspace. */
+    shown: z.array(z.object({ fileId: id, slackId })).max(10),
+  }),
+  indexes: ["decisionId"],
+  history: false,
+  retention: { days: 90 },
+});
+
 export const collections = [
   apps,
   connections,
@@ -370,6 +393,7 @@ export const collections = [
   waiting,
   silences,
   limits,
+  asked,
 ];
 
 export type AppData = z.infer<typeof apps.schema>;
@@ -385,4 +409,5 @@ export type PreferenceData = z.infer<typeof preferences.schema>;
 export type WaitingData = z.infer<typeof waiting.schema>;
 export type SilenceData = z.infer<typeof silences.schema>;
 export type LimitData = z.infer<typeof limits.schema>;
+export type AskedData = z.infer<typeof asked.schema>;
 export type HappenedData = z.infer<typeof happened>;
