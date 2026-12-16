@@ -118,8 +118,16 @@ async function ready(
     /** A comment and a run as the console answers them by id; none unless said. */
     readonly comment?: (id: string) => unknown;
     readonly run?: (id: string) => unknown;
-    /** A file of a decision, with its bytes, as the console answers it; none unless said. */
-    readonly file?: (decisionId: string, fileId: string) => unknown;
+    /**
+     * A file of a decision, with its bytes, as the console answers it, or its preview where the
+     * read asks for one; none unless said. One that answers the file to both reads as a console
+     * before 0.7.1 does.
+     */
+    readonly file?: (
+      decisionId: string,
+      fileId: string,
+      read?: { readonly preview: number },
+    ) => unknown;
     readonly capabilities?: readonly string[];
     readonly categories?: readonly { readonly key: string; readonly name: string }[];
   } = {},
@@ -157,8 +165,8 @@ async function ready(
           plugin: null,
           ...options.decision,
         }),
-        file: async (decisionId: string, fileId: string) =>
-          options.file?.(decisionId, fileId) ?? null,
+        file: async (decisionId: string, fileId: string, read?: { readonly preview: number }) =>
+          options.file?.(decisionId, fileId, read) ?? null,
       },
       comments: { get: async (id: string) => options.comment?.(id) ?? null },
       runs: { get: async (id: string) => options.run?.(id) ?? null },
@@ -2600,7 +2608,7 @@ describe("a decision's files and pictures", () => {
       slack: fakeSlack({
         // What the console answers a plugin whose call carries more than it takes.
         upload: () => {
-          throw Object.assign(new Error("the arguments of ctx.fetch are over 4194304 bytes"), {
+          throw Object.assign(new Error("the body of ctx.fetch is over 10485760 bytes"), {
             code: "plugin.too_many",
           });
         },
@@ -2617,6 +2625,79 @@ describe("a decision's files and pictures", () => {
     expect(ctx.all("deliveries")[0]?.data.outcome).toBe("sent");
   });
 
+  it("sends the preview the console draws of a picture, not its own bytes, named as the preview is", async () => {
+    // A preview of a large PNG, drawn as a JPEG at 1600 on its longer side.
+    const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 9, 9, 9]);
+    const reads: string[] = [];
+    const { hook, slack } = await ready({
+      decision,
+      file: (decisionId, fileId, read) => {
+        reads.push(`${fileId.slice(-2)}:${read?.preview ?? "file"}`);
+        if (read === undefined) {
+          return bytesOf(decisionId, fileId);
+        }
+        // The console draws a preview of a PNG or a JPEG by its bytes, and of nothing else.
+        return fileId === FILES[0]?.id
+          ? { contentType: "image/jpeg", width: 1600, height: 1000, bytes: JPEG }
+          : null;
+      },
+      capabilities: WITH_PICTURES,
+    });
+    await onOwnWork(hook, raised());
+    // The picture is asked for as its preview at 1600 and never read whole; a file that only
+    // says it is a picture, of which no preview is drawn, is read as itself and sent nowhere.
+    expect(reads).toEqual(["f1:1600", "f3:1600", "f3:file"]);
+    expect(slack.of("files.getUploadURLExternal").map((call) => call.params)).toEqual([
+      { filename: "hud.jpg", length: String(JPEG.length), alt_txt: "hud.png" },
+    ]);
+    expect(slack.of("upload").map((call) => call.params.bytes)).toEqual([String(JPEG.length)]);
+    // Shown under the name the decision gives it, which the console's page shows.
+    expect(slack.of("files.completeUploadExternal").map((call) => call.params)).toEqual([
+      { files: JSON.stringify([{ id: "F0FILE1001", title: "hud.png" }]) },
+    ]);
+    expect(blocksOf(slack.of("chat.postMessage")[0])).toContain('"slack_file":{"id":"F0FILE1001"}');
+  });
+
+  it("sends a picture's own bytes where the console draws no preview of it: a GIF, or one it is too busy to draw", async () => {
+    const GIF = new TextEncoder().encode("GIF89a\u0001\u0000\u0001\u0000");
+    const files = [
+      {
+        id: "0199f000-0000-7000-8000-0000000000f5",
+        file: { name: "moving.png", size: 10, contentType: "image/png", sha256: "e" },
+      },
+      ...FILES.slice(0, 1),
+    ];
+    const { hook, slack } = await ready({
+      decision: { ...decision, files },
+      file: (decisionId, fileId, read) => {
+        if (read !== undefined) {
+          return null;
+        }
+        return fileId === files[0]?.id
+          ? { id: fileId, ...files[0].file, bytes: GIF }
+          : bytesOf(decisionId, fileId);
+      },
+      capabilities: WITH_PICTURES,
+    });
+    await onOwnWork(hook, raised());
+    // Each shown in the message from its own bytes, the GIF named as a GIF whatever it says.
+    expect(
+      slack
+        .of("files.getUploadURLExternal")
+        .map((call) => [call.params.filename, call.params.length]),
+    ).toEqual([
+      ["moving.gif", String(GIF.length)],
+      ["hud.png", "11"],
+    ]);
+    const message = blocksOf(slack.of("chat.postMessage")[0]);
+    expect(message).toContain('"slack_file":{"id":"F0FILE1001"}');
+    expect(message).toContain('"slack_file":{"id":"F0FILE1002"}');
+    expect(slack.of("files.completeUploadExternal").map((call) => call.params)).toEqual([
+      { files: JSON.stringify([{ id: "F0FILE1001", title: "moving.png" }]) },
+      { files: JSON.stringify([{ id: "F0FILE1002", title: "hud.png" }]) },
+    ]);
+  });
+
   it("sends a WebP after the message, which an image block does not show", async () => {
     const WEBP = new TextEncoder().encode("RIFF\u0000\u0000\u0000\u0000WEBPVP8 ");
     const files = [
@@ -2627,8 +2708,11 @@ describe("a decision's files and pictures", () => {
     ];
     const { hook, slack } = await ready({
       decision: { ...decision, body: "![Shot](shot.webp)", files },
-      file: (_decisionId: string, fileId: string) =>
-        fileId === files[0]?.id ? { id: fileId, ...files[0].file, bytes: WEBP } : null,
+      // The console draws no preview of a WebP: it is read as itself.
+      file: (_decisionId, fileId, read) =>
+        read === undefined && fileId === files[0]?.id
+          ? { id: fileId, ...files[0].file, bytes: WEBP }
+          : null,
       capabilities: WITH_PICTURES,
     });
     await onOwnWork(hook, raised());

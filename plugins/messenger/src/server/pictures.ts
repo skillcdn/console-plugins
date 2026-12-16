@@ -1,16 +1,19 @@
 // The pictures put on a decision, where an administrator turned on `outbound:files.slack.com` and
-// the workspace's installation gives `files:write`. Each is read from the console
-// (`decisions.file`, by the decision's id and the file's) and taken for a picture by its own first
-// bytes, whatever its type says. A PNG, a JPEG or a GIF is shown in the message that asks the
-// decision itself: copied to the workspace before it, the copy shared nowhere, which leaves it to
-// the bot whose message shows it, and put in the message as an image block that names the copy.
-// What the message could not show, a WebP, which an image block does not take, or every picture
-// where Slack refused the message with them, is handed to Slack as Slack takes a file, after the
-// message, in one message of its own, once the event is kept as sent, so that a hook ended part
-// way sends no message twice. Either way bytes go to `files.slack.com` and no other host, and
-// nothing more goes once the hook's time runs short: a picture not sent stays named in the
-// message, as every file is, and the console shows it.
-import type { PluginContext } from "@skillcdn/console/plugin";
+// the workspace's installation gives `files:write`. Each is read from the console as the preview
+// it draws (`decisions.file` with `preview`, from console 0.7.1): a PNG or a JPEG no longer than
+// `PREVIEW_EDGE` on its longer side, upright, and nothing else of what was written beside it.
+// Where it draws none (a GIF, a WebP, one too large to draw, a console busy drawing others) the
+// file itself is read, as a console before 0.7.1 answers it either way; and what is read is taken
+// for a picture by its own first bytes, whatever its type says. A PNG, a JPEG or a GIF is shown in
+// the message that asks the decision itself: copied to the workspace before it, the copy shared
+// nowhere, which leaves it to the bot whose message shows it, and put in the message as an image
+// block that names the copy. What the message could not show, a WebP, which an image block does
+// not take, or every picture where Slack refused the message with them, is handed to Slack as
+// Slack takes a file, after the message, in one message of its own, once the event is kept as
+// sent, so that a hook ended part way sends no message twice. Either way bytes go to
+// `files.slack.com` and no other host, and nothing more goes once the hook's time runs short: a
+// picture not sent stays named in the message, as every file is, and the console shows it.
+import type { PluginContext, PreviewEdge } from "@skillcdn/console/plugin";
 import type { Language } from "../shared/contracts.js";
 import { refusalCode } from "./integrations/hr/contract.js";
 import { bot, outbound, SlackError, slack, textOf } from "./slack/api.js";
@@ -21,6 +24,11 @@ import { serverWords } from "./words.js";
 export const PICTURES = "outbound:files.slack.com";
 /** The host Slack's upload addresses are on, the one the capability names. */
 const UPLOAD_HOST = "files.slack.com";
+/**
+ * The longer side of the preview a picture is sent as: a screenshot's words still read when Slack
+ * opens it large, and a phone's photograph is some hundreds of kilobytes where it was megabytes.
+ */
+const PREVIEW_EDGE: PreviewEdge = 1600;
 /** What Slack says to a token not given `files:write`: the workspace installs the app again. */
 const NOT_ALLOWED = new Set(["missing_scope", "not_allowed_token_type", "no_permission"]);
 
@@ -73,6 +81,14 @@ interface Picture {
   readonly bytes: Uint8Array;
 }
 
+/** The endings a picture's name is given by its kind, the first where it has none of them. */
+const ENDINGS: Readonly<Record<PictureKind, readonly string[]>> = {
+  png: [".png"],
+  jpeg: [".jpg", ".jpeg"],
+  gif: [".gif"],
+  webp: [".webp"],
+};
+
 /** The kinds an image block shows; a WebP goes as a file. */
 const SHOWN_KINDS: ReadonlySet<PictureKind> = new Set(["png", "jpeg", "gif"]);
 
@@ -121,7 +137,24 @@ function nameOf(file: DecisionFileRef): string {
   return clean(file.name, 200) || "picture";
 }
 
-/** A file of the decision read once in a hook, kept where its bytes are a picture's. */
+/**
+ * The name of a picture's bytes as Slack is given them: the file's, ending as the bytes are, which
+ * a preview drawn as a JPEG of a PNG does not, so that Slack takes them for what they are.
+ */
+function fileNameOf(file: DecisionFileRef, kind: PictureKind): string {
+  const name = nameOf(file);
+  const lower = name.toLowerCase();
+  if (ENDINGS[kind].some((ending) => lower.endsWith(ending))) {
+    return name;
+  }
+  const bare = name.replace(/\.(?:png|jpe?g|gif|webp)$/i, "").slice(0, 190) || "picture";
+  return `${bare}${ENDINGS[kind][0]}`;
+}
+
+/**
+ * A file of the decision read once in a hook, as its preview where the console draws one and as
+ * itself otherwise, kept where its bytes are a picture's.
+ */
 async function readOnce(
   ctx: PluginContext,
   box: PictureBox,
@@ -130,7 +163,9 @@ async function readOnce(
 ): Promise<Picture | null> {
   const key = `${decisionId}:${file.id}`;
   if (!box.read.has(key)) {
-    const found = await ctx.console.decisions.file(decisionId, file.id);
+    const found =
+      (await ctx.console.decisions.file(decisionId, file.id, { preview: PREVIEW_EDGE })) ??
+      (await ctx.console.decisions.file(decisionId, file.id));
     const kind = found === null ? null : pictureKind(found.bytes);
     box.read.set(key, found === null || kind === null ? null : { kind, bytes: found.bytes });
   }
@@ -141,13 +176,17 @@ async function readOnce(
 async function uploaded(
   ctx: PluginContext,
   teamId: string,
-  name: string,
-  bytes: Uint8Array,
+  file: DecisionFileRef,
+  picture: Picture,
 ): Promise<string | null> {
   const asked = await slack(
     ctx,
     "files.getUploadURLExternal",
-    { filename: name, length: bytes.length, alt_txt: name },
+    {
+      filename: fileNameOf(file, picture.kind),
+      length: picture.bytes.length,
+      alt_txt: nameOf(file),
+    },
     bot(teamId),
   );
   const url = textOf(asked, "upload_url");
@@ -158,7 +197,7 @@ async function uploaded(
   const sent = await outbound(ctx, url, {
     method: "POST",
     headers: { "content-type": "application/octet-stream" },
-    body: bytes,
+    body: picture.bytes,
   });
   return sent.status >= 200 && sent.status < 300 ? id : null;
 }
@@ -175,9 +214,10 @@ function failed(ctx: PluginContext, box: PictureBox, teamId: string, error: unkn
 
 /**
  * The pictures of a decision a message to a reader in a workspace shows itself: each a PNG, a
- * JPEG or a GIF by its bytes, copied to the workspace once, the copy shared in no conversation.
- * None where the capability is off or the workspace may not take files, and none further once the
- * hook's time runs short, the message being what matters.
+ * JPEG or a GIF by its bytes, the console's preview where it draws one, copied to the workspace
+ * once, the copy shared in no conversation. None where the capability is off or the workspace may
+ * not take files, and none further once the hook's time runs short, the message being what
+ * matters.
  */
 export async function showPictures(
   ctx: PluginContext,
@@ -200,15 +240,14 @@ export async function showPictures(
       try {
         const picture = await readOnce(ctx, box, decisionId, file);
         if (picture !== null && SHOWN_KINDS.has(picture.kind)) {
-          const name = nameOf(file);
-          const id = await uploaded(ctx, teamId, name, picture.bytes);
+          const id = await uploaded(ctx, teamId, file, picture);
           if (id !== null) {
             // Completed with no conversation, the copy is shared nowhere: the bot that put it there
             // shows it in its message, and nobody finds it among a conversation's files.
             await slack(
               ctx,
               "files.completeUploadExternal",
-              { files: [{ id, title: name }] },
+              { files: [{ id, title: nameOf(file) }] },
               bot(teamId),
             );
             copy = id;
@@ -291,10 +330,9 @@ export async function sendPictures(
         if (picture === null) {
           continue;
         }
-        const name = nameOf(file);
-        const id = await uploaded(ctx, share.teamId, name, picture.bytes);
+        const id = await uploaded(ctx, share.teamId, file, picture);
         if (id !== null) {
-          sent.push({ id, title: name });
+          sent.push({ id, title: nameOf(file) });
         }
       }
       if (sent.length > 0) {
