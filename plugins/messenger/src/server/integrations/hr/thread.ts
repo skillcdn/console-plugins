@@ -123,19 +123,27 @@ function named(telling: Telling, person: HrPerson, teamId: string | null): strin
   return account === undefined ? safe(clean(nameOf(person), 200)) : mention(account.data.memberId);
 }
 
-/** A sentence about a person, said in a workspace; "someone" where HR names nobody. */
+/** A sentence about a person, said in a workspace. */
 function saying(
+  telling: Telling,
+  person: HrPerson,
+  teamId: string | null,
+  sentence: (name: string) => string,
+): Said {
+  return {
+    markup: sentence(named(telling, person, teamId)),
+    text: sentence(clean(nameOf(person), 200)),
+  };
+}
+
+/** A sentence about who decided, said in a workspace; with no name where HR names nobody. */
+function sayingWho(
   telling: Telling,
   person: HrPerson | null,
   teamId: string | null,
-  language: Language,
-  sentence: (name: string) => string,
+  sentence: (name: string | null) => string,
 ): Said {
-  const name = person === null ? serverWords(language).thread.someone : clean(nameOf(person), 200);
-  return {
-    markup: sentence(person === null ? safe(name) : named(telling, person, teamId)),
-    text: sentence(name),
-  };
+  return person === null ? plainly(sentence(null)) : saying(telling, person, teamId, sentence);
 }
 
 /** A sentence that names nobody. */
@@ -219,7 +227,7 @@ function requestBlocks(
   const request = telling.view.request;
   const title = asPerson
     ? plainly(words.thread.title)
-    : saying(telling, telling.view.person, teamId, language, words.thread.requestedBy);
+    : saying(telling, telling.view.person, teamId, words.thread.requestedBy);
   const what = `${safe(kindNameOf(telling, language))} · ${safe(spanText(telling, language))} · ${safe(daysOf(request.days, language))}`;
   const lines = [`*${title.markup}*`, what];
   const reason = paragraph(request.reason, 2000);
@@ -380,6 +388,29 @@ function decisionsLink(telling: Telling, language: Language): string {
     : link(`${telling.consoleUrl}/decisions`, words.decisions);
 }
 
+/**
+ * The request as a direct message that asks it says it, the conversation not being there to say
+ * it: whose leave, its kind and its days, in bold, and its reason; in the language of whom it
+ * asks, the person mentioned where they have an account in the message's workspace.
+ */
+function requestLines(
+  telling: Telling,
+  language: Language,
+  teamId: string,
+): { readonly markup: string[]; readonly text: string } {
+  const { view } = telling;
+  const words = serverWords(language);
+  const span = `${kindNameOf(telling, language)}, ${spanText(telling, language)}`;
+  const reason = paragraph(view.request.reason, 2000);
+  return {
+    markup: [
+      `*${words.thread.about(named(telling, view.person, teamId), safe(span))}*`,
+      ...(reason.length > 0 ? [`*${words.thread.reason}*: ${safe(reason)}`] : []),
+    ],
+    text: words.thread.about(clean(nameOf(view.person), 200), span),
+  };
+}
+
 /** Asks a step's decision of those it is addressed to: in the thread, and directly where needed. */
 async function askStep(
   telling: Telling,
@@ -454,12 +485,7 @@ async function askStep(
     const dmTeam = account.data.teamId;
     const personal = await languageOfPerson(ctx, person.id, language);
     const own = serverWords(personal);
-    const span = `${kindNameOf(telling, personal)}, ${spanText(telling, personal)}`;
-    const about: Said = {
-      markup: own.thread.about(named(telling, view.person, dmTeam), safe(span)),
-      text: own.thread.about(clean(nameOf(view.person), 200), span),
-    };
-    const reason = paragraph(view.request.reason, 2000);
+    const request = requestLines(telling, personal, dmTeam);
     const opened = await slack(
       ctx,
       "conversations.open",
@@ -471,22 +497,21 @@ async function askStep(
       continue;
     }
     const lines = [
-      `*${about.markup}*`,
-      ...(reason.length > 0 ? [`*${own.thread.reason}*: ${safe(reason)}`] : []),
+      ...request.markup,
       kind === "cancellation"
         ? own.thread.askCancel(mention(account.data.memberId))
         : own.thread.ask(mention(account.data.memberId)),
     ];
     const dmTs = await post(ctx, dmTeam, {
       channel,
-      text: fallback(about.text),
+      text: fallback(request.text),
       blocks: [
         section(lines.join("\n")),
         decide(decisionId, { approve: own.thread.approve, reject: own.thread.reject }),
         context(own.thread.onConsole(decisionsLink(telling, personal))),
       ],
     });
-    dms.push({ teamId: dmTeam, channelId: channel, ts: dmTs });
+    dms.push({ teamId: dmTeam, channelId: channel, ts: dmTs, language: personal });
   }
   const step: StepData = {
     decisionId,
@@ -527,10 +552,19 @@ async function closeSteps(
       );
     }
     for (const dm of step.dms) {
-      const said = line(thread.data.language, dm.teamId);
-      await update(telling, dm.teamId, dm.channelId, dm.ts, fallback(said.text), [
-        section(said.markup),
-      ]);
+      // In the language it asked in, the request kept above how it ended: a direct message has
+      // no conversation to say whose leave it was.
+      const language = dm.language ?? thread.data.language;
+      const said = line(language, dm.teamId);
+      const request = requestLines(telling, language, dm.teamId);
+      await update(
+        telling,
+        dm.teamId,
+        dm.channelId,
+        dm.ts,
+        fallback(`${request.text} — ${said.text}`),
+        [section([...request.markup, said.markup].join("\n"))],
+      );
     }
   }
   const closed = thread.data.steps.map((step) =>
@@ -714,11 +748,10 @@ async function tell(telling: Telling, event: LeaveEvent): Promise<string> {
         telling,
         thread,
         (language, teamId) =>
-          saying(
+          sayingWho(
             telling,
             lastApprover(view),
             teamId,
-            language,
             serverWords(language).thread.closedApproved,
           ),
         request.decisionId,
@@ -738,7 +771,7 @@ async function tell(telling: Telling, event: LeaveEvent): Promise<string> {
       if (found !== null) {
         const by = view.decidedBy ?? lastApprover(view);
         thread = await closeSteps(telling, thread, (language, teamId) =>
-          saying(telling, by, teamId, language, serverWords(language).thread.closedApproved),
+          sayingWho(telling, by, teamId, serverWords(language).thread.closedApproved),
         );
         await sayInThread(
           telling,
@@ -763,11 +796,10 @@ async function tell(telling: Telling, event: LeaveEvent): Promise<string> {
         return "no_thread";
       }
       const closed = await closeSteps(telling, thread, (language, teamId) =>
-        saying(
+        sayingWho(
           telling,
           view.decidedBy,
           teamId,
-          language,
           event === "leave-rejected"
             ? serverWords(language).thread.closedRejected
             : serverWords(language).thread.closedReturned,
@@ -777,11 +809,10 @@ async function tell(telling: Telling, event: LeaveEvent): Promise<string> {
       await sayInThread(
         telling,
         closed,
-        saying(
+        sayingWho(
           telling,
           view.decidedBy,
           closed.data.teamId,
-          thread.data.language,
           event === "leave-rejected" ? words.rejected : words.returned,
         ),
         request.note,
@@ -846,7 +877,7 @@ async function tell(telling: Telling, event: LeaveEvent): Promise<string> {
         return "no_thread";
       }
       const closed = await closeSteps(telling, thread, (language) =>
-        plainly(serverWords(language).thread.closedAnswered),
+        plainly(serverWords(language).thread.closedKept),
       );
       await sayInThread(telling, closed, plainly(serverWords(closed.data.language).thread.kept));
       return "kept";

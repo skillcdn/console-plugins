@@ -141,8 +141,21 @@ const step = z.object({
   ts: slackTs.nullable(),
   /** Whom the decision is addressed to, by the console's ids. */
   asked: z.array(id).max(50),
-  /** The direct messages that asked those the conversation does not hold, each in its workspace. */
-  dms: z.array(z.object({ teamId: slackId, channelId, ts: slackTs })).max(10),
+  /**
+   * The direct messages that asked those the conversation does not hold, each in its workspace
+   * and in the language of whom it asked; one of before data version 5 names none, and is read
+   * in the thread's.
+   */
+  dms: z
+    .array(
+      z.object({
+        teamId: slackId,
+        channelId,
+        ts: slackTs,
+        language: z.enum(LANGUAGES).optional(),
+      }),
+    )
+    .max(10),
   closed: z.boolean(),
 });
 

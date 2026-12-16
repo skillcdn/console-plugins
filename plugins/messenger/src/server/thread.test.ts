@@ -5,7 +5,7 @@
 import type { PluginHookEvent } from "@skillcdn/console/plugin";
 import { describe, expect, it } from "vitest";
 import type { ActivityRow } from "../shared/contracts.js";
-import { activity, onLeaveEvent, removeWorkspace } from "./index.js";
+import { activity, onLeaveEvent, removeWorkspace, toVersion5 } from "./index.js";
 import {
   CONSOLE,
   connected,
@@ -245,6 +245,89 @@ describe("the steps", () => {
     expect(blocksOf(direct)).toContain("<@U0MINSU01> 님의 휴가");
     expect(direct?.params.text).toContain("Kim Minsu 님의 휴가");
     expect(blocksOf(direct)).toContain(SECOND);
+  });
+});
+
+describe("a step asked directly", () => {
+  it("closes in the language it asked in, the request kept above how it ended, with no name where HR names nobody", async () => {
+    const views: Record<string, unknown> = {
+      [REQUEST]: view({
+        line: [{ deciders: [brief(JIHYE)], mode: "any", approvedBy: [], state: "waiting" }],
+      }),
+    };
+    const slack = fakeSlack();
+    const made = setup({
+      slack,
+      hr: fakeHr({ views }),
+      people: [MINSU, JIHYE, { ...HANA, language: "en" }],
+    });
+    await connected(made.ctx);
+    await linked(made.ctx, MINSU, "U0MINSU01");
+    await linked(made.ctx, JIHYE, "U0JIHYE01");
+    const hook = made.ctx.as(CONSOLE);
+    await onLeaveEvent(hook, event("leave-requested"));
+    // Asked after, Hana is not in the conversation, and reads English.
+    await linked(made.ctx, HANA, "U0HANA001");
+    views[REQUEST] = view({ decisionId: SECOND, asked: [brief(HANA)] });
+    await onLeaveEvent(hook, event("leave-advanced"));
+    const direct = slack.of("chat.postMessage").at(-1);
+    expect(blocksOf(direct)).toContain("About <@U0MINSU01>'s leave");
+    // Approved, HR naming nobody who did.
+    views[REQUEST] = view({ state: "approved", decisionId: SECOND, asked: [] });
+    await onLeaveEvent(hook, event("leave-approved"));
+    const updates = slack.of("chat.update");
+    const closed = updates.filter((call) => call.params.channel === direct?.params.channel);
+    expect(closed).toHaveLength(1);
+    expect(blocksOf(closed[0])).toContain(
+      "*About <@U0MINSU01>'s leave, Annual leave, Fri, Nov 20 – Sat, Nov 21*\\n*Reason*: Family trip\\nApproved",
+    );
+    expect(closed[0]?.params.text).toContain("About Kim Minsu's leave");
+    expect(blocksOf(closed[0])).not.toContain("님");
+    // The conversation's own step says it in the person's language, with no name either.
+    expect(
+      updates.map((call) => blocksOf(call)).filter((blocks) => blocks.includes("승인됨")),
+    ).not.toHaveLength(0);
+    expect(JSON.stringify(updates)).not.toContain("누군가");
+  });
+});
+
+describe("a thread kept before data version 5", () => {
+  it("is brought to the shape of now by the upgrade, once: each direct message in the thread's language", async () => {
+    const { ctx, hook } = await ready({ [REQUEST]: view({}) });
+    const dm = { teamId: TEAM, channelId: "D0CONV2", ts: "1794186001.000100" };
+    const step = (decisionId: string, dms: readonly unknown[]) => ({
+      decisionId,
+      kind: "approval",
+      ts: null,
+      asked: [HANA.id],
+      dms,
+      closed: false,
+    });
+    const thread = await ctx.records("threads").create({
+      plugin: "hr",
+      thing: REQUEST,
+      personId: MINSU.id,
+      teamId: TEAM,
+      channelId: "G0CONV1",
+      members: ["U0MINSU01"],
+      rootTs: "1794186000.000100",
+      rootAs: "app",
+      language: "ko",
+      steps: [
+        step(FIRST, []),
+        step(SECOND, [dm, { ...dm, ts: "1794186002.000100", language: "en" }]),
+      ],
+      posts: [],
+      state: "open",
+    });
+    for (let run = 0; run < 2; run += 1) {
+      await toVersion5(hook);
+      const steps = ctx.all("threads").find((record) => record.id === thread.id)?.data.steps as {
+        readonly dms: readonly { readonly language?: string }[];
+      }[];
+      // The one written since keeps its own; the one of before speaks the thread's.
+      expect(steps.map((one) => one.dms.map((each) => each.language))).toEqual([[], ["ko", "en"]]);
+    }
   });
 });
 
@@ -578,6 +661,7 @@ describe("the end of a request", () => {
     const updates = slack.of("chat.update").map(blocksOf);
     expect(updates.some((blocks) => blocks.includes("~*휴가 신청*~"))).toBe(true);
     expect(updates.some((blocks) => blocks.includes("~On leave"))).toBe(true);
+    expect(updates.some((blocks) => blocks.includes('"Cancelled"'))).toBe(true);
   });
 
   it.each([
@@ -671,6 +755,8 @@ describe("the end of a request", () => {
     views[REQUEST] = view({ state: "approved", cancelDecisionId: CANCEL, asked: [] });
     await onLeaveEvent(hook, event("leave-kept"));
     expect(blocksOf(slack.of("chat.postMessage").at(-1))).toContain("휴가가 유지됩니다");
+    // Its step says how it ended, in place of the buttons.
+    expect(blocksOf(slack.of("chat.update").at(-1))).toContain("취소 반려됨");
   });
 });
 

@@ -169,19 +169,23 @@ export interface ServerWords {
     readonly about: (name: string, span: string) => string;
     readonly approve: string;
     readonly reject: string;
-    readonly closedApproved: (name: string) => string;
-    readonly closedRejected: (name: string) => string;
-    readonly closedReturned: (name: string) => string;
-    readonly closedAnswered: string;
+    /**
+     * How a step ended, said in place of its buttons, and in the thread: by whom HR names, or with
+     * no name where it names nobody.
+     */
+    readonly closedApproved: (name: string | null) => string;
+    readonly closedRejected: (name: string | null) => string;
+    readonly closedReturned: (name: string | null) => string;
+    /** A cancellation's step, rejected: the leave stands. */
+    readonly closedKept: string;
     readonly closedCancelled: string;
     readonly approved: string;
-    readonly rejected: (name: string) => string;
-    readonly returned: (name: string) => string;
+    readonly rejected: (name: string | null) => string;
+    readonly returned: (name: string | null) => string;
     readonly cancelling: string;
     readonly cancelled: string;
     readonly kept: string;
     readonly note: string;
-    readonly someone: string;
   };
   readonly channel: {
     /** The kind is none where HR keeps it from colleagues. */
@@ -515,24 +519,23 @@ const EN: ServerWords = {
     about: (name, span) => `About ${name}'s leave, ${span}`,
     approve: "Approve",
     reject: "Reject",
-    closedApproved: (name) => `Approved by ${name}`,
-    closedRejected: (name) => `Rejected by ${name}`,
-    closedReturned: (name) => `Sent back by ${name}`,
-    closedAnswered: "Answered",
+    closedApproved: (name) => (name === null ? "Approved" : `Approved by ${name}`),
+    closedRejected: (name) => (name === null ? "Rejected" : `Rejected by ${name}`),
+    closedReturned: (name) => (name === null ? "Sent back" : `Sent back by ${name}`),
+    closedKept: "Cancellation rejected",
     closedCancelled: "Cancelled",
     approved: "Approved.",
-    rejected: (name) => `Rejected by ${name}.`,
-    returned: (name) => `Sent back by ${name}.`,
+    rejected: (name) => (name === null ? "Rejected." : `Rejected by ${name}.`),
+    returned: (name) => (name === null ? "Sent back." : `Sent back by ${name}.`),
     cancelling: "The cancellation of this leave waits for a decision.",
     cancelled: "This leave is cancelled.",
     kept: "The cancellation was rejected; the leave stands.",
     note: "Note",
-    someone: "someone",
   },
   channel: {
     mine: (span, kind) => `On leave ${span}${inBrackets(kind)}`,
     theirs: (name, span, kind) => `${name} is on leave ${span}${inBrackets(kind)}`,
-    cancelled: "cancelled",
+    cancelled: "Cancelled",
   },
   days: (count) => (count === "1" ? "1 day" : `${count} days`),
   parts: {
@@ -884,19 +887,19 @@ const KO: ServerWords = {
     about: (name, span) => `${name} 님의 휴가, ${span}`,
     approve: "승인",
     reject: "반려",
-    closedApproved: (name) => `${name} 님이 승인`,
-    closedRejected: (name) => `${name} 님이 반려`,
-    closedReturned: (name) => `${name} 님이 보완 요청`,
-    closedAnswered: "답변됨",
+    closedApproved: (name) => (name === null ? "승인됨" : `${name} 님이 승인`),
+    closedRejected: (name) => (name === null ? "반려됨" : `${name} 님이 반려`),
+    closedReturned: (name) => (name === null ? "보완 요청됨" : `${name} 님이 보완 요청`),
+    closedKept: "취소 반려됨",
     closedCancelled: "취소됨",
     approved: "승인되었습니다.",
-    rejected: (name) => `${name} 님이 반려했습니다.`,
-    returned: (name) => `${name} 님이 보완을 요청했습니다.`,
+    rejected: (name) => (name === null ? "반려되었습니다." : `${name} 님이 반려했습니다.`),
+    returned: (name) =>
+      name === null ? "보완이 요청되었습니다." : `${name} 님이 보완을 요청했습니다.`,
     cancelling: "이 휴가의 취소가 결재를 기다립니다.",
     cancelled: "이 휴가는 취소되었습니다.",
     kept: "취소가 반려되어 휴가가 유지됩니다.",
     note: "메모",
-    someone: "누군가",
   },
   channel: {
     mine: (span, kind) => `휴가: ${span}${inBrackets(kind)}`,

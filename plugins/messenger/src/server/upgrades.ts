@@ -211,6 +211,29 @@ export async function toVersion4(ctx: PluginContext): Promise<void> {
   }
 }
 
+/**
+ * Data version 5: a direct message that asked a step of a leave request keeps the language it
+ * asked in, which it is closed in, the request kept above how it ended. One written before asked
+ * in the language of whom it asked, which the thread did not keep: it is closed in the thread's,
+ * as it was. A thread already so is left as it is.
+ */
+export async function toVersion5(ctx: PluginContext): Promise<void> {
+  for (const record of await everyRecord(ctx, threads.name)) {
+    const steps = (record.data.steps as Record<string, unknown>[] | undefined) ?? [];
+    const dmsOf = (step: Record<string, unknown>) =>
+      (step.dms as Record<string, unknown>[] | undefined) ?? [];
+    if (steps.every((step) => dmsOf(step).every((dm) => dm.language !== undefined))) {
+      continue;
+    }
+    await ctx.records(threads.name).update(record.id, {
+      steps: steps.map((step) => ({
+        ...step,
+        dms: dmsOf(step).map((dm) => ({ language: record.data.language, ...dm })),
+      })),
+    });
+  }
+}
+
 export const upgrades: UpgradeDefinition[] = [
   {
     to: 2,
@@ -231,5 +254,11 @@ export const upgrades: UpgradeDefinition[] = [
     about:
       "A member's choice keeps what of the console's notifications is not sent on to Slack, by the console's kinds; the projects turned off and one's own agents are the console's settings now.",
     run: toVersion4,
+  },
+  {
+    to: 5,
+    about:
+      "A leave request's direct message to whom its conversation does not hold keeps the language it asked in, which it is closed in.",
+    run: toVersion5,
   },
 ];

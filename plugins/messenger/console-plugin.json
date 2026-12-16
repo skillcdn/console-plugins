@@ -210,7 +210,7 @@
       "wide": true
     }
   ],
-  "dataVersion": 4,
+  "dataVersion": 5,
   "store": {
     "homepage": "https://github.com/skillcdn/console-plugins/tree/main/plugins/messenger#readme",
     "repository": "https://github.com/skillcdn/console-plugins",
