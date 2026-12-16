@@ -1,5 +1,19 @@
 # @skillcdn/console-plugin-messenger
 
+## 0.13.0
+
+### Minor Changes
+
+- [`3071a96`](https://github.com/skillcdn/console-plugins/commit/3071a96d8268b81ec117bde995e482288e5ca8a5) Thanks [@samo-lucid](https://github.com/samo-lucid)! - The pictures that follow a decision's message, a WebP or one Slack would not show in the message, come alone, under the message they belong to, with no words of their own ("위 결정에 붙은 그림" before).
+
+### Patch Changes
+
+- [`ced6e97`](https://github.com/skillcdn/console-plugins/commit/ced6e97c76f27d44d75f0dc14d0b46ecabd3cba3) Thanks [@samo-lucid](https://github.com/samo-lucid)! - A decision's picture is now shown in the message that asks it, as 0.12.0 meant, where before it followed the message in one of its own.
+  
+  Slack takes a moment to read a picture just given to it, and until then refuses a message that shows it. The message sent at once was refused every time, so it went without the picture, and the picture followed it. The message now asks Slack again after one, two and four seconds. Only where Slack still refuses it then, or the hook's time runs short, does it go without its pictures, which follow it as before.
+  
+  A decision with a picture reaches its first reader a second or a few later than one without. Nothing to change on installing it: no new capability, scope or setting, and no reinstall of the app in Slack.
+
 ## 0.12.0
 
 ### Minor Changes
