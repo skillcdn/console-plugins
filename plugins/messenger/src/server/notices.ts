@@ -127,6 +127,13 @@ const BODY_READ_AT_MOST = 20_000;
 const BODY_AT_MOST = 2900;
 /** What Slack answers a message whose blocks it will not take, a copy it does not show among them. */
 const REFUSED_BLOCKS = new Set(["invalid_blocks", "invalid_blocks_format"]);
+/**
+ * How long a message that shows a copy waits before Slack is asked again, each time it refuses it:
+ * Slack reads a copy for a moment after it is put in the workspace and refuses a message that
+ * shows it until then, so the pictures follow the message only where seven seconds were not
+ * enough (ADR-0029).
+ */
+const SHOWN_WAITS_MS = [1000, 2000, 4000] as const;
 
 /** The things of a day's message, at most; the rest said as a count. */
 const DAY_THINGS_AT_MOST = 20;
@@ -1748,6 +1755,21 @@ async function directly(
   return channel;
 }
 
+/** A wait of so many milliseconds, ended at once where the hook's time runs short. */
+function pause(signal: AbortSignal, ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => {
+      signal.removeEventListener("abort", stop);
+      resolve();
+    }, ms);
+    const stop = () => {
+      clearTimeout(timer);
+      resolve();
+    };
+    signal.addEventListener("abort", stop, { once: true });
+  });
+}
+
 /**
  * Sends a notice on to its member as they chose: at once, or kept for the day's message. Answers
  * whether it was, which it is not where they turned off, for Slack, its kind or the tasks they
@@ -1799,23 +1821,31 @@ async function tellChosen(
     choices === undefined
       ? []
       : await showPictures(ctx, box, account.data.teamId, choices.decisionId, pictures);
-  let channel: string;
-  try {
-    channel = await directly(ctx, account, fallback(sentence), blocksWith(shown));
-  } catch (error) {
-    if (shown.length === 0 || !(error instanceof SlackError && REFUSED_BLOCKS.has(error.code))) {
-      throw error;
+  let channel: string | null = null;
+  for (let tried = 0; channel === null; tried += 1) {
+    try {
+      channel = await directly(ctx, account, fallback(sentence), blocksWith(shown));
+    } catch (error) {
+      if (shown.length === 0 || !(error instanceof SlackError && REFUSED_BLOCKS.has(error.code))) {
+        throw error;
+      }
+      const wait = SHOWN_WAITS_MS[tried];
+      if (wait !== undefined && !ctx.signal.aborted) {
+        // Slack is still reading a copy it was just given: asked again in a moment, it shows it.
+        await pause(ctx.signal, wait);
+        continue;
+      }
+      // Slack would not show a copy in the message: it is sent as it was before the pictures were
+      // shown in it, and they follow it.
+      ctx.log.warn("a decision's pictures were not shown in its message", {
+        code: `slack:${error.code}`,
+        tries: tried + 1,
+      });
+      if (choices !== undefined) {
+        notShown(box, account.data.teamId, choices.decisionId, shown);
+      }
+      shown = [];
     }
-    // Slack would not show a copy in the message: it is sent as it was before the pictures were
-    // shown in it, and they follow it.
-    ctx.log.warn("a decision's pictures were not shown in its message", {
-      code: `slack:${error.code}`,
-    });
-    if (choices !== undefined) {
-      notShown(box, account.data.teamId, choices.decisionId, shown);
-    }
-    shown = [];
-    channel = await directly(ctx, account, fallback(sentence), blocksWith(shown));
   }
   const rest =
     choices === undefined

@@ -5,7 +5,7 @@
 // on the page and through their agent with `notify` and `notices`.
 import { NOTIFICATION_KINDS } from "@skillcdn/console/api";
 import { defineCollection, type PluginHookEvent, z } from "@skillcdn/console/plugin";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   type ActivityRow,
   NOTICE_CHOICES,
@@ -2441,6 +2441,38 @@ describe("a decision's files and pictures", () => {
     event("decision.raised", { decisionId: DECISION, question: "Ship?" }, [
       told(MINSU, "decision"),
     ]);
+  /** What Slack answers a message that shows a copy, `refusals` times before it shows it. */
+  const refusing = (refusals: number) => {
+    let left = refusals;
+    return fakeSlack({
+      "chat.postMessage": (params) => {
+        if ((params.blocks ?? "").includes("slack_file") && left > 0) {
+          left -= 1;
+          return { ok: false, error: "invalid_blocks" };
+        }
+        return { ok: true, channel: params.channel, ts: "1794186999.000100" };
+      },
+    });
+  };
+  /** Runs a hook with every wait it makes passed at once; answers the waits, in milliseconds. */
+  const waitsOf = async (run: () => Promise<unknown>): Promise<number[]> => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const set = vi.spyOn(globalThis, "setTimeout");
+    try {
+      let ended = false;
+      const running = run().finally(() => {
+        ended = true;
+      });
+      while (!ended) {
+        await vi.advanceTimersByTimeAsync(250);
+      }
+      await running;
+      return set.mock.calls.map(([, ms]) => Number(ms));
+    } finally {
+      set.mockRestore();
+      vi.useRealTimers();
+    }
+  };
 
   it("shows its pictures in the message that asks it, from a copy in the workspace shared nowhere, where the capability is on", async () => {
     const { hook, slack, ctx } = await ready({
@@ -2559,30 +2591,66 @@ describe("a decision's files and pictures", () => {
     }
   });
 
-  it("sends the message as before and its pictures after it, where Slack will not show a copy in it", async () => {
+  it("shows a picture in its message once Slack has read the copy, asking again a moment later each time Slack refuses it", async () => {
+    // Slack reads a copy for a moment after it is given it, and refuses a message that shows it
+    // until then: the message goes in one piece all the same, with no message of pictures after it.
     const { hook, slack, ctx } = await ready({
       decision,
       file: bytesOf,
       capabilities: WITH_PICTURES,
-      slack: fakeSlack({
-        "chat.postMessage": (params) =>
-          (params.blocks ?? "").includes("slack_file")
-            ? { ok: false, error: "invalid_blocks" }
-            : { ok: true, channel: params.channel, ts: "1794186999.000100" },
-      }),
+      slack: refusing(2),
     });
-    await onOwnWork(
-      hook,
-      event("decision.raised", { decisionId: DECISION, question: "Ship?" }, [
-        told(MINSU, "decision"),
-        told(JIHYE, "decision"),
-      ]),
+    const waits = await waitsOf(() =>
+      onOwnWork(
+        hook,
+        event("decision.raised", { decisionId: DECISION, question: "Ship?" }, [
+          told(MINSU, "decision"),
+          told(JIHYE, "decision"),
+        ]),
+      ),
     );
-    // Refused once in the workspace: the second reader is sent no copy to be refused again.
+    expect(waits).toEqual([1000, 2000]);
+    // Refused twice, shown the third time; the second reader is shown the copy read by then.
     const posted = slack.of("chat.postMessage");
-    expect(posted).toHaveLength(3);
-    expect(blocksOf(posted[2])).not.toContain("slack_file");
-    const message = blocksOf(posted[1]);
+    expect(posted).toHaveLength(4);
+    for (const call of posted.slice(2)) {
+      expect(blocksOf(call)).toContain('"slack_file":{"id":"F0FILE1001"}');
+      expect(blocksOf(call)).toContain(": plan &lt;!here&gt;.pdf, fake.png —");
+    }
+    expect(slack.of("files.getUploadURLExternal")).toHaveLength(1);
+    expect(
+      slack
+        .of("files.completeUploadExternal")
+        .filter((call) => call.params.channel_id !== undefined),
+    ).toHaveLength(0);
+    expect(ctx.all("deliveries")[0]?.data.outcome).toBe("sent");
+    expect(JSON.stringify(ctx.logged)).not.toContain("not shown in its message");
+  });
+
+  it("sends the message as before and its pictures after it, where Slack will not show a copy in it after seven seconds", async () => {
+    const { hook, slack, ctx } = await ready({
+      decision,
+      file: bytesOf,
+      capabilities: WITH_PICTURES,
+      slack: refusing(Number.POSITIVE_INFINITY),
+    });
+    const waits = await waitsOf(() =>
+      onOwnWork(
+        hook,
+        event("decision.raised", { decisionId: DECISION, question: "Ship?" }, [
+          told(MINSU, "decision"),
+          told(JIHYE, "decision"),
+        ]),
+      ),
+    );
+    expect(waits).toEqual([1000, 2000, 4000]);
+    // Refused four times in the workspace: the second reader is sent no copy to be refused again,
+    // and waits for none.
+    const posted = slack.of("chat.postMessage");
+    expect(posted).toHaveLength(6);
+    expect(posted.slice(0, 4).every((call) => blocksOf(call).includes("slack_file"))).toBe(true);
+    expect(blocksOf(posted[5])).not.toContain("slack_file");
+    const message = blocksOf(posted[4]);
     expect(message).not.toContain("slack_file");
     expect(message).toContain("파일: hud.png, plan &lt;!here&gt;.pdf, fake.png");
     // The pictures in a message of their own after each, in the same conversation.
@@ -2590,14 +2658,48 @@ describe("a decision's files and pictures", () => {
       .of("files.completeUploadExternal")
       .filter((call) => call.params.channel_id !== undefined);
     expect(shared.map((call) => call.params.channel_id)).toEqual([
-      posted[1]?.params.channel,
-      posted[2]?.params.channel,
+      posted[4]?.params.channel,
+      posted[5]?.params.channel,
     ]);
     expect(shared[0]?.params.initial_comment).toBe("위 결정에 붙은 그림");
     expect(ctx.all("deliveries")[0]?.data.outcome).toBe("sent");
     expect(JSON.stringify(ctx.logged)).toContain(
       "a decision's pictures were not shown in its message",
     );
+  });
+
+  it("waits for Slack no longer once the hook's time runs short: the message goes without its pictures at once", async () => {
+    const controller = new AbortController();
+    const { hook, slack } = await ready({
+      decision,
+      file: bytesOf,
+      capabilities: WITH_PICTURES,
+      slack: fakeSlack({
+        "chat.postMessage": (params) => {
+          if ((params.blocks ?? "").includes("slack_file")) {
+            // The hook's time runs out while Slack refuses the copy.
+            controller.abort();
+            return { ok: false, error: "invalid_blocks" };
+          }
+          return { ok: true, channel: params.channel, ts: "1794186999.000100" };
+        },
+      }),
+    });
+    const short = new Proxy(hook, {
+      get: (target, key) =>
+        key === "signal" ? controller.signal : Reflect.get(target, key, target),
+    });
+    const waits = await waitsOf(() => onOwnWork(short, raised()));
+    expect(waits).toEqual([]);
+    const posted = slack.of("chat.postMessage");
+    expect(posted).toHaveLength(2);
+    expect(blocksOf(posted[1])).toContain("파일: hud.png, plan &lt;!here&gt;.pdf, fake.png");
+    // Nothing more goes after the message once the time is up: the picture stays named in it.
+    expect(
+      slack
+        .of("files.completeUploadExternal")
+        .filter((call) => call.params.channel_id !== undefined),
+    ).toHaveLength(0);
   });
 
   it("names a picture that could not be copied, and tries it no second time after the message", async () => {

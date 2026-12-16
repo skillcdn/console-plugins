@@ -8,11 +8,12 @@
 // the message that asks the decision itself: copied to the workspace before it, the copy shared
 // nowhere, which leaves it to the bot whose message shows it, and put in the message as an image
 // block that names the copy. What the message could not show, a WebP, which an image block does
-// not take, or every picture where Slack refused the message with them, is handed to Slack as
-// Slack takes a file, after the message, in one message of its own, once the event is kept as
-// sent, so that a hook ended part way sends no message twice. Either way bytes go to
-// `files.slack.com` and no other host, and nothing more goes once the hook's time runs short: a
-// picture not sent stays named in the message, as every file is, and the console shows it.
+// not take, or every picture where Slack still refused the message with them after it was asked
+// again while it read the copies (ADR-0029), is handed to Slack as Slack takes a file, after the
+// message, in one message of its own, once the event is kept as sent, so that a hook ended part
+// way sends no message twice. Either way bytes go to `files.slack.com` and no other host, and
+// nothing more goes once the hook's time runs short: a picture not sent stays named in the
+// message, as every file is, and the console shows it.
 import type { PluginContext, PreviewEdge } from "@skillcdn/console/plugin";
 import type { Language } from "../shared/contracts.js";
 import { refusalCode } from "./integrations/hr/contract.js";
