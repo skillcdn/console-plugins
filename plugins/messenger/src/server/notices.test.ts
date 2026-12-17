@@ -873,9 +873,11 @@ describe("decisions and agent accounts", () => {
         },
       },
     });
+    // A decision about a task, whose events name the task beside it, as the console's do.
+    const about = { decisionId: DECISION, taskId: task().id, number: 12 };
     await onOwnWork(
       hook,
-      event("decision.raised", { decisionId: DECISION, question: "Ship?" }, [
+      event("decision.raised", { ...about, question: "Ship?" }, [
         told(MINSU, "decision"),
         told(JIHYE, "decision"),
       ]),
@@ -895,11 +897,7 @@ describe("decisions and agent accounts", () => {
     );
     // Answered on the console by Jihye, which tells nobody here: both messages are drawn again.
     answer = { option: "Yes", note: null, by: brief(JIHYE) };
-    const answered = event("decision.answered", {
-      decisionId: DECISION,
-      question: "Ship?",
-      option: "Yes",
-    });
+    const answered = event("decision.answered", { ...about, question: "Ship?", option: "Yes" });
     await onOwnWork(hook, answered);
     const updates = slack.of("chat.update").map((call) => call.params);
     expect(updates.map((update) => update.channel)).toEqual(

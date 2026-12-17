@@ -2141,10 +2141,11 @@ export async function onOwnWork(ctx: PluginContext, event: PluginHookEvent): Pro
   }
   try {
     const workspace = await ctx.console.workspace();
-    if (event.kind === "console:decision.answered" && thing !== null) {
+    // By the decision, never by the task a decision's event names beside it.
+    if (event.kind === "console:decision.answered" && typeof data.decisionId === "string") {
       await drawAnswered(
         ctx,
-        thing,
+        data.decisionId.slice(0, 64),
         connected,
         workspace.url,
         await fallbackLanguageOf(ctx, workspace),
