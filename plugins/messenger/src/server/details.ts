@@ -18,10 +18,7 @@ type NoticeWords = ReturnType<typeof serverWords>["notice"];
 
 /** What a field of a task was or became, as it is said: words, a day, a priority, or none. */
 export type FieldValue =
-  | { readonly text: string }
-  | { readonly day: string }
-  | { readonly priority: string }
-  | null;
+  { readonly text: string } | { readonly day: string } | { readonly priority: string } | null;
 
 /** A short field of a task, what it was and what it became. */
 export interface FieldChange {
