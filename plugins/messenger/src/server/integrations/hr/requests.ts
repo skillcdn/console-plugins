@@ -57,8 +57,7 @@ export interface Presser {
 }
 
 type FormRead =
-  | { readonly ok: true; readonly data: FormData }
-  | { readonly ok: false; readonly view: View };
+  { readonly ok: true; readonly data: FormData } | { readonly ok: false; readonly view: View };
 
 /**
  * What the form is drawn from, read of HR for whoever pressed, as them; or the notice that stands

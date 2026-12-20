@@ -265,12 +265,7 @@ export interface RequestStep {
 }
 
 export type RequestState =
-  | "requested"
-  | "approved"
-  | "rejected"
-  | "returned"
-  | "cancelling"
-  | "cancelled";
+  "requested" | "approved" | "rejected" | "returned" | "cancelling" | "cancelled";
 export const REQUEST_STATES: readonly RequestState[] = [
   "requested",
   "approved",
@@ -320,14 +315,7 @@ export interface LeaveRequest {
 }
 
 export type EntryKind =
-  | "grant"
-  | "accrual"
-  | "carry"
-  | "adjust"
-  | "use"
-  | "reverse"
-  | "expire"
-  | "payout";
+  "grant" | "accrual" | "carry" | "adjust" | "use" | "reverse" | "expire" | "payout";
 export const ENTRY_KINDS: readonly EntryKind[] = [
   "grant",
   "accrual",
