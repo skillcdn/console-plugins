@@ -32,6 +32,8 @@ export const WORKSPACES_AT_MOST = 50;
 export const INSTALLS_AT_MOST = 20;
 /** The most members one event is sent on to, of those the console told of it. */
 export const TOLD_AT_MOST = 100;
+/** The hours a run is said to have gone unheard for, at most: past a year it is said as too long. */
+export const HOURS_AT_MOST = 9999;
 
 /** An installation link given out: the state Slack carries back, until when it is good, and who asked. */
 const install = z.object({
@@ -262,7 +264,11 @@ const happened = z.object({
    * the field was, which names them as before.
    */
   actorId: id.optional(),
-  /** The states of a move, or how an agent account stood and stands. */
+  /**
+   * The states of a move, or how an agent account stood and stands; of a task ready again because
+   * the console ended its member's run, why it did, `unheard`, and the state the task stood in
+   * as that was told.
+   */
   from: z.string().max(40).nullable(),
   to: z.string().max(40).nullable(),
   /** What a change changed of the task. */
@@ -279,6 +285,12 @@ const happened = z.object({
    * (`5-hour`, `weekly`), where the console said which. Left out of everything else.
    */
   window: z.string().max(40).optional(),
+  /**
+   * For how many whole hours a run went unheard before the console ended it, of the task that is
+   * ready again for it. Left out of everything else, of a run that could not be read, and of a
+   * line kept before the field was.
+   */
+  hours: z.number().int().min(1).max(HOURS_AT_MOST).optional(),
 });
 
 /** A line of a person's message of the day, kept until it is sent; forgotten after a few days. */

@@ -210,6 +210,8 @@ export interface ServerWords {
     readonly facts: {
       readonly assigned: string;
       readonly ready: string;
+      /** A task whose run, the reader's, the console ended: ready again for that. */
+      readonly ended: string;
       /**
        * A task up for the reader's verdict; and one back from review, passed, sent back to work
        * on, or out of it otherwise, the state it went to named.
@@ -230,6 +232,13 @@ export interface ServerWords {
       readonly answered: string;
       readonly agent: (state: string) => string;
     };
+    /**
+     * Under a task whose run the console ended: for how many whole hours the run went unheard,
+     * too long where they are not known, and that what it left is kept; and `again`, how to go on,
+     * said of a task that is ready still.
+     */
+    readonly ended: (hours: number | null) => string;
+    readonly again: string;
     /** Under an agent account whose sign-in to its product ends soon: what it does, and when. */
     readonly signIn: { readonly renews: string; readonly ends: string };
     /** Who did it, where more than two did. */
@@ -571,6 +580,7 @@ const EN: ServerWords = {
     facts: {
       assigned: "Given to you",
       ready: "Ready to begin",
+      ended: "The console ended your run",
       review: {
         up: "Up for your review",
         passed: "Passed review",
@@ -586,6 +596,11 @@ const EN: ServerWords = {
       answered: "Your question was answered",
       agent: (state) => `Your agent account ${state}`,
     },
+    ended: (hours) =>
+      `It was not heard from for ${
+        hours === null ? "too long" : hours === 1 ? "an hour" : `${hours} hours`
+      }. What it reported and handed in is kept.`,
+    again: "Take the task again to go on with it.",
     signIn: {
       renews: "It renews the sign-in itself and asks a person only for a step a person must take.",
       ends: "It ends",
@@ -942,6 +957,7 @@ const KO: ServerWords = {
     facts: {
       assigned: "새로 맡은 작업",
       ready: "시작할 수 있는 작업",
+      ended: "콘솔이 런을 끝낸 작업",
       review: {
         up: "내 검토를 기다리는 작업",
         passed: "검토를 통과한 작업",
@@ -957,6 +973,11 @@ const KO: ServerWords = {
       answered: "내 질문에 답변",
       agent: (state) => `에이전트 계정이 ${state}`,
     },
+    ended: (hours) =>
+      `${
+        hours === null ? "너무 오래" : `${hours}시간 동안`
+      } 소식이 없었습니다. 보고하고 제출한 것은 남아 있습니다.`,
+    again: "이어서 하려면 작업을 다시 맡으면 됩니다.",
     signIn: {
       renews: "계정이 스스로 로그인을 새로 하고, 사람이 해야 하는 단계만 부탁합니다.",
       ends: "끝나는 때:",

@@ -1,19 +1,19 @@
 // What the console told a member of, sent on to them in Slack (ADR-0017). The console decides who
 // is told of what happens on the board and keeps the record (its ADR-0157): a task given to them,
 // ready to begin, up for their verdict or back from review with its verdict (its ADR-0215),
-// moved, changed, commented or put away, a decision waiting for them or one of
-// theirs answered, an agent account that reports to them standing otherwise. With each of its
-// events it hands this plugin whom it told and under which kind, and the messenger sends that
-// on, to nobody else and of nothing more: never to someone the console woke itself, an agent
-// account, and not what a member turned off here, which is what the messenger lets them choose,
-// of what the console tells them, on a page of its own and with the command `notify`. A message
-// says what happened first, in a few words, then the thing, its name the link to it on the
-// console, then who did it; a day's message says each thing once, with everything that happened
-// to it, what waits on the person first. In a direct message, in the workspace the project is
-// told in where they have an account there, else the default, else another they have one in
-// (ADR-0014); at once, or in one message a day at a time of the workspace's zone. An agent
-// account that goes unheard, or that its usage limit stops, is told once it lasted and once it is
-// back, where the console says it each time it changes.
+// moved, changed, commented or put away, a run of theirs it ended for silence (its ADR-0299), a
+// decision waiting for them or one of theirs answered, an agent account that reports to them
+// standing otherwise. With each of its events it hands this plugin whom it told and under which
+// kind, and the messenger sends that on, to nobody else and of nothing more: never to someone the
+// console woke itself, an agent account, and not what a member turned off here, which is what the
+// messenger lets them choose, of what the console tells them, on a page of its own and with the
+// command `notify`. A message says what happened first, in a few words, then the thing, its name
+// the link to it on the console, then who did it; a day's message says each thing once, with
+// everything that happened to it, what waits on the person first. In a direct message, in the
+// workspace the project is told in where they have an account there, else the default, else
+// another they have one in (ADR-0014); at once, or in one message a day at a time of the
+// workspace's zone. An agent account that goes unheard, or that its usage limit stops, is told
+// once it lasted and once it is back, where the console says it each time it changes.
 import {
   arg,
   defineCommand,
@@ -64,6 +64,7 @@ import {
   noteOf,
   SAID,
   summaryOf,
+  unheardHoursOf,
 } from "./details.js";
 import { HR, refusalCode } from "./integrations/hr/contract.js";
 import { languageOfPerson } from "./people.js";
@@ -144,6 +145,8 @@ const DAY_THINGS_AT_MOST = 20;
 const EXCERPT_AT_MOST = 200;
 /** A thing's comments quoted in a day's message, the last ones, and what each is held to there. */
 const DAY_QUOTES = { count: 2, each: 140 } as const;
+/** The end of a run, which the console tells its member of where it ended the run itself. */
+const RUN_ENDED = "run.ended";
 /** The states a thing's moves are written out to; a longer way is its first and its last. */
 const STATES_AT_MOST = 4;
 /** The state a task waits in for a person's look at what was done. */
@@ -151,9 +154,15 @@ const IN_REVIEW = "in_review";
 /** Where a task passed in review goes, and where one sent back to work on does. */
 const DONE = "done";
 const AT_WORK = new Set(["ready", "in_progress"]);
-/** How an agent account stands whose runner the console does not hear from, and one it does. */
+/**
+ * How an agent account stands whose runner the console does not hear from, and one it does; and
+ * why the console ended a run it had not heard from, its event's `reason`.
+ */
 const UNHEARD = "unheard";
 const RUNNING = "running";
+/** The state a task waits in to be taken, and what told of a task since says that it is so no more. */
+const READY = "ready";
+const MOVES_ON: ReadonlySet<NoticeKind> = new Set(["moved", "review", "archived"]);
 /**
  * How long an agent account goes unheard before its manager is told, counted from the console
  * saying so, and how long it is heard from again before that is told: a machine that wakes for
@@ -1108,9 +1117,9 @@ function reviewOf(words: NoticeWords, last: Happened): string {
 
 /**
  * What happened to a thing, each in a few words and each said once, however often it happened:
- * a decision waiting; how an agent account stands now; given to the person, ready, where it
- * stands with its review, the way its moves went, what changed of it, how many comments, put
- * away.
+ * a decision waiting; how an agent account stands now; given to the person, their run on it ended
+ * by the console, ready, where it stands with its review, the way its moves went, what changed of
+ * it, how many comments, put away.
  */
 function factsOf(words: NoticeWords, lines: readonly Line[]): string[] {
   const of = (kind: NoticeKind) =>
@@ -1129,7 +1138,12 @@ function factsOf(words: NoticeWords, lines: readonly Line[]): string[] {
   if (of("assigned").length > 0) {
     facts.push(words.facts.assigned);
   }
-  if (of("ready").length > 0) {
+  // Ready again because the console ended the reader's run on it, and ready otherwise.
+  const ready = of("ready");
+  if (ready.some((what) => what.from === UNHEARD)) {
+    facts.push(words.facts.ended);
+  }
+  if (ready.some((what) => what.from !== UNHEARD)) {
     facts.push(words.facts.ready);
   }
   const reviewed = of("review").at(-1);
@@ -1167,10 +1181,12 @@ function clockOf(moment: string, timeZone: string): string {
 }
 
 /**
- * What is said under an agent account as it stands now, or nothing: what to look at; and for one
- * its usage limit stopped, that it comes back by itself and when the limit resets. As Slack's
- * markup the moment is Slack's own, written to each reader in their time zone, with the
- * workspace's clock for where Slack does not write it; in plain words it is that clock.
+ * What is said under a task whose run the console ended, for how long the run went unheard and,
+ * of one that is ready still, how to go on; and under an agent account as it stands now, or
+ * nothing: what to look at; and for one its usage limit stopped, that it comes back by itself and
+ * when the limit resets. As Slack's markup the moment is Slack's own, written to each reader in
+ * their time zone, with the workspace's clock for where Slack does not write it; in plain words
+ * it is that clock.
  */
 function hintOf(
   words: NoticeWords,
@@ -1178,12 +1194,23 @@ function hintOf(
   timeZone: string,
   markup: boolean,
 ): string | null {
+  const said = (text: string) => (markup ? safe(text) : text);
+  const where = lines.findLastIndex((line) => line.kind === "ready" && line.what.from === UNHEARD);
+  const ended = lines[where]?.what;
+  if (ended !== undefined) {
+    // How to go on is said of a task that stood ready as it was told and that nothing the reader
+    // was told of since moved on: taken by another, up for review or put away, a take would be
+    // refused, or would end the run of whoever is at work on it.
+    const again =
+      ended.to === READY && !lines.slice(where + 1).some((line) => MOVES_ON.has(line.kind));
+    const kept = words.ended(ended.hours ?? null);
+    return said(again ? `${kept} ${words.again}` : kept);
+  }
   const last = lines.findLast((line) => line.kind === "agent")?.what;
   const stands = last?.to ?? null;
   if (last === undefined || stands === null) {
     return null;
   }
-  const said = (text: string) => (markup ? safe(text) : text);
   if (stands === SIGN_IN_ENDING) {
     const at = last.until === undefined ? Number.NaN : Date.parse(last.until);
     if (last.until === undefined || Number.isNaN(at)) {
@@ -1352,9 +1379,9 @@ const TASK_FIELDS = [
 ];
 
 /**
- * What a task's or a decision's event comes to for each member the console told of it: the thing
- * read once, and what happened said by the kind each was told under. Who is told is the
- * console's to say and is not worked out here.
+ * What a task's or a decision's event, or the end of a run, comes to for each member the console
+ * told of it: the thing read once, and what happened said by the kind each was told under. Who is
+ * told is the console's to say and is not worked out here.
  */
 async function noticesOfBoard(
   ctx: PluginContext,
@@ -1374,9 +1401,13 @@ async function noticesOfBoard(
   const projectId = project.id;
   const text = (value: unknown, most: number) =>
     typeof value === "string" ? clean(value, most) : "";
-  if (kind.startsWith("task.")) {
+  if (kind.startsWith("task.") || kind === RUN_ENDED) {
+    // The end of a run is its member's news alone, told as work that is theirs to begin (the
+    // console's ADR-0299): no other kind says anything of it.
+    const ofRun = kind === RUN_ENDED;
+    const toTell = ofRun ? told.filter((one) => one.kind === "ready") : told;
     const number = typeof data.number === "number" ? data.number : null;
-    if (number === null) {
+    if (number === null || toTell.length === 0) {
       return [];
     }
     const task = await ctx.console.tasks.get(project.key, number);
@@ -1408,10 +1439,18 @@ async function noticesOfBoard(
           (field): field is string => typeof field === "string" && TASK_FIELDS.includes(field),
         )
       : [];
+    // A run the console ended, not heard from, which is nobody's act: its task is ready again
+    // for that, said with the hours the run went unheard for and with how the task stands as it
+    // is read, which decides whether taking it again is what there is to do. Any other end of a
+    // run the console were to tell of is the work to begin it is told as.
+    const unheard = ofRun && data.reason === UNHEARD && actor === null;
+    const hours = unheard ? await unheardHoursOf(ctx, data.runId, event.at) : undefined;
     // What each kind says of a task; a kind that is none of a task's says nothing.
     const said: Partial<Record<NoticeKind, Partial<Happened>>> = {
       assigned: {},
-      ready: {},
+      ready: unheard
+        ? { from: UNHEARD, to: clean(task.state, 40), ...(hours === undefined ? {} : { hours }) }
+        : {},
       review,
       moved: { from: state(data.from), to: state(data.to) ?? clean(task.state, 40) },
       changed: { fields },
@@ -1419,22 +1458,26 @@ async function noticesOfBoard(
       archived: {},
     };
     // What a message sent at once says beyond its line, by the kind: a task given or ready, its
-    // standing and its description's first lines; up for review, the closing words of the run
-    // that put it there; out of it, the verdict's words; a change, what each field was and
-    // became; a comment, its words.
+    // standing and its description's first lines, and one whose run the console ended its
+    // standing alone, its reader having worked from the description; up for review, the closing
+    // words of the run that put it there; out of it, the verdict's words; a change, what each
+    // field was and became; a comment, its words.
     const description = excerptOf(task.body, DESCRIPTION);
     const { priority, dueOn } = task as { readonly priority?: unknown; readonly dueOn?: unknown };
-    const standing: Detail = {
+    const stands: Detail = {
       standing: {
         priority: typeof priority === "string" ? clean(priority, 20) : "normal",
         dueOn: typeof dueOn === "string" && /^\d{4}-\d{2}-\d{2}$/.test(dueOn) ? dueOn : null,
         state: clean(task.state, 40),
       },
+    };
+    const standing: Detail = {
+      ...stands,
       ...(description === undefined ? {} : { text: description }),
     };
     const details: Partial<Record<NoticeKind, () => Promise<Detail | null>>> = {
       assigned: async () => standing,
-      ready: async () => standing,
+      ready: async () => (unheard ? stands : standing),
       review: once(async () => {
         const words = outOfReview
           ? await commentOf(ctx, data.commentId)
@@ -1452,7 +1495,7 @@ async function noticesOfBoard(
         return words === undefined ? null : { text: words };
       }),
     };
-    return told.flatMap((one) => {
+    return toTell.flatMap((one) => {
       const more = said[one.kind];
       const detail = details[one.kind];
       return more === undefined
@@ -2199,6 +2242,7 @@ export const OWN_WORK_EVENTS = [
   "task.moved",
   "task.commented",
   "task.archived",
+  "run.ended",
   "decision.raised",
   "decision.addressed",
   "decision.answered",

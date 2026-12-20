@@ -484,6 +484,269 @@ describe("a task's events", () => {
   });
 });
 
+describe("a run the console ended", () => {
+  const RUN = "0199c000-0000-7000-8000-00000000a001";
+  const HOUR = 3_600_000;
+  const PAGE = "<https://console.example.test/projects/WEB/tasks/12|WEB-12 Ship the page>";
+  /** What it left is kept; and, of a task that is ready still, how to go on. */
+  const LEFT_KO = "보고하고 제출한 것은 남아 있습니다.";
+  const LEFT_EN = "What it reported and handed in is kept.";
+  const KEPT_KO = `${LEFT_KO} 이어서 하려면 작업을 다시 맡으면 됩니다.`;
+  const KEPT_EN = `${LEFT_EN} Take the task again to go on with it.`;
+  /**
+   * The end of a run the console had not heard from, as the console hands it over (its ADR-0299):
+   * nobody's act, of a task named by its number, with whose run it was told under `ready`.
+   */
+  const ended = (whom: readonly Told[], more: Record<string, unknown> = {}): PluginHookEvent => ({
+    ...event("run.ended", {}),
+    data: {
+      actor: null,
+      agent: null,
+      taskId: task().id,
+      runId: RUN,
+      number: 12,
+      title: "Ship the page",
+      status: "abandoned",
+      reason: "unheard",
+      told: whom,
+      ...more,
+    },
+  });
+  /** A run last heard from so long before the console ended it. */
+  const heard = (hours: number) => ({
+    id: RUN,
+    status: "abandoned",
+    lastHeardAt: new Date(NOW.getTime() - hours * HOUR).toISOString(),
+    endedAt: NOW.toISOString(),
+  });
+  /** A message's blocks, and the text of each, as Slack reads them. */
+  const textsOf = (call: { params: Readonly<Record<string, string>> } | undefined) =>
+    (
+      JSON.parse(blocksOf(call) || "[]") as {
+        readonly type: string;
+        readonly text?: { readonly text: string };
+        readonly elements?: readonly { readonly text?: string; readonly value?: string }[];
+      }[]
+    ).map((block) =>
+      block.type === "context"
+        ? (block.elements ?? []).map((element) => element.text ?? "").join(" ")
+        : block.type === "actions"
+          ? (block.elements ?? []).map((element) => element.value ?? "").join(" ")
+          : (block.text?.text ?? ""),
+    );
+  const quiet = { title: "Ship the page", state: "ready" };
+
+  it("tells whose run it was that it is over, for how long it went unheard and how to go on, with how the task stands", async () => {
+    const { hook, slack, ctx } = await ready({
+      task: { ...quiet, priority: "high", dueOn: "2026-12-20", body: "## Goal\nShip it" },
+      run: () => heard(13.5),
+    });
+    const once = ended([told(MINSU, "ready")]);
+    await onOwnWork(hook, once);
+    expect(toWhom(slack)).toEqual(["U0MINSU01"]);
+    const sent = slack.of("chat.postMessage")[0];
+    const texts = textsOf(sent);
+    // What happened first, with no name, the console's act being nobody's; then the task, then
+    // the whole hours from the run's last word to its end and what there is to do.
+    expect(texts[0]).toBe(
+      `*콘솔이 런을 끝낸 작업*\n${PAGE}\n13시간 동안 소식이 없었습니다. ${KEPT_KO}`,
+    );
+    // How the task stands now, and nothing of a description its reader worked from already.
+    expect(texts[1]).toBe("우선순위 높음 · 마감 12월 20일 · 준비");
+    expect(texts.join("\n")).not.toContain("Goal");
+    // The kind it was told under is what its button turns off.
+    expect(texts.at(-1)).toBe("ready");
+    expect(sent?.params.text).toBe(
+      `콘솔이 런을 끝낸 작업: WEB-12 Ship the page — 13시간 동안 소식이 없었습니다. ${KEPT_KO}`,
+    );
+    expect(ctx.all("deliveries")[0]?.data).toMatchObject({ outcome: "sent", note: "told:1" });
+    // Once, however often the event is delivered.
+    await onOwnWork(hook, { ...once, attempt: 2 });
+    expect(toWhom(slack)).toHaveLength(1);
+  });
+
+  it("says it in the reader's language, an hour as one", async () => {
+    const { hook, slack } = await ready({ task: quiet, run: () => heard(1.9) });
+    await onOwnWork(hook, ended([told(JIHYE, "ready")]));
+    const texts = textsOf(slack.of("chat.postMessage")[0]);
+    expect(texts[0]).toBe(
+      `*The console ended your run*\n${PAGE}\nIt was not heard from for an hour. ${KEPT_EN}`,
+    );
+    expect(texts[1]).toBe("Ready");
+    const longer = await ready({ task: quiet, run: () => heard(12) });
+    // Among others the console told under another kind, who are told nothing of it.
+    await onOwnWork(longer.hook, ended([told(MINSU, "moved"), told(JIHYE, "ready")]));
+    expect(toWhom(longer.slack)).toEqual(["U0JIHYE01"]);
+    const later = textsOf(longer.slack.of("chat.postMessage")[0]);
+    expect(later[0]).toContain(`It was not heard from for 12 hours. ${KEPT_EN}`);
+  });
+
+  it("says how to go on only of a task that is ready still", async () => {
+    // Taken by another, or moved on, before it was read: a take would end their run, or be
+    // refused. The message says how the task stands and gives no advice.
+    for (const [state, stands] of [
+      ["in_progress", "In progress"],
+      ["in_review", "In review"],
+      ["done", "Done"],
+    ] as const) {
+      const { hook, slack } = await ready({ task: { ...quiet, state }, run: () => heard(12) });
+      await onOwnWork(hook, ended([told(JIHYE, "ready")]));
+      const sent = slack.of("chat.postMessage")[0];
+      const texts = textsOf(sent);
+      expect(texts[0]).toBe(
+        `*The console ended your run*\n${PAGE}\nIt was not heard from for 12 hours. ${LEFT_EN}`,
+      );
+      expect(texts[1]).toBe(stands);
+      expect(sent?.params.text).not.toContain("Take the task again");
+    }
+  });
+
+  it("reads the run as data: no hours where it is not answered, or its moments are none", async () => {
+    const unread: unknown[] = [
+      null,
+      "a run",
+      { lastHeardAt: "soon", endedAt: NOW.toISOString() },
+      { lastHeardAt: NOW.toISOString(), endedAt: { $gt: "" } },
+      // Heard from after it ended, and unheard for longer than any run is.
+      heard(-3),
+      heard(20_000),
+    ];
+    for (const run of unread) {
+      const { hook, slack } = await ready({ task: quiet, run: () => run });
+      await onOwnWork(hook, ended([told(MINSU, "ready")]));
+      expect(textsOf(slack.of("chat.postMessage")[0])[0]).toBe(
+        `*콘솔이 런을 끝낸 작업*\n${PAGE}\n너무 오래 소식이 없었습니다. ${KEPT_KO}`,
+      );
+    }
+    // A run that is still open as it is read ended when the event says.
+    const open = await ready({
+      task: quiet,
+      run: () => ({ ...heard(12), endedAt: null }),
+    });
+    await onOwnWork(open.hook, ended([told(MINSU, "ready")]));
+    expect(textsOf(open.slack.of("chat.postMessage")[0])[0]).toContain("12시간 동안");
+    // What names no run is not asked for, and a refusal of the console's stops no message.
+    const read = vi.fn(() => {
+      throw Object.assign(new Error("no"), { code: "plugin.forbidden" });
+    });
+    const refused = await ready({ task: quiet, run: read });
+    for (const runId of [undefined, 5, { $ne: "" }, "x".repeat(5000), "../runs"]) {
+      await onOwnWork(refused.hook, ended([told(MINSU, "ready")], { runId }));
+    }
+    expect(read).not.toHaveBeenCalled();
+    await onOwnWork(refused.hook, ended([told(MINSU, "ready")]));
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(toWhom(refused.slack)).toHaveLength(6);
+    expect(blocksOf(refused.slack.of("chat.postMessage").at(-1))).toContain("너무 오래 소식이");
+  });
+
+  it("tells nobody the console did not tell under work to begin, nor whom it woke itself, and reads no run for them", async () => {
+    const read = vi.fn(() => heard(13));
+    const { hook, slack, ctx } = await ready({ task: quiet, run: read });
+    // The end of a run is nobody's news but its member's: no other kind says anything of it.
+    await onOwnWork(hook, ended([]));
+    await onOwnWork(hook, ended([told(JIHYE, "moved"), told(MINSU, "assigned")]));
+    // An agent account read it in the console's own signal.
+    await onOwnWork(hook, ended([told(MINSU, "ready", { woken: true })]));
+    // A task the event does not name by its number is none to tell of.
+    await onOwnWork(hook, ended([told(MINSU, "ready")], { number: "12" }));
+    expect(slack.calls).toHaveLength(0);
+    expect(read).not.toHaveBeenCalled();
+    expect(ctx.all("deliveries").filter((line) => line.data.outcome === "sent")).toHaveLength(0);
+    // Kept out of Slack by whoever turned the kind off here.
+    await notify.run(ctx, { off: ["ready"] });
+    await onOwnWork(hook, ended([told(MINSU, "ready")]));
+    expect(slack.calls).toHaveLength(0);
+  });
+
+  it("says a run ended otherwise, were the console to tell of one, as the work to begin it was told as", async () => {
+    const read = vi.fn(() => heard(13));
+    const { hook, slack } = await ready({ task: quiet, run: read });
+    await onOwnWork(
+      hook,
+      ended([told(MINSU, "ready")], { actor: brief(HANA), status: "failed", reason: undefined }),
+    );
+    await onOwnWork(hook, ended([told(MINSU, "ready")], { reason: "stopped" }));
+    const said = slack.of("chat.postMessage").map((call) => textsOf(call)[0]);
+    expect(said).toEqual([
+      `*시작할 수 있는 작업* · Park Hana\n${PAGE}`,
+      `*시작할 수 있는 작업*\n${PAGE}`,
+    ]);
+    expect(read).not.toHaveBeenCalled();
+  });
+
+  it("keeps it for the day's message of whoever chose one, among what waits on them", async () => {
+    let at = NOW;
+    const titles: Record<number, string> = { 12: "Ship the page", 14: "Old notes" };
+    const { hook, slack, ctx } = await ready({
+      now: () => at,
+      tasks: (number) => ({ title: titles[number], state: "ready" }),
+      run: () => heard(13),
+    });
+    await notify.run(ctx, { cadence: "daily", at: "11:30" });
+    await onOwnWork(hook, event("task.archived", { number: 14 }, [told(MINSU, "archived")]));
+    at = new Date(at.getTime() + 60_000);
+    await onOwnWork(hook, ended([told(MINSU, "ready")]));
+    expect(slack.calls).toHaveLength(0);
+    // In parts no language is in: why it is ready again, and for how many hours.
+    expect(ctx.all("waiting").at(-1)?.data).toMatchObject({
+      kind: "ready",
+      what: { ref: "WEB-12", actor: null, from: "unheard", to: "ready", hours: 13 },
+    });
+    at = new Date(NOW.getTime() + 2 * HOUR); // 12:00 in Seoul
+    await day.run(hook);
+    const sections = (
+      JSON.parse(blocksOf(slack.of("chat.postMessage").at(-1))) as {
+        type: string;
+        text?: { text: string };
+      }[]
+    )
+      .filter((block) => block.type === "section")
+      .map((block) => block.text?.text ?? "");
+    expect(sections).toEqual([
+      "*오늘의 알림 2건*",
+      `*콘솔이 런을 끝낸 작업*\n${PAGE}\n13시간 동안 소식이 없었습니다. ${KEPT_KO}`,
+      "*보관된 작업* · Park Hana\n<https://console.example.test/projects/WEB/tasks/14|WEB-14 Old notes>",
+    ]);
+  });
+
+  it("gives no advice in a day's message of a task that moved on after its run ended", async () => {
+    /** The day's message of whom the console told of the end, and of what happened then. */
+    const dayOf = async (after: (whom: readonly Told[]) => PluginHookEvent) => {
+      let at = NOW;
+      const { hook, slack, ctx } = await ready({
+        now: () => at,
+        task: quiet,
+        run: () => heard(13),
+      });
+      await notify.run(ctx, { cadence: "daily", at: "11:30" });
+      await onOwnWork(hook, ended([told(MINSU, "ready")]));
+      at = new Date(at.getTime() + 60_000);
+      await onOwnWork(hook, after([told(MINSU, after === moved ? "moved" : "commented")]));
+      at = new Date(NOW.getTime() + 2 * HOUR); // 12:00 in Seoul
+      await day.run(hook);
+      return blocksOf(slack.of("chat.postMessage").at(-1));
+    };
+    const moved = (whom: readonly Told[]) =>
+      event(
+        "task.moved",
+        { taskId: task().id, number: 12, from: "ready", to: "in_progress", actor: brief(JIHYE) },
+        whom,
+      );
+    const commented = (whom: readonly Told[]) =>
+      event("task.commented", { number: 12, excerpt: "Any news?", actor: brief(JIHYE) }, whom);
+    // Taken by another since: what happened is said, each once, and that what was left is kept,
+    // with no word of taking it again, which would end the run of whoever is at work on it.
+    const taken = await dayOf(moved);
+    expect(taken).toContain("콘솔이 런을 끝낸 작업");
+    expect(taken).toContain(`13시간 동안 소식이 없었습니다. ${LEFT_KO}`);
+    expect(taken).not.toContain("다시 맡으면");
+    // A comment since moves nothing: the task is theirs to take again still.
+    const spoken = await dayOf(commented);
+    expect(spoken).toContain(`13시간 동안 소식이 없었습니다. ${KEPT_KO}`);
+  });
+});
+
 describe("who did it, mentioned", () => {
   const commented = (actor: FakePerson) =>
     event("task.commented", { number: 12, excerpt: "Looks good", actor: brief(actor) }, [

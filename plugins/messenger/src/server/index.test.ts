@@ -42,6 +42,7 @@ describe("the module", () => {
         "console:decision.addressed",
         "console:decision.answered",
         "console:decision.raised",
+        "console:run.ended",
         "console:task.archived",
         "console:task.commented",
         "console:task.created",

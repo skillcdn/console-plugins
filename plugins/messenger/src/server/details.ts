@@ -9,6 +9,7 @@
 // block of code, never as markup.
 import type { PluginContext } from "@skillcdn/console/plugin";
 import { z } from "@skillcdn/console/plugin";
+import { HOURS_AT_MOST } from "./collections.js";
 import { refusalCode } from "./integrations/hr/contract.js";
 import { type Block, clean, context, link, paragraph, safe, section } from "./slack/blocks.js";
 import { markupOf } from "./slack/markdown.js";
@@ -254,6 +255,48 @@ export async function summaryOf(ctx: PluginContext, id: unknown): Promise<Excerp
     ctx.log.warn("a run was not read for its closing words", { code: refusalCode(error) });
     return undefined;
   }
+}
+
+/** A run's moments as the console answers them: when it was last heard from, and when it ended. */
+const runMoments = z.object({
+  lastHeardAt: z.string().max(40),
+  endedAt: z.string().max(40).nullable().optional(),
+});
+const HOUR_MS = 3_600_000;
+
+/**
+ * For how many whole hours a run went unheard before the console ended it, from its last word to
+ * its end, an hour at least, as the console counts them (its ADR-0299), by the id an event names
+ * the run by. `endedAt` is when the event says it ended, for a run answered without its end. None
+ * where the run cannot be read, where its moments are none or the wrong way round, and where they
+ * come to more hours than are said.
+ */
+export async function unheardHoursOf(
+  ctx: PluginContext,
+  id: unknown,
+  endedAt: string,
+): Promise<number | undefined> {
+  if (typeof id !== "string" || !ID.test(id)) {
+    return undefined;
+  }
+  let read: unknown;
+  try {
+    read = await ctx.console.runs.get(id);
+  } catch (error) {
+    ctx.log.warn("a run was not read for how long it went unheard", { code: refusalCode(error) });
+    return undefined;
+  }
+  const run = runMoments.safeParse(read);
+  if (!run.success) {
+    return undefined;
+  }
+  const lasted = Date.parse(run.data.endedAt ?? endedAt) - Date.parse(run.data.lastHeardAt);
+  // A moment that is none makes this no number, which is not at least nothing either.
+  if (!(lasted >= 0)) {
+    return undefined;
+  }
+  const hours = Math.max(1, Math.floor(lasted / HOUR_MS));
+  return hours > HOURS_AT_MOST ? undefined : hours;
 }
 
 /** An answer's note, its lines kept; none where it says nothing. */
