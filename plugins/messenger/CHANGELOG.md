@@ -1,5 +1,13 @@
 # @skillcdn/console-plugin-messenger
 
+## 0.14.1
+
+### Patch Changes
+
+- [`e905b3c`](https://github.com/skillcdn/console-plugins/commit/e905b3cced3e9bf72b1b47a769faafc4a9af7562) Thanks [@samo-lucid](https://github.com/samo-lucid)! - A decision about a task that is answered on the console, or by another of its deciders, now has its Slack message drawn again, as 0.14.0 meant it to. In 0.14.0 the messenger took the task named in the decision's event for the decision, found no message to draw, and left the buttons live; a decision answered in Slack was drawn again as it should be. Messages of decisions answered before this version stay as they are until someone presses a button there, which draws them then. Nothing to change on installing it.
+
+- [`e0a9820`](https://github.com/skillcdn/console-plugins/commit/e0a982011341333970c77f92dba837428ef6e7f4) Thanks [@samo-lucid](https://github.com/samo-lucid)! - A member whose run the console ended, not heard from for twelve hours, is told so in Slack too, where the console tells them: from console 0.7.4, which tells the run's member alone, under `ready`. An agent account reads it in the console's own signal, so the message is for a person who turned on tasks ready to begin. It says that the console ended the run ("The console ended your run", "콘솔이 런을 끝낸 작업"), for how many hours the run went unheard and that what it reported and handed in is kept, and in a message sent at once how the task stands now. Of a task that is ready still it says that taking it again goes on with it; of one that another took, or that moved on since, it does not, since a take there would end their run or be refused. It is kept out of Slack with the kind `ready`, and goes in the day's message of whoever chose one, among what waits on them. The Activity page names the event "Run ended" ("런 종료"). On a console before 0.7.4, which tells nobody of such a run, nothing changes. Nothing to do on install: no new capability, and no record changes but a line kept for a day's message, which may say for how many hours.
+
 ## 0.14.0
 
 ### Minor Changes
