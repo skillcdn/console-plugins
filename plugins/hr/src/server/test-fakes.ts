@@ -5,7 +5,7 @@
 import type { PluginCaller, PluginContext, PluginHookEvent } from "@skillcdn/console/plugin";
 import { PluginRefusal } from "@skillcdn/console/plugin";
 import { createTestContext, type TestContext } from "@skillcdn/console/plugin/testing";
-import type { BalanceReport, LeaveRequest, RequestView } from "../shared/contracts.js";
+import type { BalanceReport, LeaveRequest, LeaveType, RequestView } from "../shared/contracts.js";
 import {
   balance,
   collections,
@@ -433,6 +433,17 @@ export const lineWith = (steps: unknown[]): string => JSON.stringify(steps);
 /** A request as it is stored, the first unless another is named. */
 export const stored = (ctx: TestContext, index = 0) =>
   ctx.all("requests")[index]?.data as unknown as LeaveRequest;
+
+/** A kind of leave as it is stored. */
+export const kindOf = (ctx: TestContext, key: string) =>
+  ctx.all("types").find((record) => record.data.key === key)?.data as unknown as
+    | LeaveType
+    | undefined;
+
+/** The exceptions of the line as the configuration stores them. */
+export const rulesOf = (ctx: TestContext) =>
+  (ctx.all("config")[0]?.data as unknown as { rules: Record<string, unknown>[] } | undefined)
+    ?.rules ?? [];
 
 /** The id a command answers of what it wrote. */
 export const idIn = (result: { data?: unknown }): string => (result.data as { id: string }).id;
