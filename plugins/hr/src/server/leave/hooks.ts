@@ -2,7 +2,8 @@
 // raised was answered: the request goes to the next step of its line, or is settled. Someone was
 // deactivated in the console: their leave is off, and HR settles. Someone came back: HR says whether their leave is on again. Delivery is
 // at least once, so each hook reads the record's state before acting and leaves one that has
-// moved as it is. The plugin never answers a decision itself.
+// moved as it is, but for what a delivery that failed left half done, which the next finishes.
+// The plugin never answers a decision itself.
 import type { PluginContext, PluginHookEvent, PluginRecord } from "@skillcdn/console/plugin";
 import type { LeaveRequest, Person } from "../../shared/contracts.js";
 import { dayIn } from "../../shared/days.js";
@@ -158,6 +159,22 @@ async function goOn(
   await emit(ctx, "leave-advanced", { requestId: found.id });
 }
 
+/**
+ * The days of leave approved at the end of its line, and the word of it: taken once, and said
+ * by the delivery whose line stands. A delivery that fails after the line and before the event
+ * leaves the leave approved and its days taken with `leave-approved` unsaid: no later delivery
+ * says it, since none can tell that failure from a delivery that said it, and would say it twice.
+ */
+async function takeDays(
+  ctx: PluginContext,
+  request: PluginRecord<LeaveRequest>,
+  by: string,
+): Promise<void> {
+  if (await writeUse(ctx, request, by)) {
+    await emit(ctx, "leave-approved", { requestId: request.id });
+  }
+}
+
 export async function onDecisionAnswered(
   ctx: PluginContext,
   event: PluginHookEvent,
@@ -168,6 +185,15 @@ export async function onDecisionAnswered(
   }
   const found = await requestOfDecision(ctx, decisionId);
   if (found === undefined) {
+    return;
+  }
+  // Approved by this decision already. The request is written first, under its version, and the
+  // ledger after it: a delivery that failed between the two, the store not answering, left
+  // approved leave that took no days, and the console delivers again. The request says who
+  // approved it, so the days are taken here whatever this delivery could read of the answer; a
+  // delivery that finished finds its line and changes nothing.
+  if (found.data.state === "approved" && found.data.decisionId === decisionId) {
+    await takeDays(ctx, found, found.data.decidedBy ?? "console");
     return;
   }
   // The decision itself carries the decider's note, which the event does not; a console that
@@ -225,8 +251,7 @@ export async function onDecisionAnswered(
           { state: "approved", steps, decidedBy: answer.by, decidedAt: answer.at, note },
           { baseVersion: found.version },
         );
-      await writeUse(ctx, updated, by);
-      await emit(ctx, "leave-approved", { requestId: found.id });
+      await takeDays(ctx, updated, by);
     } else if (answer.verdict === "reject") {
       await ctx
         .records(requests)

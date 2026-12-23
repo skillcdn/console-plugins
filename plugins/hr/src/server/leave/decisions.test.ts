@@ -37,7 +37,9 @@ import {
   consoleEvent,
   contextWith,
   deciderOf,
+  eventFor,
   everyone,
+  failingOnce,
   HR,
   KO_ALICE,
   korea,
@@ -546,6 +548,43 @@ describe("the decision answered", () => {
       note: "enjoy",
     });
     expect(linesOf(ctx, "use")).toHaveLength(1);
+    expect((await annualOf(ctx, ALICE)).available).toBe(13);
+    expect(ctx.emitted.filter((item) => item.kind === "leave-approved")).toHaveLength(1);
+  });
+
+  it.each([
+    ["the request", "requests", "update"],
+    ["the days", "ledger", "create"],
+  ] as const)(
+    "approves in full where the write of %s failed and the answer is delivered again",
+    async (_what, collection, write) => {
+      theBoard.answer(decisionId, "approve", MANAGER, "enjoy");
+      const flaky = failingOnce(ctx.as(CONSOLE), collection, write);
+      await expect(onDecisionAnswered(flaky, eventFor(decisionId))).rejects.toMatchObject({
+        code: "plugin.unavailable",
+      });
+      // Delivered again, and once more after it went well.
+      for (const attempt of [2, 3]) {
+        await onDecisionAnswered(flaky, { ...eventFor(decisionId), attempt });
+      }
+      expect(stored(ctx)).toMatchObject({
+        state: "approved",
+        decidedBy: personOf(MANAGER).id,
+        note: "enjoy",
+      });
+      expect(linesOf(ctx, "use").map((line) => line.data)).toEqual([
+        expect.objectContaining({ days: -2, by: personOf(MANAGER).id }),
+      ]);
+      expect((await annualOf(ctx, ALICE)).available).toBe(13);
+      expect(ctx.emitted.filter((item) => item.kind === "leave-approved")).toHaveLength(1);
+    },
+  );
+
+  it("takes the days once, and says so once, where two deliveries of the answer run at once", async () => {
+    theBoard.answer(decisionId, "approve", MANAGER);
+    await Promise.allSettled([answered(ctx, decisionId), answered(ctx, decisionId)]);
+    expect(stored(ctx).state).toBe("approved");
+    expect(linesOf(ctx, "use").filter((line) => line.archivedAt === null)).toHaveLength(1);
     expect((await annualOf(ctx, ALICE)).available).toBe(13);
     expect(ctx.emitted.filter((item) => item.kind === "leave-approved")).toHaveLength(1);
   });

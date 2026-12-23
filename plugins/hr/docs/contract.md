@@ -44,6 +44,7 @@ A request approved as it is written is `leave-approved` alone, with no `leave-re
 Leave recorded for someone is `leave-recorded`, then `leave-approved` or `leave-requested`.
 Approved leave cancelled is `leave-cancelled`, or `leave-cancelling` and then `leave-cancelled` or `leave-kept`; a request still waiting is cancelled with `leave-cancelled` alone.
 Delivery is at least once, so a reader keeps the ids it acted on.
+The plugin says each of a request's events once at most: a delivery of the console's repeated after a failure finishes what was left half done and says nothing a second time, and one that failed after its last write leaves its event unsaid, so a reader that must miss no leave reads `requests` beside them.
 
 ## Calls
 

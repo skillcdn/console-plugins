@@ -404,6 +404,45 @@ export function contextWith(
   });
 }
 
+/**
+ * The context with one write refused the next time it is made, once, as a store that does not
+ * answer refuses it: what the call wrote before it stays written, and the call made again, on
+ * this context or another of the same records, finds it.
+ */
+export function failingOnce(
+  real: PluginContext,
+  collection: string,
+  write: "create" | "update",
+): PluginContext {
+  let failing = true;
+  const refuseOnce = async (made: "create" | "update"): Promise<void> => {
+    if (failing && made === write) {
+      failing = false;
+      throw new PluginRefusal("plugin.unavailable", "the store does not answer");
+    }
+  };
+  // One function for both ways the contract names a collection, as the test context has it.
+  const records = ((named: string | { readonly name: string }) => {
+    const name = typeof named === "string" ? named : named.name;
+    const handle = real.records(name);
+    if (name !== collection) {
+      return handle;
+    }
+    return {
+      ...handle,
+      create: async (...given: Parameters<typeof handle.create>) => {
+        await refuseOnce("create");
+        return handle.create(...given);
+      },
+      update: async (...given: Parameters<typeof handle.update>) => {
+        await refuseOnce("update");
+        return handle.update(...given);
+      },
+    };
+  }) as PluginContext["records"];
+  return { ...real, records };
+}
+
 /** A clock a test moves: 09:00 in Seoul on the day it was set to last. */
 export function clockAt(day: string): { now: () => Date; set: (day: string) => void } {
   const nine = (on: string): Date => new Date(`${on}T09:00:00+09:00`);

@@ -174,18 +174,38 @@ async function overlapping(
   );
 }
 
+/**
+ * Whether a line of a request just written is the one that stands for its ref. Two calls that
+ * each looked before the other wrote have both written: the later line steps back, as the later
+ * of two requests made at once does, so that one line stands where a call is made again while
+ * the first is still between its writes.
+ */
+async function stands(ctx: PluginContext, ref: string, written: string): Promise<boolean> {
+  const first = await ctx
+    .records(ledger)
+    .list({ where: { ref }, order: { field: "id" }, limit: 1 });
+  if ((first.items[0]?.id ?? written) === written) {
+    return true;
+  }
+  await ctx.records(ledger).archive(written);
+  return false;
+}
+
+/**
+ * Takes the days of approved leave, once however often it is asked for. Answers whether this
+ * call wrote the line that stands: it is that call's to say that the leave is approved.
+ */
 export async function writeUse(
   ctx: PluginContext,
   request: PluginRecord<LeaveRequest>,
   by: string,
-): Promise<void> {
-  const existing = await ctx
-    .records(ledger)
-    .list({ where: { ref: `use:${request.id}` }, limit: 1 });
+): Promise<boolean> {
+  const ref = `use:${request.id}`;
+  const existing = await ctx.records(ledger).list({ where: { ref }, limit: 1 });
   if (existing.items.length > 0) {
-    return;
+    return false;
   }
-  await ctx.records(ledger).create({
+  const line = await ctx.records(ledger).create({
     personId: request.data.personId,
     type: request.data.type,
     kind: "use",
@@ -193,12 +213,13 @@ export async function writeUse(
     on: request.data.from,
     period: request.data.period,
     expiresOn: null,
-    ref: `use:${request.id}`,
+    ref,
     requestId: request.id,
     bucket: null,
     note: `${request.data.from}${request.data.to === request.data.from ? "" : ` ~ ${request.data.to}`}`,
     by,
   });
+  return stands(ctx, ref, line.id);
 }
 
 export async function reverseUse(
