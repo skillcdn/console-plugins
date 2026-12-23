@@ -656,7 +656,7 @@ const ASKED_AT_MOST = TOLD_AT_MOST;
 /** A decision as the console answers it, read for what its message says, answered or not. */
 const askedDecision = z.object({
   question: z.string(),
-  // A console before the body was answered never leaves it out; read as none where it does.
+  // The console answers a body with every decision, empty where none was written; one left out is read as none.
   body: z.string().optional(),
   options: z
     .array(
@@ -667,7 +667,7 @@ const askedDecision = z.object({
       }),
     )
     .max(OPTIONS_AT_MOST + 1),
-  // A console before files were listed with a decision says none.
+  // The console lists a decision's files with it, none where it has none; a list left out is read as none.
   files: z
     .array(
       z.object({
