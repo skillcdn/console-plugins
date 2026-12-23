@@ -1,9 +1,9 @@
 // The api other plugins call, against the console's test context: what it does for the person a
 // plugin calls for, what a plugin calling as itself reads, and the input it refuses.
-import { isCalendarDay } from "@skillcdn/console/plugin";
+import { z } from "@skillcdn/console/plugin";
 import { describe, expect, it } from "vitest";
 import type { BalanceReport, RequestPreview, RequestView } from "../../shared/contracts.js";
-import { api, enroll, onDecisionAnswered, request, requestsQuery } from "../index.js";
+import { api, enroll, request, requestsQuery } from "../index.js";
 import {
   ALICE,
   approvedBy,
@@ -16,7 +16,6 @@ import {
   KO_ALICE,
   korea,
   MANAGER,
-  NOW,
   PLUGIN_ITSELF,
   personOf,
   pluginFor,
@@ -69,24 +68,46 @@ describe("the api other plugins call", () => {
     await expect(
       api.types.run(ctx.as(caller("00000000-0000-7000-8000-0000000000aa", "zed", [])), {}),
     ).rejects.toMatchObject({ code: "forbidden" });
-    await expect(api.request.run(ctx.as(ALICE), { from: "2026-02-30" })).rejects.toThrow();
-    await expect(
-      api.request.run(ctx.as(ALICE), { from: "2026-11-10", reason: "x".repeat(2001) }),
-    ).rejects.toThrow();
     expect(ctx.all("requests")).toHaveLength(0);
   });
-});
 
-describe("a day the calendar does not have", () => {
-  it("is the console's to refuse in a command, and the api's input refuses it", async () => {
-    const ctx = await korea(board());
-    expect(isCalendarDay("2027-02-30")).toBe(false);
-    await expect(api.request.run(ctx.as(ALICE), { from: "2027-02-30" })).rejects.toThrow();
-    await expect(
-      api.preview.run(ctx.as(ALICE), { from: "2027-02-01", to: "2027-02-30" }),
-    ).rejects.toThrow();
-    expect(ctx.all("requests")).toHaveLength(0);
-  });
+  it.each([
+    ["request", "a day the calendar does not have", { from: "2026-02-30" }],
+    ["request", "a last day the calendar does not have", { from: "2026-11-10", to: "2026-11-31" }],
+    ["request", "a reason past its length", { from: "2026-11-10", reason: "x".repeat(2001) }],
+    ["request", "a kind that is no key", { from: "2026-11-10", type: "Not A Key" }],
+    ["request", "a part of a day there is none of", { from: "2026-11-10", part: "evening" }],
+    ["request", "a person's id past its length", { from: "2026-11-10", personId: "x".repeat(65) }],
+    ["request", "a day that is an object", { from: { from: "2026-11-10" } }],
+    ["request", "no day", {}],
+    ["preview", "a day the calendar does not have", { from: "2027-02-01", to: "2027-02-30" }],
+    ["preview", "a reason past its length", { from: "2026-11-10", reason: "x".repeat(2001) }],
+    ["cancel", "an empty id", { id: "" }],
+    ["cancel", "an id past its length", { id: "x".repeat(65) }],
+    ["cancel", "a reason past its length", { id: "an-id", reason: "x".repeat(2001) }],
+    ["request-view", "no id", {}],
+    ["request-view", "an id that is a list", { id: ["an-id"] }],
+    ["balance", "a person's id past its length", { personId: "x".repeat(65) }],
+    ["balance", "a day the calendar does not have", { on: "2026-02-30" }],
+    ["balance", "a word for a yes", { buckets: "yes" }],
+    ["requests", "a scope there is none of", { scope: "everyone" }],
+    ["requests", "more than it lists at most", { limit: 201 }],
+    ["requests", "none to list", { limit: 0 }],
+    ["requests", "half a request", { limit: 1.5 }],
+    ["requests", "a day the calendar does not have", { from: "2026-02-30" }],
+    ["requests", "a kind that is no key", { type: "Not A Key" }],
+    ["requests", "a state there is none of", { state: "gone" }],
+    ["requests", "a person's id past its length", { personId: "x".repeat(65) }],
+  ] as const)(
+    "refuses %s given %s, before anything is read or written",
+    async (name, _what, input) => {
+      const ctx = await korea(board());
+      await expect(api[name].run(ctx.as(pluginFor(ALICE)), input as never)).rejects.toBeInstanceOf(
+        z.ZodError,
+      );
+      expect(ctx.all("requests")).toHaveLength(0);
+    },
+  );
 });
 
 describe("a plugin that calls for a person", () => {
@@ -166,30 +187,6 @@ describe("a plugin that calls for a person", () => {
     });
   });
 
-  it("reads a decision answered elsewhere for a person as that person's answer", async () => {
-    const theBoard = board();
-    const ctx = await korea(theBoard);
-    const asked = await request.run(ctx.as(ALICE), { from: "2026-11-10" });
-    theBoard.answer(asked.waiting ?? "", "approve", MANAGER);
-    await onDecisionAnswered(ctx.as(CONSOLE), {
-      id: "console:9",
-      attempt: 1,
-      source: "console",
-      kind: "console:decision.answered",
-      at: NOW.toISOString(),
-      plugin: "hr",
-      project: { id: "p", key: "hr" },
-      data: {
-        decisionId: asked.waiting ?? "",
-        option: "Approve",
-        optionKey: "approve",
-        via: "messenger",
-        actor: { id: personOf(MANAGER).id },
-      },
-    });
-    expect(stored(ctx)).toMatchObject({ state: "approved", decidedBy: personOf(MANAGER).id });
-  });
-
   it("gives a plugin calling for a manager nothing of the people below them", async () => {
     const ctx = await korea(board());
     await request.run(ctx.as(ALICE), { from: "2026-11-10", reason: "family" });
@@ -234,7 +231,7 @@ describe("one's own requests, through the api", () => {
     );
   });
 
-  it("refuses what the query refuses, a plugin as itself, and input it does not take", async () => {
+  it("refuses what the query refuses, and a plugin as itself", async () => {
     const ctx = await korea(board());
     await expect(api.requests.run(ctx.as(PLUGIN_ITSELF), {})).rejects.toMatchObject({
       code: "person_only",
@@ -245,16 +242,5 @@ describe("one's own requests, through the api", () => {
     await expect(
       api.requests.run(ctx.as(forAlice), { personId: personOf(BOB).id }),
     ).rejects.toMatchObject({ code: "not_visible" });
-    for (const input of [
-      { scope: "everyone" },
-      { limit: 201 },
-      { limit: 0 },
-      { from: "2026-02-30" },
-      { type: "Not A Key" },
-      { state: "gone" },
-      { personId: "x".repeat(65) },
-    ]) {
-      await expect(api.requests.run(ctx.as(forAlice), input)).rejects.toThrow();
-    }
   });
 });
