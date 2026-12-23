@@ -933,6 +933,58 @@ describe("what Slack, HR or the console refuses", () => {
     expect(said.filter((blocks) => blocks.includes(CANCEL))).toHaveLength(2);
   });
 
+  it("asks a step once in the thread, and each of those asked directly once, where asking one of them was put off", async () => {
+    const SORA = { ...HANA, id: "0199a000-0000-7000-8000-000000000005", name: "Choi Sora" };
+    const YUNA = { ...HANA, id: "0199a000-0000-7000-8000-000000000006", name: "Han Yuna" };
+    let busy = true;
+    const slack = fakeSlack({
+      "conversations.open": (params) =>
+        params.users === "U0SORA001" && busy
+          ? { status: 429, headers: { "retry-after": "5" }, body: {} }
+          : {
+              ok: true,
+              channel: { id: params.users?.includes(",") ? "G0CONV1" : `D0${params.users}` },
+            },
+    });
+    const views: Record<string, unknown> = {
+      [REQUEST]: view({
+        line: [{ deciders: [brief(JIHYE)], mode: "any", approvedBy: [], state: "waiting" }],
+      }),
+    };
+    const people = [MINSU, JIHYE, HANA, SORA, YUNA];
+    const { ctx, hook } = await ready(views, { slack, people });
+    await onLeaveEvent(hook, event("leave-requested"));
+    // Asked after, neither is in the conversation: each is asked directly.
+    await linked(ctx, HANA, "U0HANA001");
+    await linked(ctx, SORA, "U0SORA001");
+    views[REQUEST] = view({ decisionId: SECOND, asked: [brief(HANA), brief(SORA)] });
+    const once = event("leave-advanced");
+    await expect(onLeaveEvent(hook, once)).rejects.toMatchObject({ code: "rate_limited" });
+    busy = false;
+    await onLeaveEvent(hook, { ...once, attempt: 2 });
+    const asks = slack.of("chat.postMessage").filter((call) => blocksOf(call).includes(SECOND));
+    expect(asks.map((call) => call.params.channel)).toEqual([
+      "G0CONV1",
+      "D0U0HANA001",
+      "D0U0SORA001",
+    ]);
+    const steps = (ctx.all("threads")[0]?.data.steps ?? []) as StepData[];
+    const step = steps.find((one) => one.decisionId === SECOND);
+    expect(step?.dms.map((dm) => dm.channelId)).toEqual(["D0U0HANA001", "D0U0SORA001"]);
+    // Delivered once more by another event of the same decision, it asks nobody again.
+    await onLeaveEvent(hook, event("leave-advanced"));
+    const asked = () =>
+      slack.of("chat.postMessage").filter((call) => blocksOf(call).includes(SECOND));
+    expect(asked()).toHaveLength(3);
+    // Nor is anyone asked of a step closed since, whose decision is answered.
+    views[REQUEST] = view({ state: "approved", decisionId: SECOND, asked: [] });
+    await onLeaveEvent(hook, event("leave-approved"));
+    await linked(ctx, YUNA, "U0YUNA001");
+    views[REQUEST] = view({ decisionId: SECOND, asked: [brief(YUNA)] });
+    await onLeaveEvent(hook, event("leave-advanced"));
+    expect(asked()).toHaveLength(3);
+  });
+
   it.each([
     ["the request's own message", 1],
     ["the step it asks", 2],

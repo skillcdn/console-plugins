@@ -419,7 +419,11 @@ function requestLines(
   };
 }
 
-/** Asks a step's decision of those it is addressed to: in the thread, and directly where needed. */
+/**
+ * Asks a step's decision of those it is addressed to: in the thread, and directly where needed.
+ * The step is kept once it is asked in the thread, and each direct message as it is sent, so that
+ * a try after one put off part way asks nobody twice, and asks those the first did not reach.
+ */
 async function askStep(
   telling: Telling,
   thread: ThreadRecord,
@@ -427,7 +431,8 @@ async function askStep(
   decisionId: string | null,
 ): Promise<ThreadRecord> {
   const { ctx, view } = telling;
-  if (decisionId === null || thread.data.steps.some((step) => step.decisionId === decisionId)) {
+  const kept = thread.data.steps.find((step) => step.decisionId === decisionId);
+  if (decisionId === null || kept?.closed === true) {
     return thread;
   }
   const asked = view.asked;
@@ -474,20 +479,34 @@ async function askStep(
     reject: words.thread.reject,
   });
   const blocks: Block[] = [section(ask), buttons, context(...notes)];
-  let ts: string | null = null;
-  if (teamId !== null && thread.data.channelId !== null && thread.data.rootTs !== null) {
-    ts = await post(ctx, teamId, {
-      channel: thread.data.channelId,
-      thread_ts: thread.data.rootTs,
-      text: fallback(askText),
-      blocks,
+  let step = kept;
+  let standing = thread;
+  if (step === undefined) {
+    let ts: string | null = null;
+    if (teamId !== null && thread.data.channelId !== null && thread.data.rootTs !== null) {
+      ts = await post(ctx, teamId, {
+        channel: thread.data.channelId,
+        thread_ts: thread.data.rootTs,
+        text: fallback(askText),
+        blocks,
+      });
+    }
+    step = {
+      decisionId,
+      kind,
+      ts,
+      asked: asked.map((person) => person.id).slice(0, 50),
+      dms: [],
+      closed: false,
+    };
+    standing = await ctx.records(threads).update(thread.id, {
+      steps: [...thread.data.steps, step],
     });
   }
-  const dms: StepData["dms"] = [];
   for (const person of direct) {
     // In the thread's workspace where they have an account there, else in one they have.
     const account = homeAccount(telling, person.id, teamId);
-    if (account === undefined) {
+    if (account === undefined || step.dms.length >= DMS_AT_MOST) {
       continue;
     }
     const dmTeam = account.data.teamId;
@@ -501,7 +520,11 @@ async function askStep(
       bot(dmTeam),
     );
     const channel = textOf(opened, "channel.id");
-    if (channel === null) {
+    // Asked there by a try before this one: a conversation with one account is always the same.
+    if (
+      channel === null ||
+      step.dms.some((dm) => dm.teamId === dmTeam && dm.channelId === channel)
+    ) {
       continue;
     }
     const lines = [
@@ -519,17 +542,16 @@ async function askStep(
         context(own.thread.onConsole(decisionsLink(telling, personal))),
       ],
     });
-    dms.push({ teamId: dmTeam, channelId: channel, ts: dmTs, language: personal });
+    const reached: StepData = {
+      ...step,
+      dms: [...step.dms, { teamId: dmTeam, channelId: channel, ts: dmTs, language: personal }],
+    };
+    step = reached;
+    standing = await ctx.records(threads).update(thread.id, {
+      steps: standing.data.steps.map((one) => (one.decisionId === decisionId ? reached : one)),
+    });
   }
-  const step: StepData = {
-    decisionId,
-    kind,
-    ts,
-    asked: asked.map((person) => person.id).slice(0, 50),
-    dms,
-    closed: false,
-  };
-  return ctx.records(threads).update(thread.id, { steps: [...thread.data.steps, step] });
+  return standing;
 }
 
 /**
