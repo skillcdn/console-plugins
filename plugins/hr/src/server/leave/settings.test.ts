@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type {
   BalanceReport,
   ConfigReport,
+  PolicyView,
   PresetView,
   RequestPreview,
 } from "../../shared/contracts.js";
@@ -13,6 +14,7 @@ import {
   generateHolidays,
   holiday,
   holidaysQuery,
+  policiesQuery,
   policy,
   presetsQuery,
   preview,
@@ -254,6 +256,47 @@ describe("policies, kinds and holidays", () => {
     await expect(generateHolidays.run(ctx, { year: 2027 })).rejects.toMatchObject({
       code: "no_calendar",
     });
+  });
+
+  it("lists the policies whole for HR, the default first, each with the people it holds", async () => {
+    const ctx = await korea(board());
+    await policy.run(ctx, { key: "executives", preset: "manual" });
+    const held = async () =>
+      ((await policiesQuery.run(ctx, {})) as PolicyView[]).map((one) => [
+        one.policy.key,
+        one.people,
+      ]);
+    // Someone with no policy of their own is held by the default.
+    expect(await held()).toEqual([
+      ["kr-statutory", 1],
+      ["executives", 0],
+    ]);
+    await enroll.run(ctx, { person: personOf(ALICE), policy: "executives" });
+    expect(await held()).toEqual([
+      ["kr-statutory", 0],
+      ["executives", 1],
+    ]);
+  });
+
+  it("refuses a start of the year that is no day, a key of no shape, a kind or a holiday with no name, and a week of no working days", async () => {
+    const ctx = await korea(board());
+    const records = () =>
+      JSON.stringify(["policies", "types", "holidays", "config"].map((name) => ctx.all(name)));
+    const before = records();
+    for (const start of ["1-1", "13-01", "02-30", "00-10"]) {
+      await expect(policy.run(ctx, { key: "kr-statutory", start })).rejects.toMatchObject({
+        code: "start",
+      });
+    }
+    await expect(type.run(ctx, { key: "Not A Key", name: ["en=X"] })).rejects.toMatchObject({
+      code: "key",
+    });
+    await expect(type.run(ctx, { key: "outing" })).rejects.toMatchObject({ code: "name" });
+    await expect(holiday.run(ctx, { day: "2026-12-24" })).rejects.toMatchObject({ code: "name" });
+    await expect(configure.run(ctx, { "work-days": [] })).rejects.toMatchObject({
+      code: "config",
+    });
+    expect(records()).toBe(before);
   });
 });
 

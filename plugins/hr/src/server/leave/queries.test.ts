@@ -258,6 +258,30 @@ describe("requests, calendar and the overview", () => {
       ["2026-11-10", "approved"],
     ]);
   });
+
+  it("narrows the requests to a kind and to the days asked for", async () => {
+    const ctx = await korea(board());
+    await request.run(ctx.as(ALICE), { from: "2026-11-10" });
+    await request.run(ctx.as(ALICE), { from: "2026-11-20", type: "sick", reason: "flu" });
+    const days = async (args: Record<string, unknown>) =>
+      ((await requestsQuery.run(ctx.as(ALICE), args)) as RequestView[]).map(
+        (view) => view.request.from,
+      );
+    expect(await days({ type: "sick" })).toEqual(["2026-11-20"]);
+    expect(await days({ to: "2026-11-10" })).toEqual(["2026-11-10"]);
+    expect(await days({ to: "2026-11-09" })).toEqual([]);
+    expect(await days({ from: "2026-11-20" })).toEqual(["2026-11-20"]);
+    expect(await days({ from: "2026-11-21" })).toEqual([]);
+  });
+
+  it("refuses a calendar that ends before it begins, or of more than 92 days", async () => {
+    const ctx = await korea(board());
+    const read = (from: string, to: string) => calendar.run(ctx.as(ALICE), { from, to });
+    await expect(read("2026-11-10", "2026-11-09")).rejects.toMatchObject({ code: "span" });
+    await expect(read("2026-11-01", "2027-02-01")).rejects.toMatchObject({ code: "span" });
+    // November, December and January are 92 days.
+    await expect(read("2026-11-01", "2027-01-31")).resolves.toBeTruthy();
+  });
 });
 
 describe("one request in full", () => {

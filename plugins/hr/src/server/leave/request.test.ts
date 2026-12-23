@@ -190,8 +190,9 @@ describe("request", () => {
     await expect(
       request.run(ctx.as(ALICE), { from: "2028-11-06", ...asked }),
     ).rejects.toMatchObject({ code: "too_far_ahead", message: expect.stringContaining("730") });
-    await request.run(ctx.as(ALICE), { from: "2028-11-03", ...asked });
-    await request.run(ctx, { person: personOf(ALICE), from: "2028-11-06", ...asked });
+    // The 730th day ahead is Sunday 2028-11-05: leave from it is taken, from the day after not.
+    await request.run(ctx.as(ALICE), { from: "2028-11-05", to: "2028-11-06", ...asked });
+    await request.run(ctx, { person: personOf(ALICE), from: "2028-11-07", ...asked });
     expect(ctx.all("requests")).toHaveLength(2);
   });
 
@@ -309,6 +310,15 @@ describe("request", () => {
     // A span of 366 days is the longest it takes.
     await request.run(ctx.as(ALICE), { from: "2026-11-09", to: "2027-11-09", ...asked });
     expect(stored(ctx)).toMatchObject({ from: "2026-11-09", to: "2027-11-09" });
+  });
+
+  it("takes a request as far back as the setting allows, to the day", async () => {
+    await configure.run(ctx, { "backdating-days": 3 });
+    await expect(request.run(ctx.as(ALICE), { from: "2026-11-02" })).rejects.toMatchObject({
+      code: "too_far_back",
+    });
+    await request.run(ctx.as(ALICE), { from: "2026-11-03" });
+    expect(stored(ctx)).toMatchObject({ from: "2026-11-03", late: true });
   });
 });
 
