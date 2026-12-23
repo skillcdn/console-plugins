@@ -12,10 +12,11 @@ import {
   type PluginHookEvent,
 } from "@skillcdn/console/plugin";
 import { keepManifest } from "./connection.js";
-import { HR } from "./integrations/hr/contract.js";
+import { HR, refusalCode } from "./integrations/hr/contract.js";
 import { leaveHooks } from "./integrations/hr/thread.js";
 import { onPersonChanged } from "./matching.js";
 import { ownWorkHooks } from "./notices.js";
+import { isUnanswered } from "./slack/api.js";
 import { noteProblem } from "./store.js";
 
 /** HR came, went or changed: the shortcut follows, written only where the manifest differs. */
@@ -32,8 +33,11 @@ export async function onLifecycle(ctx: PluginContext, event: PluginHookEvent): P
     }
     // A manifest that cannot be written now is written by the hourly job; the page says why.
     ctx.log.warn("the app's manifest was not written after HR changed", {
-      code: error instanceof PluginError ? error.code : null,
+      code: refusalCode(error),
     });
+    if (isUnanswered(error)) {
+      return;
+    }
     await noteProblem(ctx, error instanceof Error ? error.message : null);
   }
 }

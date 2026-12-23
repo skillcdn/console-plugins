@@ -117,6 +117,21 @@ export function isTokenGone(error: unknown): boolean {
   return error instanceof SlackError && TOKEN_GONE.has(error.code);
 }
 
+/**
+ * The console's refusals of a call that got no answer of Slack's: the ten seconds a call has were
+ * over, the plugin's calls of the minute were spent, or the request failed on its way.
+ */
+const UNANSWERED = new Set(["plugin.timeout", "plugin.rate_limited", "plugin.failed"]);
+
+/**
+ * Whether the console ended a call before Slack answered it. Nothing is known of Slack then, so
+ * nothing is said of Slack or of a token, and what a job could not do it does at its next run.
+ */
+export function isUnanswered(error: unknown): boolean {
+  const code = (error as { readonly code?: unknown } | null)?.code;
+  return typeof code === "string" && UNANSWERED.has(code);
+}
+
 export interface SlackCallOptions {
   readonly auth: SlackAuth;
   /** More secrets, a client secret in the body, say, besides the token. */

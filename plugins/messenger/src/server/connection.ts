@@ -43,7 +43,16 @@ import { HR, HR_ROLE, HR_VERSIONS, hrState, refusalCode } from "./integrations/h
 import { chosenWorkspace, namedWorkspace, withoutEmail, workspaceArg } from "./matching.js";
 import { workspaceLanguage } from "./people.js";
 import { PICTURES } from "./pictures.js";
-import { bot, isTokenGone, refusalOf, SlackError, slack, slackCall, textOf } from "./slack/api.js";
+import {
+  bot,
+  isTokenGone,
+  isUnanswered,
+  refusalOf,
+  SlackError,
+  slack,
+  slackCall,
+  textOf,
+} from "./slack/api.js";
 import { appManifest, appNamesOf, authorizeUrlOf, digestOf } from "./slack/manifest.js";
 import {
   type AppRecord,
@@ -154,8 +163,16 @@ export async function renewConfigToken(ctx: PluginContext): Promise<boolean> {
   );
   const renewed =
     answer.sealed?.[CONFIG_TOKEN] === "sealed" && answer.sealed?.[CONFIG_REFRESH] === "sealed";
-  if (renewed && (await appOf(ctx)) !== null) {
-    await saveApp(ctx, { rotatedAt: ctx.now().toISOString() });
+  const app = renewed ? await appOf(ctx) : null;
+  if (app !== null) {
+    // The word that the token is gone is taken back with the token; any other word stays.
+    const gone = LANGUAGES.some(
+      (language) => serverWords(language).refused.configTokenGone === app.data.problem,
+    );
+    await saveApp(ctx, {
+      rotatedAt: ctx.now().toISOString(),
+      ...(gone ? { problem: null, problemAt: null } : {}),
+    });
   }
   return renewed;
 }
@@ -1126,6 +1143,12 @@ async function keepWorkspaces(ctx: PluginContext): Promise<void> {
       if (error instanceof PluginError && error.code === "rate_limited") {
         return;
       }
+      if (isUnanswered(error)) {
+        ctx.log.warn("a workspace was not asked whether it has the app", {
+          code: refusalCode(error),
+        });
+        return;
+      }
       await noteTeamProblem(
         ctx,
         connection,
@@ -1140,7 +1163,8 @@ async function keepWorkspaces(ctx: PluginContext): Promise<void> {
 /**
  * The hourly work on the connection: the records brought to their shape where the upgrade did not
  * run, the configuration token renewed before it expires, the manifest written where it differs,
- * each workspace checked. What goes wrong is said on the app or the workspace, for the page.
+ * each workspace checked. What goes wrong is said on the app or the workspace, for the page: what
+ * Slack refused, never a call the console ended before Slack answered, which the next hour does.
  */
 export async function keepConnection(ctx: PluginContext): Promise<void> {
   await toVersion3(ctx);
@@ -1149,9 +1173,13 @@ export async function keepConnection(ctx: PluginContext): Promise<void> {
       await renewConfigToken(ctx);
     } catch (error) {
       ctx.log.warn("the configuration token was not renewed", {
-        code: error instanceof SlackError ? error.code : null,
+        code: error instanceof SlackError ? error.code : refusalCode(error),
       });
-      await noteProblem(ctx, serverWords(await appLanguage(ctx)).refused.configTokenGone);
+      // Slack refusing the refresh token is the token gone. Slack asking to wait, or a call it
+      // never answered, says nothing of the token: the token is good for hours yet.
+      if (error instanceof SlackError) {
+        await noteProblem(ctx, serverWords(await appLanguage(ctx)).refused.configTokenGone);
+      }
       return;
     }
   }
@@ -1165,17 +1193,19 @@ export async function keepConnection(ctx: PluginContext): Promise<void> {
       return;
     }
     ctx.log.warn("the app's manifest was not written", {
-      code: error instanceof SlackError ? error.code : null,
+      code: error instanceof SlackError ? error.code : refusalCode(error),
     });
-    const said =
-      error instanceof PluginError
-        ? error.message
-        : error instanceof SlackError && error.code === "invalid_manifest"
-          ? manifestRefusal(ctx, error).message
-          : serverWords(await appLanguage(ctx)).refused.slackSaid(
-              error instanceof SlackError ? error.code : "unknown_error",
-            );
-    await noteProblem(ctx, said);
+    if (!isUnanswered(error)) {
+      const said =
+        error instanceof PluginError
+          ? error.message
+          : error instanceof SlackError && error.code === "invalid_manifest"
+            ? manifestRefusal(ctx, error).message
+            : serverWords(await appLanguage(ctx)).refused.slackSaid(
+                error instanceof SlackError ? error.code : "unknown_error",
+              );
+      await noteProblem(ctx, said);
+    }
   }
   await keepWorkspaces(ctx);
 }

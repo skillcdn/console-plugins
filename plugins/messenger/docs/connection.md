@@ -93,7 +93,12 @@ The job `keep`:
 - Each workspace asked with `auth.test` whether it still has the app, its bot token moved under its id where it was kept from before (`ctx.secrets.move`), one that took the app away forgotten as `disconnect --workspace` does, and the app saying so.
 - Where `outbound:files.slack.com` is on, a workspace whose installation does not give `files:write` (the scopes Slack answers `auth.test` with) said to need the app installed again, as its problem on the Connection page.
 
-Tests: "the hourly job and HR's lifecycle"; "the upgrade of the records".
+What goes wrong is said on the app or on the workspace, with its moment, for the Connection page: what Slack refused, in Slack's code.
+A token Slack would not renew is said to have expired, for an administrator to paste a new one, and the word is taken back by the run that renews it.
+A call the console ended before Slack answered (`plugin.timeout`, a call's ten seconds in all; `plugin.rate_limited`; `plugin.failed`) says nothing of Slack or of the token: it is logged with the console's code and done at the next run, and so is a renewal Slack asked to wait with.
+The day's matching and the manifest written when HR comes or goes say nothing of such a call either.
+
+Tests: "the hourly job and HR's lifecycle", which ends a renewal, the manifest's writing, a workspace's check and a matching as the console ends a call, and renews a token said to be gone; "the upgrade of the records".
 
 ## Setting Slack up
 

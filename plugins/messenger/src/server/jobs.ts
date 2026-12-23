@@ -9,8 +9,10 @@
 import type { JobDefinition, PluginContext } from "@skillcdn/console/plugin";
 import { sayAccountsOf, saysAccounts } from "./accounts.js";
 import { keepConnection } from "./connection.js";
+import { refusalCode } from "./integrations/hr/contract.js";
 import { matchEveryone } from "./matching.js";
 import { day, unheard } from "./notices.js";
+import { isUnanswered } from "./slack/api.js";
 import { connectionsOf, everyConnection, noteTeamProblem } from "./store.js";
 
 async function matchWhenConnected(ctx: PluginContext, onlyFirst: boolean): Promise<void> {
@@ -22,8 +24,12 @@ async function matchWhenConnected(ctx: PluginContext, onlyFirst: boolean): Promi
       await matchEveryone(ctx, connection);
     } catch (error) {
       ctx.log.warn("the matching did not complete", {
-        code: error instanceof Error ? error.name : null,
+        code: refusalCode(error) ?? (error instanceof Error ? error.name : null),
       });
+      // A call the console ended before Slack answered is the next run's, and no word of Slack's.
+      if (isUnanswered(error)) {
+        return;
+      }
       await noteTeamProblem(ctx, connection, error instanceof Error ? error.message : null);
     }
   }

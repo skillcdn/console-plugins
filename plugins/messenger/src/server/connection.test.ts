@@ -6,7 +6,7 @@
 // renews the token, keeps the manifest and forgets a workspace that took the app away; and HR's
 // lifecycle moving the shortcut.
 
-import { defineCollection, z } from "@skillcdn/console/plugin";
+import { defineCollection, PluginRefusal, z } from "@skillcdn/console/plugin";
 import type { TestContext } from "@skillcdn/console/plugin/testing";
 import { describe, expect, it } from "vitest";
 import type { StatusReport } from "../shared/contracts.js";
@@ -15,6 +15,7 @@ import {
   disconnect,
   install,
   keepConnection,
+  matchJob,
   onLifecycle,
   status,
   test,
@@ -1198,6 +1199,68 @@ describe("the hourly job and HR's lifecycle", () => {
     expect(app(ctx)?.problem).toMatch(/갱신하지 못했습니다/);
   });
 
+  it("takes the word that the token is gone back once a new one is renewed", async () => {
+    let refused = true;
+    const slack = fakeSlack({
+      "tooling.tokens.rotate": () =>
+        refused
+          ? { ok: false, error: "invalid_refresh_token" }
+          : rotating["tooling.tokens.rotate"](),
+    });
+    const { ctx } = setup({ slack });
+    await connected(ctx);
+    const job = ctx.as(CONSOLE);
+    await keepConnection(job);
+    expect(app(ctx)?.problem).toMatch(/갱신하지 못했습니다/);
+    // An administrator pasted a new pair, and the next hour renews it.
+    refused = false;
+    await keepConnection(job);
+    expect(app(ctx)?.problem).toBeNull();
+    expect(app(ctx)?.problemAt).toBeNull();
+  });
+
+  // What the console answers a plugin whose call it ended before Slack answered: ten seconds in
+  // all for a call, from console 0.8. Nothing is known of Slack then, and nothing is said of it.
+  const unanswered = () => {
+    throw new PluginRefusal("plugin.timeout", "the host did not answer in time");
+  };
+
+  it("says nothing of the token where the console ended the renewal before Slack answered, and tries again the next hour", async () => {
+    const slack = fakeSlack({ "tooling.tokens.rotate": unanswered });
+    const { ctx } = setup({ slack });
+    await connected(ctx);
+    const job = ctx.as(CONSOLE);
+    await keepConnection(job);
+    expect(app(ctx)?.problem).toBeNull();
+    expect(JSON.stringify(ctx.logged)).toContain("plugin.timeout");
+    await keepConnection(job);
+    expect(slack.of("tooling.tokens.rotate")).toHaveLength(2);
+  });
+
+  it("lays a call the console ended on neither the app nor a workspace as Slack's refusal", async () => {
+    const slack = fakeSlack({
+      ...rotating,
+      "apps.manifest.update": unanswered,
+      "auth.test": unanswered,
+    });
+    const { ctx } = setup({ slack });
+    await connected(ctx);
+    await keepConnection(ctx.as(CONSOLE));
+    expect(app(ctx)?.problem).toBeNull();
+    expect(slack.of("auth.test")).toHaveLength(1);
+    expect(workspaceOf(ctx, TEAM)?.data).toMatchObject({ state: "connected", problem: null });
+    expect(JSON.stringify(ctx.logged)).toContain("plugin.timeout");
+  });
+
+  it("says nothing on a workspace of a day's matching the console ended", async () => {
+    const slack = fakeSlack({ ...rotating, "users.list": unanswered });
+    const { ctx } = setup({ slack });
+    await connected(ctx);
+    await matchJob.run?.(ctx.as(CONSOLE));
+    expect(slack.of("users.list")).toHaveLength(1);
+    expect(workspaceOf(ctx, TEAM)?.data).toMatchObject({ state: "connected", problem: null });
+  });
+
   it("asks each workspace whether it still has the app, and forgets one that took it away", async () => {
     const slack = fakeSlack({
       ...rotating,
@@ -1289,5 +1352,14 @@ describe("the hourly job and HR's lifecycle", () => {
     expect(app(ctx)?.shortcut).toBe(false);
     await onLifecycle(hook, event("plugin.enabled", "crm"));
     expect(slack.of("apps.manifest.update")).toHaveLength(1);
+    // A writing the console ended is the hourly job's to do again, and no word of Slack's.
+    const ended = setup({
+      slack: fakeSlack({ ...rotating, "apps.manifest.update": unanswered }),
+      hr: fakeHr({ absent: true }),
+    });
+    await connected(ended.ctx);
+    await onLifecycle(ended.ctx.as(CONSOLE), event("plugin.disabled", "hr"));
+    expect(ended.slack.of("apps.manifest.update")).toHaveLength(1);
+    expect(app(ended.ctx)?.problem).toBeNull();
   });
 });
