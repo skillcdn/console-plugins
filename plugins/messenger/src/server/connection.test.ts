@@ -946,8 +946,8 @@ describe("status", () => {
     expect(report.distributionUrl).toBe("https://api.slack.com/apps/A0NEWAPP1/distribute");
     expect(report.hr).toEqual({
       state: "on",
-      version: "0.2.0",
-      range: ">=0.2.0 <0.12.0",
+      version: "0.11.0",
+      range: ">=0.11.0 <0.12.0",
       granted: ["hr"],
       asked: ["hr"],
     });
@@ -1001,29 +1001,19 @@ describe("status", () => {
     expect(((await status.run(off.ctx, {})) as StatusReport).hr.state).toBe("off");
     const waits = setup({ hr: fakeHr({ absent: "plugin.needs_consent" }) });
     expect(((await status.run(waits.ctx, {})) as StatusReport).hr.state).toBe("off");
-    const next = setup({ hr: fakeHr({ version: "0.3.0" }) });
-    expect(((await status.run(next.ctx, {})) as StatusReport).hr.state).toBe("on");
-    // HR 0.4.0 moved to console 0.5, 0.5.0 to console 0.6, 0.6.0 to console 0.6.1, 0.7.0 to
-    // console 0.6.3, 0.8.0 to console 0.6.4, 0.9.0 to console 0.6.6, 0.10.0 to console 0.7 and
-    // 0.11.0 to console 0.8, each keeping what is read of its contract here.
-    const moved = setup({ hr: fakeHr({ version: "0.4.0" }) });
-    expect(((await status.run(moved.ctx, {})) as StatusReport).hr.state).toBe("on");
-    const movedAgain = setup({ hr: fakeHr({ version: "0.5.0" }) });
-    expect(((await status.run(movedAgain.ctx, {})) as StatusReport).hr.state).toBe("on");
-    const movedOnce = setup({ hr: fakeHr({ version: "0.6.0" }) });
-    expect(((await status.run(movedOnce.ctx, {})) as StatusReport).hr.state).toBe("on");
-    const movedTwice = setup({ hr: fakeHr({ version: "0.7.0" }) });
-    expect(((await status.run(movedTwice.ctx, {})) as StatusReport).hr.state).toBe("on");
-    const movedThrice = setup({ hr: fakeHr({ version: "0.8.0" }) });
-    expect(((await status.run(movedThrice.ctx, {})) as StatusReport).hr.state).toBe("on");
-    const movedFourTimes = setup({ hr: fakeHr({ version: "0.9.0" }) });
-    expect(((await status.run(movedFourTimes.ctx, {})) as StatusReport).hr.state).toBe("on");
-    const movedFiveTimes = setup({ hr: fakeHr({ version: "0.10.0" }) });
-    expect(((await status.run(movedFiveTimes.ctx, {})) as StatusReport).hr.state).toBe("on");
-    const movedSixTimes = setup({ hr: fakeHr({ version: "0.11.0" }) });
-    expect(((await status.run(movedSixTimes.ctx, {})) as StatusReport).hr.state).toBe("on");
-    const later = setup({ hr: fakeHr({ version: "0.12.0" }) });
-    expect(((await status.run(later.ctx, {})) as StatusReport).hr.state).toBe("outside");
+    // HR 0.11 is the line built for console 0.8, as the messenger is: no other runs beside it.
+    for (const [version, state] of [
+      ["0.10.1", "outside"],
+      ["0.11.0", "on"],
+      ["0.11.4", "on"],
+      ["0.12.0", "outside"],
+    ] as const) {
+      const made = setup({ hr: fakeHr({ version }) });
+      expect(((await status.run(made.ctx, {})) as StatusReport).hr).toMatchObject({
+        state,
+        version,
+      });
+    }
     const bare = setup({ grants: [] });
     expect(((await status.run(bare.ctx, {})) as StatusReport).hr.granted).toEqual([]);
     const none = setup({ capabilities: ["people:read"] });

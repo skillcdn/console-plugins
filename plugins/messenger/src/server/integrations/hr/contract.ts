@@ -14,21 +14,11 @@ import type { HrState } from "../../../shared/contracts.js";
 
 export const HR = "hr";
 /**
- * The versions of HR whose contract this module reads (ADR-0010): 0.3.0 changed how HR cancels
- * approved leave, kept its events and option keys and only added to its api, so it is read as 0.2;
- * 0.4.0 moved to console 0.5 and 0.5.0 to console 0.6, changing nothing of its contract; and 0.6.0
- * took the person out of its events, of which the request's id alone is read here, and answers
- * whether colleagues may read the kind (`typeShown`). All three are read as 0.3. 0.7.0 moved to
- * console 0.6.3 and shows a member the people the console shows them: a request is read here as
- * the messenger itself, under HR's role, or for its person and whoever its line asks, who read
- * every name of it as before, so it is read as 0.6. 0.8.0 moved to console 0.6.4 and lets HR name
- * anyone of the workspace by login, changing nothing read here, so it is read as 0.7; and 0.9.0
- * moved to console 0.6.6 and reads the console's refusal of an archived board by its code,
- * changing nothing read here either, so it is read as 0.8. 0.10.0 moved to console 0.7 and says
- * whether its calendar shows the leave to everyone (`shownToAll`), without which no channel is
- * told; and 0.11.0 moved to console 0.8, changing nothing read here, so it is read as 0.10.
+ * The versions of HR whose contract this module reads (ADR-0010): 0.11 alone, which is built for
+ * console 0.8 as this plugin is. A console of the 0.8 line refuses a plugin built for the line
+ * before it, so no HR before 0.11.0 runs beside this module.
  */
-export const HR_VERSIONS = ">=0.2.0 <0.12.0";
+export const HR_VERSIONS = ">=0.11.0 <0.12.0";
 /** The role the messenger asks of HR, to read a request whole for its thread. */
 export const HR_ROLE = "hr";
 export const HR_CAPABILITY = `plugins:${HR}`;
@@ -69,11 +59,11 @@ export const requestView = z.object({
     decisionId: z.string().max(64).nullable(),
     cancelDecisionId: z.string().max(64).nullable(),
   }),
-  /** Whether the person's colleagues may read the kind, from HR 0.6.0; where HR does not say, no. */
+  /** Whether the person's colleagues may read the kind; where HR does not say, no. */
   typeShown: z.boolean().optional(),
   /**
-   * Whether HR's calendar shows the leave to everyone, from HR 0.10.0; where HR does not say, no:
-   * a channel is told only where it does (ADR-0026).
+   * Whether HR's calendar shows the leave to everyone; where HR does not say, no: a channel is
+   * told only where it does (ADR-0026).
    */
   shownToAll: z.boolean().optional(),
   recordedBy: personBrief.nullable(),
@@ -88,14 +78,14 @@ export const requestView = z.object({
     )
     .max(50),
   asked: z.array(personBrief).max(500),
-  /** Whether the reader may cancel it now; from HR 0.3.0 with what that comes to and whom it asks. */
+  /** Whether the reader may cancel it now, with what that comes to and whom it asks. */
   cancellable: z.boolean().optional(),
   cancellation: z.enum(["now", "decision"]).nullable().optional(),
   cancelDeciders: z.array(personBrief).max(500).optional(),
 });
 export type RequestView = z.infer<typeof requestView>;
 
-/** What `requests` answers: requests as `request-view` answers each, from HR 0.3.0. */
+/** What `requests` answers: requests as `request-view` answers each. */
 export const requestViews = z.array(requestView).max(200);
 
 /** What `cancel` answers: the request as it stands after, and the decision it waits for. */
@@ -116,7 +106,7 @@ const leaveKind = z.object({
   reason: z.enum(REASON_RULES).optional(),
   /** Whether it may be requested; HR answers a person the enabled kinds alone. */
   enabled: z.boolean().optional(),
-  /** Its rules in a sentence of the caller's language, from HR 0.3.0. */
+  /** Its rules in a sentence of the caller's language. */
   summary: z.string().max(4000).optional(),
 });
 export const leaveKinds = z.array(leaveKind).max(200);

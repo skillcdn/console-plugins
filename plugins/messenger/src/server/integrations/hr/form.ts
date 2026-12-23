@@ -34,7 +34,7 @@ export interface FormData {
   readonly kinds: readonly LeaveKind[];
   readonly balance: BalanceReport | null;
   readonly today: string;
-  /** Their leave from today on that they may cancel, the nearest first; none from HR before 0.3.0. */
+  /** Their leave from today on that they may cancel, the nearest first. */
   readonly upcoming: readonly RequestView[];
   /** The console's address, for the link to every request; null where the deployment names none. */
   readonly consoleUrl: string | null;

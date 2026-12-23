@@ -45,7 +45,7 @@ function view(overrides: {
   readonly note?: string | null;
   readonly recordedBy?: { id: string; login: string; name: string | null } | null;
   readonly typeShown?: boolean;
-  /** Whether HR's calendar shows the leave to everyone; yes unless said, and `absent` as HR before 0.10.0. */
+  /** Whether HR's calendar shows the leave to everyone; yes unless said, and `absent` left out. */
   readonly shownToAll?: boolean | "absent";
 }) {
   return {
@@ -471,7 +471,7 @@ describe("the end of a request", () => {
 
   it.each([
     [false, "HR keeps leave to a team or to HR"],
-    ["absent", "HR does not say, being older than 0.10.0"],
+    ["absent", "HR does not say"],
   ] as const)("tells no channel where %s: %s", async (shown, _why) => {
     const { hook, slack, views, ctx } = await requested();
     views[REQUEST] = view({
@@ -601,7 +601,7 @@ describe("the end of a request", () => {
   it.each([
     [true, "HR shows it to colleagues", true],
     [false, "HR keeps it from colleagues", false],
-    [undefined, "HR does not say, being older than 0.6", false],
+    [undefined, "HR does not say", false],
   ])(
     "says the kind in a channel by HR's setting alone: %s, where %s",
     async (shown, _why, said) => {
@@ -734,35 +734,39 @@ describe("what stands in the way", () => {
     expect(slack.calls).toHaveLength(0);
   });
 
-  it("leaves a version of HR it was not written for alone", async () => {
-    const { ctx } = setup({ hr: fakeHr({ version: "0.12.0", views: { [REQUEST]: view({}) } }) });
-    await connected(ctx);
-    await onLeaveEvent(ctx.as(CONSOLE), event("leave-requested"));
-    expect(ctx.all("deliveries")[0]?.data.note).toBe("outside:0.12.0");
-  });
+  it.each(["0.10.1", "0.12.0"])(
+    "leaves a version of HR it was not written for alone: %s",
+    async (version) => {
+      const { ctx, slack, hr } = setup({ hr: fakeHr({ version, views: { [REQUEST]: view({}) } }) });
+      await connected(ctx);
+      await linked(ctx, MINSU, "U0MINSU01");
+      await linked(ctx, JIHYE, "U0JIHYE01");
+      await onLeaveEvent(ctx.as(CONSOLE), event("leave-requested"));
+      expect(ctx.all("deliveries")[0]?.data).toMatchObject({
+        outcome: "skipped",
+        note: `outside:${version}`,
+      });
+      expect(hr.calls).toHaveLength(0);
+      expect(slack.calls).toHaveLength(0);
+    },
+  );
 
-  it.each([
-    ["0.4.0", "console 0.5"],
-    ["0.5.0", "console 0.6"],
-    ["0.6.0", "console 0.6.1"],
-    ["0.7.0", "console 0.6.3"],
-    ["0.8.0", "console 0.6.4"],
-    ["0.9.0", "console 0.6.6"],
-    ["0.10.0", "console 0.7"],
-    ["0.11.0", "console 0.8"],
-  ])("reads HR %s, which moved to %s and kept its contract", async (version) => {
-    const slack = fakeSlack();
-    const { ctx } = setup({
-      slack,
-      hr: fakeHr({ version, views: { [REQUEST]: view({}) } }),
-    });
-    await connected(ctx);
-    await linked(ctx, MINSU, "U0MINSU01");
-    await linked(ctx, JIHYE, "U0JIHYE01");
-    await onLeaveEvent(ctx.as(CONSOLE), event("leave-requested"));
-    expect(ctx.all("deliveries")[0]?.data).toMatchObject({ outcome: "sent", note: "thread" });
-    expect(slack.of("chat.postMessage").length).toBeGreaterThan(0);
-  });
+  it.each(["0.11.0", "0.11.4"])(
+    "reads HR %s, of the line built for console 0.8",
+    async (version) => {
+      const slack = fakeSlack();
+      const { ctx } = setup({
+        slack,
+        hr: fakeHr({ version, views: { [REQUEST]: view({}) } }),
+      });
+      await connected(ctx);
+      await linked(ctx, MINSU, "U0MINSU01");
+      await linked(ctx, JIHYE, "U0JIHYE01");
+      await onLeaveEvent(ctx.as(CONSOLE), event("leave-requested"));
+      expect(ctx.all("deliveries")[0]?.data).toMatchObject({ outcome: "sent", note: "thread" });
+      expect(slack.of("chat.postMessage").length).toBeGreaterThan(0);
+    },
+  );
 
   it("hands Slack's wait to the console and keeps the failure for the page", async () => {
     const slack = fakeSlack({

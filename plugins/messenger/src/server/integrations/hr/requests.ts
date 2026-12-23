@@ -81,7 +81,7 @@ async function readForm(ctx: PluginContext, presser: Presser): Promise<FormRead>
     const [types, left, mine] = await Promise.all([
       forPerson.api.types?.({}),
       forPerson.api.balance?.({}).catch(() => null),
-      // One's own, ending today or later; HR before 0.3.0 has no `requests`, and no list is shown.
+      // One's own, ending today or later; where HR does not answer them, no list is shown.
       forPerson.api.requests?.({ from: today, limit: 200 }).catch(() => null),
     ]);
     const parsed = balanceReport.safeParse(left);

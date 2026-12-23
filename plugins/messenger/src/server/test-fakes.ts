@@ -399,9 +399,9 @@ export function fakeHr(
     readonly absent?: boolean | string;
     /** Whether HR keeps leave for the person: not, and their balance says `leave: false`. */
     readonly enrolled?: boolean;
-    /** One's requests as HR 0.3.0's `requests` answers them; HR has no `requests` unless given. */
+    /** One's requests as HR's `requests` answers them; this HR has no `requests` unless given. */
     readonly requests?: readonly unknown[];
-    /** HR 0.3.0's `cancel`, for a person; HR has no `cancel` unless given. */
+    /** HR's `cancel`, for a person; this HR has no `cancel` unless given. */
     readonly cancel?: (personId: string | null, input: unknown) => unknown;
   } = {},
 ) {
@@ -507,9 +507,9 @@ export function fakeHr(
   });
   return {
     plugin: {
-      version: options.version ?? "0.2.0",
+      version: options.version ?? "0.11.0",
       api: apiFor(null),
-      for: (personId: string) => ({ version: options.version ?? "0.2.0", api: apiFor(personId) }),
+      for: (personId: string) => ({ version: options.version ?? "0.11.0", api: apiFor(personId) }),
     },
     calls,
   };

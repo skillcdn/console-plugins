@@ -51,7 +51,6 @@ The endpoint `slack`:
 - The form lists the person's leave from today on that HR says they may cancel (`requests` for them, `cancellable`), the nearest five, each with a button.
 - A press pushes a form over it (`views.push`), with the leave read for them (`request-view`), what cancelling it comes to by HR's rules, at once or a decision and whose (`cancellation`, `cancelDeciders`), and a reason.
 - Its submission HR's `cancel` for the person, HR's refusal said beside the reason, the pushed form saying at once what became of it, and the form below drawn again without the leave as the person closes it and goes back (`notify_on_close`, `view_closed`, `views.update`), which the three seconds of the submission would not hold.
-- With HR 0.2, which answers no `requests`, no list.
 
 Tests: `interactions.test.ts`, "one's upcoming leave, and its cancellation".
 
@@ -100,7 +99,7 @@ Tests: "the end of a request".
 
 ## HR, as the messenger reads it
 
-The module `src/server/integrations/hr/` is written against HR's contract ([plugins/hr/README.md](../../hr/README.md), "The contract") for the versions `>=0.2.0 <0.12.0` (0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 0.10 and 0.11 kept what is read here of 0.3's contract and moved to consoles 0.5, 0.6, 0.6.1, 0.6.3, 0.6.4, 0.6.6, 0.7 and 0.8), and leaves any other version alone, saying so on the Connection page.
+The module `src/server/integrations/hr/` is written against HR's contract ([plugins/hr/README.md](../../hr/README.md), "The contract") for the versions `>=0.11.0 <0.12.0`, the HR built for console 0.8 as the messenger is, and leaves any other version alone, saying so on the Connection page.
 It hears the eight leave events, calls `request-view` as itself and `types`, `balance`, `requests`, `request-view`, `request` and `cancel` for a person, and answers HR's decisions with the option keys `approve` and `reject`.
-What HR 0.3.0 added it reads where it is there and goes without where it is not: with HR 0.2, the form says no kind's rules and lists no upcoming leave to cancel; before HR 0.10.0, which says whether its calendar shows leave to everyone, no channel is told.
+Where a request leaves out whether HR's calendar shows the leave to everyone (`shownToAll`) or whether colleagues may read its kind (`typeShown`), it is read as no: no channel is told, and the kind is not said.
 Where more than five of a person's leave may be cancelled, the form links to HR's page of their own leave, `/plugins/hr/leave` on the console.

@@ -39,7 +39,7 @@ async function ready(options: SetupOptions = {}) {
 const send = (ctx: Parameters<typeof slackEndpoint.run>[0], payload: unknown) =>
   slackEndpoint.run(ctx, signedRequest(payload));
 
-/** Minsu's own request as HR 0.3.0 answers it to him, approved and his to cancel at once unless said. */
+/** Minsu's own request as HR answers it to him, approved and his to cancel at once unless said. */
 function own(
   id: string,
   from: string,
@@ -620,8 +620,11 @@ describe("one's upcoming leave, and its cancellation", () => {
     expect(view.blocks[kindAt - 1]?.type).toBe("divider");
   });
 
-  it("lists nothing where HR answers no requests, as before 0.3.0", async () => {
-    const { ctx, slack } = await ready();
+  it("lists nothing where HR answers no leave one may cancel", async () => {
+    const hr = fakeHr({
+      requests: [own(leaveId(9), "2026-11-10", { cancellable: false, cancellation: null })],
+    });
+    const { ctx, slack } = await ready({ hr });
     await send(ctx, shortcut());
     const view = viewOf(slack.of("views.open")[0]);
     expect(view.blocks.some((block) => block.accessory !== undefined)).toBe(false);

@@ -105,7 +105,7 @@ Each workspace's routes and accounts come back when the app is installed there a
 - A workspace says nothing at all: `status` lists the workspaces the app is in, each with its bot token as the console holds it; one missing was taken away, by `disconnect` or in Slack.
 - The shortcut is missing in Slack: `status` says whether HR is on for the messenger; the plugin puts the shortcut in the app within the hour once it is.
   People find it by typing its name after `/` in a message box, or in the shortcuts menu.
-- Someone sees no leave to cancel in the form: the form lists only what HR 0.3.0 or later says they may cancel themselves; leave whose first day has gone by, or that their kind leaves to HR, is HR's to cancel on the console.
+- Someone sees no leave to cancel in the form: the form lists only what HR says they may cancel themselves; leave whose first day has gone by, or that their kind leaves to HR, is HR's to cancel on the console.
 
 ## Rules
 
