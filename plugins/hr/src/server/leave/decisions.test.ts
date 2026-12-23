@@ -522,4 +522,20 @@ describe("the decision answered", () => {
     await answered(ctx, "00000000-0000-7000-8000-00000000dead");
     expect(ctx.all("requests")[0]?.data).toMatchObject({ state: "requested" });
   });
+
+  it("takes a person's own answer where the console could ask nobody else", async () => {
+    const theBoard = board();
+    const ctx = contextWith(theBoard, [restPerson(HR)]);
+    await setup.run(ctx, { country: "kr" });
+    await enroll.run(ctx.as(ADMIN), {
+      person: personOf(HR),
+      leave: "on",
+      "hired-on": "2025-03-15",
+    });
+    const own = await request.run(ctx, { from: "2026-11-10" });
+    expect(stored(ctx).steps[0]?.deciderIds).toEqual([]);
+    theBoard.answer(own.waiting ?? "", "approve", HR);
+    await answered(ctx, own.waiting ?? "");
+    expect(stored(ctx)).toMatchObject({ state: "approved", decidedBy: personOf(HR).id });
+  });
 });

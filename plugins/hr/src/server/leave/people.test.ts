@@ -2,6 +2,8 @@ import type { TestContext } from "@skillcdn/console/plugin/testing";
 import { describe, expect, it } from "vitest";
 import type { PeopleReport, Person } from "../../shared/contracts.js";
 import {
+  adjust,
+  cancel,
   collections,
   configure,
   enroll,
@@ -10,10 +12,12 @@ import {
   onPersonReactivated,
   peopleQuery,
   request,
+  reverse,
   runDaily,
   setup,
 } from "../index.js";
 import {
+  ADMIN,
   ALICE,
   annualOf,
   BOB,
@@ -23,11 +27,14 @@ import {
   consoleEvent,
   contextWith,
   everyone,
+  idIn,
   korea,
   MANAGER,
   personOf,
   type RestPerson,
   restPerson,
+  stored,
+  withAdmin,
 } from "../test-fakes.js";
 
 describe("enroll", () => {
@@ -141,6 +148,52 @@ describe("people", () => {
     const people = collections.find((collection) => collection.name === "people");
     expect(people?.read).toEqual(["hr"]);
     expect(people?.readOwn ?? []).toEqual([]);
+  });
+
+  it("lets an administrator keep their own record, balance and leave, which HR may not", async () => {
+    const ctx = contextWith(board(), withAdmin());
+    await setup.run(ctx, { country: "kr" });
+    const own = { person: personOf(ADMIN) };
+    await enroll.run(ctx.as(ADMIN), { ...own, leave: "on", "hired-on": "2025-03-15" });
+    const line = idIn(await adjust.run(ctx.as(ADMIN), { ...own, days: 1, note: "Overtime" }));
+    await reverse.run(ctx.as(ADMIN), { line, note: "Not so" });
+    expect((await annualOf(ctx, ADMIN)).available).toBe(15);
+    // Leave of theirs that has begun, which HR's own hand may not cancel, they cancel at once.
+    const begun = idIn(await request.run(ctx, { ...own, from: "2026-11-02", approved: true }));
+    await cancel.run(ctx.as(ADMIN), { id: begun });
+    expect(stored(ctx)).toMatchObject({ state: "cancelled" });
+    await offboard.run(ctx.as(ADMIN), { ...own, on: "2026-12-31" });
+    expect(ctx.all("people")[0]?.data).toMatchObject({ leftOn: "2026-12-31" });
+  });
+
+  it("clears what HR asks it to: the working days, the title, the note and the last day", async () => {
+    const ctx = await korea(board());
+    const alice = { person: personOf(ALICE) };
+    await enroll.run(ctx, { ...alice, "work-days": ["mon", "tue"], title: "Engineer", note: "x" });
+    await offboard.run(ctx, { ...alice, on: "2026-12-31" });
+    expect(ctx.all("people")[0]?.data).toMatchObject({
+      workDays: ["mon", "tue"],
+      title: "Engineer",
+      note: "x",
+      leftOn: "2026-12-31",
+    });
+    await enroll.run(ctx, { ...alice, clear: ["work-days", "title", "note", "left-on"] });
+    expect(ctx.all("people")[0]?.data).toMatchObject({
+      workDays: null,
+      title: null,
+      note: "",
+      leftOn: null,
+      leave: true,
+      hiredOn: "2025-03-15",
+    });
+  });
+
+  it("refuses a last day for someone who has no record", async () => {
+    const ctx = await korea(board());
+    await expect(offboard.run(ctx, { person: personOf(BOB) })).rejects.toMatchObject({
+      code: "not_enrolled",
+    });
+    expect(ctx.all("people")).toHaveLength(1);
   });
 });
 

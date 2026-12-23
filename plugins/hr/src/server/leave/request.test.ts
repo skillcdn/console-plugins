@@ -1,6 +1,12 @@
+import type { PluginCaller } from "@skillcdn/console/plugin";
 import type { TestContext } from "@skillcdn/console/plugin/testing";
 import { beforeEach, describe, expect, it } from "vitest";
-import type { LeaveRequest, RequestPreview, RequestView } from "../../shared/contracts.js";
+import type {
+  LeaveRequest,
+  RequestPreview,
+  RequestView,
+  TypeView,
+} from "../../shared/contracts.js";
 import {
   adjust,
   balance,
@@ -15,6 +21,7 @@ import {
   reverse,
   setup,
   type,
+  typesQuery,
 } from "../index.js";
 import {
   ADMIN,
@@ -269,6 +276,39 @@ describe("request", () => {
     await expect(
       request.run(ctx.as(ALICE), { from: "2026-11-10", reason: "x".repeat(3000) }),
     ).rejects.toMatchObject({ code: "plugin.invalid_args" });
+  });
+
+  it("refuses a kind HR turned off, and shows it to HR alone", async () => {
+    await type.run(ctx, { key: "sick", enabled: "off" });
+    await expect(
+      request.run(ctx.as(ALICE), { from: "2026-11-10", type: "sick", reason: "flu" }),
+    ).rejects.toMatchObject({ code: "unknown_type" });
+    const keys = async (who: PluginCaller) =>
+      ((await typesQuery.run(ctx.as(who), {})) as TypeView[]).map((kind) => kind.key);
+    expect(await keys(ALICE)).not.toContain("sick");
+    expect(await keys(MANAGER)).not.toContain("sick");
+    expect(await keys(HR)).toContain("sick");
+  });
+
+  it("keeps no reason of a kind that hides it, in the request or in the decision", async () => {
+    await type.run(ctx, { key: "sick", reason: "hidden" });
+    const made = await request.run(ctx.as(ALICE), {
+      from: "2026-11-10",
+      type: "sick",
+      reason: "a diagnosis",
+    });
+    expect(stored(ctx).reason).toBe("");
+    expect(JSON.stringify(theBoard.decisions.get(made.waiting ?? ""))).not.toContain("diagnosis");
+  });
+
+  it("refuses a span of more than a year", async () => {
+    const asked = { type: "unpaid", reason: "A long trip" };
+    await expect(
+      request.run(ctx.as(ALICE), { from: "2026-11-09", to: "2027-11-10", ...asked }),
+    ).rejects.toMatchObject({ code: "span", message: expect.stringContaining("366") });
+    // A span of 366 days is the longest it takes.
+    await request.run(ctx.as(ALICE), { from: "2026-11-09", to: "2027-11-09", ...asked });
+    expect(stored(ctx)).toMatchObject({ from: "2026-11-09", to: "2027-11-09" });
   });
 });
 
