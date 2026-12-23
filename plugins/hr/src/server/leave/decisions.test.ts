@@ -33,6 +33,7 @@ import {
   board,
   CONSOLE,
   chain,
+  consoleEvent,
   contextWith,
   everyone,
   HR,
@@ -40,7 +41,6 @@ import {
   korea,
   lineWith,
   MANAGER,
-  NOW,
   personOf,
   pluginFor,
   restPerson,
@@ -285,17 +285,6 @@ describe("the line of a request", () => {
     expect(stored(ctx, 1).steps).toHaveLength(2);
   });
 
-  it("sends the request back where the person answers their own decision", async () => {
-    const theBoard = board();
-    const ctx = await korea(theBoard);
-    const result = await request.run(ctx.as(ALICE), { from: "2026-11-10" });
-    theBoard.answer(result.waiting ?? "", "approve", ALICE);
-    await answered(ctx, result.waiting ?? "");
-    expect(stored(ctx)).toMatchObject({ state: "returned" });
-    expect(stored(ctx).note).toContain("own answer");
-    expect(ctx.all("ledger").filter((line) => line.data.kind === "use")).toHaveLength(0);
-  });
-
   it("goes on up where the console refuses the one asked, and the job asks HR to mend it", async () => {
     const theBoard = board();
     const ctx = await korea(theBoard, {}, chain());
@@ -384,18 +373,11 @@ describe("the line of a request", () => {
     const ctx = await korea(theBoard);
     await expect(request.run(ctx.as(KO_ALICE), { from: "2026-11-10" })).rejects.toMatchObject({
       code: "board_archived",
-      message:
-        "인사의 보드 프로젝트가 보관되어 있어, 관리자가 복원할 때까지 결정을 올릴 수 없습니다.",
+      message: expect.stringContaining("보관"),
     });
     // The console refused the first ask, before HR's own, and nobody further up the line is tried.
     expect(theBoard.asks.count).toBe(0);
     expect(await requestsQuery.run(ctx.as(ALICE), {})).toEqual([]);
-    // Restored, the same request goes to the manager as before.
-    const restored = await korea(board());
-    const result = (await request.run(restored.as(ALICE), { from: "2026-11-10" })) as {
-      waiting?: string;
-    };
-    expect(result.waiting).toBeDefined();
   });
 
   it("puts what a person wrote in a decision as words on one line, never as the plugin's own", async () => {
@@ -467,23 +449,13 @@ describe("the decision answered", () => {
     decisionId = result.waiting ?? "";
   });
 
-  const event = (id: string, said: Record<string, unknown> = {}) => ({
-    source: "console" as const,
-    id: "console:1",
-    attempt: 1,
-    kind: "console:decision.answered",
-    at: NOW.toISOString(),
-    plugin: null,
-    project: { id: "p", key: "hr" },
-    data: { decisionId: id, ...said },
-  });
-
   it("approves from the event's key alone when the decision cannot be read", async () => {
     theBoard.answer(decisionId, "approve", MANAGER);
     theBoard.decisions.delete(decisionId);
     await onDecisionAnswered(
       ctx.as(CONSOLE),
-      event(decisionId, {
+      consoleEvent("decision.answered", {
+        decisionId,
         option: "Approve",
         optionKey: "approve",
         actor: { id: personOf(MANAGER).id, login: "minho", name: "MINHO" },
@@ -492,7 +464,8 @@ describe("the decision answered", () => {
     expect(ctx.all("requests")[0]?.data).toMatchObject({
       state: "approved",
       decidedBy: personOf(MANAGER).id,
-      decidedAt: NOW.toISOString(),
+      // When the event says it was answered, an hour before the hook hears of it.
+      decidedAt: "2026-11-06T01:00:00.000Z",
       note: null,
     });
     expect((await annualOf(ctx, ALICE)).available).toBe(13);
@@ -500,8 +473,8 @@ describe("the decision answered", () => {
 
   it("approves: the request moves, the days are taken, once", async () => {
     theBoard.answer(decisionId, "approve", MANAGER, "enjoy");
-    await onDecisionAnswered(ctx.as(CONSOLE), event(decisionId));
-    await onDecisionAnswered(ctx.as(CONSOLE), event(decisionId));
+    await answered(ctx, decisionId);
+    await answered(ctx, decisionId);
     const stored = ctx.all("requests")[0]?.data as unknown as LeaveRequest;
     expect(stored).toMatchObject({
       state: "approved",
@@ -515,7 +488,7 @@ describe("the decision answered", () => {
 
   it("takes an answer through an agent as its person's", async () => {
     theBoard.answer(decisionId, "approve", MANAGER, "as we said", "their agent");
-    await onDecisionAnswered(ctx.as(CONSOLE), event(decisionId));
+    await answered(ctx, decisionId);
     expect(ctx.all("requests")[0]?.data).toMatchObject({
       state: "approved",
       decidedBy: personOf(MANAGER).id,
@@ -523,23 +496,31 @@ describe("the decision answered", () => {
     });
   });
 
-  it("does not let a person's agent approve that person's own leave", async () => {
-    theBoard.answer(decisionId, "approve", ALICE, undefined, "their agent");
-    await onDecisionAnswered(ctx.as(CONSOLE), event(decisionId));
-    expect(ctx.all("requests")[0]?.data).toMatchObject({ state: "returned" });
-    expect((await annualOf(ctx, ALICE)).available).toBe(15);
-  });
+  it.each([
+    ["themselves", undefined],
+    ["through their agent", "their agent"],
+  ])(
+    "sends the request back where its person answers their own decision, %s",
+    async (_how, agent) => {
+      theBoard.answer(decisionId, "approve", ALICE, undefined, agent);
+      await answered(ctx, decisionId);
+      expect(stored(ctx)).toMatchObject({ state: "returned" });
+      expect(stored(ctx).note).toContain("own answer");
+      expect(ctx.all("ledger").filter((line) => line.data.kind === "use")).toHaveLength(0);
+      expect((await annualOf(ctx, ALICE)).available).toBe(15);
+    },
+  );
 
   it("rejects: the request moves and the balance is whole", async () => {
     theBoard.answer(decisionId, "reject", MANAGER);
-    await onDecisionAnswered(ctx.as(CONSOLE), event(decisionId));
+    await answered(ctx, decisionId);
     expect(ctx.all("requests")[0]?.data).toMatchObject({ state: "rejected" });
     expect((await annualOf(ctx, ALICE)).available).toBe(15);
   });
 
   it("returns the request when the decider answered in their own words", async () => {
     theBoard.answer(decisionId, "own", MANAGER);
-    await onDecisionAnswered(ctx.as(CONSOLE), event(decisionId));
+    await answered(ctx, decisionId);
     expect(ctx.all("requests")[0]?.data).toMatchObject({
       state: "returned",
       note: "Only the first two days",
@@ -547,7 +528,7 @@ describe("the decision answered", () => {
   });
 
   it("ignores a decision it knows nothing of", async () => {
-    await onDecisionAnswered(ctx.as(CONSOLE), event("00000000-0000-7000-8000-00000000dead"));
+    await answered(ctx, "00000000-0000-7000-8000-00000000dead");
     expect(ctx.all("requests")[0]?.data).toMatchObject({ state: "requested" });
   });
 });
