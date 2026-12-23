@@ -873,6 +873,66 @@ describe("what Slack, HR or the console refuses", () => {
     expect(ctx.all("threads")[0]?.data.posts).toHaveLength(1);
   });
 
+  it("tells no channel twice where telling the next was put off", async () => {
+    let busy = true;
+    const slack = fakeSlack({
+      "chat.postMessage": (params) =>
+        busy && params.channel === "C0OFFICE1"
+          ? { status: 429, headers: { "retry-after": "5" }, body: {} }
+          : { ok: true, channel: params.channel, ts: "1794186999.000100" },
+    });
+    const { ctx, hook } = await approved(slack);
+    const once = event("leave-approved");
+    await expect(onLeaveEvent(hook, once)).rejects.toMatchObject({ code: "rate_limited" });
+    // The channel told is kept, and that the approval was said in the thread, for the next try.
+    expect(ctx.all("threads")[0]?.data.posts).toHaveLength(1);
+    expect(ctx.all("deliveries").at(-1)?.data).toMatchObject({ outcome: "failed", told: ["line"] });
+    busy = false;
+    await onLeaveEvent(hook, { ...once, attempt: 2 });
+    expect(inChannels(slack).map((call) => call.params.channel)).toEqual([
+      "C0GENERAL",
+      "C0OFFICE1",
+      "C0OFFICE1",
+    ]);
+    // Nor is the approval said twice in the thread.
+    const said = slack.of("chat.postMessage").map(blocksOf);
+    expect(said.filter((blocks) => blocks.includes("승인되었습니다."))).toHaveLength(1);
+    expect(ctx.all("threads")[0]?.data.posts).toHaveLength(2);
+    expect(ctx.all("deliveries").at(-1)?.data).toMatchObject({
+      outcome: "sent",
+      note: "approved:2",
+      told: [],
+      attempt: 2,
+    });
+  });
+
+  it("says a line once in the thread where what follows it was put off, and a try between read no request", async () => {
+    let busy = true;
+    const slack = fakeSlack({
+      "chat.postMessage": (params) =>
+        busy && (params.blocks ?? "").includes(CANCEL)
+          ? { status: 429, headers: { "retry-after": "5" }, body: {} }
+          : { ok: true, channel: params.channel, ts: "1794186999.000100" },
+    });
+    const views: Record<string, unknown> = { [REQUEST]: view({}) };
+    const { hook } = await ready(views, { slack });
+    await onLeaveEvent(hook, event("leave-requested"));
+    const cancelling = view({ state: "cancelling", cancelDecisionId: CANCEL });
+    views[REQUEST] = cancelling;
+    const once = event("leave-cancelling");
+    await expect(onLeaveEvent(hook, once)).rejects.toMatchObject({ code: "rate_limited" });
+    // A try between that reads no request keeps what the first said.
+    views[REQUEST] = { ...cancelling, request: { ...cancelling.request, from: "no day" } };
+    await expect(onLeaveEvent(hook, { ...once, attempt: 2 })).rejects.toBeDefined();
+    views[REQUEST] = cancelling;
+    busy = false;
+    await onLeaveEvent(hook, { ...once, attempt: 3 });
+    const said = slack.of("chat.postMessage").map(blocksOf);
+    expect(said.filter((blocks) => blocks.includes("취소가 결재를 기다립니다"))).toHaveLength(1);
+    // The step put off, and asked.
+    expect(said.filter((blocks) => blocks.includes(CANCEL))).toHaveLength(2);
+  });
+
   it.each([
     ["the request's own message", 1],
     ["the step it asks", 2],

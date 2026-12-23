@@ -44,11 +44,11 @@ import {
 } from "../../slack/blocks.js";
 import {
   accountIn,
-  alreadyDone,
   appOf,
   type ConnectionRecord,
   connectionsOf,
   deliver,
+  deliveryOf,
   type LinkRecord,
   type Links,
   linksOf,
@@ -89,9 +89,17 @@ const DMS_AT_MOST = 10;
 
 type ThreadRecord = PluginRecord<ThreadData>;
 
+/** What a delivery keeps on its line once its event's line is said in the request's thread. */
+const LINE = "line";
+
 /** What one event's telling reads once: the request, its kinds' names, the links of its people. */
 interface Telling {
   readonly ctx: PluginContext;
+  /**
+   * What this delivery said that cannot be said again unseen, an earlier try's from its failed
+   * line and this try's as it says it: `LINE`. A try that follows a failure says none of it twice.
+   */
+  readonly said: string[];
   /** The workspaces the app is installed in, the default first. */
   readonly connected: readonly ConnectionRecord[];
   readonly view: RequestView;
@@ -575,7 +583,11 @@ async function closeSteps(
   return ctx.records(threads).update(thread.id, { steps: closed });
 }
 
-/** Says a line in the thread, as the app, in the person's language. */
+/**
+ * Says an event's line in the thread, as the app, in the person's language: once for a delivery,
+ * so that a try after one that said it and then failed, a channel or a step put off, says it no
+ * more.
+ */
 async function sayInThread(
   telling: Telling,
   thread: ThreadRecord,
@@ -583,7 +595,12 @@ async function sayInThread(
   note: string | null = null,
 ): Promise<void> {
   const teamId = thread.data.teamId;
-  if (teamId === null || thread.data.channelId === null || thread.data.rootTs === null) {
+  if (
+    teamId === null ||
+    thread.data.channelId === null ||
+    thread.data.rootTs === null ||
+    telling.said.includes(LINE)
+  ) {
     return;
   }
   const words = serverWords(thread.data.language);
@@ -597,6 +614,7 @@ async function sayInThread(
     text: fallback(said.text),
     blocks,
   });
+  telling.said.push(LINE);
 }
 
 /** Who approved the step that closed last, as HR's line says it. */
@@ -643,7 +661,8 @@ function channelLine(
 
 /**
  * Tells the channels the routes name of an approved leave, each once: a channel of a workspace the
- * app is installed in, of someone who has an account in that workspace.
+ * app is installed in, of someone who has an account in that workspace. A post is kept as it is
+ * made, so that a try after one Slack put off at a later channel tells the earlier ones no more.
  */
 async function tellChannels(
   telling: Telling,
@@ -654,6 +673,7 @@ async function tellChannels(
   const teams = new Set(telling.connected.map((connection) => connection.data.teamId));
   const posts = [...thread.data.posts];
   const failed: string[] = [];
+  let saved = thread;
   for (const route of page.items) {
     if (posts.some((kept) => kept.routeId === route.id) || posts.length >= 20) {
       continue;
@@ -697,6 +717,7 @@ async function tellChannels(
         as,
         language: route.data.language,
       });
+      saved = await ctx.records(threads).update(thread.id, { posts });
     } catch (error) {
       // A channel gone or closed to the app is said on the delivery; the others are told.
       if (error instanceof SlackError) {
@@ -706,7 +727,6 @@ async function tellChannels(
       throw error;
     }
   }
-  const saved = await ctx.records(threads).update(thread.id, { posts });
   return { thread: saved, failed };
 }
 
@@ -921,9 +941,12 @@ async function toldInSlack(ctx: PluginContext, ids: readonly string[]): Promise<
 
 /** Hears one of HR's leave events and tells it, once. */
 export async function onLeaveEvent(ctx: PluginContext, event: PluginHookEvent): Promise<void> {
-  if (await alreadyDone(ctx, event)) {
+  const before = await deliveryOf(ctx, event.id);
+  if (before !== null && before.data.outcome !== "failed") {
     return;
   }
+  // What an earlier try said already, kept on its failed line.
+  const said: string[] = [...(before?.data.told ?? [])];
   const leaveEvent = eventOf(event.kind);
   const data = event.data as { readonly requestId?: unknown } | null;
   const requestId =
@@ -959,7 +982,7 @@ export async function onLeaveEvent(ctx: PluginContext, event: PluginHookEvent): 
       await deliver(ctx, event, "skipped", hrGranted(ctx) ? "hidden" : "no_grant", requestId);
       return;
     }
-    await deliver(ctx, event, "failed", describe(error), requestId);
+    await deliver(ctx, event, "failed", describe(error), requestId, said);
     throw error;
   }
   try {
@@ -975,6 +998,7 @@ export async function onLeaveEvent(ctx: PluginContext, event: PluginHookEvent): 
     const workspace = await ctx.console.workspace();
     const telling: Telling = {
       ctx,
+      said,
       connected,
       view,
       kinds,
@@ -990,12 +1014,12 @@ export async function onLeaveEvent(ctx: PluginContext, event: PluginHookEvent): 
         ? languageOf(workspace.language)
         : ((await appOf(ctx))?.data.language ?? "en"),
     };
-    const said = await tell(telling, leaveEvent);
+    const note = await tell(telling, leaveEvent);
     // Nobody of it in Slack, or the end of what was never told there: nothing was sent.
-    const unsaid = said === "nobody" || said === "no_thread" || said === "unshown";
-    await deliver(ctx, event, unsaid ? "skipped" : "sent", said, requestId);
+    const unsaid = note === "nobody" || note === "no_thread" || note === "unshown";
+    await deliver(ctx, event, unsaid ? "skipped" : "sent", note, requestId);
   } catch (error) {
-    await deliver(ctx, event, "failed", describe(error), requestId);
+    await deliver(ctx, event, "failed", describe(error), requestId, said);
     throw error;
   }
 }

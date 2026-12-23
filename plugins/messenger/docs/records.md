@@ -17,7 +17,7 @@ The console's record routes answer them to an administrator, and a member's own 
   owned by the person, indexed by person, member and workspace, no history.
 - `threads`: what was written about one thing a producer told, the workspace and the conversation, the request's message, each step with the decision it asks and its messages each in its workspace, a direct message with the language it asked in (from data version 5; the thread's before), the channel posts;
   indexed by thing, state and workspace, no history, forgotten 400 days after its last change.
-- `deliveries`: a line per event the messenger had someone to send to, or one that follows an agent account, sent, skipped or failed with what happened and the id of what it was about, and, while one that failed part way is tried again, whom it was sent on to already, so that the retry tells nobody twice;
+- `deliveries`: a line per event the messenger had someone to send to, or one that follows an agent account, sent, skipped or failed with what happened and the id of what it was about, and, while one that failed part way is tried again, what it told already, whom it was sent on to or that its line was said in a request's thread, so that the retry tells nothing twice;
   indexed by event id, time and outcome, no history, forgotten after 30 days.
 - `preferences`: what a member chose of what reaches them in Slack, what of the console's notifications is not sent on (its kinds by its names, and `followed`), at once or daily and when, the day the last day's message went, and nothing of who is told, which is the console's;
   one per person, theirs and read by them alone, indexed by person and cadence, no history.

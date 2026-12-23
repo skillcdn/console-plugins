@@ -302,14 +302,8 @@ export async function deliveryOf(
   return page.items[0] ?? null;
 }
 
-/** Whether an event was dealt with already: sent, or passed over for a reason. */
-export async function alreadyDone(ctx: PluginContext, event: PluginHookEvent): Promise<boolean> {
-  const found = await deliveryOf(ctx, event.id);
-  return found !== null && found.data.outcome !== "failed";
-}
-
 /**
- * Keeps what became of an event, one line per event, the last attempt's. Whom it reached already is
+ * Keeps what became of an event, one line per event, the last attempt's. What it told already is
  * kept of one that failed alone, for the try that follows.
  */
 export async function deliver(

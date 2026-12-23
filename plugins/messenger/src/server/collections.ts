@@ -204,8 +204,9 @@ export const deliveries = defineCollection("deliveries", {
     outcome: z.enum(["sent", "skipped", "failed"]),
     note: z.string().max(300),
     /**
-     * Whom an event that failed part way was told to already, as `<person>:<kind>`, so that a retry
-     * tells nobody twice; nobody once it went.
+     * What an event that failed part way told already, so that a retry tells nothing twice: whom
+     * one of the console's was sent on to, as `<person>:<kind>`, and `line` where a leave event's
+     * line was said in its request's thread; nothing once it went.
      */
     told: z.array(z.string().max(100)).max(TOLD_AT_MOST).optional(),
     attempt: z.number().int().min(1).max(100),
