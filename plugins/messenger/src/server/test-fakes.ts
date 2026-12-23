@@ -2,22 +2,27 @@
 // keeps every call and seals what a call asks as the console would, so that a test reads the
 // sealed outcome and never a secret; an HR that answers as its contract says, for itself or for a
 // person; the console's people; and a context of the console around them, with a signed request
-// from Slack as a test sends one. Every value here is invented.
+// from Slack and an event of the console's as a test sends one, and the records most tests begin
+// from. Every value here is invented.
 import { createHmac } from "node:crypto";
 import type {
   PluginCaller,
   PluginFetchInit,
   PluginFetchResponse,
+  PluginHookEvent,
+  PluginRecord,
   SealOutcome,
 } from "@skillcdn/console/plugin";
 import { PluginRefusal } from "@skillcdn/console/plugin";
 import { createTestContext, type TestContext } from "@skillcdn/console/plugin/testing";
-import { collections } from "./collections.js";
+import { collections, type RouteData, routes, type ThreadData, threads } from "./collections.js";
 
 export const NOW = new Date("2026-11-09T01:00:00Z");
 export const PUBLIC_URL = "https://console.example.test";
 export const SIGNING = "test-signing-value-0001";
 export const TEAM = "T0TEST01";
+/** Another workspace the app is installed in, beside the tests' own. */
+export const OTHER = { id: "T0OTHER01", name: "Other" } as const;
 
 export interface SlackCall {
   readonly method: string;
@@ -216,6 +221,25 @@ export function fakeSlack(
 
 export type FakeSlack = ReturnType<typeof fakeSlack>;
 
+/** The blocks a message was sent or drawn with, as Slack was given them. */
+export const blocksOf = (
+  call: { readonly params: Readonly<Record<string, string>> } | undefined,
+): string => call?.params.blocks ?? "";
+
+/** An account of a workspace as Slack lists its members, of the tests' own unless said. */
+export const member = (id: string, email: string, extra: Record<string, unknown> = {}) => ({
+  id,
+  team_id: TEAM,
+  name: id.toLowerCase(),
+  profile: {
+    email,
+    real_name: `Real ${id}`,
+    display_name: `Shown ${id}`,
+    image_192: `https://avatars.example.test/${id}.png`,
+  },
+  ...extra,
+});
+
 export interface FakePerson {
   readonly id: string;
   readonly login: string;
@@ -280,61 +304,62 @@ export const NOMAIL: FakePerson = {
   language: null,
 };
 
-export const KEEPER: PluginCaller = {
-  kind: "person",
-  person: { id: JIHYE.id, login: JIHYE.login, name: JIHYE.name, language: "en", admin: false },
-  agent: null,
-  roles: ["messenger"],
-  run: null,
-  project: null,
-};
+/** A person as others are said of them: who they are, and nothing else the console knows. */
+export const brief = ({ id, login, name }: FakePerson) => ({ id, login, name });
 
+/** A person calling, in the language they read: whoever keeps the messenger unless said. */
+export function calling(
+  person: FakePerson,
+  roles: readonly string[] = ["messenger"],
+): PluginCaller {
+  return {
+    kind: "person",
+    person: {
+      ...brief(person),
+      language: person.language ?? "en",
+      admin: person.role === "admin",
+    },
+    agent: null,
+    roles: [...roles],
+    run: null,
+    project: null,
+  };
+}
+
+export const KEEPER = calling(JIHYE);
 /** Whoever keeps the messenger and administers the console, who alone accepts a workspace. */
-export const KEEPER_ADMIN: PluginCaller = {
-  ...KEEPER,
-  person: { id: JIHYE.id, login: JIHYE.login, name: JIHYE.name, language: "en", admin: true },
-};
-
+export const KEEPER_ADMIN = calling({ ...JIHYE, role: "admin" });
 /** Whoever keeps the messenger, reading in Korean. */
-export const KEEPER_KO: PluginCaller = {
-  kind: "person",
-  person: { id: MINSU.id, login: MINSU.login, name: MINSU.name, language: "ko", admin: false },
-  agent: null,
-  roles: ["messenger"],
-  run: null,
-  project: null,
-};
-
-export const STRANGER: PluginCaller = {
-  kind: "person",
-  person: { id: HANA.id, login: HANA.login, name: HANA.name, language: "ko", admin: false },
-  agent: null,
-  roles: [],
-  run: null,
-  project: null,
-};
+export const KEEPER_KO = calling(MINSU);
+/** Someone who holds no role at all. */
+export const STRANGER = calling(HANA, []);
+/** A member, who holds the role every member holds and no other. */
+export const MEMBER_MINSU = calling(MINSU, ["member"]);
+/** Another member, reading in English. */
+export const MEMBER_JIHYE = calling(JIHYE, ["member"]);
 
 export const CONSOLE: PluginCaller = { kind: "console", roles: ["messenger"], project: null };
 
-/** A member, who holds the role every member holds and no other. */
-export const MEMBER_MINSU: PluginCaller = {
-  kind: "person",
-  person: { id: MINSU.id, login: MINSU.login, name: MINSU.name, language: "ko", admin: false },
-  agent: null,
-  roles: ["member"],
-  run: null,
-  project: null,
-};
-
-/** Another member, reading in English. */
-export const MEMBER_JIHYE: PluginCaller = {
-  kind: "person",
-  person: { id: JIHYE.id, login: JIHYE.login, name: JIHYE.name, language: "en", admin: false },
-  agent: null,
-  roles: ["member"],
-  run: null,
-  project: null,
-};
+let events = 0;
+/** An event of the console's as its hook hears it, by a kind without the console's prefix. */
+export function consoleEvent(
+  kind: string,
+  data: unknown,
+  more: Partial<PluginHookEvent> = {},
+): PluginHookEvent {
+  events += 1;
+  return {
+    source: "console",
+    id: `console:${1000 + events}`,
+    attempt: 1,
+    kind: `console:${kind}`,
+    at: NOW.toISOString(),
+    plugin: null,
+    project: null,
+    data,
+    ...more,
+  };
+}
 
 /** HR as its contract answers, for itself or for a person, every call kept. */
 export function fakeHr(
@@ -342,8 +367,8 @@ export function fakeHr(
     readonly version?: string;
     readonly views?: Record<string, unknown>;
     readonly request?: (personId: string | null, input: unknown) => unknown;
-    /** Whether HR is off, or the code the console refuses a call on it with. */
-    readonly absent?: boolean | "plugin.needs_consent";
+    /** Whether HR is off, or the code the console refuses every call on it with. */
+    readonly absent?: boolean | string;
     /** Whether HR keeps leave for the person: not, and their balance says `leave: false`. */
     readonly enrolled?: boolean;
     /** One's requests as HR 0.3.0's `requests` answers them; HR has no `requests` unless given. */
@@ -355,12 +380,12 @@ export function fakeHr(
   const calls: { readonly as: string | null; readonly name: string; readonly input: unknown }[] =
     [];
   const views = options.views ?? {};
-  const refuseAbsent = () => {
-    if (options.absent === "plugin.needs_consent") {
-      throw new PluginRefusal(options.absent, "hr waits for consent to its new version");
-    }
-    if (options.absent === true) {
-      throw new PluginRefusal("plugin.disabled", "hr is disabled");
+  // As the console does, whichever of its queries and commands is called.
+  const called = (personId: string | null, name: string, input: unknown) => {
+    calls.push({ as: personId, name, input });
+    if (options.absent !== undefined && options.absent !== false) {
+      const code = options.absent === true ? "plugin.disabled" : options.absent;
+      throw new PluginRefusal(code, `hr: ${code}`);
     }
   };
   // In HR's order: a kind in whole days that asks a reason first, annual leave in quarters, one in
@@ -403,8 +428,7 @@ export function fakeHr(
   ];
   const apiFor = (personId: string | null) => ({
     "request-view": async (input: unknown) => {
-      calls.push({ as: personId, name: "request-view", input });
-      refuseAbsent();
+      called(personId, "request-view", input);
       const view = views[(input as { id: string }).id];
       if (view === undefined) {
         throw new PluginRefusal("plugin.not_found", "no such request");
@@ -412,12 +436,11 @@ export function fakeHr(
       return view;
     },
     types: async (input: unknown) => {
-      calls.push({ as: personId, name: "types", input });
-      refuseAbsent();
+      called(personId, "types", input);
       return kinds;
     },
     balance: async (input: unknown) => {
-      calls.push({ as: personId, name: "balance", input });
+      called(personId, "balance", input);
       return {
         leave: options.enrolled !== false,
         types: [
@@ -432,7 +455,7 @@ export function fakeHr(
       };
     },
     request: async (input: unknown) => {
-      calls.push({ as: personId, name: "request", input });
+      called(personId, "request", input);
       return options.request === undefined
         ? { text: "Requested.", request: { id: "req-new" }, waiting: null }
         : options.request(personId, input);
@@ -441,7 +464,7 @@ export function fakeHr(
       ? {}
       : {
           requests: async (input: unknown) => {
-            calls.push({ as: personId, name: "requests", input });
+            called(personId, "requests", input);
             return options.requests;
           },
         }),
@@ -449,7 +472,7 @@ export function fakeHr(
       ? {}
       : {
           cancel: async (input: unknown) => {
-            calls.push({ as: personId, name: "cancel", input });
+            called(personId, "cancel", input);
             return options.cancel?.(personId, input);
           },
         }),
@@ -483,51 +506,56 @@ export interface FakeAccounts {
   refuse: { account: string; code: string } | null;
 }
 
-/** A console around the plugin: the people, HR, Slack and the secrets a test asks for. */
-export function setup(
-  options: {
-    readonly caller?: PluginCaller;
-    readonly people?: readonly FakePerson[];
-    readonly slack?: FakeSlack;
-    readonly hr?: FakeHr;
-    readonly secrets?: Readonly<Record<string, string | Readonly<Record<string, string>>>>;
-    readonly url?: string | null;
-    readonly capabilities?: readonly string[];
-    /** How many accounts the console answers in one page of what it keeps; two hundred unless said. */
-    readonly accountsPage?: number;
-    readonly grants?: readonly { readonly plugin: string; readonly role: string }[];
-    /** The projects the messenger is placed on, by key; every one unless said. */
-    readonly placed?: readonly string[];
-    readonly answer?: (decisionId: string, personId: string) => void;
-    /**
-     * What the caller chose to be told of, as the console answers it; refused unless given, as the
-     * console refuses a caller who is no member.
-     */
-    readonly settings?: () => Promise<{
-      readonly kinds: Readonly<Record<string, boolean>>;
-      readonly defaults: Readonly<Record<string, boolean>>;
-      readonly projectsOff: { readonly key: string; readonly name: string }[];
-      readonly ownAgents: boolean;
-    }>;
-    /** The language an administrator set for the workspace; none set unless said. */
-    readonly workspaceLanguage?: "en" | "ko";
-    /** The workspace's categories of tasks; none unless said. */
-    readonly categories?: readonly { readonly key: string; readonly name: string }[];
-    /** The console's clock; the tests' moment unless said. */
-    readonly now?: () => Date;
-    /** The boards as the console answers them: tasks, decisions and projects. */
-    readonly board?: {
-      readonly tasks?: { readonly get?: (project: string, number: number) => Promise<unknown> };
-      readonly decisions?: {
-        readonly get?: (id: string) => Promise<unknown>;
-        readonly file?: (decisionId: string, fileId: string) => Promise<unknown>;
-      };
-      readonly comments?: { readonly get?: (id: string) => Promise<unknown> };
-      readonly runs?: { readonly get?: (id: string) => Promise<unknown> };
-      readonly projects?: { readonly list?: () => Promise<unknown[]> };
+/** What a test asks of the console around the plugin; the usual for the rest. */
+export interface SetupOptions {
+  readonly caller?: PluginCaller;
+  readonly people?: readonly FakePerson[];
+  readonly slack?: FakeSlack;
+  readonly hr?: FakeHr;
+  readonly secrets?: Readonly<Record<string, string | Readonly<Record<string, string>>>>;
+  readonly url?: string | null;
+  readonly capabilities?: readonly string[];
+  /** How many accounts the console answers in one page of what it keeps; two hundred unless said. */
+  readonly accountsPage?: number;
+  readonly grants?: readonly { readonly plugin: string; readonly role: string }[];
+  /** The projects the messenger is placed on, by key; every one unless said. */
+  readonly placed?: readonly string[];
+  readonly answer?: (decisionId: string, personId: string) => void;
+  /**
+   * What the caller chose to be told of, as the console answers it; refused unless given, as the
+   * console refuses a caller who is no member.
+   */
+  readonly settings?: () => Promise<{
+    readonly kinds: Readonly<Record<string, boolean>>;
+    readonly defaults: Readonly<Record<string, boolean>>;
+    readonly projectsOff: { readonly key: string; readonly name: string }[];
+    readonly ownAgents: boolean;
+  }>;
+  /** The language an administrator set for the workspace; none set unless said. */
+  readonly workspaceLanguage?: "en" | "ko";
+  /** The workspace's categories of tasks; none unless said. */
+  readonly categories?: readonly { readonly key: string; readonly name: string }[];
+  /** The console's clock; the tests' moment unless said. */
+  readonly now?: () => Date;
+  /** The boards as the console answers them: tasks, decisions and projects. */
+  readonly board?: {
+    readonly tasks?: { readonly get?: (project: string, number: number) => Promise<unknown> };
+    readonly decisions?: {
+      readonly get?: (id: string) => Promise<unknown>;
+      readonly file?: (
+        decisionId: string,
+        fileId: string,
+        read?: { readonly preview: number },
+      ) => Promise<unknown>;
     };
-  } = {},
-): Setup {
+    readonly comments?: { readonly get?: (id: string) => Promise<unknown> };
+    readonly runs?: { readonly get?: (id: string) => Promise<unknown> };
+    readonly projects?: { readonly list?: () => Promise<unknown[]> };
+  };
+}
+
+/** A console around the plugin: the people, HR, Slack and the secrets a test asks for. */
+export function setup(options: SetupOptions = {}): Setup {
   const people = (options.people ?? [MINSU, JIHYE, HANA, NOMAIL]).map(restPerson);
   const slack = options.slack ?? fakeSlack();
   const hr = options.hr ?? fakeHr();
@@ -536,7 +564,7 @@ export function setup(
   const allowed = (): void => {
     // As the console does: without the capability, the call is refused.
     if (!(options.capabilities ?? []).includes("people:accounts")) {
-      throw Object.assign(new Error("forbidden"), { code: "plugin.forbidden" });
+      throw new PluginRefusal("plugin.forbidden", "people:accounts is not turned on");
     }
   };
   const url = options.url === undefined ? PUBLIC_URL : options.url;
@@ -610,7 +638,7 @@ export function setup(
           if (accounts.refuse?.account === said.account) {
             const code = accounts.refuse.code;
             accounts.refuse = null;
-            throw Object.assign(new Error("refused"), { code });
+            throw new PluginRefusal(code, "refused");
           }
           for (let index = accounts.kept.length - 1; index >= 0; index -= 1) {
             const one = accounts.kept[index];
@@ -782,3 +810,45 @@ export async function linked(
     matchedAt: NOW.toISOString(),
   });
 }
+
+/** A route of approved leave to a channel of the tests' workspace, in the person's name unless said. */
+export function routed(
+  ctx: TestContext,
+  route: Partial<RouteData> = {},
+): Promise<PluginRecord<RouteData>> {
+  return ctx.records(routes).create({
+    kind: "hr:leave-approved",
+    teamId: TEAM,
+    channelId: "C0GENERAL",
+    channelName: "general",
+    language: "en",
+    as: "person",
+    ...route,
+  });
+}
+
+/** Minsu's request told in a conversation of the tests' workspace, nothing asked in it yet. */
+export function threaded(
+  ctx: TestContext,
+  thread: Partial<ThreadData> = {},
+): Promise<PluginRecord<ThreadData>> {
+  return ctx.records(threads).create({
+    plugin: "hr",
+    thing: "0199a000-0000-7000-8000-0000000000aa",
+    personId: MINSU.id,
+    teamId: TEAM,
+    channelId: "G0CONV1",
+    members: ["U0MINSU01"],
+    rootTs: "1794186000.000100",
+    rootAs: "person",
+    language: "ko",
+    steps: [],
+    posts: [],
+    state: "open",
+    ...thread,
+  });
+}
+
+/** The records of a collection that stand: all but those put away. */
+export const live = (ctx: TestContext, collection: string) =>
+  ctx.all(collection).filter((record) => record.archivedAt === null);
