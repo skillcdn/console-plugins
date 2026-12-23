@@ -5,10 +5,14 @@
 import type { PluginHookEvent } from "@skillcdn/console/plugin";
 import { describe, expect, it } from "vitest";
 import type { ActivityRow } from "../shared/contracts.js";
+import type { StepData } from "./collections.js";
 import { activity, onLeaveEvent, removeWorkspace, toVersion5 } from "./index.js";
 import {
+  blocksOf,
+  brief,
   CONSOLE,
   connected,
+  type FakeSlack,
   fakeHr,
   fakeSlack,
   HANA,
@@ -16,20 +20,18 @@ import {
   linked,
   MINSU,
   NOW,
+  OTHER,
+  routed,
+  type SetupOptions,
   setup,
   TEAM,
+  threaded,
 } from "./test-fakes.js";
 
 const REQUEST = "0199c000-0000-7000-8000-0000000000a1";
 const FIRST = "0199b000-0000-7000-8000-00000000d001";
 const SECOND = "0199b000-0000-7000-8000-00000000d002";
 const CANCEL = "0199b000-0000-7000-8000-00000000d003";
-
-const brief = (person: { id: string; login: string; name: string | null }) => ({
-  id: person.id,
-  login: person.login,
-  name: person.name,
-});
 
 function view(overrides: {
   readonly state?: string;
@@ -96,21 +98,29 @@ function event(kind: string, requestId = REQUEST): PluginHookEvent {
   };
 }
 
-async function ready(views: Record<string, unknown>, options: { link?: boolean } = {}) {
-  const slack = fakeSlack();
-  const hr = fakeHr({ views });
-  const made = setup({ slack, hr });
-  await connected(made.ctx);
-  if (options.link !== false) {
+/** HR with the requests given, the app in the workspace, and Minsu and Jihye with accounts there. */
+async function ready(
+  views: Record<string, unknown>,
+  options: Pick<SetupOptions, "people" | "slack" | "workspaceLanguage"> & {
+    /** The language the app was made in; Korean unless said. */
+    readonly language?: "en" | "ko";
+    /** Whether Minsu, whose requests they are, has an account; yes unless said. */
+    readonly link?: boolean;
+  } = {},
+) {
+  const { language, link, ...rest } = options;
+  const made = setup({ hr: fakeHr({ views }), ...rest });
+  await connected(made.ctx, language);
+  if (link !== false) {
     await linked(made.ctx, MINSU, "U0MINSU01", "https://avatars.example.test/minsu.png");
   }
   await linked(made.ctx, JIHYE, "U0JIHYE01");
   return { ...made, hook: made.ctx.as(CONSOLE) };
 }
 
-function blocksOf(call: { params: Readonly<Record<string, string>> } | undefined): string {
-  return call?.params.blocks ?? "";
-}
+/** The messages channels were told, each a channel a route names. */
+const inChannels = (slack: FakeSlack) =>
+  slack.of("chat.postMessage").filter((call) => call.params.channel?.startsWith("C0"));
 
 describe("a request", () => {
   it("writes to someone the console knows no language of in the workspace's, else the app's", async () => {
@@ -119,17 +129,15 @@ describe("a request", () => {
       ["ko", "*휴가 신청*"],
       [undefined, "*Leave request*"],
     ] as const) {
-      const slack = fakeSlack();
-      const made = setup({
-        slack,
-        hr: fakeHr({ views: { [REQUEST]: view({}) } }),
-        people: [quiet, JIHYE, HANA],
-        ...(workspaceLanguage === undefined ? {} : { workspaceLanguage }),
-      });
-      await connected(made.ctx, "en");
-      await linked(made.ctx, quiet, "U0MINSU01");
-      await linked(made.ctx, JIHYE, "U0JIHYE01");
-      await onLeaveEvent(made.ctx.as(CONSOLE), event("leave-requested"));
+      const { hook, slack } = await ready(
+        { [REQUEST]: view({}) },
+        {
+          people: [quiet, JIHYE, HANA],
+          language: "en",
+          ...(workspaceLanguage === undefined ? {} : { workspaceLanguage }),
+        },
+      );
+      await onLeaveEvent(hook, event("leave-requested"));
       expect(blocksOf(slack.of("chat.postMessage")[0])).toContain(said);
     }
   });
@@ -255,19 +263,12 @@ describe("a step asked directly", () => {
         line: [{ deciders: [brief(JIHYE)], mode: "any", approvedBy: [], state: "waiting" }],
       }),
     };
-    const slack = fakeSlack();
-    const made = setup({
-      slack,
-      hr: fakeHr({ views }),
+    const { ctx, hook, slack } = await ready(views, {
       people: [MINSU, JIHYE, { ...HANA, language: "en" }],
     });
-    await connected(made.ctx);
-    await linked(made.ctx, MINSU, "U0MINSU01");
-    await linked(made.ctx, JIHYE, "U0JIHYE01");
-    const hook = made.ctx.as(CONSOLE);
     await onLeaveEvent(hook, event("leave-requested"));
     // Asked after, Hana is not in the conversation, and reads English.
-    await linked(made.ctx, HANA, "U0HANA001");
+    await linked(ctx, HANA, "U0HANA001");
     views[REQUEST] = view({ decisionId: SECOND, asked: [brief(HANA)] });
     await onLeaveEvent(hook, event("leave-advanced"));
     const direct = slack.of("chat.postMessage").at(-1);
@@ -295,7 +296,7 @@ describe("a thread kept before data version 5", () => {
   it("is brought to the shape of now by the upgrade, once: each direct message in the thread's language", async () => {
     const { ctx, hook } = await ready({ [REQUEST]: view({}) });
     const dm = { teamId: TEAM, channelId: "D0CONV2", ts: "1794186001.000100" };
-    const step = (decisionId: string, dms: readonly unknown[]) => ({
+    const step = (decisionId: string, dms: StepData["dms"]): StepData => ({
       decisionId,
       kind: "approval",
       ts: null,
@@ -303,22 +304,11 @@ describe("a thread kept before data version 5", () => {
       dms,
       closed: false,
     });
-    const thread = await ctx.records("threads").create({
-      plugin: "hr",
-      thing: REQUEST,
-      personId: MINSU.id,
-      teamId: TEAM,
-      channelId: "G0CONV1",
-      members: ["U0MINSU01"],
-      rootTs: "1794186000.000100",
-      rootAs: "app",
-      language: "ko",
+    const thread = await threaded(ctx, {
       steps: [
         step(FIRST, []),
         step(SECOND, [dm, { ...dm, ts: "1794186002.000100", language: "en" }]),
       ],
-      posts: [],
-      state: "open",
     });
     for (let run = 0; run < 2; run += 1) {
       await toVersion5(hook);
@@ -335,57 +325,43 @@ describe("an agent account asked", () => {
   it("is in no conversation, is named in no message and is asked in none: the console wakes it itself", async () => {
     const agent = { ...JIHYE, kind: "agent" as const };
     const views: Record<string, unknown> = { [REQUEST]: view({}) };
-    const slack = fakeSlack();
-    const made = setup({ slack, hr: fakeHr({ views }), people: [MINSU, agent, HANA] });
-    await connected(made.ctx);
-    await linked(made.ctx, MINSU, "U0MINSU01");
-    await linked(made.ctx, agent, "U0AGENT01");
-    const hook = made.ctx.as(CONSOLE);
+    const { hook, slack } = await ready(views, { people: [MINSU, agent, HANA] });
     await onLeaveEvent(hook, event("leave-requested"));
     expect(slack.of("conversations.open").map((call) => call.params.users)).toEqual(["U0MINSU01"]);
     // Asked after, whom the conversation does not hold: no direct message either.
     views[REQUEST] = view({ decisionId: SECOND, asked: [brief(agent)] });
     await onLeaveEvent(hook, event("leave-advanced"));
     expect(slack.of("conversations.open")).toHaveLength(1);
-    expect(JSON.stringify(slack.calls)).not.toContain("U0AGENT01");
+    expect(JSON.stringify(slack.calls)).not.toContain("U0JIHYE01");
     // Whoever asked still reads who was asked, by name.
     expect(blocksOf(slack.of("chat.postMessage").at(-1))).toContain("Lee Jihye");
   });
 });
 
 describe("several workspaces", () => {
-  const OTHER = { id: "T0OTHER01", name: "Other" };
-
-  it("tells the thread where the person has an account, asks a decider directly in theirs, and a channel only of its own people", async () => {
+  /** The app in two workspaces, the tests' own the default, nobody with an account yet. */
+  async function inBoth() {
     const views: Record<string, unknown> = { [REQUEST]: view({}) };
-    const slack = fakeSlack();
-    const made = setup({ slack, hr: fakeHr({ views }) });
+    const made = setup({ hr: fakeHr({ views }) });
     await connected(made.ctx);
     await connected(made.ctx, "ko", OTHER);
+    return { ...made, views, hook: made.ctx.as(CONSOLE) };
+  }
+
+  it("tells the thread where the person has an account, asks a decider directly in theirs, and a channel only of its own people", async () => {
+    const { ctx, hook, slack, views } = await inBoth();
     // Minsu is in the other workspace alone; Jihye, who decides, in the default alone.
-    await linked(made.ctx, MINSU, "U0MINSU02", null, OTHER.id);
-    await linked(made.ctx, JIHYE, "U0JIHYE01");
-    for (const [team, channel] of [
-      [TEAM, "C0GENERAL"],
-      [OTHER.id, "C0OTHERS1"],
-    ] as const) {
-      await made.ctx.records("routes").create({
-        kind: "hr:leave-approved",
-        teamId: team,
-        channelId: channel,
-        channelName: channel.toLowerCase(),
-        language: "en",
-        as: "person",
-      });
-    }
-    const hook = made.ctx.as(CONSOLE);
+    await linked(ctx, MINSU, "U0MINSU02", null, OTHER.id);
+    await linked(ctx, JIHYE, "U0JIHYE01");
+    await routed(ctx);
+    await routed(ctx, { teamId: OTHER.id, channelId: "C0OTHERS1" });
     await onLeaveEvent(hook, event("leave-requested"));
     const opened = slack.of("conversations.open");
     expect(opened.map((call) => [call.params.users, call.secrets[0]?.key])).toEqual([
       ["U0MINSU02", OTHER.id],
       ["U0JIHYE01", TEAM],
     ]);
-    const thread = made.ctx.all("threads")[0]?.data as {
+    const thread = ctx.all("threads")[0]?.data as {
       teamId: string;
       steps: { dms: { teamId: string }[] }[];
     };
@@ -395,76 +371,48 @@ describe("several workspaces", () => {
     await onLeaveEvent(hook, event("leave-approved"));
     // The step's direct message is closed in its own workspace.
     expect(slack.of("chat.update").map((call) => call.secrets[0]?.key)).toContain(TEAM);
-    const channels = slack
-      .of("chat.postMessage")
-      .filter((call) => call.params.channel?.startsWith("C0"));
-    expect(channels.map((call) => [call.params.channel, call.secrets[0]?.key])).toEqual([
+    expect(inChannels(slack).map((call) => [call.params.channel, call.secrets[0]?.key])).toEqual([
       ["C0OTHERS1", OTHER.id],
     ]);
   });
 
   it("leaves what it wrote in a workspace taken away since, and tells the rest", async () => {
-    const views: Record<string, unknown> = { [REQUEST]: view({}) };
-    const slack = fakeSlack();
-    const made = setup({ slack, hr: fakeHr({ views }) });
-    await connected(made.ctx);
-    await connected(made.ctx, "ko", OTHER);
-    await linked(made.ctx, MINSU, "U0MINSU02", null, OTHER.id);
-    await linked(made.ctx, JIHYE, "U0JIHYE01");
-    await made.ctx.records("routes").create({
-      kind: "hr:leave-approved",
-      teamId: OTHER.id,
-      channelId: "C0OTHERS1",
-      channelName: "others",
-      language: "en",
-      as: "person",
-    });
-    const hook = made.ctx.as(CONSOLE);
+    const { ctx, hook, slack, views } = await inBoth();
+    await linked(ctx, MINSU, "U0MINSU02", null, OTHER.id);
+    await linked(ctx, JIHYE, "U0JIHYE01");
+    await routed(ctx, { teamId: OTHER.id, channelId: "C0OTHERS1" });
     await onLeaveEvent(hook, event("leave-requested"));
     // Jihye was asked directly in the default workspace, which is taken away since.
     await removeWorkspace(
-      made.ctx,
-      made.ctx.all("connections").find((found) => found.data.teamId === TEAM) as never,
+      ctx,
+      ctx.all("connections").find((found) => found.data.teamId === TEAM) as never,
       false,
     );
     views[REQUEST] = view({ state: "approved", decidedBy: brief(JIHYE), asked: [] });
     await onLeaveEvent(hook, event("leave-approved"));
     expect(slack.of("chat.update").map((call) => call.secrets[0]?.key)).not.toContain(TEAM);
-    const channels = slack
-      .of("chat.postMessage")
-      .filter((call) => call.params.channel?.startsWith("C0"));
-    expect(channels.map((call) => call.params.channel)).toEqual(["C0OTHERS1"]);
-    expect(made.ctx.all("deliveries").at(-1)?.data.outcome).toBe("sent");
+    expect(inChannels(slack).map((call) => call.params.channel)).toEqual(["C0OTHERS1"]);
+    expect(ctx.all("deliveries").at(-1)?.data.outcome).toBe("sent");
   });
 
   it("begins the thread in the workspace the request was made in", async () => {
-    const views: Record<string, unknown> = { [REQUEST]: view({}) };
-    const slack = fakeSlack();
-    const made = setup({ slack, hr: fakeHr({ views }) });
-    await connected(made.ctx);
-    await connected(made.ctx, "ko", OTHER);
-    await linked(made.ctx, MINSU, "U0MINSU01");
-    await linked(made.ctx, MINSU, "U0MINSU02", null, OTHER.id);
-    await linked(made.ctx, JIHYE, "U0JIHYE02", null, OTHER.id);
+    const { ctx, hook, slack } = await inBoth();
+    await linked(ctx, MINSU, "U0MINSU01");
+    await linked(ctx, MINSU, "U0MINSU02", null, OTHER.id);
+    await linked(ctx, JIHYE, "U0JIHYE02", null, OTHER.id);
     // As the shortcut's submission leaves it: the thread named, with nothing written yet.
-    await made.ctx.records("threads").create({
-      plugin: "hr",
+    await threaded(ctx, {
       thing: REQUEST,
-      personId: MINSU.id,
       teamId: OTHER.id,
       channelId: null,
       members: [],
       rootTs: null,
       rootAs: "app",
-      language: "ko",
-      steps: [],
-      posts: [],
-      state: "open",
     });
-    await onLeaveEvent(made.ctx.as(CONSOLE), event("leave-requested"));
+    await onLeaveEvent(hook, event("leave-requested"));
     expect(slack.of("conversations.open")[0]?.params.users).toBe("U0MINSU02,U0JIHYE02");
     expect(slack.of("conversations.open")[0]?.secrets[0]?.key).toBe(OTHER.id);
-    expect(made.ctx.all("threads")).toHaveLength(1);
+    expect(ctx.all("threads")).toHaveLength(1);
   });
 });
 
@@ -472,14 +420,7 @@ describe("the end of a request", () => {
   async function requested() {
     const views: Record<string, unknown> = { [REQUEST]: view({}) };
     const made = await ready(views);
-    await made.ctx.records("routes").create({
-      kind: "hr:leave-approved",
-      teamId: TEAM,
-      channelId: "C0GENERAL",
-      channelName: "general",
-      language: "en",
-      as: "person",
-    });
+    await routed(made.ctx);
     await onLeaveEvent(made.hook, event("leave-requested"));
     return { ...made, views };
   }
@@ -500,14 +441,7 @@ describe("the end of a request", () => {
 
   it("tells the channels of leave approved as it was written, with no thread before it", async () => {
     const { hook, slack, ctx } = await ready({ [REQUEST]: view({ state: "approved", asked: [] }) });
-    await ctx.records("routes").create({
-      kind: "hr:leave-approved",
-      teamId: TEAM,
-      channelId: "C0GENERAL",
-      channelName: "general",
-      language: "ko",
-      as: "app",
-    });
+    await routed(ctx, { language: "ko", as: "app" });
     await onLeaveEvent(hook, event("leave-approved"));
     expect(slack.of("conversations.open")).toHaveLength(0);
     const channel = slack.of("chat.postMessage")[0];
@@ -564,18 +498,9 @@ describe("the end of a request", () => {
     const { hook, slack, ctx } = await ready({
       [REQUEST]: view({ state: "approved", asked: [], recordedBy: brief(JIHYE) }),
     });
-    await ctx.records("routes").create({
-      kind: "hr:leave-approved",
-      teamId: TEAM,
-      channelId: "C0GENERAL",
-      channelName: "general",
-      language: "en",
-      as: "app",
-    });
+    await routed(ctx, { as: "app" });
     await onLeaveEvent(hook, event("leave-approved"));
-    const channel = slack
-      .of("chat.postMessage")
-      .find((call) => call.params.channel === "C0GENERAL");
+    const channel = inChannels(slack)[0];
     expect(blocksOf(channel)).toContain("<@U0MINSU01>");
     for (const words of [blocksOf(channel), channel?.params.text ?? ""]) {
       expect(words).not.toContain("U0JIHYE01");
@@ -595,48 +520,39 @@ describe("the end of a request", () => {
         },
       }),
     });
-    const made = setup({
-      slack,
-      hr: fakeHr({ views: { [REQUEST]: view({ state: "approved", asked: [] }) } }),
-    });
-    await connected(made.ctx);
-    await linked(made.ctx, MINSU, "U0MINSU01");
-    for (const [channelId, channelName] of [
-      ["C0SHARED1", "partners"],
-      ["C0GENERAL", "general"],
-    ]) {
-      await made.ctx.records("routes").create({
-        kind: "hr:leave-approved",
-        teamId: TEAM,
-        channelId,
-        channelName,
-        language: "en",
-        as: "app",
-      });
-    }
-    await onLeaveEvent(made.ctx.as(CONSOLE), event("leave-approved"));
+    const { ctx, hook } = await ready(
+      { [REQUEST]: view({ state: "approved", asked: [] }) },
+      { slack },
+    );
+    await routed(ctx, { channelId: "C0SHARED1", channelName: "partners" });
+    await routed(ctx);
+    await onLeaveEvent(hook, event("leave-approved"));
     const told = slack.of("chat.postMessage").map((call) => call.params.channel);
     expect(told).toEqual(["C0GENERAL"]);
-    expect(made.ctx.all("deliveries")[0]?.data).toMatchObject({
+    expect(ctx.all("deliveries")[0]?.data).toMatchObject({
       outcome: "sent",
       note: "approved_partly:#partners: shared_channel",
     });
   });
 
-  it("says a rejection with its note, and a request sent back", async () => {
-    const { hook, slack, views } = await requested();
-    views[REQUEST] = view({
-      state: "rejected",
-      decidedBy: brief(JIHYE),
-      note: "Busy week",
-      asked: [],
-    });
-    await onLeaveEvent(hook, event("leave-rejected"));
-    expect(blocksOf(slack.of("chat.update")[0])).toContain("<@U0JIHYE01> 님이 반려");
-    const said = slack.of("chat.postMessage").at(-1);
-    expect(blocksOf(said)).toContain("<@U0JIHYE01>");
-    expect(blocksOf(said)).toContain("Busy week");
-    expect(said?.params.text).toContain("Lee Jihye");
+  it.each([
+    ["a rejection", "rejected", "님이 반려", "님이 반려했습니다."],
+    ["a request sent back", "returned", "님이 보완 요청", "님이 보완을 요청했습니다."],
+  ])("says %s with its note, and closes the step that asked", async (_what, state, step, line) => {
+    const { hook, slack, views, ctx } = await requested();
+    views[REQUEST] = view({ state, decidedBy: brief(JIHYE), note: "Busy <!here> week", asked: [] });
+    await onLeaveEvent(hook, event(`leave-${state}`));
+    const closed = blocksOf(slack.of("chat.update")[0]);
+    expect(closed).toContain(`<@U0JIHYE01> ${step}`);
+    expect(closed).not.toContain('"actions"');
+    const last = slack.of("chat.postMessage").at(-1);
+    expect(blocksOf(last)).toContain(`<@U0JIHYE01> ${line}`);
+    expect(blocksOf(last)).toContain("Busy &lt;!here&gt; week");
+    expect(last?.params.text).toBe(`Lee Jihye ${line}`);
+    expect(ctx.all("threads")[0]?.data.state).toBe(state);
+    expect(ctx.all("deliveries").at(-1)?.data).toMatchObject({ outcome: "sent", note: state });
+    // No channel hears of it.
+    expect(inChannels(slack)).toHaveLength(0);
   });
 
   it("asks the cancellation of approved leave, and strikes it through once cancelled", async () => {
@@ -834,16 +750,12 @@ describe("what stands in the way", () => {
     const slack = fakeSlack({
       "conversations.open": () => ({ status: 429, headers: { "retry-after": "7" }, body: {} }),
     });
-    const made = setup({ slack, hr: fakeHr({ views: { [REQUEST]: view({}) } }) });
-    await connected(made.ctx);
-    await linked(made.ctx, MINSU, "U0MINSU01");
-    await expect(
-      onLeaveEvent(made.ctx.as(CONSOLE), event("leave-requested")),
-    ).rejects.toMatchObject({
+    const { ctx, hook } = await ready({ [REQUEST]: view({}) }, { slack });
+    await expect(onLeaveEvent(hook, event("leave-requested"))).rejects.toMatchObject({
       code: "rate_limited",
       data: { retryAfterMs: 7000 },
     });
-    const lines = (await activity.run(made.ctx, { outcome: "failed" })) as ActivityRow[];
+    const lines = (await activity.run(ctx, { outcome: "failed" })) as ActivityRow[];
     expect(lines).toHaveLength(1);
     expect(lines[0]?.note).toBe("rate_limited");
   });
