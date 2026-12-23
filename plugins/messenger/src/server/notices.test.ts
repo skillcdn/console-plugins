@@ -1425,7 +1425,14 @@ const MINUTE = 60_000;
 const MANAGER = [told(MINSU, "agent")];
 
 /** A clock a test moves, the runner's state said at its time, and the job run at it. */
-async function watched(options: { readonly slack?: ReturnType<typeof fakeSlack> } = {}) {
+const RUNNER = {
+  ...HANA,
+  id: "0199a000-0000-7000-8000-0000000000a9",
+  login: "bot-runner",
+  name: "Runner",
+  managerId: MINSU.id,
+};
+async function watched(options: Pick<SetupOptions, "slack" | "people"> = {}) {
   let at = NOW;
   const made = await ready({ now: () => at, ...options });
   return {
@@ -3581,5 +3588,27 @@ describe("a decision's files and pictures", () => {
     expect(message).not.toContain("answer-own");
     expect(message).not.toContain("decide-");
     expect(message).toContain('"value":"decision"');
+  });
+});
+
+describe("a message to someone the console knows no language of", () => {
+  const quiet = [{ ...MINSU, language: null }, JIHYE, HANA];
+
+  it("writes the day's message in the app's language, where the workspace has none set", async () => {
+    let at = NOW;
+    const { hook, slack, ctx } = await ready({ now: () => at, people: quiet });
+    await notify.run(ctx, { cadence: "daily", at: "11:00" });
+    await onOwnWork(hook, event("task.created", { taskId: task().id, number: 12 }, BOTH));
+    at = new Date(NOW.getTime() + 60 * MINUTE);
+    await day.run(hook);
+    expect(slack.of("chat.postMessage").at(-1)?.params.text).toBe("오늘의 알림 1건");
+  });
+
+  it("writes of an account unheard in the app's language, where the workspace has none set", async () => {
+    const { slack, after, stands, look } = await watched({ people: [...quiet, RUNNER] });
+    await stands("unheard", "running");
+    after(30);
+    await look();
+    expect(slack.of("chat.postMessage")[0]?.params.text).toContain("응답이 없습니다");
   });
 });

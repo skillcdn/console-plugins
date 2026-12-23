@@ -2474,7 +2474,7 @@ async function sendDays(ctx: PluginContext): Promise<void> {
       await ctx.records(preferences).update(record.id, { sentOn: dueOf(record.data.at) });
     }
   }
-  const fallbackLanguage = workspace.languageSet ? languageOf(workspace.language) : "en";
+  const fallbackLanguage = await fallbackLanguageOf(ctx, workspace);
   for (const [personId, kept] of lines) {
     if (!due(personId)) {
       continue;
@@ -2598,7 +2598,7 @@ async function tellLasting(ctx: PluginContext): Promise<void> {
     return;
   }
   const workspace = await ctx.console.workspace();
-  const fallbackLanguage = workspace.languageSet ? languageOf(workspace.language) : "en";
+  const fallbackLanguage = await fallbackLanguageOf(ctx, workspace);
   const within = new Set(limited.map((record) => record.data.personId));
   for (const record of due) {
     const returned = record.data.backAt !== null;

@@ -52,7 +52,7 @@ A run of theirs the console ended, not heard from (`console:run.ended` with the 
 
 ### How a message reads
 
-In a direct message in their language, read at a glance:
+In a direct message in their language, or for someone the console knows no language of in the workspace's where an administrator set one, else the app's, read at a glance:
 
 - What happened first, in a few words in bold, then who did it, mentioned where they have an account in the message's workspace, which tells them nothing in a message that is not theirs, else by name ([ADR-0024](../../../docs/adr/messenger-messages.md)).
 - Under it the thing by its name, a task's key and number before its title, which is the link to it on the console (a task's page, a decision's own address, which reaches them), and what to look at where an agent account is unheard, or when its limit resets where that stopped it.
