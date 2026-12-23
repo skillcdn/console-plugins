@@ -2855,6 +2855,24 @@ describe("what a message sent at once says beyond its line", () => {
     expect((cut ?? "").length).toBeLessThanOrEqual(1000 + 8);
   });
 
+  it("ends the block of a diff whose characters are longer as Slack writes them", async () => {
+    const { hook, slack } = await ready();
+    const lines = Array.from({ length: 5 }, () => `+${"&".repeat(198)}`);
+    await onOwnWork(hook, updated({ body: { diff: lines.join("\n"), added: 5, removed: 0 } }));
+    const texts = textsOf(slack.of("chat.postMessage")[0]);
+    const diff = texts.find((text) => text.startsWith("```"));
+    expect(diff?.endsWith("```")).toBe(true);
+    // Nothing Slack would read as an entity is cut in two.
+    expect((diff ?? "").replaceAll("&amp;", "")).not.toContain("&");
+    // The lines that fit the block, whole, and the rest counted under it.
+    expect(diff?.split("\n")).toEqual([
+      "```",
+      ...lines.slice(0, 3).map((line) => line.replaceAll("&", "&amp;")),
+      "```",
+    ]);
+    expect(texts).toContainEqual(expect.stringContaining("외 2줄"));
+  });
+
   it("says the fields alone where the console says nothing of what they were, or says it in a shape it cannot read", async () => {
     for (const changes of [
       undefined,

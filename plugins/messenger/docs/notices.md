@@ -25,7 +25,7 @@ What happened is said by the kind each was told under:
 - Up for their review, with the first lines of the closing words of the run that put it there (`runs.get`, the event's first words where it cannot be read), or out of it (passed, sent back to work on, or to another state, named; the verdict's words, as a comment's; the console's ADR-0215).
 - Moved (its states, as `Ready → In review`).
 - Changed (the fields the event names, by their names, and in a message sent at once, where the console says what each was and became, `changes`:
-  the title, the priority, the start and due days, the category, the reviewer and the workers as `before → after`, the workers by name, and the description's lines that changed as a diff in a block of code, `-` taken out and `+` put in, eight lines and 1,000 characters at most, then how many more, with the console's page).
+  the title, the priority, the start and due days, the category, the reviewer and the workers as `before → after`, the workers by name, and the description's lines that changed as a diff in a block of code, `-` taken out and `+` put in, eight lines and 1,000 characters at most, fewer where `&`, `<` and `>` escaped for Slack would run past the block, then how many more, with the console's page).
 - Commented (in a message sent at once the comment's first lines in Slack's markup, six lines and 600 characters at most, cut at a line with the console's page, read whole with `comments.get` by the id the event names, the first line the event quotes where it cannot be read).
 - Or put away.
 - A run of theirs the console ended, not heard from, as the part below says.

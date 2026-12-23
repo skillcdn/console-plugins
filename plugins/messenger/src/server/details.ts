@@ -62,6 +62,8 @@ export const DESCRIPTION = { lines: 4, chars: 400 } as const;
 /** The lines of a diff a message shows, and the characters they come to, at most. */
 const DIFF_LINES_AT_MOST = 8;
 const DIFF_AT_MOST = 1000;
+/** What they come to at most as Slack writes them, escaped: what a section holds, less the fence. */
+const DIFF_WRITTEN_AT_MOST = 2992;
 /** An answer's note: its first lines. */
 const NOTE = { lines: 4, chars: 400 } as const;
 /** The names of whoever was put on a task or taken off that a message says; the rest a count. */
@@ -184,8 +186,9 @@ export async function changesOf(
 
 /**
  * The lines a description changed by, from the console's unified diff: those it took out and put
- * in, never its headers or the lines around them, eight and 1,000 characters at most, and how
- * many more the console counted.
+ * in, never its headers or the lines around them, eight and 1,000 characters at most, fewer
+ * where escaping them for Slack would run past the block that shows them, and how many more the
+ * console counted.
  */
 function diffOf(body: {
   readonly diff: string;
@@ -206,12 +209,19 @@ function diffOf(body: {
     .map((line) => paragraph(line.replaceAll("```", "ˋˋˋ"), 200));
   const lines: string[] = [];
   let length = 0;
+  let written = 0;
   for (const line of changed) {
-    if (lines.length === DIFF_LINES_AT_MOST || length + line.length + 1 > DIFF_AT_MOST) {
+    const escaped = safe(line).length + 1;
+    if (
+      lines.length === DIFF_LINES_AT_MOST ||
+      length + line.length + 1 > DIFF_AT_MOST ||
+      written + escaped > DIFF_WRITTEN_AT_MOST
+    ) {
       break;
     }
     lines.push(line);
     length += line.length + 1;
+    written += escaped;
   }
   if (lines.length === 0) {
     return undefined;
