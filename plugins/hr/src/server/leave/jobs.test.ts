@@ -118,4 +118,56 @@ describe("the daily job", () => {
     expect(ctx.all("people")[0]?.data).toMatchObject({ leave: false, leftOn: "2026-11-06" });
     expect(theBoard.tasks).toHaveLength(1);
   });
+
+  it("goes on where the board refuses a task, and says so", async () => {
+    const theBoard = board();
+    const people = everyone();
+    const ctx = contextWith(theBoard, people);
+    await setup.run(ctx, { country: "kr" });
+    await enroll.run(ctx, { person: personOf(ALICE), leave: "on", "hired-on": "2025-03-15" });
+    await enroll.run(ctx, { person: personOf(BOB), leave: "on", "hired-on": "2024-01-10" });
+    people[3] = restPerson(BOB, { status: "deactivated" });
+    theBoard.archived = true;
+    const outcome = await runDaily(ctx.as(CONSOLE));
+    // BOB's leave is off and the job went on to its end, though no task could be written.
+    expect(outcome).toMatchObject({ people: 2, turnedOff: 1, tasks: 0 });
+    expect(theBoard.tasks).toEqual([]);
+    expect(ctx.logged.filter((line) => line.level === "warn")).toEqual([
+      expect.objectContaining({
+        message: "a task could not be written",
+        fields: expect.objectContaining({ key: `left:${personOf(BOB).id}` }),
+      }),
+    ]);
+    // The day is marked as run, and the task as not written.
+    const keys = ctx.all("marks").map((mark) => mark.data.key);
+    expect(keys).toContain("daily:2026-11-06");
+    expect(keys).not.toContain(`left:${personOf(BOB).id}`);
+  });
+
+  it.each([
+    ["2026-11-07", 1],
+    ["2026-11-08", 0],
+  ])(
+    "asks for a manual period through its sixth day after it began: on %s, %i",
+    async (today, tasks) => {
+      const theBoard = board();
+      const ctx = contextWith(theBoard, everyone(), { now: clockAt(today).now });
+      await setup.run(ctx, { country: "kr" });
+      await policy.run(ctx, {
+        key: "by-hand",
+        preset: "manual",
+        basis: "fixed",
+        start: "11-01",
+        default: true,
+      });
+      await enroll.run(ctx, {
+        person: personOf(ALICE),
+        leave: "on",
+        "hired-on": "2024-01-10",
+        policy: "by-hand",
+      });
+      await runDaily(ctx.as(CONSOLE));
+      expect(theBoard.tasks).toHaveLength(tasks);
+    },
+  );
 });

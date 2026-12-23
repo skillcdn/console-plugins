@@ -126,7 +126,8 @@ export interface Board {
   /**
    * The people the console refuses a decision to; "everyone" refuses it to all; "board" is a
    * caller who may not see the board project, whose tasks are then not found to them; "directory"
-   * is a console whose list of people does not answer.
+   * is a console whose list of people does not answer, and "decision" one that does not answer
+   * the read of a decision.
    */
   readonly refuse: Set<string>;
   /**
@@ -349,7 +350,12 @@ export function contextWith(
           theBoard.decisions.set(id, decision);
           return decision;
         },
-        get: async (id) => (theBoard.unseen.has(id) ? null : (theBoard.decisions.get(id) ?? null)),
+        get: async (id) => {
+          if (theBoard.refuse.has("decision")) {
+            throw new Error("the decision does not answer");
+          }
+          return theBoard.unseen.has(id) ? null : (theBoard.decisions.get(id) ?? null);
+        },
       },
       tasks: {
         list: async () => {

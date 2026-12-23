@@ -7,6 +7,7 @@ import type {
   PeopleReport,
   RequestView,
 } from "../../shared/contracts.js";
+import { marks, requests } from "../collections.js";
 import {
   api,
   balance,
@@ -50,6 +51,9 @@ import {
   stored,
   withAdmin,
 } from "../test-fakes.js";
+
+/** Someone a console sent a decision on up to, whom no step of the line names. */
+const SENT_ON = personOf(BOB).id;
 
 describe("who stands above a person", () => {
   it("reaches every level below, with the same sight as the nearest manager", async () => {
@@ -392,6 +396,39 @@ describe("the line of a request", () => {
     expect(body).toContain("Reason: ok Approved so far by Minho.");
     expect(body).not.toContain("\n\nApproved so far by");
   });
+
+  it.each([
+    [
+      "whom the console sent it to",
+      (id: string) => JSON.stringify({ id, asked: [SENT_ON] }),
+      [SENT_ON],
+    ],
+    ["the decision alone, as an older mark does", (id: string) => id, [personOf(HR).id]],
+  ])(
+    "asks the next step once where the answer comes again before the request was written, the mark naming %s",
+    async (_what, summaryOf, asked) => {
+      const theBoard = board();
+      const ctx = await korea(theBoard, { line: MANAGER_THEN_HR });
+      const first = (await request.run(ctx.as(ALICE), { from: "2026-11-10" })).waiting ?? "";
+      const { steps } = stored(ctx);
+      theBoard.answer(first, "approve", MANAGER);
+      await answered(ctx, first);
+      const second = stored(ctx).decisionId ?? "";
+      // A delivery that raised the second decision and ended before it wrote the request leaves
+      // the request as it was and the mark of the step: the next delivery reads the mark.
+      await ctx.records(requests).update(ctx.all("requests")[0]?.id ?? "", {
+        steps,
+        step: 0,
+        decisionId: first,
+        asked: [personOf(MANAGER).id],
+      });
+      const mark = ctx.all("marks").find((one) => one.data.key === `next:${first}`);
+      await ctx.records(marks).update(mark?.id ?? "", { summary: summaryOf(second) });
+      await answered(ctx, first);
+      expect(theBoard.asks.count).toBe(2);
+      expect(stored(ctx)).toMatchObject({ step: 1, decisionId: second, asked });
+    },
+  );
 });
 
 describe("whom a decision went to", () => {
@@ -570,5 +607,27 @@ describe("the decision answered", () => {
     await onDecisionAnswered(ctx.as(CONSOLE), consoleEvent("decision.answered", data));
     expect(JSON.stringify([ctx.all("requests"), ctx.all("ledger")])).toBe(before);
     expect(ctx.emitted.filter((item) => item.kind === "leave-approved")).toEqual([]);
+  });
+
+  it("reads the answer from the event, and says so, where the console does not answer the decision's read", async () => {
+    theBoard.answer(decisionId, "reject", MANAGER);
+    theBoard.refuse.add("decision");
+    await onDecisionAnswered(
+      ctx.as(CONSOLE),
+      consoleEvent("decision.answered", {
+        decisionId,
+        option: "Reject",
+        optionKey: "reject",
+        actor: { id: personOf(MANAGER).id, login: "minho", name: "MINHO" },
+      }),
+    );
+    expect(stored(ctx)).toMatchObject({ state: "rejected", decidedBy: personOf(MANAGER).id });
+    expect(ctx.logged).toEqual([
+      expect.objectContaining({
+        level: "warn",
+        message: expect.stringContaining("could not be read"),
+        fields: { decisionId, error: "the decision does not answer" },
+      }),
+    ]);
   });
 });
