@@ -31,6 +31,7 @@ import {
   KO_HR,
   korea,
   lineWith,
+  MANAGER_THEN_HR,
   personOf,
 } from "../test-fakes.js";
 
@@ -72,33 +73,26 @@ describe("setup", () => {
       code: "hr_only",
     });
   });
-});
 
-describe("the workspace's time zone", () => {
-  it("is named by the configuration", async () => {
-    const ctx = await korea(board());
-    const report = (await configQuery.run(ctx, {})) as ConfigReport;
-    expect(report.timeZone).toBe("Asia/Seoul");
-  });
-
-  it("is said when leave is set up on UTC, since today and every notice time follow it", async () => {
-    const ctx = contextWith(board(), everyone(), { timeZone: "UTC" });
-    const result = await setup.run(ctx, { country: "kr" });
-    expect(result.text).toContain("UTC");
-    expect(result.text).toContain("console workspace edit --time-zone");
-  });
-
-  it("is not said where an administrator chose UTC", async () => {
-    const ctx = contextWith(board(), everyone(), { timeZone: "UTC", timeZoneSet: true });
-    const result = await setup.run(ctx, { country: "kr" });
-    expect(result.text).toContain("Time zone: UTC.");
-    expect(result.text).not.toContain("--time-zone");
-  });
-
-  it("is not said when the workspace keeps a zone of its own", async () => {
-    const ctx = contextWith(board());
-    const result = await setup.run(ctx, { country: "kr" });
-    expect(result.text).not.toContain("--time-zone");
+  // Today and every notice time follow the workspace's zone, so a zone nobody chose is said.
+  it.each([
+    ["names a zone the workspace keeps", {}, "Time zone: Asia/Seoul.", false],
+    [
+      "names UTC where an administrator chose it",
+      { timeZone: "UTC", timeZoneSet: true },
+      "Time zone: UTC.",
+      false,
+    ],
+    [
+      "says how to set a zone where nobody did, and that it counts on UTC until then",
+      { timeZone: "UTC" },
+      "Time zone: none is set, so UTC.",
+      true,
+    ],
+  ])("%s", async (_name, around, sentence, hint) => {
+    const result = await setup.run(contextWith(board(), everyone(), around), { country: "kr" });
+    expect(result.text).toContain(sentence);
+    expect(result.text.includes("console workspace edit --time-zone")).toBe(hint);
   });
 });
 
@@ -115,7 +109,7 @@ describe("the configuration", () => {
     });
     const after = (await configQuery.run(ctx, {})) as ConfigReport;
     expect(after.ready).toBe(true);
-    expect(after).toMatchObject({ language: "en", languageSet: false });
+    expect(after).toMatchObject({ language: "en", languageSet: false, timeZone: "Asia/Seoul" });
     expect(after.config).toMatchObject({
       backdatingDays: 10,
       workDays: ["mon", "tue"],
@@ -286,7 +280,7 @@ describe("the words of a policy and of a kind of leave", () => {
 });
 
 describe("what a setting command reads back", () => {
-  it("lists what the preset chose for the organization to compare, the zone and the line among it", async () => {
+  it("lists what the preset chose for the organization to compare, the line among it", async () => {
     const ctx = contextWith(board());
     const said = (await setup.run(ctx, { country: "kr", basis: "fiscal" })).text;
     expect(said).toContain("What the preset chose");
@@ -297,12 +291,7 @@ describe("what a setting command reads back", () => {
       "Requested any time; every request goes to the line; a request for days gone by goes to the line, marked late.",
     );
     expect(said).toContain("Approval: 1. the person's manager.");
-    expect(said).toContain("Time zone: Asia/Seoul.");
     expect(said).toContain("before enrolling anyone");
-    const utc = (
-      await setup.run(contextWith(board(), everyone(), { timeZone: "UTC" }), { country: "kr" })
-    ).text;
-    expect(utc).toContain("Time zone: none is set, so UTC.");
   });
 
   it("says a policy's first year and what is left at the period's end", async () => {
@@ -356,10 +345,7 @@ describe("what a setting command reads back", () => {
     const ctx = contextWith(board());
     await setup.run(ctx, { country: "kr" });
     const said = await configure.run(ctx, {
-      line: lineWith([
-        { sources: ["manager"], people: [], mode: "any" },
-        { sources: ["hr"], people: [], mode: "any" },
-      ]),
+      line: MANAGER_THEN_HR,
       rules: JSON.stringify([
         {
           name: "Long leave",
@@ -380,8 +366,7 @@ describe("what a setting command reads back", () => {
 
   it("reads back in the caller's language", async () => {
     const ctx = contextWith(board());
-    const korean = KO_HR;
-    const said = (await setup.run(ctx.as(korean), { country: "kr" })).text;
+    const said = (await setup.run(ctx.as(KO_HR), { country: "kr" })).text;
     expect(said).toContain("프리셋이 고른 값입니다");
     expect(said).toContain("결재선: 1. 매니저.");
     expect(said).toContain("시간대: Asia/Seoul.");

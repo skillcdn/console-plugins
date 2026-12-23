@@ -2,7 +2,7 @@
 // console's own Korean does (the console's ADR-0137), and never both forms.
 import { describe, expect, it } from "vitest";
 import { wordsFor } from "../web/words.js";
-import { serverWords } from "./words.js";
+import { noteIn, serverWords } from "./words.js";
 
 const BOTH_FORMS = /\((을|를|이|가|은|는|으)\)/u;
 
@@ -64,5 +64,13 @@ describe("the particle after a name in Korean", () => {
     expect(ko.readback.monthlyFrom("kr-hire-date", "kim")).toContain(
       "recount kim으로 이미 쓴 줄을 되돌리세요.",
     );
+  });
+});
+
+describe("a note the plugin wrote for a line of the ledger", () => {
+  it("names an accrual in Korean whatever its schedule, and a payout as owed", () => {
+    const ko = serverWords("ko");
+    expect(noteIn("~accrual:3:26", ko)).toBe("나눠 받는 일수, 26번 중 3번째");
+    expect(noteIn("~payout", ko)).toBe("기한이 지나 수당으로 정산할 일수");
   });
 });

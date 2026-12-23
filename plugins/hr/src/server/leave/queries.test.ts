@@ -27,6 +27,7 @@ import {
   HR,
   korea,
   MANAGER,
+  NOVEMBER,
   personOf,
   stored,
 } from "../test-fakes.js";
@@ -93,6 +94,31 @@ describe("balances and visibility", () => {
 });
 
 describe("requests, calendar and the overview", () => {
+  it("lists one's own requests, the people below a manager, and everyone's for HR alone", async () => {
+    const ctx = await korea(board());
+    await request.run(ctx.as(ALICE), { from: "2026-11-10", to: "2026-11-11" });
+    expect((await requestsQuery.run(ctx.as(ALICE), {})) as RequestView[]).toHaveLength(1);
+    expect((await requestsQuery.run(ctx.as(BOB), {})) as RequestView[]).toHaveLength(0);
+    const team = (await requestsQuery.run(ctx.as(MANAGER), { scope: "team" })) as RequestView[];
+    expect(team).toHaveLength(1);
+    expect(team[0]?.decisionPath).toMatch(/^\/decisions\//);
+    expect(team[0]?.cancellable).toBe(false);
+    // A team is the people below the caller: nobody below Bob, nor below HR, who reads all.
+    expect(await requestsQuery.run(ctx.as(BOB), { scope: "team" })).toEqual([]);
+    expect(await requestsQuery.run(ctx.as(HR), { scope: "team" })).toEqual([]);
+    await expect(requestsQuery.run(ctx.as(MANAGER), { scope: "all" })).rejects.toMatchObject({
+      code: "hr_only",
+    });
+    expect(
+      (await requestsQuery.run(ctx, { scope: "all", state: "requested" })) as RequestView[],
+    ).toHaveLength(1);
+    expect(
+      await requestsQuery
+        .run(ctx.as(BOB), { person: personOf(ALICE) })
+        .catch((error: { code: string }) => error.code),
+    ).toBe("not_visible");
+  });
+
   it("says of a request what is read of it, the line in names", async () => {
     const ctx = await korea(board());
     const { waiting } = await request.run(ctx.as(ALICE), { from: "2026-11-10" });
@@ -149,36 +175,10 @@ describe("requests, calendar and the overview", () => {
     }
   });
 
-  it("lists one's own requests, the manager's people, and everyone's for HR", async () => {
-    const ctx = await korea(board());
-    await request.run(ctx.as(ALICE), { from: "2026-11-10", to: "2026-11-11" });
-    expect((await requestsQuery.run(ctx.as(ALICE), {})) as RequestView[]).toHaveLength(1);
-    expect((await requestsQuery.run(ctx.as(BOB), {})) as RequestView[]).toHaveLength(0);
-    const team = (await requestsQuery.run(ctx.as(MANAGER), { scope: "team" })) as RequestView[];
-    expect(team).toHaveLength(1);
-    expect(team[0]?.decisionPath).toMatch(/^\/decisions\//);
-    expect(team[0]?.cancellable).toBe(false);
-    expect(await requestsQuery.run(ctx.as(BOB), { scope: "team" })).toEqual([]);
-    await expect(requestsQuery.run(ctx.as(MANAGER), { scope: "all" })).rejects.toMatchObject({
-      code: "hr_only",
-    });
-    expect(
-      (await requestsQuery.run(ctx, { scope: "all", state: "requested" })) as RequestView[],
-    ).toHaveLength(1);
-    expect(
-      await requestsQuery
-        .run(ctx.as(BOB), { person: personOf(ALICE) })
-        .catch((error: { code: string }) => error.code),
-    ).toBe("not_visible");
-  });
-
   it("shows who is out by day, the kind only where allowed, never the reason, within the visibility setting", async () => {
     const ctx = await korea(board());
     await request.run(ctx.as(ALICE), { from: "2026-11-10", to: "2026-11-11", reason: "secret" });
-    const asBob = (await calendar.run(ctx.as(BOB), {
-      from: "2026-11-01",
-      to: "2026-11-30",
-    })) as CalendarReport;
+    const asBob = (await calendar.run(ctx.as(BOB), NOVEMBER)) as CalendarReport;
     expect(asBob.scope).toBe("everyone");
     expect(asBob.entries.map((entry) => [entry.on, entry.type, entry.state])).toEqual([
       ["2026-11-10", null, "requested"],
@@ -193,28 +193,15 @@ describe("requests, calendar and the overview", () => {
       "state",
       "type",
     ]);
-    const asManager = (await calendar.run(ctx.as(MANAGER), {
-      from: "2026-11-01",
-      to: "2026-11-30",
-    })) as CalendarReport;
+    const asManager = (await calendar.run(ctx.as(MANAGER), NOVEMBER)) as CalendarReport;
     expect(asManager.entries[0]?.type).toBe("annual");
     const team = await korea(board(), { "calendar-visibility": "team" });
     await request.run(team.as(ALICE), { from: "2026-11-10" });
+    expect(((await calendar.run(team.as(BOB), NOVEMBER)) as CalendarReport).entries).toHaveLength(
+      0,
+    );
     expect(
-      (
-        (await calendar.run(team.as(BOB), {
-          from: "2026-11-01",
-          to: "2026-11-30",
-        })) as CalendarReport
-      ).entries,
-    ).toHaveLength(0);
-    expect(
-      (
-        (await calendar.run(team.as(MANAGER), {
-          from: "2026-11-01",
-          to: "2026-11-30",
-        })) as CalendarReport
-      ).entries,
+      ((await calendar.run(team.as(MANAGER), NOVEMBER)) as CalendarReport).entries,
     ).toHaveLength(1);
     await expect(
       calendar.run(ctx.as(BOB), { from: "2026-01-01", to: "2026-12-31" }),
@@ -225,7 +212,7 @@ describe("requests, calendar and the overview", () => {
     const peers = everyone().map((person) =>
       person.login === "bob" ? { ...person, managerId: personOf(MANAGER).id } : person,
     );
-    const span = { from: "2026-11-01", to: "2026-11-30" };
+    const span = NOVEMBER;
     const team = await korea(board(), { "calendar-visibility": "team" }, peers);
     await request.run(team.as(ALICE), { from: "2026-11-10" });
     await enroll.run(team, { person: personOf(MANAGER), leave: "on", "hired-on": "2025-03-15" });
@@ -259,15 +246,6 @@ describe("requests, calendar and the overview", () => {
     expect(hr.counts).toEqual({ enrolled: 1, waiting: 1 });
   });
 
-  it("answers HR's team as the people below them, everyone's being all", async () => {
-    const ctx = await korea(board());
-    await request.run(ctx.as(ALICE), { from: "2026-11-10" });
-    expect(await requestsQuery.run(ctx.as(HR), { scope: "team" })).toEqual([]);
-    expect(((await requestsQuery.run(ctx.as(HR), { scope: "all" })) as RequestView[]).length).toBe(
-      1,
-    );
-  });
-
   it("draws leave whose cancellation waits as the leave it still is", async () => {
     const theBoard = board();
     const ctx = await korea(theBoard);
@@ -275,10 +253,7 @@ describe("requests, calendar and the overview", () => {
     const id = await approvedBy(ctx, theBoard, "2026-11-10");
     await cancel.run(ctx.as(ALICE), { id });
     expect(stored(ctx).state).toBe("cancelling");
-    const report = (await calendar.run(ctx.as(BOB), {
-      from: "2026-11-01",
-      to: "2026-11-30",
-    })) as CalendarReport;
+    const report = (await calendar.run(ctx.as(BOB), NOVEMBER)) as CalendarReport;
     expect(report.entries.map((entry) => [entry.on, entry.state])).toEqual([
       ["2026-11-10", "approved"],
     ]);

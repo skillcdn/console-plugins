@@ -430,6 +430,23 @@ export function addedUp(annual: Awaited<ReturnType<typeof annualOf>>): number {
 /** A line of approval as `configure` and `enroll` take one. */
 export const lineWith = (steps: unknown[]): string => JSON.stringify(steps);
 
+/** The line that asks the manager, then HR. */
+export const MANAGER_THEN_HR = lineWith([
+  { sources: ["manager"], people: [], mode: "any" },
+  { sources: ["hr"], people: [], mode: "any" },
+]);
+
+/** Whom the console asked a decision of, first. */
+export const deciderOf = (theBoard: Board, decisionId: string | undefined) =>
+  theBoard.decisions.get(decisionId ?? "")?.decider.id;
+
+/** The lines of one kind in the ledger, those undone among them. */
+export const linesOf = (ctx: TestContext, kind: string) =>
+  ctx.all("ledger").filter((line) => line.data.kind === kind);
+
+/** The month the calendars of these tests are read for. */
+export const NOVEMBER = { from: "2026-11-01", to: "2026-11-30" };
+
 /** A request as it is stored, the first unless another is named. */
 export const stored = (ctx: TestContext, index = 0) =>
   ctx.all("requests")[index]?.data as unknown as LeaveRequest;

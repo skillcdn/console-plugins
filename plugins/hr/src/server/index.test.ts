@@ -33,7 +33,6 @@ import {
   type RestPerson,
   restPerson,
 } from "./test-fakes.js";
-import { noteIn, serverWords } from "./words.js";
 
 describe("what every member hears", () => {
   it("names nobody in an event, whatever HR and a person do of their leave", async () => {
@@ -83,17 +82,6 @@ describe("the language of what the plugin writes", () => {
     expect(result.text).toContain("Requested");
   });
 
-  it("writes in the caller's language for a decider the pages have not seen", async () => {
-    const theBoard = board();
-    const people = everyone();
-    people[1] = restPerson(MANAGER, { name: "민호", language: null });
-    people[2] = restPerson(ALICE, { language: "ko", managerId: personOf(MANAGER).id });
-    const ctx = await korea(theBoard, {}, people);
-    const result = await request.run(ctx.as(KO_ALICE), { from: "2026-11-10" });
-    expect(theBoard.decisions.get(result.waiting ?? "")?.question).toContain("휴가 결재");
-    expect(result.text).toContain("신청했습니다");
-  });
-
   it("writes a task in HR's language, and refuses in the caller's", async () => {
     const theBoard = board();
     const people = everyone();
@@ -129,18 +117,15 @@ describe("the language of what the plugin writes", () => {
     expect(lines.map((line) => line.note).join(" ")).toContain("기간이 시작되며 받은 일수");
     expect(lines.every((line) => !line.note.startsWith("~"))).toBe(true);
   });
-
-  it("names an accrual in Korean whatever its schedule, and a payout as owed", () => {
-    const ko = serverWords("ko");
-    expect(noteIn("~accrual:3:26", ko)).toBe("나눠 받는 일수, 26번 중 3번째");
-    expect(noteIn("~payout", ko)).toBe("기한이 지나 수당으로 정산할 일수");
-  });
 });
 
 describe("the workspace's language", () => {
+  /** A directory where nobody chose a language of their own. */
+  const unspoken = (): RestPerson[] => everyone().map((person) => ({ ...person, language: null }));
+
   it("is what the plugin writes to whoever has none of their own, once an administrator set it", async () => {
     const theBoard = board();
-    const people = everyone().map((person) => ({ ...person, language: null }) as RestPerson);
+    const people = unspoken();
     const ctx = contextWith(theBoard, people, { language: "ko" });
     await setup.run(ctx, { country: "kr" });
     await enroll.run(ctx, { person: personOf(ALICE), leave: "on", "hired-on": "2025-03-15" });
@@ -153,22 +138,21 @@ describe("the workspace's language", () => {
 
   it("leaves the caller's language for whoever has none, where nobody set the workspace's", async () => {
     const theBoard = board();
-    const people = everyone().map((person) => ({ ...person, language: null }) as RestPerson);
+    const people = unspoken();
     const ctx = contextWith(theBoard, people);
     await setup.run(ctx, { country: "kr" });
     await enroll.run(ctx, { person: personOf(ALICE), leave: "on", "hired-on": "2025-03-15" });
     const made = await request.run(ctx.as(KO_ALICE), { from: "2026-11-10" });
     expect(theBoard.decisions.get(made.waiting ?? "")?.question).toContain("휴가 결재");
+    expect(made.text).toContain("신청했습니다");
     const english = await request.run(ctx.as(ALICE), { from: "2026-11-12" });
     expect(theBoard.decisions.get(english.waiting ?? "")?.question).not.toContain("휴가 결재");
   });
 
   it("writes HR's task from the daily job in it, for HR who has none", async () => {
     const theBoard = board();
-    const people = everyone().map((person) =>
-      person.login === "bob"
-        ? ({ ...person, status: "deactivated", language: null } as RestPerson)
-        : ({ ...person, language: null } as RestPerson),
+    const people = unspoken().map((person) =>
+      person.login === "bob" ? restPerson(BOB, { status: "deactivated", language: null }) : person,
     );
     const ctx = contextWith(theBoard, people, { language: "ko" });
     await setup.run(ctx, { country: "kr" });
