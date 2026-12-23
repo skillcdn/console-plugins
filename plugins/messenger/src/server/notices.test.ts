@@ -30,31 +30,31 @@ import {
   unheard,
 } from "./index.js";
 import {
+  blocksOf,
+  brief,
   CONSOLE,
   connected,
+  consoleEvent,
   type FakePerson,
   fakeSlack,
   HANA,
   JIHYE,
   KEEPER,
   linked,
+  live,
   MEMBER_MINSU,
   MINSU,
   NOW,
+  OTHER,
+  type SetupOptions,
   STRANGER,
   setup,
   signedRequest,
   TEAM,
 } from "./test-fakes.js";
 
-const OTHER = { id: "T0OTHER01", name: "Other" };
 const PROJECT = { id: "0199d000-0000-7000-8000-0000000000p1", key: "WEB" };
 const DECISION = "0199b000-0000-7000-8000-00000000d009";
-const brief = (person: { id: string; login: string; name: string | null }) => ({
-  id: person.id,
-  login: person.login,
-  name: person.name,
-});
 
 /** Task 12 of WEB: Jihye owns it, Minsu works on it. */
 function task(overrides: Record<string, unknown> = {}) {
@@ -83,38 +83,28 @@ const told = (
 });
 type Told = ReturnType<typeof told>;
 
-let sequence = 0;
 /** An event of the console's, with whom the console told of it: nobody unless said. */
-function event(
+const event = (
   kind: string,
   data: Record<string, unknown>,
   whom: readonly Told[] = [],
-): PluginHookEvent {
-  sequence += 1;
-  return {
-    source: "console",
-    id: `console:${1000 + sequence}`,
-    attempt: 1,
-    kind: `console:${kind}`,
-    at: NOW.toISOString(),
-    plugin: null,
-    project: kind.startsWith("agent.") ? null : PROJECT,
-    data: { actor: brief(HANA), agent: null, told: whom, ...data },
-  };
-}
+): PluginHookEvent =>
+  consoleEvent(
+    kind,
+    { actor: brief(HANA), agent: null, told: whom, ...data },
+    { project: kind.startsWith("agent.") ? null : PROJECT },
+  );
 
 async function ready(
-  options: {
+  options: Pick<
+    SetupOptions,
+    "slack" | "now" | "settings" | "people" | "capabilities" | "categories"
+  > & {
     readonly task?: Record<string, unknown>;
     /** What each task is, by its number, where a test tells of several. */
     readonly tasks?: (number: number) => Record<string, unknown>;
     /** What the decision is beside its deciders: the plugin that raised it, say. */
     readonly decision?: Record<string, unknown>;
-    readonly now?: () => Date;
-    readonly slack?: ReturnType<typeof fakeSlack>;
-    /** What the console answers of the caller's own settings; refused unless given. */
-    readonly settings?: NonNullable<Parameters<typeof setup>[0]>["settings"];
-    readonly people?: readonly FakePerson[];
     /** A comment and a run as the console answers them by id; none unless said. */
     readonly comment?: (id: string) => unknown;
     readonly run?: (id: string) => unknown;
@@ -128,19 +118,12 @@ async function ready(
       fileId: string,
       read?: { readonly preview: number },
     ) => unknown;
-    readonly capabilities?: readonly string[];
-    readonly categories?: readonly { readonly key: string; readonly name: string }[];
   } = {},
 ) {
-  const slack = options.slack ?? fakeSlack();
+  const { task: one, tasks, decision, comment, run, file, ...around } = options;
   const made = setup({
-    slack,
     caller: MEMBER_MINSU,
-    ...(options.capabilities === undefined ? {} : { capabilities: options.capabilities }),
-    ...(options.categories === undefined ? {} : { categories: options.categories }),
-    ...(options.now === undefined ? {} : { now: options.now }),
-    ...(options.settings === undefined ? {} : { settings: options.settings }),
-    people: options.people ?? [
+    people: [
       MINSU,
       JIHYE,
       { ...HANA, managerId: null },
@@ -152,10 +135,11 @@ async function ready(
         managerId: MINSU.id,
       },
     ],
+    ...around,
     board: {
       tasks: {
         get: async (_project: string, number: number) =>
-          task(options.tasks === undefined ? options.task : { number, ...options.tasks(number) }),
+          task(tasks === undefined ? one : { number, ...tasks(number) }),
       },
       decisions: {
         get: async () => ({
@@ -163,13 +147,13 @@ async function ready(
           decider: brief(MINSU),
           deciders: [brief(MINSU), brief(JIHYE)],
           plugin: null,
-          ...options.decision,
+          ...decision,
         }),
         file: async (decisionId: string, fileId: string, read?: { readonly preview: number }) =>
-          options.file?.(decisionId, fileId, read) ?? null,
+          file?.(decisionId, fileId, read) ?? null,
       },
-      comments: { get: async (id: string) => options.comment?.(id) ?? null },
-      runs: { get: async (id: string) => options.run?.(id) ?? null },
+      comments: { get: async (id: string) => comment?.(id) ?? null },
+      runs: { get: async (id: string) => run?.(id) ?? null },
       projects: { list: async () => [{ id: PROJECT.id, key: PROJECT.key, name: "Web" }] },
     },
   });
@@ -182,8 +166,54 @@ async function ready(
 /** Whom the direct messages went to, by the account opened. */
 const toWhom = (slack: ReturnType<typeof fakeSlack>) =>
   slack.of("conversations.open").map((call) => call.params.users);
-const blocksOf = (call: { params: Readonly<Record<string, string>> } | undefined) =>
-  call?.params.blocks ?? "";
+/** A message's blocks as Slack reads them. */
+interface SlackBlock {
+  readonly type: string;
+  readonly block_id?: string;
+  readonly text?: { readonly text: string };
+  readonly elements?: readonly {
+    readonly action_id?: string;
+    readonly value?: string;
+    readonly text?: { readonly text: string } | string;
+  }[];
+}
+const blocksIn = (call: Parameters<typeof blocksOf>[0]) =>
+  JSON.parse(blocksOf(call) || "[]") as SlackBlock[];
+const wordsOf = (text: { readonly text: string } | string | undefined) =>
+  typeof text === "string" ? text : (text?.text ?? "");
+/** What each block of a message says: a button by its value. */
+const textsOf = (call: Parameters<typeof blocksOf>[0]) =>
+  blocksIn(call).map((block) =>
+    block.type === "context"
+      ? (block.elements ?? []).map((element) => wordsOf(element.text)).join(" ")
+      : block.type === "actions"
+        ? (block.elements ?? []).map((element) => element.value ?? "").join(" ")
+        : wordsOf(block.text),
+  );
+/** What the sections of a message say: the thing it tells of, or each of a day's. */
+const sectionsOf = (call: Parameters<typeof blocksOf>[0]) =>
+  blocksIn(call)
+    .filter((block) => block.type === "section")
+    .map((block) => wordsOf(block.text));
+
+/** A Slack that opens no conversation, or none with the account named, while it is failing. */
+function troubled(account?: string) {
+  const state = { failing: true };
+  const slack = fakeSlack({
+    "conversations.open": (params) =>
+      state.failing && (account === undefined || params.users === account)
+        ? { ok: false, error: "fatal_error" }
+        : { ok: true, channel: { id: `D0${params.users}` } },
+  });
+  return { slack, state };
+}
+
+/** Every workspace taken away, as Slack or an administrator leaves them. */
+async function takenAway(ctx: Awaited<ReturnType<typeof ready>>["ctx"]): Promise<void> {
+  for (const connection of ctx.all("connections")) {
+    await ctx.as(CONSOLE).records("connections").update(connection.id, { state: "removed" });
+  }
+}
 
 const BOTH = [told(JIHYE, "assigned"), told(MINSU, "assigned")];
 
@@ -519,21 +549,6 @@ describe("a run the console ended", () => {
     lastHeardAt: new Date(NOW.getTime() - hours * HOUR).toISOString(),
     endedAt: NOW.toISOString(),
   });
-  /** A message's blocks, and the text of each, as Slack reads them. */
-  const textsOf = (call: { params: Readonly<Record<string, string>> } | undefined) =>
-    (
-      JSON.parse(blocksOf(call) || "[]") as {
-        readonly type: string;
-        readonly text?: { readonly text: string };
-        readonly elements?: readonly { readonly text?: string; readonly value?: string }[];
-      }[]
-    ).map((block) =>
-      block.type === "context"
-        ? (block.elements ?? []).map((element) => element.text ?? "").join(" ")
-        : block.type === "actions"
-          ? (block.elements ?? []).map((element) => element.value ?? "").join(" ")
-          : (block.text?.text ?? ""),
-    );
   const quiet = { title: "Ship the page", state: "ready" };
 
   it("tells whose run it was that it is over, for how long it went unheard and how to go on, with how the task stands", async () => {
@@ -695,15 +710,7 @@ describe("a run the console ended", () => {
     });
     at = new Date(NOW.getTime() + 2 * HOUR); // 12:00 in Seoul
     await day.run(hook);
-    const sections = (
-      JSON.parse(blocksOf(slack.of("chat.postMessage").at(-1))) as {
-        type: string;
-        text?: { text: string };
-      }[]
-    )
-      .filter((block) => block.type === "section")
-      .map((block) => block.text?.text ?? "");
-    expect(sections).toEqual([
+    expect(sectionsOf(slack.of("chat.postMessage").at(-1))).toEqual([
       "*오늘의 알림 2건*",
       `*콘솔이 런을 끝낸 작업*\n${PAGE}\n13시간 동안 소식이 없었습니다. ${KEPT_KO}`,
       "*보관된 작업* · Park Hana\n<https://console.example.test/projects/WEB/tasks/14|WEB-14 Old notes>",
@@ -897,24 +904,11 @@ describe("decisions and agent accounts", () => {
     expect(toWhom(slack)).toHaveLength(before);
   });
 
-  /** A message's blocks as Slack reads them. */
-  type SlackBlock = {
-    readonly type: string;
-    readonly block_id?: string;
-    readonly text?: { readonly text: string };
-    readonly elements?: readonly {
-      readonly action_id?: string;
-      readonly value?: string;
-      readonly text: { readonly text: string } | string;
-    }[];
-  };
-  const blocksIn = (call: { params: Readonly<Record<string, string>> } | undefined) =>
-    JSON.parse(blocksOf(call) || "[]") as SlackBlock[];
   const buttonsOf = (blocks: readonly SlackBlock[]) =>
     (blocks.find((block) => block.block_id === "answer")?.elements ?? []).map((button) => ({
       action: button.action_id,
       value: button.value,
-      text: typeof button.text === "string" ? button.text : button.text.text,
+      text: wordsOf(button.text),
     }));
   const LONG = `Ship the <!channel> page this week? ${"It waits on the copy. ".repeat(18)}`.trim();
   const raised = (whom = [told(MINSU, "decision")]) =>
@@ -1145,10 +1139,9 @@ describe("decisions and agent accounts", () => {
         told(JIHYE, "decision"),
       ]),
     );
-    const live = () => ctx.all("asked").filter((record) => record.archivedAt === null);
     const sent = slack.of("chat.postMessage");
     // Where each message is, by its conversation and its moment, kept for whom it asks.
-    expect(live().map((record) => record.data)).toEqual(
+    expect(live(ctx, "asked").map((record) => record.data)).toEqual(
       ["U0MINSU01", "U0JIHYE01"].map((_, at) => ({
         decisionId: DECISION,
         personId: at === 0 ? MINSU.id : JIHYE.id,
@@ -1178,7 +1171,7 @@ describe("decisions and agent accounts", () => {
       expect(update.blocks).not.toContain('"actions"');
       expect(JSON.stringify(update)).not.toMatch(/<!(here|channel)>/);
     }
-    expect(live()).toEqual([]);
+    expect(live(ctx, "asked")).toEqual([]);
     // Delivered again, it draws nothing more.
     await onOwnWork(hook, answered);
     expect(slack.of("chat.update")).toHaveLength(2);
@@ -1321,8 +1314,6 @@ const MANAGER = [told(MINSU, "agent")];
 async function watched(options: { readonly slack?: ReturnType<typeof fakeSlack> } = {}) {
   let at = NOW;
   const made = await ready({ now: () => at, ...options });
-  const kept = (collection: string) => () =>
-    made.ctx.all(collection).filter((record) => record.archivedAt === null);
   return {
     ...made,
     after: (minutes: number) => {
@@ -1341,8 +1332,8 @@ async function watched(options: { readonly slack?: ReturnType<typeof fakeSlack> 
         at: at.toISOString(),
       }),
     look: () => unheard.run(made.hook),
-    silences: kept("silences"),
-    limits: kept("limits"),
+    silences: () => live(made.ctx, "silences"),
+    limits: () => live(made.ctx, "limits"),
   };
 }
 
@@ -1465,27 +1456,19 @@ describe("an agent account unheard", () => {
   });
 
   it("tries again at the next run what Slack did not take, and follows an account while Slack is not connected", async () => {
-    let fail = true;
-    const slack = fakeSlack({
-      "conversations.open": (params) =>
-        fail
-          ? { ok: false, error: "fatal_error" }
-          : { ok: true, channel: { id: `D0${params.users}` } },
-    });
+    const { slack, state } = troubled();
     const { ctx, after, stands, look, silences } = await watched({ slack });
     await stands("unheard", "running");
     after(30);
     await look();
     expect(slack.of("chat.postMessage")).toHaveLength(0);
     expect(silences()[0]?.data.toldAt).toBeNull();
-    fail = false;
+    state.failing = false;
     after(5);
     await look();
     expect(slack.of("chat.postMessage")).toHaveLength(1);
     // The workspace taken away: nothing is sent, and the account coming back is still followed.
-    for (const connection of ctx.all("connections")) {
-      await ctx.as(CONSOLE).records("connections").update(connection.id, { state: "removed" });
-    }
+    await takenAway(ctx);
     await stands("running", "unheard");
     expect(silences()[0]?.data.backAt).not.toBeNull();
     after(10);
@@ -1841,13 +1824,7 @@ describe("an agent account stopped by its usage limit", () => {
   });
 
   it("tells at the next try what Slack did not take, and keeps nothing of a limit nobody could be told", async () => {
-    let fail = true;
-    const slack = fakeSlack({
-      "conversations.open": (params) =>
-        fail
-          ? { ok: false, error: "fatal_error" }
-          : { ok: true, channel: { id: `D0${params.users}` } },
-    });
+    const { slack, state } = troubled();
     const { ctx, hook, after, moment, stands, look, limits } = await watched({ slack });
     const once = event(
       "agent.state_changed",
@@ -1857,24 +1834,22 @@ describe("an agent account stopped by its usage limit", () => {
     await expect(onOwnWork(hook, once)).rejects.toBeDefined();
     // Kept once its manager was told: the try after tells them.
     expect(limits()).toEqual([]);
-    fail = false;
+    state.failing = false;
     await onOwnWork(hook, { ...once, attempt: 2 });
     expect(slack.of("chat.postMessage")).toHaveLength(1);
     expect(limits()).toHaveLength(1);
     await stands("running", "failed");
     after(10);
-    fail = true;
+    state.failing = true;
     await look();
     expect(limits()).toHaveLength(1);
-    fail = false;
+    state.failing = false;
     after(5);
     await look();
     expect(slack.of("chat.postMessage")).toHaveLength(2);
     expect(limits()).toEqual([]);
     // The workspace taken away: a limit is kept by nobody, and told when it is said again after.
-    for (const connection of ctx.all("connections")) {
-      await ctx.as(CONSOLE).records("connections").update(connection.id, { state: "removed" });
-    }
+    await takenAway(ctx);
     await stands("failed", "running", limit(moment(300)));
     expect(limits()).toEqual([]);
     expect(slack.of("chat.postMessage")).toHaveLength(2);
@@ -1941,11 +1916,6 @@ describe("the message of the day", () => {
     expect(toWhom(slack).filter((who) => who === "U0MINSU01")).toHaveLength(1);
   });
 
-  /** What a day's message says, a section at a time. */
-  const sectionsOf = (call: { params: Readonly<Record<string, string>> } | undefined) =>
-    (JSON.parse(blocksOf(call)) as { type: string; text?: { text: string } }[])
-      .filter((block) => block.type === "section")
-      .map((block) => block.text?.text ?? "");
   const WEB = "https://console.example.test/projects/WEB/tasks";
 
   it("says each thing once with everything that happened to it, what waits on the person first", async () => {
@@ -2172,35 +2142,21 @@ describe("the day due", () => {
 
 describe("a delivery tried again", () => {
   it("tells nobody twice where telling someone failed after another was told", async () => {
-    let fail = true;
-    const slack = fakeSlack({
-      "conversations.open": (params) =>
-        params.users === "U0MINSU01" && fail
-          ? { ok: false, error: "fatal_error" }
-          : { ok: true, channel: { id: `D0${params.users}` } },
-    });
-    const made = setup({
-      slack,
-      caller: MEMBER_MINSU,
-      board: { tasks: { get: async () => task() } },
-    });
-    await connected(made.ctx);
-    await linked(made.ctx, MINSU, "U0MINSU01");
-    await linked(made.ctx, JIHYE, "U0JIHYE01");
-    const hook = made.ctx.as(CONSOLE);
+    const { slack, state } = troubled("U0MINSU01");
+    const { ctx, hook } = await ready({ slack });
     const once = event("task.created", { taskId: task().id, number: 12 }, BOTH);
     await expect(onOwnWork(hook, once)).rejects.toBeDefined();
-    const failed = made.ctx.all("deliveries")[0]?.data as { outcome: string; told: string[] };
+    const failed = ctx.all("deliveries")[0]?.data as { outcome: string; told: string[] };
     expect(failed.outcome).toBe("failed");
     expect(failed.told).toEqual([`${JIHYE.id}:assigned`]);
-    fail = false;
+    state.failing = false;
     await onOwnWork(hook, { ...once, attempt: 2 });
     // Jihye was told on the first try alone; Minsu on the second.
     expect(slack.of("chat.postMessage").map((call) => call.params.channel)).toEqual([
       "D0U0JIHYE01",
       "D0U0MINSU01",
     ]);
-    expect(made.ctx.all("deliveries")[0]?.data).toMatchObject({ outcome: "sent", note: "told:2" });
+    expect(ctx.all("deliveries")[0]?.data).toMatchObject({ outcome: "sent", note: "told:2" });
   });
 });
 
@@ -2471,12 +2427,11 @@ describe("a choice kept before data version 4", () => {
         },
       ]);
       // Each line by the console's name for its kind; one of no kind is put away.
-      expect(
-        ctx
-          .all("waiting")
-          .filter((record) => record.archivedAt === null)
-          .map((record) => record.data.kind),
-      ).toEqual(["agent", "decision", "commented"]);
+      expect(live(ctx, "waiting").map((record) => record.data.kind)).toEqual([
+        "agent",
+        "decision",
+        "commented",
+      ]);
     }
   });
 });
@@ -2517,19 +2472,6 @@ describe("the button of a message", () => {
 });
 
 describe("what a message sent at once says beyond its line", () => {
-  /** A message's blocks, and the text of each, as Slack reads them. */
-  const textsOf = (call: { params: Readonly<Record<string, string>> } | undefined) =>
-    (
-      JSON.parse(blocksOf(call) || "[]") as {
-        readonly type: string;
-        readonly text?: { readonly text: string };
-        readonly elements?: readonly { readonly text?: string }[];
-      }[]
-    ).map((block) =>
-      block.type === "context"
-        ? (block.elements ?? []).map((element) => element.text ?? "").join(" ")
-        : (block.text?.text ?? ""),
-    );
   const updated = (changes: unknown, whom = [told(MINSU, "changed")]) =>
     event(
       "task.updated",
@@ -2806,10 +2748,18 @@ describe("a decision's files and pictures", () => {
     "outbound:hooks.slack.com",
     "outbound:files.slack.com",
   ];
-  const raised = () =>
-    event("decision.raised", { decisionId: DECISION, question: "Ship?" }, [
-      told(MINSU, "decision"),
-    ]);
+  /** The decision asked of its deciders: Minsu alone unless said. */
+  const raised = (deciders: readonly FakePerson[] = [MINSU]) =>
+    event(
+      "decision.raised",
+      { decisionId: DECISION, question: "Ship?" },
+      deciders.map((person) => told(person, "decision")),
+    );
+  /** A context whose time runs out as a test says: its signal the test's, the rest as it is. */
+  const ending = <Context extends object>(context: Context, signal: AbortSignal): Context =>
+    new Proxy(context, {
+      get: (target, key) => (key === "signal" ? signal : Reflect.get(target, key, target)),
+    });
   /** What Slack answers a message that shows a copy, `refusals` times before it shows it. */
   const refusing = (refusals: number) => {
     let left = refusals;
@@ -2981,13 +2931,7 @@ describe("a decision's files and pictures", () => {
       file: bytesOf,
       capabilities: WITH_PICTURES,
     });
-    await onOwnWork(
-      hook,
-      event("decision.raised", { decisionId: DECISION, question: "Ship?" }, [
-        told(MINSU, "decision"),
-        told(JIHYE, "decision"),
-      ]),
-    );
+    await onOwnWork(hook, raised([MINSU, JIHYE]));
     expect(toWhom(slack).sort()).toEqual(["U0JIHYE01", "U0MINSU01"]);
     expect(slack.of("files.getUploadURLExternal")).toHaveLength(1);
     expect(slack.of("files.completeUploadExternal")).toHaveLength(1);
@@ -3005,15 +2949,7 @@ describe("a decision's files and pictures", () => {
       capabilities: WITH_PICTURES,
       slack: refusing(2),
     });
-    const waits = await waitsOf(() =>
-      onOwnWork(
-        hook,
-        event("decision.raised", { decisionId: DECISION, question: "Ship?" }, [
-          told(MINSU, "decision"),
-          told(JIHYE, "decision"),
-        ]),
-      ),
-    );
+    const waits = await waitsOf(() => onOwnWork(hook, raised([MINSU, JIHYE])));
     expect(waits).toEqual([1000, 2000]);
     // Refused twice, shown the third time; the second reader is shown the copy read by then.
     const posted = slack.of("chat.postMessage");
@@ -3039,15 +2975,7 @@ describe("a decision's files and pictures", () => {
       capabilities: WITH_PICTURES,
       slack: refusing(Number.POSITIVE_INFINITY),
     });
-    const waits = await waitsOf(() =>
-      onOwnWork(
-        hook,
-        event("decision.raised", { decisionId: DECISION, question: "Ship?" }, [
-          told(MINSU, "decision"),
-          told(JIHYE, "decision"),
-        ]),
-      ),
-    );
+    const waits = await waitsOf(() => onOwnWork(hook, raised([MINSU, JIHYE])));
     expect(waits).toEqual([1000, 2000, 4000]);
     // Refused four times in the workspace: the second reader is sent no copy to be refused again,
     // and waits for none.
@@ -3093,11 +3021,7 @@ describe("a decision's files and pictures", () => {
         },
       }),
     });
-    const short = new Proxy(hook, {
-      get: (target, key) =>
-        key === "signal" ? controller.signal : Reflect.get(target, key, target),
-    });
-    const waits = await waitsOf(() => onOwnWork(short, raised()));
+    const waits = await waitsOf(() => onOwnWork(ending(hook, controller.signal), raised()));
     expect(waits).toEqual([]);
     const posted = slack.of("chat.postMessage");
     expect(posted).toHaveLength(2);
@@ -3267,13 +3191,7 @@ describe("a decision's files and pictures", () => {
         "files.getUploadURLExternal": () => ({ ok: false, error: "missing_scope" }),
       }),
     });
-    await onOwnWork(
-      refused.hook,
-      event("decision.raised", { decisionId: DECISION, question: "Ship?" }, [
-        told(MINSU, "decision"),
-        told(JIHYE, "decision"),
-      ]),
-    );
+    await onOwnWork(refused.hook, raised([MINSU, JIHYE]));
     // Both are sent the message; the workspace is asked once, and the event stands as sent.
     expect(toWhom(refused.slack).sort()).toEqual(["U0JIHYE01", "U0MINSU01"]);
     expect(refused.slack.of("files.getUploadURLExternal")).toHaveLength(1);
@@ -3287,14 +3205,7 @@ describe("a decision's files and pictures", () => {
       capabilities: WITH_PICTURES,
     });
     const first = raised();
-    const controller = new AbortController();
-    controller.abort();
-    // A context whose time is up: what it says of its signal, and the rest as it is.
-    const short = new Proxy(hook, {
-      get: (target, key) =>
-        key === "signal" ? controller.signal : Reflect.get(target, key, target),
-    });
-    await onOwnWork(short, first);
+    await onOwnWork(ending(hook, AbortSignal.abort()), first);
     expect(toWhom(slack)).toEqual(["U0MINSU01"]);
     expect(slack.of("files.getUploadURLExternal")).toHaveLength(0);
     await onOwnWork(hook, { ...first, attempt: 2 });
