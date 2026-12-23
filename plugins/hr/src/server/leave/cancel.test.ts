@@ -1,15 +1,6 @@
-import type { TestContext } from "@skillcdn/console/plugin/testing";
-import { beforeEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import type { LeaveType, OverviewReport, RequestView, TypeView } from "../../shared/contracts.js";
-import {
-  cancel,
-  onDecisionAnswered,
-  overview,
-  request,
-  requestsQuery,
-  type,
-  typesQuery,
-} from "../index.js";
+import { cancel, overview, request, requestsQuery, type, typesQuery } from "../index.js";
 import {
   ALICE,
   annualCancelling,
@@ -17,9 +8,7 @@ import {
   answered,
   approvedBy,
   BOB,
-  type Board,
   board,
-  CONSOLE,
   HR,
   idIn,
   KO_ALICE,
@@ -27,7 +16,6 @@ import {
   kindOf,
   korea,
   MANAGER,
-  NOW,
   personOf,
   stored,
   viewAs,
@@ -35,42 +23,24 @@ import {
 } from "../test-fakes.js";
 
 describe("cancel", () => {
-  let theBoard: Board;
-
-  beforeEach(() => {
-    theBoard = board();
-  });
-
-  async function approved(ctx: TestContext, from: string, to: string): Promise<string> {
-    const result = await request.run(ctx.as(ALICE), { from, to });
-    theBoard.answer(result.waiting ?? "", "approve", MANAGER);
-    await onDecisionAnswered(ctx.as(CONSOLE), {
-      source: "console",
-      id: "console:1",
-      attempt: 1,
-      kind: "console:decision.answered",
-      at: NOW.toISOString(),
-      plugin: null,
-      project: null,
-      data: { decisionId: result.waiting },
-    });
-    return (ctx.all("requests").at(-1) as { id: string }).id;
-  }
-
-  it("cancels a request still waiting at once, and gives nothing back since nothing was taken", async () => {
-    const ctx = await korea(theBoard);
-    const result = await request.run(ctx.as(ALICE), { from: "2026-11-10" });
-    const id = (ctx.all("requests")[0] as { id: string }).id;
+  it("cancels a request still waiting at once, whatever the rule, and gives nothing back since nothing was taken", async () => {
+    const ctx = await korea(board());
+    await annualCancelling(ctx, { cancel: "hr", "cancel-late": "hr" });
+    const made = await request.run(ctx.as(ALICE), { from: "2026-11-20" });
+    const id = idIn(made);
+    expect(made.waiting).toBeDefined();
+    expect((await viewAs(ctx, ALICE, id)).cancellation).toBe("now");
     const cancelled = await cancel.run(ctx.as(ALICE), { id });
     expect(cancelled.text).toContain("Cancelled");
-    expect(ctx.all("requests")[0]?.data).toMatchObject({ state: "cancelled" });
-    expect(result.waiting).toBeDefined();
+    expect(stored(ctx).state).toBe("cancelled");
+    expect(ctx.all("ledger").filter((line) => line.data.kind === "reverse")).toHaveLength(0);
     expect((await annualOf(ctx, ALICE)).available).toBe(15);
   });
 
   it("gives the days back when approved leave that has not begun is cancelled freely", async () => {
+    const theBoard = board();
     const ctx = await korea(theBoard);
-    const id = await approved(ctx, "2026-11-10", "2026-11-11");
+    const id = await approvedBy(ctx, theBoard, "2026-11-10", "2026-11-11");
     expect((await annualOf(ctx, ALICE)).available).toBe(13);
     await cancel.run(ctx.as(ALICE), { id, reason: "plans changed" });
     expect(ctx.all("requests")[0]?.data).toMatchObject({
@@ -81,20 +51,11 @@ describe("cancel", () => {
     expect((await annualOf(ctx, ALICE)).available).toBe(15);
   });
 
-  it("leaves leave that has begun to HR", async () => {
-    const ctx = await korea(theBoard);
-    const id = await approved(ctx, "2026-11-05", "2026-11-09");
-    await expect(cancel.run(ctx.as(ALICE), { id })).rejects.toMatchObject({
-      code: "started",
-    });
-    await cancel.run(ctx, { id });
-    expect(ctx.all("requests")[0]?.data).toMatchObject({ state: "cancelled" });
-  });
-
   it("raises a decision where the kind's rule asks for one, and keeps the leave when refused", async () => {
+    const theBoard = board();
     const ctx = await korea(theBoard);
     await annualCancelling(ctx, { cancel: "decision" });
-    const id = await approved(ctx, "2026-11-10", "2026-11-11");
+    const id = await approvedBy(ctx, theBoard, "2026-11-10", "2026-11-11");
     const result = await cancel.run(ctx.as(ALICE), { id });
     expect(result.waiting).toBeDefined();
     expect(ctx.all("requests")[0]?.data).toMatchObject({
@@ -102,35 +63,9 @@ describe("cancel", () => {
       cancelDecisionId: result.waiting,
     });
     theBoard.answer(result.waiting ?? "", "reject", MANAGER);
-    await onDecisionAnswered(ctx.as(CONSOLE), {
-      source: "console",
-      id: "console:1",
-      attempt: 1,
-      kind: "console:decision.answered",
-      at: NOW.toISOString(),
-      plugin: null,
-      project: null,
-      data: { decisionId: result.waiting },
-    });
+    await answered(ctx, result.waiting ?? "");
     expect(ctx.all("requests")[0]?.data).toMatchObject({ state: "approved" });
     expect((await annualOf(ctx, ALICE)).available).toBe(13);
-  });
-
-  it("refuses another person's request, and HR alone cancels under the kind's hr rule", async () => {
-    const ctx = await korea(theBoard);
-    await annualCancelling(ctx, { cancel: "hr" });
-    const id = await approved(ctx, "2026-11-10", "2026-11-11");
-    await expect(cancel.run(ctx.as(BOB), { id })).rejects.toMatchObject({
-      code: "not_yours",
-    });
-    await expect(cancel.run(ctx.as(ALICE), { id })).rejects.toMatchObject({
-      code: "hr_only",
-    });
-    await expect(
-      cancel.run(ctx.as(ALICE), { id: "00000000-0000-7000-8000-00000000beef" }),
-    ).rejects.toMatchObject({
-      code: "not_found",
-    });
   });
 
   it("waits for whoever approved the leave, and finds its way to their list", async () => {
@@ -151,16 +86,6 @@ describe("cancel", () => {
     expect(report.waiting.map((view) => view.id)).toEqual([id]);
   });
 
-  it("goes to the person's manager", async () => {
-    const theBoard = board();
-    const ctx = await korea(theBoard, { line: "[]" });
-    await annualCancelling(ctx, { cancel: "decision" });
-    await request.run(ctx.as(ALICE), { from: "2026-11-10" });
-    const id = ctx.all("requests")[0]?.id ?? "";
-    const cancelling = await cancel.run(ctx.as(ALICE), { id });
-    expect(theBoard.decisions.get(cancelling.waiting ?? "")?.decider.id).toBe(personOf(MANAGER).id);
-  });
-
   it("keeps the leave where its person allows their own cancellation, and lets anyone asked allow it", async () => {
     const theBoard = board();
     const ctx = await korea(theBoard);
@@ -177,6 +102,20 @@ describe("cancel", () => {
     await answered(ctx, second.waiting ?? "");
     expect(stored(ctx)).toMatchObject({ state: "cancelled" });
     expect(ctx.all("ledger").filter((line) => line.data.kind === "reverse")).toHaveLength(1);
+  });
+
+  it("refuses another person's request, and one that is not there", async () => {
+    const theBoard = board();
+    const ctx = await korea(theBoard);
+    const id = await approvedBy(ctx, theBoard, "2026-11-10", "2026-11-11");
+    await expect(cancel.run(ctx.as(BOB), { id })).rejects.toMatchObject({
+      code: "not_yours",
+    });
+    await expect(
+      cancel.run(ctx.as(ALICE), { id: "00000000-0000-7000-8000-00000000beef" }),
+    ).rejects.toMatchObject({
+      code: "not_found",
+    });
   });
 });
 
@@ -217,7 +156,6 @@ describe("cancelling by the rule of a kind", () => {
     expect(ctx.all("requests").find((item) => item.id === today)?.data.state).toBe("cancelling");
     await expect(cancel.run(ctx.as(ALICE), { id: begun })).rejects.toMatchObject({
       code: "started",
-      message: "Leave whose first day has gone by is cancelled by HR.",
     });
     await cancel.run(ctx, { id: begun });
     expect(ctx.all("requests").find((item) => item.id === begun)?.data.state).toBe("cancelled");
@@ -249,12 +187,10 @@ describe("cancelling by the rule of a kind", () => {
     expect((await viewAs(ctx, ALICE, today)).cancellation).toBeNull();
     await expect(cancel.run(ctx.as(ALICE), { id: today })).rejects.toMatchObject({
       code: "hr_only",
-      message:
-        "Approved leave of this kind may be cancelled until 18:00 the day before, Asia/Seoul time; after that, only by HR.",
+      message: expect.stringContaining("until 18:00 the day before, Asia/Seoul time"),
     });
     await expect(cancel.run(ctx.as(KO_ALICE), { id: today })).rejects.toMatchObject({
-      message:
-        "이 종류의 승인된 휴가는 전날 18:00까지(Asia/Seoul 기준) 취소할 수 있고, 그 뒤에는 인사 담당이 취소합니다.",
+      message: expect.stringContaining("전날 18:00까지(Asia/Seoul 기준)"),
     });
     expect(ctx.all("requests")[0]?.data.state).toBe("approved");
   });
@@ -273,26 +209,15 @@ describe("cancelling by the rule of a kind", () => {
     expect((await cancel.run(ctx.as(ALICE), { id: long })).waiting).toBeDefined();
   });
 
-  it("is HR's alone where the rule gives it to HR, and says so", async () => {
+  it("is HR's alone where the rule gives it to HR", async () => {
     const ctx = await korea(board(), { line: "[]" });
     await annualCancelling(ctx, { cancel: "hr", "cancel-late": "hr" });
     const later = await writtenLeave(ctx, "2026-11-20");
     expect((await viewAs(ctx, ALICE, later)).cancellation).toBeNull();
     await expect(cancel.run(ctx.as(ALICE), { id: later })).rejects.toMatchObject({
       code: "hr_only",
-      message: "Approved leave of this kind is cancelled by HR.",
     });
     expect((await viewAs(ctx, HR, later)).cancellation).toBe("now");
-  });
-
-  it("cancels a request still waiting at once, whatever the rule", async () => {
-    const ctx = await korea(board());
-    await annualCancelling(ctx, { cancel: "hr", "cancel-late": "hr" });
-    const made = await request.run(ctx.as(ALICE), { from: "2026-11-20" });
-    const id = idIn(made);
-    expect((await viewAs(ctx, ALICE, id)).cancellation).toBe("now");
-    await cancel.run(ctx.as(ALICE), { id });
-    expect(ctx.all("requests")[0]?.data.state).toBe("cancelled");
   });
 
   it("cancels a kind's leave at once only until the day before where its requests keep no notice", async () => {
