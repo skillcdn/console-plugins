@@ -114,7 +114,7 @@ function typeForm(
   const noticeTimeField = field(
     words.noticeTimeLabel,
     noticeTime,
-    words.noticeTimeHint(frame.context.workspace?.timeZone ?? "UTC"),
+    words.noticeTimeHint(frame.context.workspace.timeZone),
   );
   const late = pills<LateRule>(
     optionsOf(LATE_RULES, words.lateRule),
@@ -156,7 +156,7 @@ function typeForm(
   const deadlineTimeField = field(
     words.noticeTimeLabel,
     deadlineTime,
-    words.noticeTimeHint(frame.context.workspace?.timeZone ?? "UTC"),
+    words.noticeTimeHint(frame.context.workspace.timeZone),
   );
   const within = pills<CancelWithin>(
     optionsOf(CANCEL_WITHINS, words.cancelWithin),

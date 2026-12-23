@@ -125,7 +125,7 @@ type RestDecision = Awaited<ReturnType<PluginContext["console"]["decisions"]["as
 
 /** Whom the console addressed a decision to: everyone it names, the first decider alone where it names no list. */
 function askedOf(decision: RestDecision): string[] {
-  const deciders = decision.deciders?.map((person) => person.id) ?? [];
+  const deciders = decision.deciders.map((person) => person.id);
   return deciders.length > 0 ? deciders : [decision.decider.id];
 }
 

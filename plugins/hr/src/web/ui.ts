@@ -849,20 +849,18 @@ export function holds(frame: PluginFrame, role: string): boolean {
 
 /** Today as the workspace's clock has it, `YYYY-MM-DD`. */
 export function todayDay(frame: PluginFrame): string {
-  return dayIn(new Date(), frame.context.workspace?.timeZone ?? "UTC");
+  return dayIn(new Date(), frame.context.workspace.timeZone);
 }
 
 /** The day an instant falls on, on the workspace's clock. */
 export function dayOfInstant(frame: PluginFrame, instant: string): string {
   const at = new Date(instant);
-  return Number.isNaN(at.getTime())
-    ? instant
-    : dayIn(at, frame.context.workspace?.timeZone ?? "UTC");
+  return Number.isNaN(at.getTime()) ? instant : dayIn(at, frame.context.workspace.timeZone);
 }
 
 /** The day the week begins on, 1 for Monday to 7 for Sunday, as the workspace has it. */
 export function firstDayOf(frame: PluginFrame): number {
-  return frame.context.workspace?.firstDay ?? 1;
+  return frame.context.workspace.firstDay;
 }
 
 export interface Formatters {

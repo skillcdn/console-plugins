@@ -25,7 +25,7 @@ async function askedOf(ctx: PluginContext, data: LeaveRequest): Promise<string[]
   try {
     const decision = await ctx.console.decisions.get(live);
     if (decision !== null) {
-      const ids = decision.deciders?.map((person) => person.id) ?? [];
+      const ids = decision.deciders.map((person) => person.id);
       return ids.length > 0 ? ids : [decision.decider.id];
     }
   } catch {

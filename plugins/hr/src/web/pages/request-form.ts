@@ -327,7 +327,7 @@ function kindRules(type: LeaveType, options: RequestFormOptions): HTMLElement[] 
   const steps = cancelSteps(type.cancel, words, format, until);
   const notes = [words.kindWaitingCancel];
   if (timed) {
-    notes.push(words.kindTimesIn(frame.context.workspace?.timeZone ?? "UTC"));
+    notes.push(words.kindTimesIn(frame.context.workspace.timeZone));
   }
   return [
     subheading(words.kindRulesTitle(nameIn(type.name, language))),
