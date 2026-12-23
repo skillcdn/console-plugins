@@ -72,3 +72,7 @@ Read before giving up on a tool that fails here, and add what you learn.
   Stage the change (`git add -A`) before the check; staging commits nothing.
 - A call of `ctx.fetch` ends after ten seconds in all (`plugin.timeout`), and the console refuses one past its rate (`plugin.rate_limited`) or one that failed on its way (`plugin.failed`): the other side said nothing then.
   A catch that takes every error for the other side's refusal tells a person of a fault that is not there; read the console's code first, and let a job try again.
+- A picture of the whole page, taken by a script, shows a widget below the fold as the console's spinner or as an empty tile: the console draws a widget's frame once it comes into view.
+  Scroll each widget into view and take what is on the screen, or give the browser a window as tall as the page.
+- The console speaks to a person in the language it keeps for them, the one they were first seen in, and not in the browser's: a script that wants a page in Korean sets it as the person does on their menu, `PATCH /api/v1/me` with `{ "language": "ko" }` from the signed-in page.
+- A sign-in of the command at a console of this machine is kept apart from the one the machine holds by giving it a configuration directory of its own (`XDG_CONFIG_HOME=<a temporary directory> console login --url <the preview's address>`), run from outside this checkout, whose binding names another console.
