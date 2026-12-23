@@ -686,7 +686,7 @@ const askedDecision = z.object({
 /** The same, read for what its message asks: one that still waits. */
 const waitingDecision = askedDecision.extend({ answer: z.null() });
 
-/** A decision's answer as the console answers it: the option chosen, and who chose it. */
+/** A decision's answer as the console answers it: the option chosen, by its id, and who chose it. */
 const answerOfDecision = z.object({
   answer: z.object({
     option: z.string(),
@@ -700,6 +700,23 @@ const answerOfDecision = z.object({
       .optional(),
   }),
 });
+
+/**
+ * What an answered decision's answer says: the label of the option its answer names by id, among
+ * the decision's own options, where the console keeps an answer in the person's own words too, as
+ * one more option marked `own`. None where no option has the id or its label says nothing: an id
+ * is never said as if it were the answer.
+ */
+function answeredLabel(read: unknown): string | null {
+  const decision = askedDecision.safeParse(read);
+  const answer = answerOfDecision.safeParse(read);
+  if (!decision.success || !answer.success) {
+    return null;
+  }
+  const chosen = decision.data.options.find((option) => option.id === answer.data.answer.option);
+  const label = chosen === undefined ? "" : clean(chosen.label, LABEL_AT_MOST);
+  return label.length === 0 ? null : label;
+}
 
 /** Whether a decision's message presses its options: two or more it can name. */
 function pressable(choices: Choices): boolean {
@@ -919,8 +936,8 @@ function shownOf(choices: Choices, kept: readonly ShownKept[]): Shown[] {
  * is first, the reader's own or someone else's by name, in place of what happened; then its
  * question, its body with the pictures the message showed, its files and the console's page, as
  * the message asked it, and no button. Answers none where the decision does not read as one, or
- * names no answer and none is given: the answer just given for the reader, where the decision was
- * read before it.
+ * names no answer among its options and none is given: the answer just given for the reader,
+ * where the decision was read before it.
  */
 export async function answeredMessage(
   ctx: PluginContext,
@@ -933,7 +950,7 @@ export async function answeredMessage(
 ): Promise<{ readonly text: string; readonly blocks: Block[] } | null> {
   const choices = choicesFrom(decisionId, read, false);
   const answer = answerOfDecision.safeParse(read);
-  const label = given?.label ?? (answer.success ? answer.data.answer.option : null);
+  const label = given?.label ?? answeredLabel(read);
   if (choices === null || label === null) {
     return null;
   }

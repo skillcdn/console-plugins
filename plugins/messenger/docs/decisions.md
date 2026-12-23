@@ -42,6 +42,8 @@ Of the copies and the waits:
 Each message that asks one, buttons or none, is kept in `asked` (the decision, its reader, the workspace, the conversation and the moment, and the copies of the pictures it shows) until the decision is answered, on the console, in Slack or by anyone else, when `console:decision.answered` draws each again in its reader's language as a press draws it,
 the answer said as theirs, as another's, mentioned where they have an account in the workspace, or as no one's where the console names nobody, and puts its record away, a workspace taken away or a message Slack will not change left as it is ([ADR-0030](../../../docs/adr/messenger-messages.md)).
 
+- The answer is said in the words of the option it names: the console answers the option's id (`answer.option`), and its label is read among the decision's own options, where the console keeps an answer in someone's own words as one more option, marked `own`.
+  An answer that names none of them is never said by its id: nothing is drawn, the message and its record stay, and a press says to the presser alone that the decision is answered.
 - A repeat delivery of that event finds no record and draws nothing.
 - A message whose decision is addressed away from its reader (`console:decision.addressed`) keeps its buttons until the decision is answered: a press meanwhile is refused by the console and said to the presser alone.
 - A decision taken back has no event, so its message keeps its buttons until its record is forgotten.

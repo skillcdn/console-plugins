@@ -941,15 +941,24 @@ describe("an option of a decision told at once", () => {
     const BY_JIHYE = "0199b000-0000-7000-8000-00000000d003";
     const BY_MINSU = "0199b000-0000-7000-8000-00000000d004";
     const BY_NOBODY = "0199b000-0000-7000-8000-00000000d005";
+    const IN_OWN_WORDS = "0199b000-0000-7000-8000-00000000d006";
+    const OF_NO_OPTION = "0199b000-0000-7000-8000-00000000d007";
     const { ctx, slack, answered } = await ready({
       board: {
         decisions: {
           get: async (id) =>
             waiting({
               id,
+              // The console keeps an answer in someone's own words as one more option, marked so.
+              options: [
+                { id: "1", label: "Ship <!here>" },
+                { id: "2", label: "Wait" },
+                ...(id === IN_OWN_WORDS
+                  ? [{ id: "3", label: "Ask <!here> first", own: true }]
+                  : []),
+              ],
               answer: {
-                option: "Ship <!here>",
-                note: null,
+                ...answeredBy(JIHYE, id === IN_OWN_WORDS ? "3" : id === OF_NO_OPTION ? "9" : "1"),
                 by: id === BY_JIHYE ? brief(JIHYE) : id === BY_MINSU ? brief(MINSU) : null,
               },
             }),
@@ -957,18 +966,27 @@ describe("an option of a decision told at once", () => {
       },
     });
     await linked(ctx, JIHYE, "U0JIHYE01");
-    for (const id of [BY_JIHYE, BY_MINSU, BY_NOBODY]) {
+    for (const id of [BY_JIHYE, BY_MINSU, BY_NOBODY, IN_OWN_WORDS]) {
       await send(ctx, press("decide-1", `${id} 1`));
     }
     const drawn = saidBack(slack);
-    expect(drawn.map((one) => one.replace_original)).toEqual([true, true, true]);
+    expect(drawn.map((one) => one.replace_original)).toEqual([true, true, true, true]);
     // Someone else's, mentioned where they have an account in the workspace; the presser's own;
-    // and one the console names nobody for.
+    // one the console names nobody for; and one in someone's own words, by its option's label.
     expect(drawn.map((one) => one.blocks?.[0]?.text?.text.split("\n")[0])).toEqual([
       "*<@U0JIHYE01> 님의 답: Ship &lt;!here&gt;*",
       "*내 답: Ship &lt;!here&gt;*",
       "*답: Ship &lt;!here&gt;*",
+      "*답: Ask &lt;!here&gt; first*",
     ]);
+    // An answer that names none of its options, which the console never gives, is not drawn: the
+    // presser alone is told that it is answered, and its id is said nowhere.
+    await send(ctx, press("decide-1", `${OF_NO_OPTION} 1`));
+    expect(saidBack(slack).at(-1)).toEqual({
+      response_type: "ephemeral",
+      replace_original: false,
+      text: "이미 답한 결정입니다.",
+    });
     expect(answered).toHaveLength(0);
   });
 
@@ -1283,10 +1301,7 @@ describe("an answer in one's own words", () => {
     const { ctx, slack } = await ready({
       board: {
         decisions: {
-          get: async (id) =>
-            id === GONE
-              ? null
-              : waiting({ answer: { option: "Ship it", note: null, by: brief(JIHYE) } }),
+          get: async (id) => (id === GONE ? null : waiting({ answer: answeredBy(JIHYE, "1") })),
         },
       },
     });

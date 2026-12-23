@@ -1228,7 +1228,7 @@ describe("decisions and agent accounts", () => {
       })),
     );
     // Answered on the console by Jihye, which tells nobody here: both messages are drawn again.
-    answer = { option: "Yes", note: null, by: brief(JIHYE) };
+    answer = answeredBy(JIHYE, "1");
     const answered = event("decision.answered", { ...about, question: "Ship?", option: "Yes" });
     await onOwnWork(hook, answered);
     const updates = slack.of("chat.update").map((call) => call.params);
@@ -1251,6 +1251,44 @@ describe("decisions and agent accounts", () => {
     // Delivered again, it draws nothing more.
     await onOwnWork(hook, answered);
     expect(slack.of("chat.update")).toHaveLength(2);
+  });
+
+  it("says an answer in someone's own words as the option the console made of it, and never an id that is no option's", async () => {
+    let answer: unknown = null;
+    let own: { id: string; label: string; own: true }[] = [];
+    const { hook, slack, ctx } = await ready({
+      decision: {
+        question: "Ship?",
+        get options() {
+          return [{ id: "1", label: "Yes" }, { id: "2", label: "No" }, ...own];
+        },
+        get answer() {
+          return answer;
+        },
+      },
+    });
+    await onOwnWork(
+      hook,
+      event("decision.raised", { decisionId: DECISION }, [told(MINSU, "decision")]),
+    );
+    // An id of none of its options, which the console never answers: nothing is drawn of it, and
+    // the message stays as it is for a press to say that it is answered.
+    answer = answeredBy(JIHYE, "7");
+    await onOwnWork(hook, event("decision.answered", { decisionId: DECISION, option: "Yes" }));
+    expect(slack.of("chat.update")).toHaveLength(0);
+    expect(live(ctx, "asked")).toHaveLength(1);
+    // Jihye's own answer, which the console keeps as one more option, marked as hers.
+    own = [{ id: "3", label: "Neither: ask <!here> first", own: true }];
+    answer = answeredBy(JIHYE, "3");
+    await onOwnWork(
+      hook,
+      event("decision.answered", { decisionId: DECISION, option: own[0]?.label }),
+    );
+    const drawn = slack.of("chat.update").map((call) => call.params);
+    expect(drawn).toHaveLength(1);
+    expect(drawn[0]?.blocks).toContain("*<@U0JIHYE01> 님의 답: Neither: ask &lt;!here&gt; first*");
+    expect(drawn[0]?.blocks).not.toContain('"actions"');
+    expect(live(ctx, "asked")).toEqual([]);
   });
 
   it("leaves a message as it is where its workspace is gone or Slack will not change it, and puts its record away", async () => {
@@ -3122,7 +3160,7 @@ describe("a decision's files and pictures", () => {
     expect(ctx.all("asked").map((record) => record.data.shown)).toEqual([
       [{ fileId: FILES[0]?.id, slackId: "F0FILE1001" }],
     ]);
-    answer = { option: "No", note: null, by: brief(MINSU) };
+    answer = answeredBy(MINSU, "2");
     await onOwnWork(hook, event("decision.answered", { decisionId: DECISION, option: "No" }));
     // The same copy, read already: nothing is sent to Slack again but the message.
     expect(slack.of("files.getUploadURLExternal")).toHaveLength(1);
