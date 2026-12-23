@@ -1331,6 +1331,72 @@ describe("decisions and agent accounts", () => {
     expect(ctx.all("asked").every((record) => record.archivedAt !== null)).toBe(true);
   });
 
+  it.each([
+    [
+      "Slack asks to wait",
+      () => ({ status: 429, headers: { "retry-after": "5" }, body: {} }),
+      { code: "rate_limited", data: { retryAfterMs: 5000 } },
+      "rate_limited",
+    ],
+    [
+      "the console ends the call",
+      () => {
+        throw new PluginRefusal("plugin.timeout", "the call took over ten seconds");
+      },
+      { code: "plugin.timeout" },
+      "console:plugin.timeout",
+    ],
+  ])(
+    "keeps the record of a message put off where %s, and draws it at the next try, no other twice",
+    async (_when, fails, error, note) => {
+      let answer: unknown = null;
+      let failing = true;
+      const slack = fakeSlack({
+        "conversations.open": (params) => ({ ok: true, channel: { id: `D0${params.users}` } }),
+        "chat.update": (params) =>
+          failing && params.channel === "D0U0JIHYE01" ? fails() : { ok: true },
+      });
+      const { hook, ctx } = await ready({
+        slack,
+        decision: {
+          question: "Ship?",
+          options: [
+            { id: "1", label: "Yes" },
+            { id: "2", label: "No" },
+          ],
+          get answer() {
+            return answer;
+          },
+        },
+      });
+      await onOwnWork(
+        hook,
+        event("decision.raised", { decisionId: DECISION }, [
+          told(MINSU, "decision"),
+          told(JIHYE, "decision"),
+        ]),
+      );
+      answer = answeredBy(HANA, "1");
+      const once = event("decision.answered", { decisionId: DECISION, option: "Yes" });
+      const lineOf = () =>
+        ctx.all("deliveries").find((record) => record.data.eventId === once.id)?.data;
+      // The console is handed the failure, to deliver the event again.
+      await expect(onOwnWork(hook, once)).rejects.toMatchObject(error);
+      expect(lineOf()).toMatchObject({ outcome: "failed", note });
+      // Minsu's is drawn and put away; Jihye's, put off, is kept.
+      expect(live(ctx, "asked").map((record) => record.data.personId)).toEqual([JIHYE.id]);
+      failing = false;
+      await onOwnWork(hook, { ...once, attempt: 2 });
+      expect(slack.of("chat.update").map((call) => call.params.channel)).toEqual([
+        "D0U0MINSU01",
+        "D0U0JIHYE01",
+        "D0U0JIHYE01",
+      ]);
+      expect(live(ctx, "asked")).toEqual([]);
+      expect(lineOf()).toMatchObject({ outcome: "skipped", note: "nobody", attempt: 2 });
+    },
+  );
+
   it("sends a manager that their agent account stopped, and ran again, and nothing of a run that goes on", async () => {
     const { hook, slack } = await ready();
     const manager = [told(MINSU, "agent")];

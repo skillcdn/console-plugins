@@ -45,6 +45,8 @@ the answer said as theirs, as another's, mentioned where they have an account in
 - The answer is said in the words of the option it names: the console answers the option's id (`answer.option`), and its label is read among the decision's own options, where the console keeps an answer in someone's own words as one more option, marked `own`.
   An answer that names none of them is never said by its id: nothing is drawn, the message and its record stay, and a press says to the presser alone that the decision is answered.
 - A repeat delivery of that event finds no record and draws nothing.
+- A message Slack will not change is one Slack refuses to: it is left as it is and its record put away, and a press draws it then.
+  One put off, Slack asking to wait or the console ending the call before Slack answered (`plugin.timeout`, `plugin.rate_limited`, `plugin.failed`), keeps its record, and the delivery fails, so that the console delivers the event again and that try draws it and those after it, and none drawn already.
 - A message whose decision is addressed away from its reader (`console:decision.addressed`) keeps its buttons until the decision is answered: a press meanwhile is refused by the console and said to the presser alone.
 - A decision taken back has no event, so its message keeps its buttons until its record is forgotten.
 

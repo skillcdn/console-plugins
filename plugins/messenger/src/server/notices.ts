@@ -80,7 +80,7 @@ import {
   showPictures,
   toFollow,
 } from "./pictures.js";
-import { bot, SlackError, slack, textOf } from "./slack/api.js";
+import { bot, isUnanswered, SlackError, slack, textOf } from "./slack/api.js";
 import {
   type Block,
   clean,
@@ -1011,7 +1011,9 @@ export async function shownKept(
  * A decision answered, wherever that was: each message that asked it at once drawn again with the
  * answer in place of its buttons (ADR-0030), in its workspace while the app is installed there,
  * and its record put away. One that cannot be drawn again, Slack refusing it or the message gone,
- * is left as it is, and a press draws it then.
+ * is left as it is, and a press draws it then. One put off, Slack asking to wait or the console
+ * ending the call before Slack answered, keeps its record and fails the delivery, so that the
+ * next try draws it and those after it.
  */
 async function drawAnswered(
   ctx: PluginContext,
@@ -1059,6 +1061,12 @@ async function drawAnswered(
         ctx.log.warn("an answered decision's message was not drawn again", {
           code: error instanceof SlackError ? `slack:${error.code}` : refusalCode(error),
         });
+        if (
+          (error instanceof PluginError && error.code === "rate_limited") ||
+          isUnanswered(error)
+        ) {
+          throw error;
+        }
       }
     }
     await ctx.records(asked).archive(record.id);
