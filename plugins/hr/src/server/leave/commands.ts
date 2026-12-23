@@ -222,22 +222,27 @@ export async function writeUse(
   return stands(ctx, ref, line.id);
 }
 
+/**
+ * Gives back the days a request took, once however often it is asked for. Answers what this
+ * call found: `written` where it wrote the line that stands, `already` where another call's
+ * stands, whose it then is to say that the leave is cancelled, and `none` where no days were
+ * taken.
+ */
 export async function reverseUse(
   ctx: PluginContext,
   request: PluginRecord<LeaveRequest>,
   by: string,
-): Promise<void> {
+): Promise<"written" | "already" | "none"> {
   const used = await ctx.records(ledger).list({ where: { ref: `use:${request.id}` }, limit: 1 });
   if (used.items.length === 0) {
-    return;
+    return "none";
   }
-  const existing = await ctx
-    .records(ledger)
-    .list({ where: { ref: `reverse:${request.id}` }, limit: 1 });
+  const ref = `reverse:${request.id}`;
+  const existing = await ctx.records(ledger).list({ where: { ref }, limit: 1 });
   if (existing.items.length > 0) {
-    return;
+    return "already";
   }
-  await ctx.records(ledger).create({
+  const line = await ctx.records(ledger).create({
     personId: request.data.personId,
     type: request.data.type,
     kind: "reverse",
@@ -245,12 +250,13 @@ export async function reverseUse(
     on: request.data.from,
     period: request.data.period,
     expiresOn: null,
-    ref: `reverse:${request.id}`,
+    ref,
     requestId: request.id,
     bucket: null,
     note: "~cancelled",
     by,
   });
+  return (await stands(ctx, ref, line.id)) ? "written" : "already";
 }
 
 /** What a person asks for: the arguments of `request` and of the query `preview`. */
@@ -678,7 +684,10 @@ export const cancel = defineCommand({
     const reason = (args.reason ?? "").trim();
     const close = async () => {
       // The request first: a call that loses to another one leaves the days where they are. The
-      // days come back after it, by a reversal written once however often it is asked for.
+      // days come back after it, by a reversal written once however often it is asked for. The
+      // cancellation is said by the call whose reversal stands, or where no days were taken: a
+      // call that fails after the reversal and before the event leaves `leave-cancelled` unsaid,
+      // and asking again says nothing, since it could say it twice.
       const updated = await ctx.records(requests).update(
         found.id,
         {
@@ -688,8 +697,9 @@ export const cancel = defineCommand({
         },
         { baseVersion: found.version },
       );
-      await reverseUse(ctx, found, actor.id);
-      await emit(ctx, "leave-cancelled", { requestId: found.id });
+      if ((await reverseUse(ctx, found, actor.id)) !== "already") {
+        await emit(ctx, "leave-cancelled", { requestId: found.id });
+      }
       return { text: words.cancelled(found.id), data: updated };
     };
     switch (found.data.state) {
@@ -700,6 +710,15 @@ export const cancel = defineCommand({
         break;
       case "cancelling":
         throw new PluginError("already_cancelling", no.alreadyCancelling);
+      case "cancelled":
+        // A call that closed the request and failed before the days came back, the store not
+        // answering, left leave cancelled that still held its days: whoever may cancel it asks
+        // again, and the call that writes the reversal finishes the cancellation and says it.
+        if ((await reverseUse(ctx, found, actor.id)) === "written") {
+          await emit(ctx, "leave-cancelled", { requestId: found.id });
+          return { text: words.cancelled(found.id), data: found };
+        }
+        throw new PluginError("closed", no.closed);
       default:
         throw new PluginError("closed", no.closed);
     }

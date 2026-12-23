@@ -96,10 +96,13 @@ The command `cancel`:
   - once the first day has gone by, by HR alone, since days were used;
 - a decision is the request's second (`cancelling`), whether the leave was approved by someone or as it was written;
 - a `reverse` line gives the days back, once, after the request is closed;
+  a call that fails between the two leaves the request cancelled with its days still taken, and `cancel` asked again, by its person or by HR, writes the line, says `leave-cancelled` and answers as a cancellation does;
+  with the days back already, or none taken, it is refused `closed`, and a call that fails after the line and before the event leaves `leave-cancelled` unsaid, since asking again could say it twice;
 - a request's view says beforehand what cancelling it would come to for the caller (`cancellation`) and whom a decision would ask.
 
 Tests: each path, by the deadline, after it and from the day after the first; `upTo` by the leave's days; another's request refused; the decision reaches those the leave's first step asked; leave nobody had to approve goes to the manager;
-the person's own answer allowing it keeps the leave; HR cancels anyone's at once, and their own by its kind's rule as anyone does, what the rule leaves to HR being another HR's or an administrator's (`own_record`); an administrator cancels their own at once.
+the person's own answer allowing it keeps the leave; HR cancels anyone's at once, and their own by its kind's rule as anyone does, what the rule leaves to HR being another HR's or an administrator's (`own_record`); an administrator cancels their own at once;
+cancels in full where the request's write or the ledger's failed and it is asked again, finished by nobody who may not cancel it; gives the days back once, said once, where two ask at once or one asks again while the first is still writing; says a waiting request's cancellation, which gives nothing back.
 
 ## Read the requests
 

@@ -10,7 +10,9 @@ import {
   BOB,
   board,
   deciderOf,
+  failingOnce,
   HR,
+  heldOnce,
   idIn,
   KO_ALICE,
   KO_HR,
@@ -37,6 +39,15 @@ describe("cancel", () => {
     expect(stored(ctx).state).toBe("cancelled");
     expect(linesOf(ctx, "reverse")).toHaveLength(0);
     expect((await annualOf(ctx, ALICE)).available).toBe(15);
+  });
+
+  it("says that a request still waiting is cancelled, though it took no days to give back", async () => {
+    const ctx = await korea(board());
+    const made = await request.run(ctx.as(ALICE), { from: "2026-11-20" });
+    await cancel.run(ctx.as(ALICE), { id: idIn(made) });
+    expect(ctx.emitted.filter((event) => event.kind === "leave-cancelled")).toEqual([
+      { kind: "leave-cancelled", data: { requestId: idIn(made) } },
+    ]);
   });
 
   it("gives the days back when approved leave that has not begun is cancelled freely", async () => {
@@ -139,6 +150,70 @@ describe("cancel", () => {
       await expect(cancel.run(ctx.as(ALICE), { id })).rejects.toMatchObject({ code: "closed" });
       await expect(cancel.run(ctx, { id })).rejects.toMatchObject({ code: "closed" });
     }
+  });
+
+  it.each([
+    ["the request", "requests", "update"],
+    ["the days", "ledger", "create"],
+  ] as const)(
+    "cancels in full where the write of %s failed and the cancellation is asked again",
+    async (_what, collection, write) => {
+      const theBoard = board();
+      const ctx = await korea(theBoard);
+      const id = await approvedBy(ctx, theBoard, "2026-11-10", "2026-11-11");
+      const said = () => ctx.emitted.filter((event) => event.kind === "leave-cancelled");
+      const flaky = failingOnce(ctx.as(ALICE), collection, write);
+      await expect(cancel.run(flaky, { id, reason: "plans changed" })).rejects.toMatchObject({
+        code: "plugin.unavailable",
+      });
+      // Whoever may not cancel it is refused as before, and finishes nothing.
+      await expect(cancel.run(ctx.as(BOB), { id })).rejects.toMatchObject({ code: "not_yours" });
+      expect(linesOf(ctx, "reverse")).toHaveLength(0);
+      const again = await cancel.run(flaky, { id, reason: "plans changed" });
+      expect(again.text).toContain("Cancelled");
+      expect(idIn(again)).toBe(id);
+      expect(stored(ctx)).toMatchObject({ state: "cancelled", note: "plans changed" });
+      expect((await annualOf(ctx, ALICE)).available).toBe(15);
+      // Asked once more, by the person or by HR, it is closed: nothing more is written or said.
+      await expect(cancel.run(ctx.as(ALICE), { id })).rejects.toMatchObject({ code: "closed" });
+      await expect(cancel.run(ctx, { id })).rejects.toMatchObject({ code: "closed" });
+      expect(linesOf(ctx, "reverse")).toHaveLength(1);
+      expect(said()).toHaveLength(1);
+    },
+  );
+
+  it("gives the days back once, and says so once, where two cancellations are asked at once", async () => {
+    const theBoard = board();
+    const ctx = await korea(theBoard);
+    const id = await approvedBy(ctx, theBoard, "2026-11-10", "2026-11-11");
+    await Promise.allSettled([
+      cancel.run(ctx.as(ALICE), { id }),
+      cancel.run(ctx.as(ALICE), { id }),
+    ]);
+    expect(stored(ctx).state).toBe("cancelled");
+    expect(linesOf(ctx, "reverse").filter((line) => line.archivedAt === null)).toHaveLength(1);
+    expect((await annualOf(ctx, ALICE)).available).toBe(15);
+    expect(ctx.emitted.filter((event) => event.kind === "leave-cancelled")).toHaveLength(1);
+  });
+
+  it("gives the days back once where the cancellation is asked again while the first is still writing", async () => {
+    const theBoard = board();
+    const ctx = await korea(theBoard);
+    const id = await approvedBy(ctx, theBoard, "2026-11-10", "2026-11-11");
+    // The first call has closed the request and is held before it writes the reversal.
+    const slow = heldOnce(ctx.as(ALICE), "ledger", "create");
+    const first = cancel.run(slow.ctx, { id });
+    await slow.reached;
+    expect(stored(ctx).state).toBe("cancelled");
+    // Asked again meanwhile, it cannot tell a call still writing from one that failed: it finishes.
+    await expect(cancel.run(ctx.as(ALICE), { id })).resolves.toMatchObject({
+      text: expect.stringContaining("Cancelled"),
+    });
+    slow.release();
+    await expect(first).resolves.toMatchObject({ text: expect.stringContaining("Cancelled") });
+    expect(linesOf(ctx, "reverse").filter((line) => line.archivedAt === null)).toHaveLength(1);
+    expect((await annualOf(ctx, ALICE)).available).toBe(15);
+    expect(ctx.emitted.filter((event) => event.kind === "leave-cancelled")).toHaveLength(1);
   });
 
   it("keeps the leave, and says why, where the board is archived when the cancellation is asked", async () => {

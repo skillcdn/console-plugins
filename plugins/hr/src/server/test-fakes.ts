@@ -404,21 +404,18 @@ export function contextWith(
   });
 }
 
-/**
- * The context with one write refused the next time it is made, once, as a store that does not
- * answer refuses it: what the call wrote before it stays written, and the call made again, on
- * this context or another of the same records, finds it.
- */
-export function failingOnce(
+/** The context with something done before the next write of one kind in a collection, once. */
+function beforeNext(
   real: PluginContext,
   collection: string,
   write: "create" | "update",
+  act: () => Promise<void>,
 ): PluginContext {
-  let failing = true;
-  const refuseOnce = async (made: "create" | "update"): Promise<void> => {
-    if (failing && made === write) {
-      failing = false;
-      throw new PluginRefusal("plugin.unavailable", "the store does not answer");
+  let waiting = true;
+  const once = async (made: "create" | "update"): Promise<void> => {
+    if (waiting && made === write) {
+      waiting = false;
+      await act();
     }
   };
   // One function for both ways the contract names a collection, as the test context has it.
@@ -431,16 +428,55 @@ export function failingOnce(
     return {
       ...handle,
       create: async (...given: Parameters<typeof handle.create>) => {
-        await refuseOnce("create");
+        await once("create");
         return handle.create(...given);
       },
       update: async (...given: Parameters<typeof handle.update>) => {
-        await refuseOnce("update");
+        await once("update");
         return handle.update(...given);
       },
     };
   }) as PluginContext["records"];
   return { ...real, records };
+}
+
+/**
+ * The context with one write refused the next time it is made, once, as a store that does not
+ * answer refuses it: what the call wrote before it stays written, and the call made again, on
+ * this context or another of the same records, finds it.
+ */
+export function failingOnce(
+  real: PluginContext,
+  collection: string,
+  write: "create" | "update",
+): PluginContext {
+  return beforeNext(real, collection, write, async () => {
+    throw new PluginRefusal("plugin.unavailable", "the store does not answer");
+  });
+}
+
+/** A call held between two of its writes, for another to be made meanwhile. */
+export interface Held {
+  readonly ctx: PluginContext;
+  /** Settles once the call has come to the write it is held at. */
+  readonly reached: Promise<void>;
+  /** Lets the write, and the call, go on. */
+  release(): void;
+}
+
+/** The context with one write held the next time it is made, until the test lets it go. */
+export function heldOnce(
+  real: PluginContext,
+  collection: string,
+  write: "create" | "update",
+): Held {
+  const gate = Promise.withResolvers<void>();
+  const reached = Promise.withResolvers<void>();
+  const ctx = beforeNext(real, collection, write, async () => {
+    reached.resolve();
+    await gate.promise;
+  });
+  return { ctx, reached: reached.promise, release: () => gate.resolve() };
 }
 
 /** A clock a test moves: 09:00 in Seoul on the day it was set to last. */
