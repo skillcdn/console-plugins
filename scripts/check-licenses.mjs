@@ -2,14 +2,15 @@
 // with everything they import bundled in, and a deployment installs the package into its image.
 // So the license that matters is that of every package a bundle pulls in, and nothing else here
 // ships: the development tools (TypeScript, Vitest, esbuild, Biome, Turborepo, the changesets, the
-// skillcdn command) stay on the machine that builds. This builds each plugin's bundles in memory
-// with a metafile, as its build.mjs builds them, reads the package every input file belongs to,
-// and holds each to a permissive license: no copyleft and nothing source-available
-// (docs/agreement/code.md, Dependencies). Part of `pnpm check`; no network.
-import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { join, resolve, sep } from "node:path";
+// skillcdn command) stay on the machine that builds. This reads the packages each plugin's
+// bundles hold (scripts/bundled-packages.mjs) and holds each to a permissive license, no copyleft
+// and nothing source-available, and to carrying the text of its license, which the package passes
+// on as it is packed (docs/agreement/code.md, Dependencies; ADR-0032). Part of `pnpm check`; no
+// network.
+import { existsSync, readdirSync } from "node:fs";
+import { join, resolve } from "node:path";
 import process from "node:process";
-import { build } from "esbuild";
+import { bundledPackages } from "./bundled-packages.mjs";
 
 const root = resolve(import.meta.dirname, "..");
 
@@ -38,41 +39,6 @@ function allowed(expression) {
   return ALLOWED.has(trimmed);
 }
 
-/** The root directory of the package a file belongs to (`.../node_modules/<name>`, scoped or not); none for a file of the plugin's own. */
-function packageRootOf(file) {
-  const parts = file.split(sep);
-  const at = parts.lastIndexOf("node_modules");
-  if (at === -1 || parts[at + 1] === undefined) return undefined;
-  const scoped = parts[at + 1].startsWith("@");
-  return parts.slice(0, at + (scoped ? 3 : 2)).join(sep);
-}
-
-/** The bundles a plugin ships, built as build.mjs builds them but kept in memory, and the files each pulled in. */
-async function bundledFiles(pluginDir) {
-  const inputs = new Set();
-  for (const [entry, platform] of [
-    ["src/server/index.ts", "node"],
-    ["src/web/index.ts", "browser"],
-  ]) {
-    if (!existsSync(join(pluginDir, entry))) continue;
-    const result = await build({
-      entryPoints: [join(pluginDir, entry)],
-      bundle: true,
-      write: false,
-      metafile: true,
-      platform,
-      format: "esm",
-      target: platform === "node" ? "node24" : "es2022",
-      absWorkingDir: pluginDir,
-      logLevel: "silent",
-    });
-    for (const input of Object.keys(result.metafile.inputs)) {
-      inputs.add(resolve(pluginDir, input));
-    }
-  }
-  return inputs;
-}
-
 const plugins = readdirSync(join(root, "plugins"), { withFileTypes: true })
   .filter(
     (entry) => entry.isDirectory() && existsSync(join(root, "plugins", entry.name, "package.json")),
@@ -83,32 +49,28 @@ const plugins = readdirSync(join(root, "plugins"), { withFileTypes: true })
 const offenders = [];
 const summary = [];
 for (const key of plugins) {
-  const pluginDir = join(root, "plugins", key);
-  const packages = new Map();
-  for (const file of await bundledFiles(pluginDir)) {
-    const packageRoot = packageRootOf(file);
-    if (packageRoot === undefined || packages.has(packageRoot)) continue;
-    const manifest = JSON.parse(readFileSync(join(packageRoot, "package.json"), "utf8"));
-    packages.set(packageRoot, {
-      name: String(manifest.name),
-      version: String(manifest.version),
-      license: typeof manifest.license === "string" ? manifest.license : "(none declared)",
-    });
-  }
-  for (const found of packages.values()) {
+  const packages = await bundledPackages(join(root, "plugins", key));
+  for (const found of packages) {
     if (!allowed(found.license)) {
       offenders.push(`${key} bundles ${found.name}@${found.version}: ${found.license}`);
     }
+    if (found.texts.length === 0) {
+      offenders.push(
+        `${key} bundles ${found.name}@${found.version}, which carries no license text to pass on`,
+      );
+    }
   }
-  const names = [...packages.values()].map((found) => `${found.name}@${found.version}`).sort();
+  const names = packages.map((found) => `${found.name}@${found.version}`);
   summary.push(
     `${key} bundles ${names.length} package${names.length === 1 ? "" : "s"} (${names.join(", ")})`,
   );
 }
 
 if (offenders.length > 0) {
-  process.stderr.write("a plugin bundles a package under a license that is not allowed to ship:\n");
+  process.stderr.write("a plugin bundles a package that may not ship as it is:\n");
   for (const line of offenders) process.stderr.write(`- ${line}\n`);
   process.exit(1);
 }
-process.stdout.write(`licenses: ${summary.join("; ")}; all under allowed licenses\n`);
+process.stdout.write(
+  `licenses: ${summary.join("; ")}; all under allowed licenses, each with its text\n`,
+);

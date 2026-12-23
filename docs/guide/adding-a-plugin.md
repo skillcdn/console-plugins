@@ -26,7 +26,7 @@ Every push to `main` is public, and a published plugin's change is a release onc
 3. **Adapt it to this repository.**
    The template is written for a repository of its own; `plugins/hello` is the template adapted, and the differences are these, each in its file:
    - `package.json`: `private: true` until the first version is published, in place of `publishConfig` (which comes back then), and the version `0.0.0` in place of the template's 0.1.0, so that the first `minor` changeset lands the plugin on 0.1.0 ([ADR-0006](../adr/repository.md));
-     `description` says what the plugin is; `keywords`; every devDependency the catalog names as `"catalog:"`; the scripts `prepack` and `postpack` (`node ../../scripts/pack-files.mjs copy` and `remove`), which ship the license.
+     `description` says what the plugin is; `keywords`; every devDependency the catalog names as `"catalog:"`; the scripts `prepack` and `postpack` (`node ../../scripts/pack-files.mjs copy` and `remove`), which ship the license and the license texts of what the bundles hold, and `THIRD-PARTY-NOTICES.txt` in `files` ([ADR-0032](../adr/repository.md)).
    - `tsconfig.json`: `"extends": "../../tsconfig.base.json"`, keeping `lib` with the DOM, `types`, `noEmit` and `include`.
    - `console-plugin.json`: every `ko` translated.
    - `SKILLCDN.md`: `translations.ko` translated; `metadata.author`.

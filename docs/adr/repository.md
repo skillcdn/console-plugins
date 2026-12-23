@@ -24,6 +24,14 @@ Why: a deployment installs a plugin from a list and a lockfile at an exact versi
 Rejected: a tag per release of the whole repository, which carries every plugin and nothing built, and of which the registry's `github:` form installs no directory; unscoped names, anyone's to take.
 Spec: [repository.md](../repository.md), "One repository, one package per plugin" and "How a plugin ships"; [releasing.md](../guide/releasing.md), "The version pull request, and the publish" and "The install, handed to a deployment"; [conventions.md](../guide/conventions.md), "Naming" and "Dependencies".
 
+## ADR-0032: A published plugin carries the license texts and notices of what its bundles hold
+
+A plugin's package holds `THIRD-PARTY-NOTICES.txt`: for every package its two bundles carry code of, the name, the version, the license and the license and notice files that package ships, the console's among them.
+It is written when the package is packed and when the plugins are gathered for a local console, from what the build put into the bundles, and it is never committed; the license check refuses a bundled package that ships no license text, and the plugin check a package that leaves the file out.
+Why: a package has no `dependencies`, so what it bundles reaches a deployment with nothing that says whose it is, and the licenses of what is bundled ask that their text, and for Apache-2.0 the notices, go with every copy; the console is Apache-2.0 from 0.8.0 ([the console's ADR-0003](https://github.com/skillcdn/console/blob/main/docs/adr/repository.md)) and every bundle holds code of it.
+Rejected: a link to each package's repository, which is no copy of the text and moves; the legal comments a bundler keeps, which hold what a source file happens to say and no notice file; the file committed, stale at the first change of a dependency.
+Spec: [repository.md](../repository.md), "How a plugin ships"; [code.md](../agreement/code.md), "Dependencies"; `scripts/bundled-packages.mjs`.
+
 ## ADR-0007, ADR-0012: A new plugin is published once at 0.0.0 by an agent, and its first version is the workflow's
 
 A new plugin is published once at `0.0.0`, a placeholder that makes the package exist so that its trusted publisher can be named; the version pull request is merged the same day, the release workflow publishes `0.1.0` through that publisher, and the placeholder is deprecated.

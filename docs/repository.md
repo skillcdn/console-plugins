@@ -42,7 +42,7 @@ When two plugins need the same code (a calendar of working days, a format of mon
 A plugin is published to the registry as `@skillcdn/console-plugin-<key>` by the release workflow, from its changesets, through the registry's trusted publishing with a provenance attestation ([guide/releasing.md](guide/releasing.md)).
 A deployment names the version in the list of its own plugins, builds its image with it and rolls the image out as a release of its own, and an administrator enables the plugin ([deploy/README.md of the console, "Plugins in the image"](https://github.com/skillcdn/console/blob/main/deploy/README.md#plugins-in-the-image)).
 Not from a git tag: a tag of this repository would carry every plugin and nothing built, and the registry's `github:` form installs a repository, not a directory of one.
-The package carries what runs, its skills and the repository's license, copied beside it as it is packed (`scripts/pack-files.mjs`).
+The package carries what runs, its skills, the repository's license and `THIRD-PARTY-NOTICES.txt`, the license texts of the packages its bundles hold, both put beside it as it is packed (`scripts/pack-files.mjs`, [ADR-0032](adr/repository.md)).
 The example `hello` is private and never published.
 
 ## How a plugin is run while it is written
@@ -71,7 +71,7 @@ A new plugin's first version, 0.1.0, is its first `minor` changeset landed when 
 | `scripts/check-agent-files.mjs`, and its own test | Every file an agent is handed without asking, an `AGENTS.md`, `CLAUDE.md` or a rule under `.claude/rules/`, within its size with what it imports ([ADR-0022](adr/repository.md), [docs.md](agreement/docs.md#what-an-agent-is-handed-stays-short)) |
 | `scripts/check-doc-lines.mjs` | The documents written one sentence per line: a line of prose within 400 characters and a table's row within 500 ([docs.md](agreement/docs.md#lines-and-tables)) |
 | `scripts/check-decisions.mjs` | Every decision that code or a document cites standing in exactly one heading of `docs/adr/`, every `Spec:` line naming a file and headings that are there, an entry and a page within their size ([adr/README.md](adr/README.md)) |
-| `scripts/check-licenses.mjs` | Every package a plugin's bundles pull in under a permissive license, since that is what ships: the bundles are built in memory with a metafile and each input's package read; the development tools are out of scope |
+| `scripts/check-licenses.mjs`, and the test of what it reads | Every package a plugin's bundles pull in under a permissive license and carrying its license text, since that is what ships: the bundles are built in memory with a metafile and each input's package read; the development tools are out of scope |
 | `skillcdn check` | The root manifest, every plugin's manifest of skills and every skill in the SkillCDN Format as the indexer reads them, and the page the root manifest names as the first an agent reads (`start`) |
 | `skillcdn catalog --check README.md` | The README's table of skills, between its two comments, as the command writes it from the skills |
 | `scripts/check-plugins.mjs` | What only this repository asks ([guide/conventions.md](guide/conventions.md)): the files a plugin has; its manifest's key, `pluginApi` and both languages; its package's fields; the skills' translations and the commands they name; the stylesheet's prefix and colours; a Korean particle in one form; every link of every Markdown file; its README and each page of its design within a read; its rows in the README and the roadmap |

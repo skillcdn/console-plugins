@@ -25,7 +25,8 @@
     "docs",
     "skills",
     "SKILLCDN.md",
-    "console-plugin.json"
+    "console-plugin.json",
+    "THIRD-PARTY-NOTICES.txt"
   ],
   "publishConfig": {
     "access": "public"
