@@ -4,14 +4,12 @@ import {
   accrue,
   adjust,
   cancel,
-  enroll,
   exportQuery,
   ledgerQuery,
   policy,
   recount,
   request,
   reverse,
-  setup,
 } from "../index.js";
 import {
   ALICE,
@@ -20,9 +18,9 @@ import {
   BOB,
   board,
   byCalendarYear,
-  contextWith,
   idIn,
   korea,
+  linesOf,
   MANAGER,
   personOf,
   writtenLeave,
@@ -143,7 +141,7 @@ describe("a history entered after the credits were closed", () => {
 
   it("counts nothing as expired where HR adjusted the credits away", async () => {
     const ctx = await byCalendarYear(board());
-    const accruals = ctx.all("ledger").filter((line) => line.data.kind === "accrual");
+    const accruals = linesOf(ctx, "accrual");
     expect(accruals).toHaveLength(11);
     for (const line of accruals) {
       await adjust.run(ctx, {
@@ -184,7 +182,7 @@ describe("a history entered after the credits were closed", () => {
     const lines = (await ledgerQuery.run(ctx.as(ALICE), { limit: 200 })) as EntryView[];
     // Two of the eleven had nothing left to close: they changed nothing, and are not listed.
     expect(lines.filter((line) => line.kind === "payout")).toHaveLength(9);
-    expect(ctx.all("ledger").filter((line) => line.data.kind === "payout")).toHaveLength(11);
+    expect(linesOf(ctx, "payout")).toHaveLength(11);
     const total = lines.reduce((sum, line) => sum + line.days, 0);
     expect(total).toBe((await annualOf(ctx, ALICE)).available);
   });
@@ -211,15 +209,8 @@ describe("a history entered after the credits were closed", () => {
 });
 
 describe("a person's lines after the policy changed", () => {
-  async function enrolledWithMonthly() {
-    const ctx = contextWith(board());
-    await setup.run(ctx, { country: "kr" });
-    await enroll.run(ctx, { person: personOf(ALICE), leave: "on", "hired-on": "2025-03-15" });
-    return ctx;
-  }
-
   it("takes back what the policy no longer owes, and what closed it, once", async () => {
-    const ctx = await enrolledWithMonthly();
+    const ctx = await korea(board());
     const before = await annualOf(ctx, ALICE);
     await policy.run(ctx, { key: "kr-statutory", monthly: "off" });
     const said = (await recount.run(ctx, { person: personOf(ALICE) })).text;
@@ -230,17 +221,17 @@ describe("a person's lines after the policy changed", () => {
     expect(said).toContain("Nothing written to the ledger.");
     const after = await annualOf(ctx, ALICE);
     expect(after.available).toBe(before.available);
-    const reversals = ctx.all("ledger").filter((line) => line.data.kind === "reverse");
+    const reversals = linesOf(ctx, "reverse");
     expect(reversals).toHaveLength(22);
     expect(reversals.every((line) => line.data.note === "~recount")).toBe(true);
     const again = (await recount.run(ctx, { person: personOf(ALICE) })).text;
     expect(again).toContain("Nothing to reverse");
-    expect(ctx.all("ledger").filter((line) => line.data.kind === "reverse")).toHaveLength(22);
+    expect(linesOf(ctx, "reverse")).toHaveLength(22);
     expect(ctx.emitted.map((event) => event.kind)).toContain("person-changed");
   });
 
   it("writes a grant again where the policy now owes another number of days", async () => {
-    const ctx = await enrolledWithMonthly();
+    const ctx = await korea(board());
     const before = await annualOf(ctx, ALICE);
     await policy.run(ctx, { key: "kr-statutory", tiers: "1:16,3:17" });
     const said = (await recount.run(ctx, { person: personOf(ALICE) })).text;
@@ -252,7 +243,7 @@ describe("a person's lines after the policy changed", () => {
   });
 
   it("is HR's alone, for someone enrolled", async () => {
-    const ctx = await enrolledWithMonthly();
+    const ctx = await korea(board());
     await expect(recount.run(ctx.as(ALICE), { person: personOf(ALICE) })).rejects.toMatchObject({
       code: "hr_only",
     });

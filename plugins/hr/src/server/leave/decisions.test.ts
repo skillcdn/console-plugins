@@ -35,12 +35,15 @@ import {
   chain,
   consoleEvent,
   contextWith,
+  deciderOf,
   everyone,
   HR,
   KO_ALICE,
   korea,
+  linesOf,
   lineWith,
   MANAGER,
+  MANAGER_THEN_HR,
   personOf,
   pluginFor,
   restPerson,
@@ -64,7 +67,7 @@ describe("who stands above a person", () => {
     const theBoard = board();
     const ctx = await korea(theBoard, {}, chain());
     const result = await request.run(ctx.as(ALICE), { from: "2026-11-10" });
-    expect(theBoard.decisions.get(result.waiting ?? "")?.decider.id).toBe(personOf(MANAGER).id);
+    expect(deciderOf(theBoard, result.waiting)).toBe(personOf(MANAGER).id);
     const [view] = (await requestsQuery.run(ctx.as(BOB), { scope: "team" })) as RequestView[];
     expect(view?.mine).toBe(false);
     expect(await requestsQuery.run(ctx.as(BOB), { scope: "waiting" })).toEqual([]);
@@ -91,7 +94,7 @@ describe("who stands above a person", () => {
     );
     const ctx = await korea(theBoard, {}, people);
     const result = await request.run(ctx.as(ALICE), { from: "2026-11-10" });
-    expect(theBoard.decisions.get(result.waiting ?? "")?.decider.id).toBe(personOf(BOB).id);
+    expect(deciderOf(theBoard, result.waiting)).toBe(personOf(BOB).id);
   });
 
   it("ends where a directory goes round, or names someone unknown", async () => {
@@ -101,7 +104,7 @@ describe("who stands above a person", () => {
     );
     const ctx = await korea(theBoard, {}, looped);
     const result = await request.run(ctx.as(ALICE), { from: "2026-11-10" });
-    expect(theBoard.decisions.get(result.waiting ?? "")?.decider.id).toBe(personOf(MANAGER).id);
+    expect(deciderOf(theBoard, result.waiting)).toBe(personOf(MANAGER).id);
     const reached = (await requestsQuery.run(ctx.as(BOB), { scope: "team" })) as RequestView[];
     expect(reached.map((view) => view.person.login)).toEqual(["alice"]);
     const stray = everyone().map((person) =>
@@ -123,12 +126,12 @@ describe("the line of a request", () => {
     const theBoard = board();
     const ctx = await korea(theBoard);
     const result = await request.run(ctx.as(ALICE), { from: "2026-11-10" });
-    expect(theBoard.decisions.get(result.waiting ?? "")?.decider.id).toBe(personOf(MANAGER).id);
+    expect(deciderOf(theBoard, result.waiting)).toBe(personOf(MANAGER).id);
     await configure.run(ctx, {
       line: lineWith([{ sources: ["hr"], people: [], mode: "any" }]),
     });
     const toHr = await request.run(ctx.as(ALICE), { from: "2026-11-11" });
-    expect(theBoard.decisions.get(toHr.waiting ?? "")?.decider.id).toBe(personOf(HR).id);
+    expect(deciderOf(theBoard, toHr.waiting)).toBe(personOf(HR).id);
   });
 
   it("goes one higher with a second step of the manager", async () => {
@@ -147,7 +150,7 @@ describe("the line of a request", () => {
     theBoard.answer(result.waiting ?? "", "approve", MANAGER);
     await answered(ctx, result.waiting ?? "");
     const second = stored(ctx).decisionId ?? "";
-    expect(theBoard.decisions.get(second)?.decider.id).toBe(personOf(BOB).id);
+    expect(deciderOf(theBoard, second)).toBe(personOf(BOB).id);
   });
 
   it("asks the administrators where a person has no manager, never the person themselves", async () => {
@@ -157,7 +160,7 @@ describe("the line of a request", () => {
     await enroll.run(ctx, { person: personOf(BOB), leave: "on", "hired-on": "2025-03-15" });
     await enroll.run(ctx, { person: personOf(ADMIN), leave: "on", "hired-on": "2025-03-15" });
     const result = await request.run(ctx.as(BOB), { from: "2026-11-10" });
-    expect(theBoard.decisions.get(result.waiting ?? "")?.decider.id).toBe(personOf(ADMIN).id);
+    expect(deciderOf(theBoard, result.waiting)).toBe(personOf(ADMIN).id);
     await request.run(ctx.as(ADMIN), { from: "2026-11-10" });
     expect(stored(ctx, 1).steps[0]?.deciderIds).toEqual([personOf(HR).id]);
   });
@@ -212,22 +215,19 @@ describe("the line of a request", () => {
     const second = stored(ctx).decisionId ?? "";
     expect(second).not.toBe(first);
     expect(stored(ctx)).toMatchObject({ state: "requested", step: 0 });
-    expect(theBoard.decisions.get(second)?.decider.id).toBe(personOf(BOB).id);
+    expect(deciderOf(theBoard, second)).toBe(personOf(BOB).id);
     expect(theBoard.decisions.get(second)?.body).toContain("MINHO");
-    expect(ctx.all("ledger").filter((line) => line.data.kind === "use")).toHaveLength(0);
+    expect(linesOf(ctx, "use")).toHaveLength(0);
     theBoard.answer(second, "approve", BOB);
     await answered(ctx, second);
     expect(stored(ctx)).toMatchObject({ state: "approved" });
-    expect(ctx.all("ledger").filter((line) => line.data.kind === "use")).toHaveLength(1);
+    expect(linesOf(ctx, "use")).toHaveLength(1);
   });
 
   it("goes on to the next step, once though the answer is delivered twice", async () => {
     const theBoard = board();
     const ctx = await korea(theBoard, {
-      line: lineWith([
-        { sources: ["manager"], people: [], mode: "any" },
-        { sources: ["hr"], people: [], mode: "any" },
-      ]),
+      line: MANAGER_THEN_HR,
     });
     const result = await request.run(ctx.as(ALICE), { from: "2026-11-10" });
     const first = result.waiting ?? "";
@@ -237,7 +237,7 @@ describe("the line of a request", () => {
     expect(theBoard.decisions.size).toBe(2);
     const second = stored(ctx).decisionId ?? "";
     expect(stored(ctx).step).toBe(1);
-    expect(theBoard.decisions.get(second)?.decider.id).toBe(personOf(HR).id);
+    expect(deciderOf(theBoard, second)).toBe(personOf(HR).id);
     theBoard.answer(second, "approve", HR);
     await answered(ctx, second);
     expect(stored(ctx).state).toBe("approved");
@@ -246,10 +246,7 @@ describe("the line of a request", () => {
   it("ends at a rejection, whatever step it comes at", async () => {
     const theBoard = board();
     const ctx = await korea(theBoard, {
-      line: lineWith([
-        { sources: ["manager"], people: [], mode: "any" },
-        { sources: ["hr"], people: [], mode: "any" },
-      ]),
+      line: MANAGER_THEN_HR,
     });
     const result = await request.run(ctx.as(ALICE), { from: "2026-11-10" });
     theBoard.answer(result.waiting ?? "", "approve", MANAGER);
@@ -290,7 +287,7 @@ describe("the line of a request", () => {
     const ctx = await korea(theBoard, {}, chain());
     theBoard.refuse.add(personOf(MANAGER).id);
     const result = await request.run(ctx.as(ALICE), { from: "2026-11-10" });
-    expect(theBoard.decisions.get(result.waiting ?? "")?.decider.id).toBe(personOf(BOB).id);
+    expect(deciderOf(theBoard, result.waiting)).toBe(personOf(BOB).id);
     await request.run(ctx.as(ALICE), { from: "2026-11-11" });
     // A call for a person writes no task on the board: the task waits for the job, once.
     expect(theBoard.tasks).toHaveLength(0);
@@ -306,10 +303,7 @@ describe("the line of a request", () => {
   it("asks HR to mend the line at once where the plugin's hook raises the decision", async () => {
     const theBoard = board();
     const ctx = await korea(theBoard, {
-      line: lineWith([
-        { sources: ["manager"], people: [], mode: "any" },
-        { sources: ["hr"], people: [], mode: "any" },
-      ]),
+      line: MANAGER_THEN_HR,
     });
     const result = await request.run(ctx.as(ALICE), { from: "2026-11-10" });
     theBoard.refuse.add(personOf(HR).id);
@@ -325,10 +319,10 @@ describe("the line of a request", () => {
     const ctx = await korea(theBoard, {}, withAdmin());
     theBoard.refuse.add(personOf(MANAGER).id);
     const toAdmin = await request.run(ctx.as(ALICE), { from: "2026-11-10" });
-    expect(theBoard.decisions.get(toAdmin.waiting ?? "")?.decider.id).toBe(personOf(ADMIN).id);
+    expect(deciderOf(theBoard, toAdmin.waiting)).toBe(personOf(ADMIN).id);
     theBoard.refuse.add(personOf(ADMIN).id);
     const toHr = await request.run(ctx.as(ALICE), { from: "2026-11-11" });
-    expect(theBoard.decisions.get(toHr.waiting ?? "")?.decider.id).toBe(personOf(HR).id);
+    expect(deciderOf(theBoard, toHr.waiting)).toBe(personOf(HR).id);
   });
 
   it("offers the address of a decision only where the console shows it to the caller", async () => {
@@ -417,10 +411,7 @@ describe("whom a decision went to", () => {
   it("follows the line to its next step, and to a cancellation", async () => {
     const theBoard = board();
     const ctx = await korea(theBoard, {
-      line: lineWith([
-        { sources: ["manager"], people: [], mode: "any" },
-        { sources: ["hr"], people: [], mode: "any" },
-      ]),
+      line: MANAGER_THEN_HR,
     });
     await annualCancelling(ctx, { cancel: "decision" });
     const asked = await request.run(ctx.as(ALICE), { from: "2026-11-10" });
@@ -481,7 +472,7 @@ describe("the decision answered", () => {
       decidedBy: personOf(MANAGER).id,
       note: "enjoy",
     });
-    expect(ctx.all("ledger").filter((line) => line.data.kind === "use")).toHaveLength(1);
+    expect(linesOf(ctx, "use")).toHaveLength(1);
     expect((await annualOf(ctx, ALICE)).available).toBe(13);
     expect(ctx.emitted.filter((item) => item.kind === "leave-approved")).toHaveLength(1);
   });
@@ -506,7 +497,7 @@ describe("the decision answered", () => {
       await answered(ctx, decisionId);
       expect(stored(ctx)).toMatchObject({ state: "returned" });
       expect(stored(ctx).note).toContain("own answer");
-      expect(ctx.all("ledger").filter((line) => line.data.kind === "use")).toHaveLength(0);
+      expect(linesOf(ctx, "use")).toHaveLength(0);
       expect((await annualOf(ctx, ALICE)).available).toBe(15);
     },
   );

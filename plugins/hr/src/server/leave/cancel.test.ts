@@ -9,12 +9,14 @@ import {
   approvedBy,
   BOB,
   board,
+  deciderOf,
   HR,
   idIn,
   KO_ALICE,
   KO_HR,
   kindOf,
   korea,
+  linesOf,
   MANAGER,
   personOf,
   stored,
@@ -33,7 +35,7 @@ describe("cancel", () => {
     const cancelled = await cancel.run(ctx.as(ALICE), { id });
     expect(cancelled.text).toContain("Cancelled");
     expect(stored(ctx).state).toBe("cancelled");
-    expect(ctx.all("ledger").filter((line) => line.data.kind === "reverse")).toHaveLength(0);
+    expect(linesOf(ctx, "reverse")).toHaveLength(0);
     expect((await annualOf(ctx, ALICE)).available).toBe(15);
   });
 
@@ -47,7 +49,7 @@ describe("cancel", () => {
       state: "cancelled",
       note: "plans changed",
     });
-    expect(ctx.all("ledger").filter((line) => line.data.kind === "reverse")).toHaveLength(1);
+    expect(linesOf(ctx, "reverse")).toHaveLength(1);
     expect((await annualOf(ctx, ALICE)).available).toBe(15);
   });
 
@@ -77,7 +79,7 @@ describe("cancel", () => {
     await answered(ctx, asked.waiting ?? "");
     const id = ctx.all("requests")[0]?.id ?? "";
     const cancelling = await cancel.run(ctx.as(ALICE), { id });
-    expect(theBoard.decisions.get(cancelling.waiting ?? "")?.decider.id).toBe(personOf(MANAGER).id);
+    expect(deciderOf(theBoard, cancelling.waiting)).toBe(personOf(MANAGER).id);
     const views = (await requestsQuery.run(ctx.as(MANAGER), {
       scope: "waiting",
     })) as RequestView[];
@@ -96,12 +98,12 @@ describe("cancel", () => {
     await answered(ctx, first.waiting ?? "");
     expect(stored(ctx)).toMatchObject({ state: "approved" });
     expect(stored(ctx).note).toContain("own answer");
-    expect(ctx.all("ledger").filter((line) => line.data.kind === "reverse")).toHaveLength(0);
+    expect(linesOf(ctx, "reverse")).toHaveLength(0);
     const second = await cancel.run(ctx.as(ALICE), { id });
     theBoard.answer(second.waiting ?? "", "approve", MANAGER);
     await answered(ctx, second.waiting ?? "");
     expect(stored(ctx)).toMatchObject({ state: "cancelled" });
-    expect(ctx.all("ledger").filter((line) => line.data.kind === "reverse")).toHaveLength(1);
+    expect(linesOf(ctx, "reverse")).toHaveLength(1);
   });
 
   it("refuses another person's request, and one that is not there", async () => {
@@ -152,7 +154,7 @@ describe("cancelling by the rule of a kind", () => {
     expect(ctx.all("requests").find((item) => item.id === tomorrow)?.data.state).toBe("cancelled");
     const asked = await cancel.run(ctx.as(ALICE), { id: today, reason: "back early" });
     // Leave nobody had to approve goes to the person's manager, as the view said.
-    expect(theBoard.decisions.get(asked.waiting ?? "")?.decider.id).toBe(personOf(MANAGER).id);
+    expect(deciderOf(theBoard, asked.waiting)).toBe(personOf(MANAGER).id);
     expect(ctx.all("requests").find((item) => item.id === today)?.data.state).toBe("cancelling");
     await expect(cancel.run(ctx.as(ALICE), { id: begun })).rejects.toMatchObject({
       code: "started",

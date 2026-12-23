@@ -28,10 +28,12 @@ import {
   board,
   CONSOLE,
   contextWith,
+  deciderOf,
   everyone,
   HR,
   idIn,
   MANAGER,
+  NOVEMBER,
   NOW,
   personOf,
   type RestPerson,
@@ -78,10 +80,7 @@ describe("the console's teams", () => {
     await configure.run(ctx, { "calendar-visibility": "team", line: "[]" });
     await enroll.run(ctx, { person: personOf(ALICE), leave: "on", "hired-on": "2025-03-15" });
     await request.run(ctx.as(ALICE), { from: "2026-11-10" });
-    const report = (await calendar.run(ctx.as(BOB), {
-      from: "2026-11-01",
-      to: "2026-11-30",
-    })) as CalendarReport;
+    const report = (await calendar.run(ctx.as(BOB), NOVEMBER)) as CalendarReport;
     return report.entries.map((entry) => entry.person.login);
   }
 
@@ -110,7 +109,7 @@ describe("the console's teams", () => {
       ]),
     });
     const alices = await request.run(ctx.as(ALICE), { from: "2026-11-10" });
-    expect(theBoard.decisions.get(alices.waiting ?? "")?.decider.id).toBe(personOf(HR).id);
+    expect(deciderOf(theBoard, alices.waiting)).toBe(personOf(HR).id);
     await configure.run(ctx, {
       rules: JSON.stringify([
         {
@@ -124,7 +123,7 @@ describe("the console's teams", () => {
       ]),
     });
     const bobs = await request.run(ctx.as(BOB), { from: "2026-11-11" });
-    expect(theBoard.decisions.get(bobs.waiting ?? "")?.decider.id).toBe(personOf(MANAGER).id);
+    expect(deciderOf(theBoard, bobs.waiting)).toBe(personOf(MANAGER).id);
     const said = await configQuery.run(ctx, {});
     expect((said as ConfigReport).teams.map((team) => team.name)).toEqual(["Team One", "Team Two"]);
     await expect(

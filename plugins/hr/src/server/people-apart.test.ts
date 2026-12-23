@@ -21,7 +21,6 @@ import {
   configure,
   enroll,
   ledgerQuery,
-  onDecisionAnswered,
   overview,
   peopleQuery,
   preview,
@@ -34,6 +33,7 @@ import {
 import {
   ALICE,
   type Apart,
+  answered,
   apartFor,
   BOB,
   type Board,
@@ -44,7 +44,7 @@ import {
   HR,
   idIn,
   MANAGER,
-  NOW,
+  NOVEMBER,
   PLUGIN_ITSELF,
   personOf,
   pluginFor,
@@ -53,7 +53,7 @@ import {
 import { serverWords } from "./words.js";
 
 describe("a console that keeps its people apart", () => {
-  const SPAN = { from: "2026-11-01", to: "2026-11-30" };
+  const SPAN = NOVEMBER;
   const idOf = (who: PluginCaller) => personOf(who).id;
 
   /** Leave set up as `korea` sets it up, on a console that shows the caller whom `apart` names. */
@@ -191,16 +191,7 @@ describe("a console that keeps its people apart", () => {
     })) as RequestView[];
     expect(waiting.map((view) => view.person.login)).toEqual(["alice"]);
     theBoard.answer(made.waiting ?? "", "approve", MANAGER);
-    await onDecisionAnswered(ctx.as(CONSOLE), {
-      source: "console",
-      id: "console:apart",
-      attempt: 1,
-      kind: "console:decision.answered",
-      at: NOW.toISOString(),
-      plugin: null,
-      project: { id: "p", key: "hr" },
-      data: { decisionId: made.waiting },
-    });
+    await answered(ctx, made.waiting ?? "");
     apart.seen = new Set([idOf(ALICE)]);
     const decided = (await requestView.run(ctx.as(ALICE), { id })) as RequestView;
     expect(decided.request.state).toBe("approved");
@@ -214,16 +205,7 @@ describe("a console that keeps its people apart", () => {
     const made = await request.run(ctx.as(ALICE), { from: "2026-11-10" });
     apart.asked.length = 0;
     theBoard.answer(made.waiting ?? "", "approve", MANAGER);
-    await onDecisionAnswered(ctx.as(CONSOLE), {
-      source: "console",
-      id: "console:apart",
-      attempt: 1,
-      kind: "console:decision.answered",
-      at: NOW.toISOString(),
-      plugin: null,
-      project: { id: "p", key: "hr" },
-      data: { decisionId: made.waiting },
-    });
+    await answered(ctx, made.waiting ?? "");
     await runDaily(ctx.as(CONSOLE));
     expect(ctx.all("requests")[0]?.data).toMatchObject({ state: "approved" });
     // The console refuses that read to a hook and a job, so none is made for them.

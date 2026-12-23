@@ -30,8 +30,10 @@ import {
   idIn,
   KO_ALICE,
   korea,
+  linesOf,
   lineWith,
   MANAGER,
+  MANAGER_THEN_HR,
   NOW,
   personOf,
   stored,
@@ -76,7 +78,7 @@ describe("request", () => {
     const result = await request.run(free.as(ALICE), { from: "2026-11-10" });
     expect(result.waiting).toBeUndefined();
     expect(result.text).toContain("Approved");
-    expect(free.all("ledger").filter((line) => line.data.kind === "use")).toHaveLength(1);
+    expect(linesOf(free, "use")).toHaveLength(1);
     expect((await annualOf(free, ALICE)).used).toBe(1);
   });
 
@@ -171,7 +173,7 @@ describe("request", () => {
     expect(annual.available).toBe(0);
     expect(annual.used).toBe(15);
     // What stepped back left nothing behind: no use of a day, no request.
-    const uses = free.all("ledger").filter((line) => line.data.kind === "use");
+    const uses = linesOf(free, "use");
     expect(uses.filter((line) => line.archivedAt === null)).toHaveLength(15);
     expect(free.all("requests").filter((record) => record.archivedAt === null)).toHaveLength(15);
   });
@@ -408,10 +410,7 @@ describe("recording leave for someone else", () => {
   it("still asks the steps the manager does not stand in", async () => {
     const theBoard = board();
     const ctx = await korea(theBoard, {
-      line: lineWith([
-        { sources: ["manager"], people: [], mode: "any" },
-        { sources: ["hr"], people: [], mode: "any" },
-      ]),
+      line: MANAGER_THEN_HR,
     });
     const result = await request.run(ctx.as(MANAGER), {
       from: "2026-11-10",
