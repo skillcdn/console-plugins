@@ -1,9 +1,13 @@
+import type { PluginCaller } from "@skillcdn/console/plugin";
+import type { TestContext } from "@skillcdn/console/plugin/testing";
 import { describe, expect, it } from "vitest";
 import type { BalanceReport, ConfigReport, EntryView } from "../shared/contracts.js";
-import {
+import plugin, {
   adjust,
+  announcement,
   balance,
   cancel,
+  collections,
   configQuery,
   configure,
   enroll,
@@ -30,6 +34,7 @@ import {
   korea,
   MANAGER,
   personOf,
+  pluginFor,
   type RestPerson,
   restPerson,
 } from "./test-fakes.js";
@@ -160,4 +165,114 @@ describe("the workspace's language", () => {
     await runDaily(ctx.as(CONSOLE));
     expect(theBoard.tasks[0]?.title).toContain("퇴직");
   });
+});
+
+describe("what is HR's alone", () => {
+  const PICTURE = { handle: "h", name: "a.png", type: "image/png", bytes: 10 };
+  interface Made {
+    /** A line of Alice's ledger HR wrote by hand. */
+    readonly line: string;
+    /** A draft of an announcement. */
+    readonly draft: string;
+  }
+  /** Every command that is HR's alone, with arguments HR would be heard with. */
+  const COMMANDS: Record<string, (made: Made) => Record<string, unknown>> = {
+    setup: () => ({ country: "us" }),
+    configure: () => ({ "backdating-days": 1 }),
+    enroll: () => ({ person: personOf(BOB), leave: "on", "hired-on": "2026-01-01" }),
+    offboard: () => ({ person: personOf(ALICE), on: "2026-12-31" }),
+    adjust: () => ({ person: personOf(ALICE), days: 1, note: "more" }),
+    accrue: () => ({}),
+    recount: () => ({ person: personOf(ALICE) }),
+    reverse: ({ line }) => ({ line, note: "not so" }),
+    policy: () => ({ key: "kr-statutory", name: "Renamed" }),
+    type: () => ({ key: "annual", color: 2 }),
+    holiday: () => ({ day: "2026-12-24", name: ["en=Eve"] }),
+    "generate-holidays": () => ({ year: 2028 }),
+    announcement: ({ draft }) => ({ id: draft, publish: true }),
+    "announcement-picture": ({ draft }) => ({ id: draft, picture: PICTURE }),
+  };
+  /** Every query that is HR's alone. */
+  const QUERIES: Record<string, Record<string, unknown>> = {
+    policies: {},
+    presets: {},
+    config: {},
+    export: { year: 2026 },
+  };
+  /** What a member runs too: each refuses by its own rules what is not theirs, in its own tests. */
+  const OPEN = {
+    commands: ["request", "cancel"],
+    queries: [
+      "balance",
+      "preview",
+      "requests",
+      "request-view",
+      "calendar",
+      "people",
+      "types",
+      "holidays",
+      "ledger",
+      "overview",
+      "announcements",
+      "announcement-view",
+    ],
+  };
+  const OTHERS: [string, PluginCaller][] = [
+    ["a member", ALICE],
+    ["a manager", MANAGER],
+    ["a plugin calling for a member", pluginFor(ALICE)],
+  ];
+  type Operation = { run(ctx: TestContext, args: never): Promise<unknown> };
+  const commandOf = (name: string) => (plugin.commands as Record<string, Operation>)[name];
+  const queryOf = (name: string) => (plugin.queries as Record<string, Operation>)[name];
+
+  async function prepared(): Promise<{ ctx: TestContext; made: Made }> {
+    const ctx = await korea(board());
+    const line = idIn(await adjust.run(ctx, { person: personOf(ALICE), days: 1, note: "a gift" }));
+    const draft = idIn(await announcement.run(ctx, { title: "Year-end party", body: "Friday." }));
+    return { ctx, made: { line, draft } };
+  }
+
+  it("is said of every command and query by name, so that a new one is HR's alone or open on purpose", () => {
+    expect(Object.keys(plugin.commands).sort()).toEqual(
+      [...Object.keys(COMMANDS), ...OPEN.commands].sort(),
+    );
+    expect(Object.keys(plugin.queries).sort()).toEqual(
+      [...Object.keys(QUERIES), ...OPEN.queries].sort(),
+    );
+  });
+
+  it.each(Object.keys(COMMANDS))(
+    "refuses the command %s to a member, a manager and a plugin calling for one, and writes nothing",
+    async (name) => {
+      const { ctx, made } = await prepared();
+      const records = () => JSON.stringify(collections.map((one) => ctx.all(one.name)));
+      const before = records();
+      const said = ctx.emitted.length;
+      for (const [, who] of OTHERS) {
+        await expect(
+          commandOf(name)?.run(ctx.as(who), COMMANDS[name]?.(made) as never),
+        ).rejects.toMatchObject({ code: "hr_only" });
+      }
+      expect(records()).toBe(before);
+      expect(ctx.emitted).toHaveLength(said);
+      // HR is heard with the same words, so the refusal was of the caller and not of the call.
+      await expect(
+        commandOf(name)?.run(ctx, COMMANDS[name]?.(made) as never),
+      ).resolves.toBeTruthy();
+    },
+  );
+
+  it.each(Object.keys(QUERIES))(
+    "refuses the query %s to a member, a manager and a plugin calling for one",
+    async (name) => {
+      const { ctx } = await prepared();
+      for (const [, who] of OTHERS) {
+        await expect(queryOf(name)?.run(ctx.as(who), QUERIES[name] as never)).rejects.toMatchObject(
+          { code: "hr_only" },
+        );
+      }
+      await expect(queryOf(name)?.run(ctx, QUERIES[name] as never)).resolves.toBeTruthy();
+    },
+  );
 });
