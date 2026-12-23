@@ -256,11 +256,6 @@ describe("request", () => {
     });
   });
 
-  it("takes a half day on one working day", async () => {
-    await request.run(ctx.as(ALICE), { from: "2026-11-10", part: "pm" });
-    expect(ctx.all("requests")[0]?.data).toMatchObject({ days: 0.5, part: "pm" });
-  });
-
   it("checks leave in the period to come against that period's days", async () => {
     // Alice has 15 for 2026-03-15..2027-03-14; the next period's 15 are promised from 2027-03-15.
     const result = await request.run(ctx.as(ALICE), { from: "2027-03-15", to: "2027-04-02" });
@@ -276,24 +271,33 @@ describe("request", () => {
 });
 
 describe("how a kind of leave is taken", () => {
-  it("asks a number of days ahead, and refuses, marks or leaves to a manager what comes after", async () => {
+  // It is 2026-11-06: leave of the 13th is asked seven days ahead, anything sooner is late.
+  it("asks a number of days ahead, and what comes after is refused, a manager's to write, or marked, never HR's to be refused", async () => {
     const theBoard = board();
     const ctx = await korea(theBoard);
     await type.run(ctx, { key: "annual", notice: "days", "notice-days": 7, late: "refuse" });
-    await expect(request.run(ctx.as(ALICE), { from: "2026-11-10" })).rejects.toMatchObject({
-      code: "too_late",
-    });
     await request.run(ctx.as(ALICE), { from: "2026-11-13" });
     expect(stored(ctx)).toMatchObject({ late: false });
-    await type.run(ctx, { key: "annual", late: "manager" });
+    // Under refuse it is nobody's to write but HR's, a manager's neither.
     await expect(request.run(ctx.as(ALICE), { from: "2026-11-10" })).rejects.toMatchObject({
       code: "too_late",
     });
-    await request.run(ctx.as(MANAGER), { from: "2026-11-10", person: personOf(ALICE) });
-    expect(stored(ctx, 1)).toMatchObject({ late: true, state: "approved" });
+    await expect(
+      request.run(ctx.as(MANAGER), { from: "2026-11-10", person: personOf(ALICE) }),
+    ).rejects.toMatchObject({ code: "too_late" });
+    await request.run(ctx.as(HR), { from: "2026-11-10", person: personOf(ALICE) });
+    expect(stored(ctx, 1)).toMatchObject({ late: true });
+    // Under manager it is the manager's to write, approved as written, and still not the person's.
+    await type.run(ctx, { key: "annual", late: "manager" });
+    await expect(request.run(ctx.as(ALICE), { from: "2026-11-11" })).rejects.toMatchObject({
+      code: "too_late",
+    });
+    await request.run(ctx.as(MANAGER), { from: "2026-11-11", person: personOf(ALICE) });
+    expect(stored(ctx, 2)).toMatchObject({ late: true, state: "approved" });
+    // Under mark the person asks, and whoever decides reads that it is late.
     await type.run(ctx, { key: "annual", late: "mark" });
-    const marked = await request.run(ctx.as(ALICE), { from: "2026-11-11" });
-    expect(stored(ctx, 2)).toMatchObject({ late: true });
+    const marked = await request.run(ctx.as(ALICE), { from: "2026-11-12" });
+    expect(stored(ctx, 3)).toMatchObject({ late: true });
     expect(theBoard.decisions.get(marked.waiting ?? "")?.body).toContain("late");
   });
 
@@ -350,36 +354,20 @@ describe("how a kind of leave is taken", () => {
     expect(long.waiting).toBeDefined();
   });
 
-  it("takes the parts of a day the kind allows", async () => {
+  it("takes the parts of a day the kind allows: halves unless it says quarters or whole days", async () => {
     const ctx = await korea(board());
+    await request.run(ctx.as(ALICE), { from: "2026-11-09", part: "pm" });
+    expect(stored(ctx)).toMatchObject({ days: 0.5, part: "pm" });
     await expect(
       request.run(ctx.as(ALICE), { from: "2026-11-10", part: "q1" }),
     ).rejects.toMatchObject({ code: "part" });
     await type.run(ctx, { key: "annual", unit: "quarter" });
     await request.run(ctx.as(ALICE), { from: "2026-11-10", part: "q2" });
-    expect(stored(ctx)).toMatchObject({ days: 0.25, part: "q2" });
+    expect(stored(ctx, 1)).toMatchObject({ days: 0.25, part: "q2" });
     await type.run(ctx, { key: "annual", unit: "day" });
     await expect(
       request.run(ctx.as(ALICE), { from: "2026-11-11", part: "am" }),
     ).rejects.toMatchObject({ code: "part" });
-  });
-
-  it("refuses late leave a manager writes under refuse, and takes it from them under manager", async () => {
-    const ctx = await korea(board());
-    await type.run(ctx, { key: "annual", notice: "days", "notice-days": 7, late: "refuse" });
-    await expect(
-      request.run(ctx.as(MANAGER), { from: "2026-11-10", person: personOf(ALICE) }),
-    ).rejects.toMatchObject({ code: "too_late" });
-    await expect(
-      request.run(ctx.as(HR), { from: "2026-11-10", person: personOf(ALICE) }),
-    ).resolves.toBeTruthy();
-    await type.run(ctx, { key: "annual", late: "manager" });
-    await expect(
-      request.run(ctx.as(MANAGER), { from: "2026-11-11", person: personOf(ALICE) }),
-    ).resolves.toBeTruthy();
-    await expect(request.run(ctx.as(ALICE), { from: "2026-11-12" })).rejects.toMatchObject({
-      code: "too_late",
-    });
   });
 });
 
@@ -643,7 +631,8 @@ describe("recording leave for someone else", () => {
       }),
     ).rejects.toMatchObject({
       code: "insufficient",
-      message: "There are not enough days of leave for that.",
+      // No figure of a balance the manager may not read.
+      message: expect.not.stringMatching(/\d/),
     });
     await configure.run(ctx, { "balance-visibility": "manager" });
     const shown = (await preview.run(ctx.as(MANAGER), {
