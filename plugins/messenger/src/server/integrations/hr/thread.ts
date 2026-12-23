@@ -906,12 +906,27 @@ async function tell(telling: Telling, event: LeaveEvent): Promise<string> {
           plainly(serverWords(closed.data.language).thread.cancelled),
         );
       }
+      const refused: string[] = [];
       for (const kept of closed.data.posts) {
         const line = channelLine(telling, kept, true);
-        await update(telling, kept.teamId, kept.channelId, kept.ts, line.text, line.blocks);
+        try {
+          await update(telling, kept.teamId, kept.channelId, kept.ts, line.text, line.blocks);
+        } catch (error) {
+          // A channel gone or closed to the app is said on the delivery, as at an approval; the
+          // others are struck through.
+          if (!(error instanceof SlackError)) {
+            throw error;
+          }
+          const route = await ctx.records(routes).get(kept.routeId);
+          const name = route === null ? kept.channelId : `#${route.data.channelName}`;
+          refused.push(`${name}: ${error.code}`);
+        }
       }
       await ctx.records(threads).update(closed.id, { state: "cancelled" });
-      return `cancelled:${closed.data.posts.length + (closed.data.rootTs === null ? 0 : 1)}`;
+      const struck = closed.data.posts.length - refused.length;
+      return refused.length > 0
+        ? `cancelled_partly:${refused.join(", ")}`
+        : `cancelled:${struck + (closed.data.rootTs === null ? 0 : 1)}`;
     }
     case "leave-kept": {
       const thread = await threadOf(ctx, view.id);

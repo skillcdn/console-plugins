@@ -832,7 +832,7 @@ describe("what Slack, HR or the console refuses", () => {
     await routed(made.ctx, { channelId: "C0OFFICE1", channelName: "office" });
     await onLeaveEvent(made.hook, event("leave-requested"));
     views[REQUEST] = view({ state: "approved", decidedBy: brief(JIHYE), asked: [] });
-    return made;
+    return { ...made, views };
   }
 
   it.each(["message_not_found", "token_revoked"])(
@@ -983,6 +983,83 @@ describe("what Slack, HR or the console refuses", () => {
     views[REQUEST] = view({ decisionId: SECOND, asked: [brief(YUNA)] });
     await onLeaveEvent(hook, event("leave-advanced"));
     expect(asked()).toHaveLength(3);
+  });
+
+  it.each([
+    ["by its route's name", false, "#general"],
+    ["by its id where the route's record is gone too", true, "C0GENERAL"],
+  ])(
+    "strikes leave cancelled through in the other channels where one is gone, says it once, and names the one gone %s",
+    async (_how, unrouted, named) => {
+      let gone = false;
+      const slack = fakeSlack({
+        "chat.update": (params) =>
+          gone && params.channel === "C0GENERAL"
+            ? { ok: false, error: "channel_not_found" }
+            : { ok: true },
+      });
+      const { ctx, hook, views } = await approved(slack);
+      await onLeaveEvent(hook, event("leave-approved"));
+      gone = true;
+      if (unrouted) {
+        const thread = ctx.all("threads")[0];
+        const posts = (thread?.data.posts ?? []) as { readonly routeId: string }[];
+        await ctx.records("threads").update(thread?.id ?? "", {
+          posts: posts.map((post) => ({ ...post, routeId: REQUEST })),
+        });
+      }
+      views[REQUEST] = view({ state: "cancelled", decidedBy: brief(JIHYE), asked: [] });
+      const once = event("leave-cancelled");
+      const tries: unknown[] = [];
+      for (const attempt of [1, 2]) {
+        tries.push(
+          await onLeaveEvent(hook, { ...once, attempt }).then(
+            () => "ok",
+            (error: unknown) => String(error),
+          ),
+        );
+      }
+      const said = slack
+        .of("chat.postMessage")
+        .filter((call) => blocksOf(call).includes("취소되었습니다"));
+      const struck = slack.of("chat.update").filter((call) => call.params.channel === "C0OFFICE1");
+      expect({ tries, said: said.length, struck: struck.length }).toEqual({
+        tries: ["ok", "ok"],
+        said: 1,
+        struck: 1,
+      });
+      expect(ctx.all("threads")[0]?.data.state).toBe("cancelled");
+      expect(ctx.all("deliveries").at(-1)?.data).toMatchObject({
+        outcome: "sent",
+        note: `cancelled_partly:${named}: channel_not_found`,
+        attempt: 1,
+      });
+    },
+  );
+
+  it("hands a wait on a channel's strike-through to the console, and says the cancellation once", async () => {
+    let busy = false;
+    const slack = fakeSlack({
+      "chat.update": (params) =>
+        busy && params.channel === "C0OFFICE1"
+          ? { status: 429, headers: { "retry-after": "5" }, body: {} }
+          : { ok: true },
+    });
+    const { ctx, hook, views } = await approved(slack);
+    await onLeaveEvent(hook, event("leave-approved"));
+    busy = true;
+    views[REQUEST] = view({ state: "cancelled", decidedBy: brief(JIHYE), asked: [] });
+    const once = event("leave-cancelled");
+    await expect(onLeaveEvent(hook, once)).rejects.toMatchObject({ code: "rate_limited" });
+    busy = false;
+    await onLeaveEvent(hook, { ...once, attempt: 2 });
+    const said = slack.of("chat.postMessage").map(blocksOf);
+    expect(said.filter((blocks) => blocks.includes("취소되었습니다"))).toHaveLength(1);
+    // The request and both channels, struck through.
+    expect(ctx.all("deliveries").at(-1)?.data).toMatchObject({
+      outcome: "sent",
+      note: "cancelled:3",
+    });
   });
 
   it.each([

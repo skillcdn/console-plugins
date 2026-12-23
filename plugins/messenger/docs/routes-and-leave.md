@@ -91,6 +91,7 @@ The routes of `hr:leave-approved` of the workspaces the app is installed in, eac
 
 - Each channel asked first whether it was shared since with another organization in Slack, and passed over if so: who is out, mentioned, which tells them, and when, the kind where HR shows it to colleagues (`typeShown`, [ADR-0020](../../../docs/adr/messenger-messages.md)), and never the reason or who recorded it.
 - Struck through under the same name when the leave is cancelled.
+  A channel Slack will not change the post in, gone or closed to the app since, is named on the delivery's line (`cancelled_partly`), as one refused at the approval is (`approved_partly`), and the others are struck through.
 
 A post already made stays as it was written.
 One cancelled after HR's setting changed is struck through as the setting is then, its kind said or left out as HR shows it at the cancellation.

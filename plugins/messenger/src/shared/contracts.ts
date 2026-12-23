@@ -258,6 +258,7 @@ export const NOTES = [
   "returned",
   "cancel_asked",
   "cancelled",
+  "cancelled_partly",
   "kept",
   "no_thread",
   "not_leave",
