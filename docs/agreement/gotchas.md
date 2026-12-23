@@ -19,7 +19,7 @@ Read before giving up on a tool that fails here, and add what you learn.
   A console whose command puts a word under another, as `follow` and `mute` went under `task`, fails the check when the catalog moves: the skill moves in that change, with its plugin's range of consoles and a changeset.
 - A plugin with `people:read:all` reads everyone in a person's call too.
   What it shows a member of the people at large is read with `seenByCaller: true`, which a hook, a job and a plugin as itself are refused.
-  The test context answers every caller alike and cannot tell who calls: a test says whom the console shows before it runs as them, as `apartFor` does in `plugins/hr/src/server/index.test.ts`.
+  The test context answers every caller alike and cannot tell who calls: a test says whom the console shows before it runs as them, as `apartFor` does in `plugins/hr/src/server/test-fakes.ts`.
 - `console-plugin init` refuses a directory that exists and is not empty; without `--package`, `--repository` and `--languages` it names the package `console-plugin-<key>` and writes `en` alone, and with `--languages en,ko` it writes the Korean as the English words, for the author to translate:
   the adaptation in [docs/guide/adding-a-plugin.md](../../docs/guide/adding-a-plugin.md) is what changes after it.
 - The console's preview (`pnpm dev:plugins --plugin <dir>`) copies what the plugin ships when it starts: after a change, build the plugin and start the preview again.

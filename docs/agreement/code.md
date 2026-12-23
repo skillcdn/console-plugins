@@ -31,6 +31,18 @@ Read before you write code or a test, or add a dependency, in any plugin; the `A
 - One test per row of the design: what it does, what it refuses (a schema it does not fit, a role it lacks, a record another owns), what it tells people.
   `as(caller)` for the same records as another person; `emitted` and `logged` for what the plugin said.
 - Every argument and every schema needs hostile-input cases: oversized input, deep nesting, malformed encodings, what an agent could send on purpose.
+- A behaviour is tried at the lowest layer that can prove it: a rule at the rule, and at the command one case that the rule is wired, with every refusal and permission of the command's own.
+  What guards a permission, hostile input, private data or deletion stays at every door.
+- What holds for every command, query, hook or collection is a table over the module's own list of them, each row tried by every caller who may not open it, so that a new one is tried without anyone remembering to.
+- A bound is tried at its exact value and one past it.
+  An oversized value that the console's own bound refuses first proves nothing of the plugin's schema.
+- A hook or a command that writes in several places is tried failing at each of them and delivered or asked again: nothing said twice, nothing left out.
+- A large plugin keeps its tests beside the code they try, and its stand-ins in one `src/server/test-fakes.ts`: typed by the console's exported types, answering what the contract says, ids as ids, and refusing as the console does, with the code, on every call the state refuses.
+  A cast hides the difference between a stand-in and the console.
+- A test's name promises only what it tries, and cases that differ by a value are rows, so that a failure names its case.
+  A refusal is asserted by its code or one phrase, a whole sentence only where the sentence is what is tried.
+- A new case is proved by breaking the line it guards, seeing that case fail for that reason, and putting the line back.
+  A test taken away names, in its commit, the test that still guards what it tried.
 - `src/check.test.ts`, from the template and left as it is, builds the package and runs `console-plugin check` on it: what a console, or a store, would refuse the plugin for.
 - A console on this machine ([docs/guide/local-console.md](../../docs/guide/local-console.md)) is how the pages and the whole are tried by a person; what could not be tried there is reported as not run, never as done.
   CI makes no live calls.

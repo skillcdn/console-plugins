@@ -18,7 +18,7 @@ plugins/<key>/
   AGENTS.md                  what working on it asks: the commands from the repository's root, and what was learned of it alone (ADR-0022); not shipped
   SKILLCDN.md, skills/       the skills an agent works it by, in the SkillCDN Format, with their translations
   src/server/index.ts        the server module: definePlugin(...) is its default export, the definitions exported by name for the tests
-  src/server/index.test.ts   one test per row of the design, what it does and what it refuses
+  src/server/index.test.ts   one test per row of the design, what it does and what it refuses; a large plugin keeps them beside the code they try, and one test-fakes.ts for the stand-ins
   src/check.test.ts          the package as a console reads it: built, then console-plugin check
   src/web/                   the web bundle: index.ts beginning with connect(), words.ts, index.css with pl-<key>- classes
   migrations/                SQL migrations, with storage:sql only
