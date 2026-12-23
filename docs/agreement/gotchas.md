@@ -67,3 +67,8 @@ Read before giving up on a tool that fails here, and add what you learn.
   Import its types alone, write out the few names a bundle needs, and hold them equal by a test, as `plugins/messenger` does with the kinds of notification.
 - `skillcdn check` reads a plugin's `SKILLCDN.md` as a nested manifest of this pack, so a plugin's folder is an area of what SkillCDN serves here, its skills included; the root manifest excludes `plugins/hello`, so that the example's skill is not served.
   A console serves the same skills from the plugin's package, without this repository's root rules, so a plugin's own `SKILLCDN.md` stands alone.
+  It reads the directory and not git, so it read an agent's worktree under `.claude/worktrees/` as a second copy of every skill until the root manifest left `.claude` out.
+- `pnpm check` reads which files there are from git's index (`git ls-files`): a file deleted or moved and not staged fails `check-text-safety.mjs` with `ENOENT`, and a new document or decision page is not checked until it is added.
+  Stage the change (`git add -A`) before the check; staging commits nothing.
+- A call of `ctx.fetch` ends after ten seconds in all (`plugin.timeout`), and the console refuses one past its rate (`plugin.rate_limited`) or one that failed on its way (`plugin.failed`): the other side said nothing then.
+  A catch that takes every error for the other side's refusal tells a person of a fault that is not there; read the console's code first, and let a job try again.
