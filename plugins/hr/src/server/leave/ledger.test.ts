@@ -4,12 +4,14 @@ import {
   accrue,
   adjust,
   cancel,
+  enroll,
   exportQuery,
   ledgerQuery,
   policy,
   recount,
   request,
   reverse,
+  setup,
 } from "../index.js";
 import {
   ALICE,
@@ -18,6 +20,7 @@ import {
   BOB,
   board,
   byCalendarYear,
+  contextWith,
   idIn,
   korea,
   linesOf,
@@ -64,6 +67,87 @@ describe("adjust and accrue", () => {
     const result = await accrue.run(ctx, {});
     expect(result.data).toMatchObject({ written: 0, people: 1 });
     expect(ctx.all("ledger")).toHaveLength(before);
+  });
+
+  it("lets a credit expire on the day HR says, with its period where none is said, and a debit never", async () => {
+    const ctx = await korea(board());
+    const alice = { person: personOf(ALICE) };
+    await adjust.run(ctx, { ...alice, days: 2, note: "a reward", expires: "2026-12-31" });
+    await adjust.run(ctx, { ...alice, days: 1, note: "overtime" });
+    await adjust.run(ctx, { ...alice, days: -1, note: "a correction" });
+    const expiry = Object.fromEntries(
+      linesOf(ctx, "adjust").map((line) => [line.data.note, line.data.expiresOn]),
+    );
+    expect(expiry).toEqual({
+      "a reward": "2026-12-31",
+      overtime: "2027-03-14",
+      "a correction": null,
+    });
+    await expect(
+      adjust.run(ctx, { ...alice, days: 1, note: "x", on: "2026-11-10", expires: "2026-11-09" }),
+    ).rejects.toMatchObject({ code: "expires" });
+    // The day it takes effect is the last a credit can expire on.
+    await adjust.run(ctx, {
+      ...alice,
+      days: 1,
+      note: "today",
+      on: "2026-11-10",
+      expires: "2026-11-10",
+    });
+  });
+
+  it("refuses a line for someone with no record, of a kind there is none of, of no days, and a grant that takes", async () => {
+    const ctx = await korea(board());
+    const alice = { person: personOf(ALICE), note: "x" };
+    const lines = ctx.all("ledger").length;
+    await expect(
+      adjust.run(ctx, { person: personOf(BOB), days: 1, note: "x" }),
+    ).rejects.toMatchObject({ code: "not_enrolled" });
+    await expect(adjust.run(ctx, { ...alice, days: 1, type: "sabbatical" })).rejects.toMatchObject({
+      code: "unknown_type",
+    });
+    await expect(adjust.run(ctx, { ...alice, days: 0 })).rejects.toMatchObject({ code: "days" });
+    await expect(adjust.run(ctx, { ...alice, days: -1, kind: "grant" })).rejects.toMatchObject({
+      code: "days",
+    });
+    expect(ctx.all("ledger")).toHaveLength(lines);
+  });
+});
+
+describe("what a policy caps and carries over", () => {
+  it("stops what accrues at the policy's cap", async () => {
+    const ctx = contextWith(board());
+    await setup.run(ctx, { country: "kr" });
+    // Hired 2026-01-10: nine months are completed by 2026-11-06, a day for each.
+    await enroll.run(ctx, { person: personOf(BOB), leave: "on", "hired-on": "2026-01-10" });
+    expect((await annualOf(ctx, BOB)).available).toBe(9);
+    await policy.run(ctx, { key: "kr-statutory", cap: 4 });
+    await enroll.run(ctx, { person: personOf(ALICE), leave: "on", "hired-on": "2026-01-10" });
+    expect((await annualOf(ctx, ALICE)).available).toBe(4);
+  });
+
+  it("carries over no more than the days the policy says, for the months it says", async () => {
+    // Alice's eleven first-year days went unused when their year ended on 2026-03-14.
+    const carried = async (months?: number) => {
+      const ctx = contextWith(board());
+      await setup.run(ctx, { country: "kr" });
+      await policy.run(ctx, {
+        key: "kr-statutory",
+        "carry-over": "upTo",
+        "carry-over-days": 3,
+        ...(months === undefined ? {} : { "carry-over-months": months }),
+      });
+      await enroll.run(ctx, { person: personOf(ALICE), leave: "on", "hired-on": "2025-03-15" });
+      const [carry, ...more] = linesOf(ctx, "carry").map((line) => line.data);
+      expect(more).toEqual([]);
+      return { carry, annual: await annualOf(ctx, ALICE) };
+    };
+    const whole = await carried();
+    expect(whole.carry).toMatchObject({ days: 3, on: "2026-03-15", expiresOn: "2027-03-14" });
+    expect(whole.annual).toMatchObject({ carriedIn: 3, available: 18 });
+    const brief = await carried(2);
+    expect(brief.carry).toMatchObject({ days: 3, on: "2026-03-15", expiresOn: "2026-05-14" });
+    expect(brief.annual.available).toBe(15);
   });
 });
 
