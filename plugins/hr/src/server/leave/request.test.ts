@@ -690,6 +690,21 @@ describe("recording leave for someone else", () => {
     })) as RequestPreview;
     expect(shown.available).toBeGreaterThan(0);
   });
+
+  it("refuses whoever may not write for a person before it says whether they have a record", async () => {
+    const ctx = await korea(board());
+    // BOB has no record and MANAGER has one whose leave is off: ALICE, above neither, reads the
+    // same refusal for both as for anyone, by the request and by its preview.
+    await enroll.run(ctx, { person: personOf(MANAGER), leave: "off" });
+    for (const who of [BOB, MANAGER]) {
+      const asked = { from: "2026-11-10", person: personOf(who) };
+      const refused = request.run(ctx.as(ALICE), asked);
+      await expect(refused).rejects.toMatchObject({ code: "not_their_manager" });
+      const said = await refused.catch((error: Error) => error.message);
+      expect(((await preview.run(ctx.as(ALICE), asked)) as RequestPreview).refusal).toBe(said);
+    }
+    expect(ctx.all("requests")).toHaveLength(0);
+  });
 });
 
 describe("what a request would be", () => {
