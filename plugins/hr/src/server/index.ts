@@ -2,7 +2,7 @@
 // through `ctx` alone. Leave is its first area of work: the collections, the commands and the
 // queries of leave, the hooks that hear a decision answered and people leaving or coming back,
 // and the daily job. Announcements stand beside it. What other plugins may call and hear is the
-// api and the events, the plugin's contract with them (README.md, "The contract"). Everything
+// api and the events, the plugin's contract with them (docs/contract.md). Everything
 // imported here is bundled into dist/server/index.js by the build; the pieces are exported by name
 // for the tests.
 import { definePlugin } from "@skillcdn/console/plugin";

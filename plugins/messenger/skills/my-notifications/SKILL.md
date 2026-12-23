@@ -14,10 +14,15 @@ skillcdn:
 
 Two places hold what a person is told, and each is of one thing:
 
-- **The console decides what you are told at all.** Its own settings say which kinds of notification you get, which projects tell you nothing, and whether what your own agents did counts; a task's bell turns one task on or off. What it tells you is listed under the bell on its pages. That is `console notify`, `console task follow <number>` and `console task mute <number>`, and none of it is the messenger's.
-- **The messenger sends that on to Slack**, in a direct message, and lets you keep some of it out of Slack. That is this skill.
+- **The console decides what you are told at all.**
+  Its own settings say which kinds of notification you get, which projects tell you nothing, and whether what your own agents did counts; a task's bell turns one task on or off.
+  What it tells you is listed under the bell on its pages.
+  That is `console notify`, `console task follow <number>` and `console task mute <number>`, and none of it is the messenger's.
+- **The messenger sends that on to Slack**, in a direct message, and lets you keep some of it out of Slack.
+  That is this skill.
 
-So a kind that is off in the console reaches nobody in Slack, whatever is chosen here; and a kind that is on there reaches Slack unless it is turned off here. A person who chose nothing in the console is told of their agent accounts, the decisions addressed to them and the tasks up for their verdict, with the verdict on their own.
+So a kind that is off in the console reaches nobody in Slack, whatever is chosen here; and a kind that is on there reaches Slack unless it is turned off here.
+A person who chose nothing in the console is told of their agent accounts, the decisions addressed to them and the tasks up for their verdict, with the verdict on their own.
 
 ## Commands
 
@@ -30,16 +35,38 @@ So a kind that is off in the console reaches nobody in Slack, whatever is chosen
 | See which workspace a project is told in | `console plugin messenger project-notices <project>` |
 | Choose what you are told at all, which is the console's | `console notify [--on <kind>]... [--off <kind>]...` |
 
-The kinds are the console's own, by its names: `assigned` (a task given to you), `ready` (a task you are at work on is ready to begin, or the console ended a run of yours on one, not heard from for twelve hours as a rule: what the run reported and handed in is kept, and taking the task again goes on with it while it is ready still), `review` (a task up for your verdict, or one you work on or own back from review, passed, sent back or out of it otherwise, with the verdict's words), `moved` (a task you own moved), `changed` (a task of yours changed), `commented` (a comment on a task of yours), `archived` (a task of yours put away), `decision` (a decision waits for your answer), `answered` (a decision you raised was answered), `agent` (an agent account that reports to you stopped, was refused or failed, has not been heard from for half an hour, reached its usage limit, with when that resets and, where its product said, in which window, 5-hour or weekly, or runs again; or it raised a decision for you). Beside them, `followed`: the tasks whose bell you turned on yourself in the console, which tell you of everything on them whatever your kinds, and are kept out of Slack by this one word.
+The kinds are the console's own, by its names:
+`assigned` (a task given to you),
+`ready` (a task you are at work on is ready to begin, or the console ended a run of yours on one, not heard from for twelve hours as a rule: what the run reported and handed in is kept, and taking the task again goes on with it while it is ready still),
+`review` (a task up for your verdict, or one you work on or own back from review, passed, sent back or out of it otherwise, with the verdict's words),
+`moved` (a task you own moved),
+`changed` (a task of yours changed),
+`commented` (a comment on a task of yours),
+`archived` (a task of yours put away),
+`decision` (a decision waits for your answer),
+`answered` (a decision you raised was answered),
+`agent` (an agent account that reports to you stopped, was refused or failed, has not been heard from for half an hour, reached its usage limit, with when that resets and, where its product said, in which window, 5-hour or weekly, or runs again; or it raised a decision for you).
+Beside them, `followed`: the tasks whose bell you turned on yourself in the console, which tell you of everything on them whatever your kinds, and are kept out of Slack by this one word.
 
 ## What to know
 
-- When a person gets nothing in Slack of a kind, read `notices`: under `console` is what the console tells them of at all, the kinds, the projects turned off (`projectsOff`) and whether what their own agents did counts (`ownAgents`), null where the console did not say, which `console notify` then does; `kinds` is what is sent on to Slack of it, so that a kind comes where both say true; `accounts` lists the workspaces they have an account in, none meaning that nothing reaches them, usually because their address in Slack is not the one the console knows. `project-notices` says which workspace a project is told in, and a project is told only where the messenger is placed on it.
+- When a person gets nothing in Slack of a kind, read `notices`: under `console` is what the console tells them of at all, the kinds, the projects turned off (`projectsOff`) and whether what their own agents did counts (`ownAgents`), null where the console did not say, which `console notify` then does;
+  `kinds` is what is sent on to Slack of it, so that a kind comes where both say true; `accounts` lists the workspaces they have an account in, none meaning that nothing reaches them, usually because their address in Slack is not the one the console knows.
+  `project-notices` says which workspace a project is told in, and a project is told only where the messenger is placed on it.
 - A project turned off, and whether what one's own agents did counts, are the console's settings: `console notify`.
-- An agent account is sent nothing here, and `notices` says so (`agentAccount`): the console wakes it itself for what it is told, and the messenger sends that to nobody. What wakes it is chosen in the console, with `console notify`.
+- An agent account is sent nothing here, and `notices` says so (`agentAccount`): the console wakes it itself for what it is told, and the messenger sends that to nobody.
+  What wakes it is chosen in the console, with `console notify`.
 - The time of the day's message is `HH:MM` in the workspace's time zone, which `notices` says; the message goes within five minutes after.
-- A message says what happened first, then who did it, mentioned where they have an account in that workspace (which tells them nothing, the message being yours), and under it the task or the decision by its name, which is the link to it on the console. Sent at once, it also says what happened, briefly: what a change made each field, the lines a description changed by, the first lines of a comment, a verdict or a run's closing words, a task's priority, due day and state with the start of its description, an answer's note. A decision that waits, sent at once, asks its whole question, with its body under it (as far as a message holds, the rest on the console) and its files named, a button for each option and one for an answer in your own words: pressing an option answers it as yours, where it is yours to answer, and the other opens a form for a line of your own and a note; the message then says your answer above the question, its buttons gone and the rest kept. Answered anywhere else, on the console or by someone else, it says so the same way, with whose answer it was. Where the administrator turned that on, its pictures are in it, each where its body puts it, else under the body; a WebP, which Slack does not show there, comes after it in a message of its own. The day's message has no buttons and none of that. The day's message says each task, decision or agent account once, with everything that happened to it since the last, what waits on the person first.
-- A message sent at once has a button that turns off, for Slack, what let it through: its kind, or the tasks turned on; a decision asked with its buttons has none, and its kind is turned off on the page or with `notify`. The console's own list still has it; the page and `notify` send it on again.
+- A message says what happened first, then who did it, mentioned where they have an account in that workspace (which tells them nothing, the message being yours), and under it the task or the decision by its name, which is the link to it on the console.
+  Sent at once, it also says what happened, briefly: what a change made each field, the lines a description changed by, the first lines of a comment, a verdict or a run's closing words, a task's priority, due day and state with the start of its description, an answer's note.
+  A decision that waits, sent at once, asks its whole question, with its body under it (as far as a message holds, the rest on the console) and its files named, a button for each option and one for an answer in your own words:
+  pressing an option answers it as yours, where it is yours to answer, and the other opens a form for a line of your own and a note; the message then says your answer above the question, its buttons gone and the rest kept.
+  Answered anywhere else, on the console or by someone else, it says so the same way, with whose answer it was.
+  Where the administrator turned that on, its pictures are in it, each where its body puts it, else under the body; a WebP, which Slack does not show there, comes after it in a message of its own.
+  The day's message has no buttons and none of that.
+  The day's message says each task, decision or agent account once, with everything that happened to it since the last, what waits on the person first.
+- A message sent at once has a button that turns off, for Slack, what let it through: its kind, or the tasks turned on; a decision asked with its buttons has none, and its kind is turned off on the page or with `notify`.
+  The console's own list still has it; the page and `notify` send it on again.
 
 ## Rules
 

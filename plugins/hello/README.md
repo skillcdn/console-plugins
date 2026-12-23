@@ -1,6 +1,8 @@
 # Hello
 
-The plugin `console-plugin init` writes, adapted to this repository's conventions ([docs/guide/conventions.md](../../docs/guide/conventions.md)): greetings kept as records, a command that greets, a query that reads the latest, a page and a widget that show them, and a skill an agent reads first. It is the worked example a new plugin here starts from, and the smoke test of the toolchain: `pnpm check` builds, typechecks and tests it, and checks the package as a console would. It is private, never published, and the root manifest keeps its skill out of what SkillCDN serves of this repository.
+The plugin `console-plugin init` writes, adapted to this repository's conventions ([docs/guide/conventions.md](../../docs/guide/conventions.md)): greetings kept as records, a command that greets, a query that reads the latest, a page and a widget that show them, and a skill an agent reads first.
+It is the worked example a new plugin here starts from, and the smoke test of the toolchain: `pnpm check` builds, typechecks and tests it, and checks the package as a console would.
+It is private, never published, and the root manifest keeps its skill out of what SkillCDN serves of this repository.
 
 The contract is `docs/specs/plugins.md` of the console's repository, shipped in `node_modules/@skillcdn/console/docs/specs/plugins.md`: every field of the manifest, every member of `ctx`, every bound and every refusal is there or on the page it names.
 
@@ -15,11 +17,18 @@ The table a plugin is read against: a row per thing the feature does, who starts
 | See the greetings and greet from the console | a person with the role `greeter` | the page `greetings` at the workspace, and the widget `latest` on the front page | the package as a console reads it: `console-plugin check` passes |
 | Know how to greet through the plugin | an agent | the skill `hello` | `console-plugin check` reads the skills as SkillCDN does |
 
-Records: `greetings` (`to`, `text`, `personId`, and `by` where an older template kept a name; indexed by `to` and `personId`; searched by `text`; owned by `personId`, the greeter's id, none for what the console greets itself; read by `greeter`). Roles: `greeter`, everyone's. Capabilities: `people:read`, to show each greeter by their name as it is now. Board: none. Settings: `greeting`, the word a greeting starts with. Menu: `operations`.
+Records: `greetings` (`to`, `text`, `personId`, and `by` where an older template kept a name; indexed by `to` and `personId`; searched by `text`; owned by `personId`, the greeter's id, none for what the console greets itself; read by `greeter`).
+Roles: `greeter`, everyone's.
+Capabilities: `people:read`, to show each greeter by their name as it is now.
+Board: none.
+Settings: `greeting`, the word a greeting starts with.
+Menu: `operations`.
 
 ### Who reads what
 
-Every door the plugin's data leaves by, beside the query above ([conventions](../../docs/guide/conventions.md#who-reads-what)). `src/server/readers.test.ts` holds the records and the words to the code. An administrator reads every record, as the console has it.
+Every door the plugin's data leaves by, beside the query above ([conventions](../../docs/guide/conventions.md#who-reads-what)).
+`src/server/readers.test.ts` holds the records and the words to the code.
+An administrator reads every record, as the console has it.
 
 | Door | Open to | What goes through it, and why |
 |---|---|---|
@@ -39,8 +48,13 @@ Every door the plugin's data leaves by, beside the query above ([conventions](..
 
 ## Enabling it
 
-One capability to consent to, `people:read`, which names each greeter on the page; no board project. Every member holds the role `greeter`, the default; the one setting, `greeting`, has a default and may be left. Once enabled, the tab Operations shows the page and the front page the widget, and `console plugin hello skills` reads the skill.
+One capability to consent to, `people:read`, which names each greeter on the page; no board project.
+Every member holds the role `greeter`, the default; the one setting, `greeting`, has a default and may be left.
+Once enabled, the tab Operations shows the page and the front page the widget, and `console plugin hello skills` reads the skill.
 
 ## What differs from `console-plugin init`
 
-The adaptation every plugin here goes through after `init`, listed in [docs/guide/adding-a-plugin.md](../../docs/guide/adding-a-plugin.md). `init` itself writes the package's name, its repository fields and both languages when told (`--package`, `--repository` with `--directory`, `--languages en,ko`), the Korean as English words to translate; what is done here by hand: the Korean translated, `private: true` and the version `0.0.0` while it is unpublished, the shared tool versions from the workspace's catalog and the `prepack` that ships the license; `tsconfig.json` extending the repository's base; the web bundle taking its words from `src/web/words.ts` by the person's language; and this README carrying the design, with who reads what and the test that holds it. The code of the server module is the template's.
+The adaptation every plugin here goes through after `init`, listed in [docs/guide/adding-a-plugin.md](../../docs/guide/adding-a-plugin.md).
+`init` itself writes the package's name, its repository fields and both languages when told (`--package`, `--repository` with `--directory`, `--languages en,ko`), the Korean as English words to translate; what is done here by hand:
+the Korean translated, `private: true` and the version `0.0.0` while it is unpublished, the shared tool versions from the workspace's catalog and the `prepack` that ships the license; `tsconfig.json` extending the repository's base; the web bundle taking its words from `src/web/words.ts` by the person's language; and this README carrying the design, with who reads what and the test that holds it.
+The code of the server module is the template's.

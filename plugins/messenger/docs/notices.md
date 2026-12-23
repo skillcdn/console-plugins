@@ -1,0 +1,110 @@
+# Notices
+
+A page of the messenger's design, whose rows are in the [README](../README.md#the-design): what the console told a member of, sent on to them in a direct message, by its kind, at once or in the day's message, what each member chooses of it, and where a project is told.
+Read it before you change `notices.ts`, the hooks on the boards' events, the job `day`, `notify`, `notices`, `project-notices` or the page My Slack notifications; a decision's message is on [decisions](decisions.md), an agent account unheard or stopped by its usage limit on [agent accounts](agent-accounts.md).
+
+## Send on to a member what the console told them of
+
+Who starts it: the console, on the boards' events of the projects the messenger is placed on and on an agent account standing otherwise.
+
+### Whom it is sent to
+
+The hooks `console:task.created`, `console:task.updated`, `console:task.moved`, `console:task.commented`, `console:task.archived`, `console:run.ended`, `console:decision.raised`, `console:decision.addressed`,
+`console:decision.answered`, `console:agent.state_changed` and `console:agent.sign_in_ending`, each handed whom the console told of the event and under which kind (`data.told`, with `notifications:read`):
+
+- The list read as data, each entry held to its shape and to a kind the messenger has words for, a hundred at most, nobody where an event carries none.
+- The event sent on to each of them and to nobody else, never to one the console woke itself (`woken`), an agent account, and not what the member keeps out of Slack.
+
+Who is told is not worked out here: no owner, worker, decider or manager is read for it, and whoever made the change, a project turned off and a task's bell are the console's, already in the list ([ADR-0017](../../../docs/adr/messenger.md)).
+
+### What happened, by the kind
+
+What happened is said by the kind each was told under:
+
+- A task given, or ready to begin, and in a message sent at once its priority where it is not normal, its due day and its state in a line, with the first four lines of its description, 400 characters at most.
+- Up for their review, with the first lines of the closing words of the run that put it there (`runs.get`, the event's first words where it cannot be read), or out of it (passed, sent back to work on, or to another state, named; the verdict's words, as a comment's; the console's ADR-0215).
+- Moved (its states, as `Ready → In review`).
+- Changed (the fields the event names, by their names, and in a message sent at once, where the console says what each was and became, `changes`:
+  the title, the priority, the start and due days, the category, the reviewer and the workers as `before → after`, the workers by name, and the description's lines that changed as a diff in a block of code, `-` taken out and `+` put in, eight lines and 1,000 characters at most, then how many more, with the console's page).
+- Commented (in a message sent at once the comment's first lines in Slack's markup, six lines and 600 characters at most, cut at a line with the console's page, read whole with `comments.get` by the id the event names, the first line the event quotes where it cannot be read).
+- Or put away.
+- A run of theirs the console ended, not heard from, as the part below says.
+- A decision waiting, also where the console tells it under the member's agent accounts, which is an agent account's decision for whom it reports to.
+- A decision of theirs answered, the option quoted, and the answerer's note under it in a message sent at once.
+- How an agent account stands, and that its sign-in to its product ends within days, with what it does about it and the day, written by Slack in each reader's time zone (the console's ADR-0261).
+
+The day's message says none of what a message sent at once says beyond the line.
+The console's kind `workspace`, who is in that can no longer be checked, is told by an event of no project that the console hands no plugin, so the messenger offers no choice of it and its administrators read it in the console's own list.
+
+The task is read once for its name (`tasks.get`).
+What a message sent at once asks of a decision that waits, and how it is drawn again once the decision is answered, is on [decisions](decisions.md#a-decision-that-waits-asked-in-a-message-sent-at-once).
+HR's decisions are left to their request's thread, an answer's decision read for the plugin that raised it (`decisions.get`), since the event names whoever carried the answer.
+
+### A run the console ended
+
+A run of theirs the console ended, not heard from (`console:run.ended` with the reason `unheard` and no actor, which the console tells the run's member alone, under `ready`, the console's ADR-0299):
+
+- That the console ended it, for how many whole hours it went unheard, from its last word to its end and an hour at least, as the console counts them (`runs.get`;
+  "too long" where the run cannot be read, its moments are none or the wrong way round, or they come to more than 9,999 hours), that what it reported and handed in is kept, and, of a task that is ready as it is read, that taking it again goes on with it,
+  which is not said of one taken by another, up for review or done since, where a take would end another's run or be refused, nor in a day's message of one the reader was told moved, went up for review or was put away after.
+- In a message sent at once the task's priority, due day and state as it stands now, without its description.
+- Nothing of it under any other kind, and an end of a run the console were to tell under `ready` for another reason said as a task ready to begin.
+
+### How a message reads
+
+In a direct message in their language, read at a glance:
+
+- What happened first, in a few words in bold, then who did it, mentioned where they have an account in the message's workspace, which tells them nothing in a message that is not theirs, else by name ([ADR-0024](../../../docs/adr/messenger-messages.md)).
+- Under it the thing by its name, a task's key and number before its title, which is the link to it on the console (a task's page, a decision's own address, which reaches them), and what to look at where an agent account is unheard, or when its limit resets where that stopped it.
+- Under that a comment's words, an answer's option or an agent account's own, quoted.
+
+No sentence puts a name before a particle, so the Korean reads as written.
+Where blocks are not read, a notification, the same in one sentence, what happened first.
+
+In the workspace the project is told in where they have an account there, else the default, else another they have one in; a link to the page, and a button that turns off, for Slack, what let the message through, but on a decision asked with its options, whose buttons are its answers alone ([ADR-0023](../../../docs/adr/messenger-messages.md)); or kept for the day's message.
+Each event sent once, by its id in `deliveries`, kept by whom it was sent to, so that a retry tells nobody twice.
+
+Tests: `notices.test.ts`, "a task's events", "a run the console ended", "decisions and agent accounts", "what a message sent at once says beyond its line", "a decision's files and pictures"; `slack/markdown.test.ts`.
+
+## Send the day's message
+
+Who starts it: the console, every five minutes, the least a job may run at, since a person's time is to the minute and a job's runs are not held to the clock.
+
+The job `day`:
+
+- For each person who chose one, within five minutes of their time of the workspace's zone and once for that day (a time later than the job's last run of a day reached early the next), a run that finds nobody due writing nothing, what was kept since, a thing at a time:
+  each task, decision or agent account once, with everything that happened to it (given to the person said once however often, the states its moves went through from where it stood first, the fields changed, the comments counted and the last two quoted),
+  what waits on the person first, a decision, then an agent account, then a task given to them, ready for them, up for their verdict or back from one, or put up for review, and a decision of theirs answered, then the rest, the latest first within each.
+- Twenty things at most and the rest as a count, each a block of its own so that none is cut.
+- A line kept by 0.4, which has its sentence alone, said as it was, and one kept before data version 4 read by the kind it names.
+- Then the lines archived, and a day with nothing waiting counted as sent, so that a line kept after the day's time waits for the next.
+- Those of someone who chose since to be told at once sent at the next run.
+
+Tests: "the message of the day".
+
+## Choose what of it reaches one in Slack
+
+Who starts it: every member (`defaultRole`), on My Slack notifications or through their agent.
+
+- The command `notify`, which reads back what is kept out and says of a kind turned on here that it is off in the console:
+  - a kind of the console's kept out of Slack or sent on again, by the console's names;
+  - `followed`, the tasks whose bell they turned on themselves, which tell them of everything on them whatever their kinds, kept out or sent on by that one word;
+  - at once or daily and when, as `HH:MM` of the workspace's zone;
+  - the defaults again.
+- The query `notices`, with the console's own settings of the caller read in their call (`ctx.console.notifications.settings`: the kinds, the projects turned off, whether their own agents count; none where the console does not say) and whether they are an agent account, to which nothing is sent.
+- Each the caller's own, as a person or through their agent, refused to the console itself.
+- Whoever never chose is sent everything the console tells them, as it happens, which for a person who chose nothing in the console is their agent accounts, the decisions addressed to them and the tasks up for their verdict, with the verdict on their own.
+- A message's button, answered within the press, turning off for the presser what let it through, which a decision asked with its options does not carry, one sent with it before still turning it off.
+
+What a member is told at all, a project turned off and whether their own agents count are the console's settings, which the page leads to and nothing here changes:
+a kind that is off there is shown as off, dimmed, and not to be chosen here, what was chosen of it kept for when it is on again ([ADR-0017](../../../docs/adr/messenger.md)); a record of before data version 4 is read as it stands, the kinds its member turned off still off.
+
+Tests: "notify and notices"; "a choice kept before data version 4"; "the button of a message".
+
+## See where a project is told
+
+Who starts it: every member, through their agent.
+
+The query `project-notices`: the workspace the project is told in and whether it is the default, and no more; no page says it ([ADR-0018](../../../docs/adr/messenger.md)).
+
+Tests: "notify and notices".

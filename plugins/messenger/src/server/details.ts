@@ -108,7 +108,7 @@ async function nameOf(ctx: PluginContext, id: string): Promise<string | null> {
 }
 
 /**
- * What a change to a task says each field was and became (`changes`, from console 0.7.0), read
+ * What a change to a task says each field was and became (`changes`), read
  * as data: a field of the wrong shape left out, a day that is no day, a person by their name, a
  * category by the name the workspace gives its key. None where the console says none of it.
  */
@@ -266,7 +266,7 @@ const HOUR_MS = 3_600_000;
 
 /**
  * For how many whole hours a run went unheard before the console ended it, from its last word to
- * its end, an hour at least, as the console counts them (its ADR-0299), by the id an event names
+ * its end, an hour at least, as the console counts them (the console's ADR-0299), by the id an event names
  * the run by. `endedAt` is when the event says it ended, for a run answered without its end. None
  * where the run cannot be read, where its moments are none or the wrong way round, and where they
  * come to more hours than are said.

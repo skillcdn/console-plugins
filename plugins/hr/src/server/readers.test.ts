@@ -1,4 +1,4 @@
-// Who reads what of the plugin beside its own queries (docs/adr/0019), held to the code: README.md,
+// Who reads what of the plugin beside its own queries (ADR-0019), held to the code: README.md,
 // "Who reads what", says of every collection whom the console's own record routes answer it to, and
 // of every command that takes words a person writes which of them the event it leaves hides, and of
 // every person named by login who may be anyone of the workspace, for which operations. A door

@@ -34,7 +34,7 @@ export async function mark(
  * A task for HR on the board project, once per key: nothing without a board, nothing twice, and
  * a board that refuses is logged rather than thrown, so that what the caller was doing goes on.
  * A call for a person writes none: the console writes a task in the board project only for
- * someone who may see it (its ADR-0080), so the task waits as a chore for the daily job, which
+ * someone who may see it (the console's ADR-0080), so the task waits as a chore for the daily job, which
  * writes it as the plugin. Answers whether a task was written.
  */
 export async function taskOnce(

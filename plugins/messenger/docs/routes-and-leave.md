@@ -1,0 +1,106 @@
+# Routes and leave
+
+A page of the messenger's design, whose rows are in the [README](../README.md#the-design): the routes of a plugin's events to channels, and HR's leave in Slack, its shortcut and forms, the thread of a request, the channels told of approved leave, and what the messenger reads of HR.
+Read it before you change `route`, `unroute`, `routes`, `channels`, the Routes page, the endpoint `slack` where it serves leave, the hooks on HR's events or the module `src/server/integrations/hr/`.
+
+## Say which kinds go to which channel
+
+In which language, under whose name.
+
+Who starts it: the messenger role, on the Routes page.
+
+- The command `route`: a channel of the workspace named, which is needed where the app is in several, checked with `conversations.info` there:
+  a private one the app is not in refused, and one shared with another organization in Slack, or being shared, refused (`shared_channel`) and not listed ([ADR-0026](../../../docs/adr/messenger-messages.md)); the channel reading the workspace's language unless said, else that of whoever adds the route.
+- The command `unroute`.
+- The query `routes`: each with its workspace and whether the app is installed there now.
+- The query `channels`: of a workspace.
+
+Tests: `routes.test.ts`.
+
+## The leave shortcut
+
+Present while HR is.
+
+Who starts it: the console, when HR is enabled, disabled or upgraded.
+
+The hooks `console:plugin.enabled`, `console:plugin.disabled`, `console:plugin.upgraded`: the manifest written again, with the shortcut while HR is on in a version this plugin reads.
+One global shortcut for HR, of the five an app has, named 휴가 in Korean and Time off in English, never with the word "leave", since Slack's own `/leave` leaves the channel and the `/` menu lists the two together.
+
+Tests: "the hourly job and HR's lifecycle".
+
+## Request leave from Slack
+
+Who starts it: a matched person, with the shortcut.
+
+The endpoint `slack` (a webhook, its signature verified first, five minutes of skew at most, answered in the workspace the press came from, the presser matched by their account there):
+
+- HR's `types` and `balance` read for the person, the form opened with `views.open`, what they have left above it.
+- A notice in its place for someone HR keeps no leave for, whom HR would refuse whatever the kind.
+- The kind chosen first annual leave where it is offered, as HR's own form does, and choosing another drawing the form again for it with `views.update`, the days kept: its parts of a day by its unit, its reason asked, optional or left out, its rules in HR's own sentence (`summary`) under it.
+- The submission HR's `request` for the person, HR's refusal said beside the field its code is about, the workspace kept on a thread with nothing written yet so that the request's thread is begun there.
+- Answered within the request alone ([ADR-0011](../../../docs/adr/messenger.md)).
+
+Tests: `interactions.test.ts`.
+
+## Cancel one's leave from Slack
+
+Who starts it: a matched person, with the same shortcut.
+
+The endpoint `slack`:
+
+- The form lists the person's leave from today on that HR says they may cancel (`requests` for them, `cancellable`), the nearest five, each with a button.
+- A press pushes a form over it (`views.push`), with the leave read for them (`request-view`), what cancelling it comes to by HR's rules, at once or a decision and whose (`cancellation`, `cancelDeciders`), and a reason.
+- Its submission HR's `cancel` for the person, HR's refusal said beside the reason, the pushed form saying at once what became of it, and the form below drawn again without the leave as the person closes it and goes back (`notify_on_close`, `view_closed`, `views.update`), which the three seconds of the submission would not hold.
+- With HR 0.2, which answers no `requests`, no list.
+
+Tests: `interactions.test.ts`, "one's upcoming leave, and its cancellation".
+
+## Approve or reject from Slack
+
+Who starts it: a matched person, with a button.
+
+The endpoint `slack`:
+
+- `decisions.answer` for the person, by the option's key, on their plate alone.
+- A refusal told to the presser alone through the address the press carried, Slack's own and no other.
+
+Tests: "a decision's button".
+
+## Tell a request's thread
+
+Who starts it: the console, on HR's events.
+
+The hooks `plugin:hr:leave-requested` and the seven after it, in one workspace: the one the request was made in, else the first the person has an account in, the default first, else the first a decider has one in.
+
+- A group conversation of the person and whoever the line asks (eight at most, an agent account never among them nor asked directly, since the console wakes it itself and it presses no button) with an account there, the request its first message in the person's name and picture, each step a message threaded under it with the buttons,
+  those it asks outside the conversation asked directly, in the thread's workspace or else in one they have an account in, in their language, whose leave it is, its kind, its days and its reason above the buttons, and closed in that language with the request kept above how it ended, since no conversation says it there.
+- Every answer, from the board or from Slack, closes its step and is said in the thread.
+- A step closed as approved, rejected or sent back with no name where HR names nobody, and a cancellation rejected said so.
+- Whoever a message of it names (who asks, who recorded it for them, who is asked, who approved, rejected or sent it back) mentioned where they have an account in the workspace it is in, which tells them in the conversation and nobody in a direct message, else named, and a notification saying the name ([ADR-0024](../../../docs/adr/messenger-messages.md)).
+  An agent account is mentioned only in a direct message of a member's own work ([notices](notices.md#how-a-message-reads)); in a request's conversation and in a channel it is named, not mentioned, since the console wakes it itself and a mention could wake it again in Slack.
+- The cancellation of leave approved as it was written, which had no conversation, opens one of the person and whoever decides it.
+
+Tests: `thread.test.ts`, "a request", "the steps", "the end of a request".
+
+## Tell the channels of approved leave
+
+And strike it through when cancelled.
+
+Who starts it: the console, on HR's events.
+
+The routes of `hr:leave-approved` of the workspaces the app is installed in, each told only of someone with an account in its workspace, and only where HR's calendar shows the leave to everyone (`shownToAll`), never where HR keeps it to a team or to HR or does not say ([ADR-0026](../../../docs/adr/messenger-messages.md)).
+
+- Each channel asked first whether it was shared since with another organization in Slack, and passed over if so: who is out, mentioned, which tells them, and when, the kind where HR shows it to colleagues (`typeShown`, [ADR-0020](../../../docs/adr/messenger-messages.md)), and never the reason or who recorded it.
+- Struck through under the same name when the leave is cancelled.
+
+A post already made stays as it was written.
+One cancelled after HR's setting changed is struck through as the setting is then, its kind said or left out as HR shows it at the cancellation.
+
+Tests: "the end of a request".
+
+## HR, as the messenger reads it
+
+The module `src/server/integrations/hr/` is written against HR's contract ([plugins/hr/README.md](../../hr/README.md), "The contract") for the versions `>=0.2.0 <0.12.0` (0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 0.10 and 0.11 kept what is read here of 0.3's contract and moved to consoles 0.5, 0.6, 0.6.1, 0.6.3, 0.6.4, 0.6.6, 0.7 and 0.8), and leaves any other version alone, saying so on the Connection page.
+It hears the eight leave events, calls `request-view` as itself and `types`, `balance`, `requests`, `request-view`, `request` and `cancel` for a person, and answers HR's decisions with the option keys `approve` and `reject`.
+What HR 0.3.0 added it reads where it is there and goes without where it is not: with HR 0.2, the form says no kind's rules and lists no upcoming leave to cancel; before HR 0.10.0, which says whether its calendar shows leave to everyone, no channel is told.
+Where more than five of a person's leave may be cancelled, the form links to HR's page of their own leave, `/plugins/hr/leave` on the console.

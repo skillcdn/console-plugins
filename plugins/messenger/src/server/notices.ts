@@ -1,7 +1,7 @@
 // What the console told a member of, sent on to them in Slack (ADR-0017). The console decides who
-// is told of what happens on the board and keeps the record (its ADR-0157): a task given to them,
-// ready to begin, up for their verdict or back from review with its verdict (its ADR-0215),
-// moved, changed, commented or put away, a run of theirs it ended for silence (its ADR-0299), a
+// is told of what happens on the board and keeps the record (the console's ADR-0157): a task given to them,
+// ready to begin, up for their verdict or back from review with its verdict (the console's ADR-0215),
+// moved, changed, commented or put away, a run of theirs it ended for silence (the console's ADR-0299), a
 // decision waiting for them or one of theirs answered, an agent account that reports to them
 // standing otherwise. With each of its events it hands this plugin whom it told and under which
 // kind, and the messenger sends that on, to nobody else and of nothing more: never to someone the
@@ -183,7 +183,7 @@ const USAGE_LIMIT = "usage_limit";
  * of an allowance, hours on, and not a moment the product names a little otherwise each time.
  */
 const RESET_MOVED_MS = 30 * 60_000;
-/** The longest name of a window the console gives (its ADR-0232); a longer one is no name. */
+/** The longest name of a window the console gives (the console's ADR-0232); a longer one is no name. */
 const WINDOW_AT_MOST = 40;
 /**
  * An agent account whose sign-in to its product ends within days, as its runner said (the
@@ -1654,8 +1654,8 @@ function resetOf(value: unknown, at: string): string | null {
 }
 
 /**
- * The window a limit stands in as an event names it, on one line, or none: a console before 0.6.7
- * and a product that does not say which name none, and the words then say the limit alone.
+ * The window a limit stands in as an event names it, on one line, or none: a product that does
+ * not say which names none, and the words then say the limit alone.
  */
 function windowOf(value: unknown): string | null {
   if (typeof value !== "string" || [...value].length > WINDOW_AT_MOST) {
@@ -2500,9 +2500,7 @@ export const day: JobDefinition = {
     "Sends each person who chose one their message of the day, within five minutes of their time.",
   // The least a job may run at. A person's time is to the minute, and a job with no `at` is not
   // held to the clock: its runs fall wherever the first one did, so that an hourly one sent a
-  // message chosen for 09:00 at 09:47. From console 0.5.3 the next run is a period after the
-  // time the last was due; a console before counted it from the end of the last run and looked
-  // once a minute, so that its runs fell six minutes apart, not five.
+  // message chosen for 09:00 at 09:47. The next run is a period after the time the last was due.
   every: "PT5M",
   async run(ctx) {
     await sendDays(ctx);

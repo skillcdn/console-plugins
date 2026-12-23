@@ -1,26 +1,48 @@
 # Releasing
 
-How a plugin's change becomes a version a deployment installs: a changeset with the change, the version pull request the release workflow opens, the publish through the registry's trusted publishing when it is merged, and the install handed to the deployment as a task ([ADR-0002](../adr/0002-one-package-per-plugin-published-to-the-registry-under-one-scope-and-versioned-on-its-own.md)). Nothing is published, tagged or installed without the person's word, and the install itself is the deployment's release, planned and started by its people.
+How a plugin's change becomes a version a deployment installs: a changeset with the change, the version pull request the release workflow opens, the publish through the registry's trusted publishing when it is merged, and the install handed to the deployment as a task ([ADR-0002](../adr/repository.md)).
+Nothing is published, tagged or installed without the person's word, and the install itself is the deployment's release, planned and started by its people.
 
 ## The version: the plugin's own, and the consoles it declares
 
-Each plugin is versioned on its own under semver, from 0.1.0 ([ADR-0006](../adr/0006-a-plugin-has-a-version-of-its-own-and-declares-the-consoles-it-runs-on.md)): the number says what changed in the plugin, nothing of the console, the same rule as a plugin written anywhere else. Which consoles it runs on is declared in its manifest as `console`, a semver range in the shape `requires` has (`">=0.4.4 <0.5.0"`), which a console outside it refuses the plugin by; a changelog entry says "built for console 0.4.4 or later" where a release raises the floor. `@skillcdn/console` is one version for every plugin, the catalog's, and that version lies inside every declared range; `pnpm check` holds it (`scripts/check-versions.mjs`).
+Each plugin is versioned on its own under semver, from 0.1.0 ([ADR-0006](../adr/repository.md)): the number says what changed in the plugin, nothing of the console, the same rule as a plugin written anywhere else.
+Which consoles it runs on is declared in its manifest as `console`, a semver range in the shape `requires` has (`">=0.8.0 <0.9.0"`), which a console outside it refuses the plugin by; a changelog entry says "built for console 0.8.0 or later" where a release raises the floor.
+`@skillcdn/console` is one version for every plugin, the catalog's, and that version lies inside every declared range; `pnpm check` holds it (`scripts/check-versions.mjs`).
 
 ## A changeset with every change
 
-`pnpm changeset` writes `.changeset/<name>.md` naming the plugin and the bump, with a line or two for the administrator who enables the plugin and the deployment that installs it; a file written by hand does the same ([.changeset/README.md](../../.changeset/README.md)). `patch` for a fix and for an addition that changes nothing that exists; `minor` for something new that changes what exists and, while the major is 0, for a breaking change, which is a command or its arguments removed or renamed, a query's answer changed, a role, a setting or a capability asked anew, or the console it needs moved, with `Breaking:` first in its words so that whoever installs reads them before taking the version; `major` only when a plugin is declared stable, which waits for the console's 1.0. A release that needs a later console than before says "built for console 0.4.x or later"; a change that moves the shape of a plugin's records raises `dataVersion` with an `upgrades` entry in the same change, and the changeset says so. A private plugin is never versioned, and its changesets wait for its first version.
+`pnpm changeset` writes `.changeset/<name>.md` naming the plugin and the bump, with a line or two for the administrator who enables the plugin and the deployment that installs it; a file written by hand does the same ([.changeset/README.md](../../.changeset/README.md)).
+`patch` for a fix and for an addition that changes nothing that exists;
+`minor` for something new that changes what exists and, while the major is 0, for a breaking change, which is a command or its arguments removed or renamed, a query's answer changed, a role, a setting or a capability asked anew, or the console it needs moved, with `Breaking:` first in its words so that whoever installs reads them before taking the version;
+`major` only when a plugin is declared stable, which waits for the console's 1.0.
+A release that needs a later console than before says "built for console 0.8.x or later"; a change that moves the shape of a plugin's records raises `dataVersion` with an `upgrades` entry in the same change, and the changeset says so.
+A private plugin is never versioned, and its changesets wait for its first version.
 
 ## The version pull request, and the publish
 
-On every push to `main`, the release workflow (`.github/workflows/release.yml`) looks at what is pending. With changesets pending, it opens or updates one pull request, `chore(repo): version packages`, that bumps the version and the changelog of every plugin that moved; a maintainer reviews and merges it. The changesets of a plugin still private bump nothing, so that the pull request stands open and empty until it leaves `private`; it is left alone. With nothing pending and a version the registry does not have, it runs `pnpm check`, whatever CI is still saying of the commit, builds every plugin, packs the ones the plan names, and publishes each tarball with `pnpm publish`, from a job that builds nothing and installs with no scripts, through trusted publishing: no stored token, a short-lived identity the job proves to the registry, and a provenance attestation on every published version; it then makes a GitHub release and a tag per package (`@skillcdn/console-plugin-<key>@<version>`). No job of the release workflow restores the pnpm store from the cache CI writes, so that nothing CI's tools did reaches what is published. The registry answers for a new version a minute or two after the job says it is published: until then the version is not found, and `latest` is the one before.
+On every push to `main`, the release workflow (`.github/workflows/release.yml`) looks at what is pending.
+With changesets pending, it opens or updates one pull request, `chore(repo): version packages`, that bumps the version and the changelog of every plugin that moved; a maintainer reviews and merges it.
+The changesets of a plugin still private bump nothing, so that the pull request stands open and empty until it leaves `private`; it is left alone.
+With nothing pending and a version the registry does not have, it runs `pnpm check`, whatever CI is still saying of the commit, builds every plugin, packs the ones the plan names, and publishes each tarball with `pnpm publish`, from a job that builds nothing and installs with no scripts, through trusted publishing:
+no stored token, a short-lived identity the job proves to the registry, and a provenance attestation on every published version; it then makes a GitHub release and a tag per package (`@skillcdn/console-plugin-<key>@<version>`).
+No job of the release workflow restores the pnpm store from the cache CI writes, so that nothing CI's tools did reaches what is published.
+The registry answers for a new version a minute or two after the job says it is published: until then the version is not found, and `latest` is the one before.
 
 ## The first version of a plugin
 
-The registry names a trusted publisher only on a package that exists, and a publisher named there expires unless it publishes within two days. So the package is made to exist, once, and the workflow publishes the first version ([ADR-0007](../adr/0007-a-plugin-is-named-on-the-registry-by-hand-and-its-first-version-is-the-workflows.md)). An agent runs each step below from a maintainer's machine. The maintainer is a member of the organization who may publish, and gives only what proves who they are: the registry's sign-in in the browser, and each write's one-time code, typed into a terminal window the agent opens for it so that the code never passes through the agent ([ADR-0012](../adr/0012-an-agent-runs-a-plugins-first-publish-and-the-maintainer-gives-only-what-proves-who-they-are.md)). `npm` refuses to run inside this repository, so its commands run from a directory outside it, with an npm recent enough to have `npm trust`.
+The registry names a trusted publisher only on a package that exists, and a publisher named there expires unless it publishes within two days.
+So the package is made to exist, once, and the workflow publishes the first version ([ADR-0007](../adr/repository.md)).
+An agent runs each step below from a maintainer's machine, and nothing more than these steps.
+The maintainer is a member of the organization who may publish, and gives only what proves who they are: the registry's sign-in in the browser, and each write's one-time code, typed into a terminal window the agent opens for it, or confirmed in the browser, so that the code never passes through the agent ([ADR-0012](../adr/repository.md)).
+`npm` refuses to run inside this repository, so its commands run from a directory outside it, with an npm recent enough to have `npm trust`.
 
-1. In one change, the plugin's `package.json` loses `private: true` and gains `publishConfig: { "access": "public" }` (which `pnpm check` holds). Its version stays `0.0.0`, as the adaptation of the template set it, and its pending `minor` changeset, the one that says what the plugin does, lands it on `0.1.0`: no number is chosen by hand. Pushed to `main`, it makes the workflow open the version pull request.
-2. The agent signs in to the registry with `npm login --auth-type=web` and opens the address it prints. The maintainer finishes the sign-in there. pnpm reads the same login.
-3. From a clean `main`, up to date with the remote, the agent packs the package here and publishes it from outside this repository. The publish asks for the one-time code, so the agent runs it in a terminal window of its own, and the maintainer types the code there:
+1. In one change, the plugin's `package.json` loses `private: true` and gains `publishConfig: { "access": "public" }` (which `pnpm check` holds).
+   Its version stays `0.0.0`, as the adaptation of the template set it, and its pending `minor` changeset, the one that says what the plugin does, lands it on `0.1.0`: no number is chosen by hand.
+   Pushed to `main`, it makes the workflow open the version pull request.
+2. The agent signs in to the registry with `npm login --auth-type=web` and opens the address it prints.
+   The maintainer finishes the sign-in there. pnpm reads the same login.
+3. From a clean `main`, up to date with the remote, the agent packs the package here and publishes it from outside this repository.
+   The publish asks for the one-time code, so the agent runs it in a terminal window of its own, and the maintainer types the code there:
 
    ```sh
    pnpm turbo run build --filter @skillcdn/console-plugin-<key>
@@ -30,14 +52,20 @@ The registry names a trusted publisher only on a package that exists, and a publ
 
    The registry may keep a stub of its own beside it, `0.0.0-stage`, which is harmless.
 
-4. The agent names the package's trusted publisher: GitHub Actions, the organization `skillcdn`, the repository `console-plugins`, the workflow `release.yml`, no environment. It needs one more code, typed in a window as before. The registry checks nothing when the publisher is saved: the first publish is what proves it. `npm trust list` shows it.
+4. The agent names the package's trusted publisher: GitHub Actions, the organization `skillcdn`, the repository `console-plugins`, the workflow `release.yml`, no environment.
+   It needs one more code, typed in a window as before.
+   The registry checks nothing when the publisher is saved: the first publish is what proves it.
+   `npm trust list` shows it.
 
    ```sh
    npm trust github @skillcdn/console-plugin-<key> --repository skillcdn/console-plugins --file release.yml --allow-publish --allow-stage-publish --yes
    ```
 
-5. The version pull request is merged, the same day. The workflow publishes `0.1.0` with provenance, a tag and a GitHub release, and from then on every version is the workflow's. Where the publisher had expired, it is deleted and named again, and the failed job run again.
+5. The version pull request is merged, the same day.
+   The workflow publishes `0.1.0` with provenance, a tag and a GitHub release, and from then on every version is the workflow's.
+   Where the publisher had expired, it is deleted and named again, and the failed job run again.
 6. The agent deprecates the placeholders, outside this repository too, with one more code: `npm deprecate "@skillcdn/console-plugin-<key>@<0.1.0" "A placeholder that named the package; use 0.1.0 or later."`
+   No hand-over names a placeholder: the first names `0.1.0`.
 
 A fork repeats this under its own scope and repository.
 
@@ -60,8 +88,15 @@ cd plugins       # the deployment repository's list of plugins
 npm install --save-exact --package-lock-only --ignore-scripts @skillcdn/console-plugin-<key>@<version>
 ```
 
-The hand-over is a task on the deployment's board, written as the console's skill `planning-the-board` writes one, or the same words in chat where there is no board: the package and its version, and the consoles it runs on, the manifest's `console` range; how it is installed; what the deployment must provide, from the plugin's README (`CREATEROLE` for `storage:sql`, the hosts of `outbound`, a bound on the files); what the administrator does when they enable it, from the same README (the capabilities they consent to, the board project, the projects, the settings to fill and the secrets to set, the roles and who gets them); and where the plugin's skills are once it runs (`console plugin <key> skills`). The deployment's agent installs it as a release of the deployment, the administrator enables it, and the plugin is proven on that console as it was on the local one: that is the delivery.
+The hand-over is a task on the deployment's board, written as the console's skill `planning-the-board` writes one, or the same words in chat where there is no board: the package and its version, and the consoles it runs on, the manifest's `console` range; how it is installed;
+what the deployment must provide, from the plugin's README (`CREATEROLE` for `storage:sql`, the hosts of `outbound`, a bound on the files);
+what the administrator does when they enable it, from the same README (the capabilities they consent to, the board project, the projects, the settings to fill and the secrets to set, the roles and who gets them); and where the plugin's skills are once it runs (`console plugin <key> skills`).
+The deployment's agent installs it as a release of the deployment, the administrator enables it, and the plugin is proven on that console as it was on the local one: that is the delivery.
 
 ## A new line of the console
 
-When `@skillcdn/console` moves to its next line, the catalog in `pnpm-workspace.yaml` moves in one change with every plugin rebuilt and checked against it, `pluginApi` raised where the contract moved, every plugin's `console` range moved to the new line, every range a plugin reads another plugin's contract by moved past that plugin's next minor where its contract did not change (the messenger's `HR_VERSIONS`, with a test that the new minor is read: a producer's console move is a `minor` of its own, which a consumer's range would otherwise leave out), and a `minor` changeset per published plugin saying which console it is now built for ([ADR-0003](../adr/0003-every-plugin-is-built-against-one-version-of-the-console-and-they-move-together.md), [ADR-0006](../adr/0006-a-plugin-has-a-version-of-its-own-and-declares-the-consoles-it-runs-on.md)). A deployment upgrades its console first, then installs the plugins built for it. A patch of the console within the line moves the catalog's patch when a plugin needs what it added, with that plugin's range raised to it and a `minor` changeset naming it, since a deployment on the earlier patch cannot take the release.
+When `@skillcdn/console` moves to its next line, the catalog in `pnpm-workspace.yaml` moves in one change with every plugin rebuilt and checked against it, `pluginApi` raised where the contract moved, every plugin's `console` range moved to the new line,
+every range a plugin reads another plugin's contract by moved past that plugin's next minor where its contract did not change (the messenger's `HR_VERSIONS`, with a test that the new minor is read:
+a producer's console move is a `minor` of its own, which a consumer's range would otherwise leave out), and a `minor` changeset per published plugin saying which console it is now built for ([ADR-0003](../adr/repository.md), [ADR-0006](../adr/repository.md)).
+A deployment upgrades its console first, then installs the plugins built for it.
+A patch of the console within the line moves the catalog's patch when a plugin needs what it added, with that plugin's range raised to it and a `minor` changeset naming it, since a deployment on the earlier patch cannot take the release.

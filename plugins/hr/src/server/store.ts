@@ -207,7 +207,8 @@ export async function allTypes(ctx: PluginContext): Promise<PluginRecord<LeaveTy
  * The language to write to these people in: the first of them whose language the console knows,
  * else the workspace's where an administrator set one, else the caller's where a person calls,
  * else the workspace's, English. A plugin writes one text, in the language of whoever it is for
- * (the console's ADR-0065), and the workspace's language is for whoever has none (ADR-0081).
+ * (the console's ADR-0065), and the workspace's language is for whoever has none (the
+ * console's ADR-0081).
  */
 export async function languageFor(
   ctx: PluginContext,

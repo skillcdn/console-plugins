@@ -1,4 +1,4 @@
-// The contract with other plugins (ADR-0010), held to the code: README.md, "The contract", names
+// The contract with other plugins (ADR-0010), held to the code: docs/contract.md names
 // every event with its data, every call of the api and the option keys of the decisions, and each
 // is what the module emits, answers and raises. A change here is a change to what other plugins
 // read, and the changeset says so.
@@ -10,16 +10,16 @@ import { api, commands, EVENTS, queries } from "./index.js";
 import { OPTION_KEYS } from "./words.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const readme = readFileSync(join(here, "..", "..", "README.md"), "utf8");
+const page = readFileSync(join(here, "..", "..", "docs", "contract.md"), "utf8");
 
-/** The text of a section of README.md, from its heading to the next of the same level or above. */
+/** The text of a section of the page, from its heading to the next of the same level or above. */
 function section(heading: string): string {
-  const start = readme.indexOf(`\n${heading}\n`);
+  const start = page.indexOf(`\n${heading}\n`);
   if (start < 0) {
-    throw new Error(`README.md has no section ${heading}`);
+    throw new Error(`docs/contract.md has no section ${heading}`);
   }
   const level = heading.split(" ")[0] ?? "##";
-  const rest = readme.slice(start + heading.length + 2);
+  const rest = page.slice(start + heading.length + 2);
   const next = rest.search(new RegExp(`\\n#{2,${level.length}} `));
   return next < 0 ? rest : rest.slice(0, next);
 }
@@ -44,7 +44,7 @@ function ticked(cell: string): string[] {
 
 describe("the contract", () => {
   it("names every event the module emits, with its data, in the order of the code", () => {
-    const table = rows(section("### Events"));
+    const table = rows(section("## Events"));
     expect(table.map((row) => ticked(row[0] ?? "")[0])).toEqual(Object.keys(EVENTS));
     for (const row of table) {
       const kind = ticked(row[0] ?? "")[0] as keyof typeof EVENTS;
@@ -53,7 +53,7 @@ describe("the contract", () => {
   });
 
   it("names every call of the api, each the command or the query it runs", () => {
-    const table = rows(section("### Calls"));
+    const table = rows(section("## Calls"));
     expect(table.map((row) => ticked(row[0] ?? "")[0])).toEqual(Object.keys(api));
     const operations = new Set([...Object.keys(commands), ...Object.keys(queries)]);
     for (const row of table) {
@@ -65,7 +65,7 @@ describe("the contract", () => {
   });
 
   it("names the option keys every decision carries", () => {
-    const text = section("### Decisions");
+    const text = section("## Decisions");
     expect(ticked(text.split("\n").find((line) => line.length > 0) ?? "").slice(0, 2)).toEqual(
       Object.values(OPTION_KEYS),
     );

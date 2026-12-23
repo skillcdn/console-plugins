@@ -1,6 +1,7 @@
-// What the skills and the README name of the plugin is what the plugin takes: a command that exists,
-// its flags, the words of an enum. An agent runs these lines as they are written, and `console-plugin
-// check` reads a skill's format and never its commands. What a line means is still read by hand.
+// What the skills, the README and the pages of the design name of the plugin is what the plugin
+// takes: a command that exists, its flags, the words of an enum. An agent runs these lines as they are
+// written, and `console-plugin check` reads a skill's format and never its commands. What a line
+// means is still read by hand.
 import { readdirSync, readFileSync } from "node:fs";
 import type { ArgDescription } from "@skillcdn/console/plugin";
 import { describe, expect, it } from "vitest";
@@ -10,7 +11,11 @@ const package_ = new URL("../../", import.meta.url);
 const read = (path: string) => readFileSync(new URL(path, package_), "utf8");
 
 const skills = readdirSync(new URL("skills/", package_)).map((name) => `skills/${name}/SKILL.md`);
-const documents = [...skills, "SKILLCDN.md", "README.md"];
+/** The pages of the design, which the README's rows name: a command line may stand on any. */
+const pages = readdirSync(new URL("docs/", package_))
+  .filter((name) => name.endsWith(".md"))
+  .map((name) => `docs/${name}`);
+const documents = [...skills, "SKILLCDN.md", "README.md", ...pages];
 
 /** The words of `console plugin <key>` that are the console's and not this plugin's. */
 const THE_CONSOLES = new Set([
@@ -80,6 +85,7 @@ describe("what the documents name", () => {
 
   it("finds the lines it holds", () => {
     expect(linesIn(read("skills/messenger/SKILL.md")).length).toBeGreaterThan(8);
+    expect(pages).toContain("docs/connection.md");
     expect(faultsOf("route C0123 --nothing")).toEqual(["route has no --nothing"]);
     expect(faultsOf("route C0123 --as nobody")).toEqual(["--as of route takes no nobody"]);
     expect(faultsOf("nothing")).toEqual(["no command or query nothing"]);

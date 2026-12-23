@@ -1,6 +1,6 @@
 # AGENTS.md
 
-What working in `plugins/hr/` asks beside the repository's [AGENTS.md](../../AGENTS.md), read before you change anything here ([ADR-0022](../../docs/adr/0022-what-an-agent-is-handed-every-session-is-short-and-a-plugins-own-rules-are-an-agents-md-of-its-folder.md)): the commands, and what was learned the hard way of this plugin alone. Its design, which the code is read against, is its [README.md](README.md).
+What working in `plugins/hr/` asks beside the repository's [AGENTS.md](../../AGENTS.md), read before you change anything here ([ADR-0022](../../docs/adr/repository.md)): the commands, and what was learned the hard way of this plugin alone. Its design, which the code is read against, is mapped in its [README.md](README.md), and the page of `docs/` a row of it names says the rest: read the map, then the page of what you change.
 
 ## Working on it
 

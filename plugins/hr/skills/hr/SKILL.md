@@ -12,11 +12,15 @@ skillcdn:
 ---
 # Leave through HR
 
-The plugin keeps the workspace's leave as records of the console. You act as the person whose token you hold. A request goes to that person's manager and on through whatever steps HR added, one decision after another, each reaching whoever it is for wherever they are, and you wait for each as for any decision.
+The plugin keeps the workspace's leave as records of the console.
+You act as the person whose token you hold.
+A request goes to that person's manager and on through whatever steps HR added, one decision after another, each reaching whoever it is for wherever they are, and you wait for each as for any decision.
 
 ## Commands
 
-`console plugin hr` lists what the person may run and names the board project, and `console plugin hr help <command>` says one in full. A query prints JSON. `requests` and `ledger` stop at twenty lines and `announcements` at ten; `--limit <n>` says how many.
+`console plugin hr` lists what the person may run and names the board project, and `console plugin hr help <command>` says one in full.
+A query prints JSON.
+`requests` and `ledger` stop at twenty lines and `announcements` at ten; `--limit <n>` says how many.
 
 | Do | Command |
 |---|---|
@@ -35,8 +39,11 @@ The plugin keeps the workspace's leave as records of the console. You act as the
 ## How a request goes
 
 1. When the person asks for days, read `preview` first: it counts the span in working days, weekends and holidays not being leave, and writes nothing.
-2. Run `request` once. It refuses in the person's language; say the refusal as it was said, and ask what they want instead.
-3. Where someone must approve, the command prints the decision's id and the project it waits in, and exits with 3: wait with `console decision <id> --wait 100`, which reads it from any checkout. A line of several steps goes on by itself, and `request-view <id>` says how far it has come and whom it waits for. Where nobody has to approve, the leave is recorded at once.
+2. Run `request` once.
+   It refuses in the person's language; say the refusal as it was said, and ask what they want instead.
+3. Where someone must approve, the command prints the decision's id and the project it waits in, and exits with 3: wait with `console decision <id> --wait 100`, which reads it from any checkout.
+   A line of several steps goes on by itself, and `request-view <id>` says how far it has come and whom it waits for.
+   Where nobody has to approve, the leave is recorded at once.
 4. An answer in someone's own words returns the request, with their words in its note: read them to the person, who cancels it and asks again as the words say.
 5. A request the person made in a messenger, through another plugin, is theirs as any other: `requests` and `request-view` name the plugin it came through as `requestedVia`.
 
@@ -53,9 +60,12 @@ Whoever someone reports to in the console holds the role `manager`, which nobody
 
 ## Rules
 
-- Request what the person asked, once: a request repeated overlaps the first. Leave starts at most two years ahead, and one person's leave is asked for at most thirty times a day, cancelled requests counted (`too_many_requests`): never request and cancel in a loop.
-- Act for someone else only where the person you work for manages them, and cancel only their own requests: HR cancels for others. HR's work is the skill `hr-administration`, and writing announcements the skill `hr-announcements`.
-- Say the numbers the plugin says, with the day they hold for. Do not compute a balance, and do not promise days the plugin has not promised.
+- Request what the person asked, once: a request repeated overlaps the first.
+  Leave starts at most two years ahead, and one person's leave is asked for at most thirty times a day, cancelled requests counted (`too_many_requests`): never request and cancel in a loop.
+- Act for someone else only where the person you work for manages them, and cancel only their own requests: HR cancels for others.
+  HR's work is the skill `hr-administration`, and writing announcements the skill `hr-announcements`.
+- Say the numbers the plugin says, with the day they hold for.
+  Do not compute a balance, and do not promise days the plugin has not promised.
 - The reason is the person's: give it as they gave it, and add nothing.
 - Nobody approves their own leave, through an agent or not.
 - Say what was done in the run's report, with the id the command printed.

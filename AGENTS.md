@@ -37,7 +37,7 @@ Run everything from the repository root through pnpm. Do not use `npm`, `npx` or
 
 **Bound to a console?** When `.skillcdn-console.json` is in this checkout, or `console whoami` names a project, work the task through that SkillCDN console (`console help` says how).
 
-**Before you start.** Read this file and, before you edit in a plugin's folder, its `AGENTS.md` and its `README.md`, which carries its design. Check [docs/roadmap.md](docs/roadmap.md) for what is in progress, then what is next, and [docs/adr/](docs/adr/README.md) before questioning a past decision. If a product decision is missing, do not guess: it is the person's, asked at the design checkpoint or added to the roadmap under Undecided.
+**Before you start.** Read this file and, before you edit in a plugin's folder, its `AGENTS.md`, its `README.md`, the map of its design, and the page of its `docs/` the map names for your change. Check [docs/roadmap.md](docs/roadmap.md) for what is in progress, then what is next, and [docs/adr/](docs/adr/README.md) before questioning a past decision. If a product decision is missing, do not guess: it is the person's, asked at the design checkpoint or added to the roadmap under Undecided.
 
 **While working.** The design first: a plugin's commands, queries, decisions, tasks, hooks, jobs, pages and capabilities, and who reads what, are decided as the table in its README before any code, and shown to the person. Stay inside the task's scope: one plugin per change, no drive-by reformatting, renames or dependency bumps. Prefer the boring solution; add an abstraction when the second use appears, not before.
 
@@ -62,9 +62,9 @@ Run everything from the repository root through pnpm. Do not use `npm`, `npx` or
 
 | Before you... | Read |
 |---|---|
-| write or change a plugin | the contract and the skill `building-a-plugin` in `node_modules/@skillcdn/console/` (`docs/specs/plugins.md`, `skills/building-a-plugin/SKILL.md`), in the order the skill gives; then [conventions.md](docs/guide/conventions.md), what this repository asks on top, and [rules.md](docs/agreement/rules.md) |
+| write or change a plugin | the skill `building-a-plugin` and the contract in `node_modules/@skillcdn/console/` (`skills/building-a-plugin/SKILL.md`, then `docs/specs/plugins.md`, a map to its pages); then [conventions.md](docs/guide/conventions.md), what this repository asks on top, and [rules.md](docs/agreement/rules.md) |
 | write code or a test, or add a dependency | [code.md](docs/agreement/code.md) |
-| change behaviour, a skill, the shape of records or of the repository | [docs.md](docs/agreement/docs.md): which document changes with it |
+| change behaviour, a skill, records or the repository's shape, or write a document | [docs.md](docs/agreement/docs.md): what changes with it, and how one is written |
 | run a command other than `pnpm check` | [commands.md](docs/agreement/commands.md) |
 | write a changeset, release, or work beside another agent | [sharing-main.md](docs/agreement/sharing-main.md) |
 | begin in a fresh checkout, or change the shape of the repository | [project.md](docs/agreement/project.md) |

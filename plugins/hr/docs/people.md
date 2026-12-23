@@ -1,0 +1,59 @@
+# People
+
+A page of HR's design, whose map is the [README](../README.md#the-design): the people whose leave is kept here, from the day they are enrolled to the day they leave, who is shown whom of them, and the language each is told in.
+Read it before you change `enroll`, `offboard`, `people` or `calendar`, the hooks on a person leaving the console or coming back, which people a caller is shown, or the language a text is written in.
+
+## Enroll a person
+
+Hire day, policy, working days; turn their leave on or off.
+
+The command `enroll`, writing a record of `people` and the days the policy owes so far, and answering what it wrote, what is available, and where first-year monthly days came from.
+
+Tests: `enroll` writes the record and the credits, and says what it wrote; needs the hire day for leave on and a policy that exists; leave turned on after someone's last day takes that day away; is HR's alone, for anyone but themselves, whose own are another HR's or an administrator's (`own_record`).
+
+## Write the day a person leaves
+
+The command `offboard`.
+
+Tests: nothing accrues after it; a request past it is refused; HR's own is another HR's or an administrator's.
+
+## Hear that someone left the console
+
+The hooks on `console:person.deactivated` and `console:person.reactivated`: leave off from the day they left, with a task for HR to settle; a task for HR to say whether a returner's leave is on again.
+
+Tests: turns off and asks once though delivered twice; takes the day from the directory, else from the event; ignores a login never enrolled; asks about a returner once a day and leaves their leave off.
+
+## See the people
+
+Every member with their record and manager, with `--balances` their annual balance, or a manager's people, each with a page of their own.
+
+The query `people`.
+
+Tests: HR sees everyone, enrolled or not; a manager those below them; anyone else nobody; the balances only when asked, and as the configuration allows.
+
+## See who is out when
+
+Who starts it: a member, within `calendarVisibility`, where `everyone` is everyone the console shows them and `team` is the people of their teams in the console, or for someone in no team those who share their manager, with that manager and the people below them; a manager, with a view of their people; HR.
+
+The query `calendar`: a day per person per working day of leave, the kind where allowed, never the reason; leave whose cancellation waits is drawn as the leave it still is.
+
+Tests: shown by scope, a team's by the console's teams; the kind to the manager; the reason to nobody; leave being cancelled still shown; a span too long refused.
+
+## Show a member nobody the console keeps from them
+
+The console's read of the people the caller may see (`seenByCaller`, the console's ADR-0168), asked in a person's call that is not HR's, since the plugin holds the whole directory for its hooks and its job and would read everyone in that call too.
+
+- What the configuration opens to everyone, the calendar and the balances with their history, is everyone the console shows the caller; a team is those of it the console shows them; a person named through the `api` is one it shows them, as a login given to a command is.
+- What the plugin itself decides is read from the whole directory: HR's view, the people below a manager, and who decides a request, named to whoever the request is for whether the console shows them that person or not.
+- Whoever reads a request only because the balances were opened reads, of its line, the people the console shows them.
+- A hook and the job ask for no caller's view, which the console refuses them.
+
+Tests: on a console that keeps its people apart: who is out, on the calendar and the overview, by whom the console shows; a team narrowed to those shown; a manager's people and HR's view whole; a balance, a ledger and the requests of someone not shown refused, and one request answered as if it were not there;
+a line's people left out for a colleague and named to the requester and to whoever is asked; a person named through the `api` unknown where not shown, and a plugin as itself asked for no view; none asked by the hook or the job.
+
+## Say it in the language of whoever reads it
+
+A decision in the language of whoever is to answer it, a task in HR's, a refusal, a command's answer and a policy's sentence in the caller's, the ledger's own notes in the reader's;
+a person the pages have not seen reads the workspace's language where an administrator set one, else the caller's, and a job the workspace's, English where none is set (the console's ADR-0065 and the console's ADR-0081).
+
+Tests: each of them, in Korean and in English.

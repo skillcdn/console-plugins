@@ -1,8 +1,8 @@
 // An announcement as people read it: the blocks of ../shared/rich-text.ts turned into elements one
 // by one, each filled with text, so that nothing a person or an agent wrote is ever read as HTML. A
-// picture comes over the bridge and shows as a blob of its own type. A link to the web opens in a
-// new tab through the console, right after the press (its ADR-0067), and a link to a page of the
-// console goes there, an address on the console's own origin included.
+// picture comes over the bridge and shows as a blob of its own type. A link to the web is opened
+// by the frame itself in a new tab, on the press (the console's ADR-0067), and a link to a page of
+// the console goes there, an address on the console's own origin included.
 import type { PluginFrame } from "@skillcdn/console/plugin/web";
 import { PICTURE_TYPES } from "../shared/contracts.js";
 import { type Block, consolePathOf, type List, type Mark, type Span } from "../shared/rich-text.js";

@@ -166,7 +166,7 @@ export function refusalCode(error: unknown): string | null {
 
 /**
  * The refusals that say the plugin called is not there to answer: off, waiting for consent to its
- * new version (`plugin.disabled` too before console 0.8), gone or failing.
+ * new version, gone or failing.
  */
 const ABSENT = new Set([
   "plugin.disabled",

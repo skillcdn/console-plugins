@@ -1,9 +1,9 @@
 // The pictures put on a decision, where an administrator turned on `outbound:files.slack.com` and
 // the workspace's installation gives `files:write`. Each is read from the console as the preview
-// it draws (`decisions.file` with `preview`, from console 0.7.1): a PNG or a JPEG no longer than
-// `PREVIEW_EDGE` on its longer side, upright, and nothing else of what was written beside it.
-// Where it draws none (a GIF, a WebP, one too large to draw, a console busy drawing others) the
-// file itself is read, as a console before 0.7.1 answers it either way; and what is read is taken
+// it draws (`decisions.file` with `preview`): a PNG or a JPEG no longer than `PREVIEW_EDGE` on its
+// longer side, upright, and nothing else of what was written beside it. Where it draws none (a
+// GIF, a WebP, one too large to draw, a console busy drawing others) the file itself is read; and
+// what is read is taken
 // for a picture by its own first bytes, whatever its type says. A PNG, a JPEG or a GIF is shown in
 // the message that asks the decision itself: copied to the workspace before it, the copy shared
 // nowhere, which leaves it to the bot whose message shows it, and put in the message as an image

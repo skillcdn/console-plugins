@@ -129,7 +129,7 @@ function askedOf(decision: RestDecision): string[] {
   return deciders.length > 0 ? deciders : [decision.decider.id];
 }
 
-/** Whether the console refused because the project is archived (its ADR-0193), by its own code. */
+/** Whether the console refused because the project is archived (the console's ADR-0193), by its own code. */
 export function archivedBoard(error: unknown): boolean {
   return isPluginRefusal(error) && error.code === "project.archived";
 }

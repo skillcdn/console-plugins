@@ -4,7 +4,7 @@ packages:
 # One version per shared tool. Workspace packages reference these as "catalog:".
 # @skillcdn/console is the one version every plugin here is built against: before 1.0 the plugin
 # API moves with the console's line, so the plugins are rebuilt together when it moves
-# (docs/adr/0003-every-plugin-is-built-against-one-version-of-the-console-and-they-move-together.md).
+# (ADR-0003, docs/adr/repository.md).
 catalog:
   "@skillcdn/console": ^0.8.0
   "@types/node": ^24.19.5

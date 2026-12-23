@@ -494,7 +494,7 @@ describe("a run the console ended", () => {
   const KEPT_KO = `${LEFT_KO} 이어서 하려면 작업을 다시 맡으면 됩니다.`;
   const KEPT_EN = `${LEFT_EN} Take the task again to go on with it.`;
   /**
-   * The end of a run the console had not heard from, as the console hands it over (its ADR-0299):
+   * The end of a run the console had not heard from, as the console hands it over (the console's ADR-0299):
    * nobody's act, of a task named by its number, with whose run it was told under `ready`.
    */
   const ended = (whom: readonly Told[], more: Record<string, unknown> = {}): PluginHookEvent => ({
@@ -2227,7 +2227,7 @@ describe("the kinds", () => {
 });
 
 /**
- * What a person who chose nothing in the console is told of (its ADR-0215): their agent accounts,
+ * What a person who chose nothing in the console is told of (the console's ADR-0215): their agent accounts,
  * the decisions addressed to them, and the tasks up for their verdict or back from one.
  */
 const PERSON_KINDS = {

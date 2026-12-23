@@ -1,5 +1,5 @@
 // The events the plugin emits, in one place: its contract with the plugins that read them
-// (ADR-0010), written in README.md, "The contract", and held to it by contract.test.ts. The console
+// (ADR-0010), written in docs/contract.md, and held to it by contract.test.ts. The console
 // answers them, ninety days back, to whoever holds any role of the plugin, and `member` is
 // everyone's: so an event is the id of one record, which says nothing to whoever may not read that
 // record, or nothing at all, and never a person, a name or what HR chose (ADR-0019). Whoever hears

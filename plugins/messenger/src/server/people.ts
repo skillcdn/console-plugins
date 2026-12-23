@@ -1,6 +1,6 @@
 // What the console says of people that the messages need: the language each reads in, and their
 // names. A person the pages have not seen yet has no language: the workspace's stands in where an
-// administrator set one (ADR-0081 of the console), else the connection's, the language whoever
+// administrator set one (the console's ADR-0081), else the connection's, the language whoever
 // connected Slack chose for the app. The console's `languages` is what the console speaks, and says
 // nothing of what the organization reads; `language` with `languageSet` does.
 import type { PluginContext } from "@skillcdn/console/plugin";

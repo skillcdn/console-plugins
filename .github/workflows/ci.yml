@@ -19,8 +19,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     # A plugin's tests run against a context in memory and the package as a console reads it;
-    # no database, no network, nothing of a console running (docs/specs/plugins.md of the console,
-    # "Authoring"). The one thing a check needs is the Node.js the console runs on.
+    # no database, no network, nothing of a console running (docs/specs/plugins/authoring.md of
+    # the console). The one thing a check needs is the Node.js the console runs on.
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

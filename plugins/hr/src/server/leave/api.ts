@@ -2,7 +2,7 @@
 // or a query runs, under the caller's roles as the console passes them through, and offers nothing
 // those do not. A person's call through another plugin is the person's; a plugin calling as itself
 // holds the roles granted to it here and is no person, so that what only a person does it is
-// refused. Written in README.md, "The contract", and held to it by contract.test.ts.
+// refused. Written in docs/contract.md, and held to it by contract.test.ts.
 import {
   type ApiDefinition,
   type PluginContext,

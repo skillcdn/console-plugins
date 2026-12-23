@@ -1,52 +1,68 @@
-# Architecture Decision Records
+# Decisions
 
-One short file per decision that has lasting consequences and that a future contributor might reasonably want to undo: the shape of the repository, how a plugin is named and published and who runs its first publish, what every plugin is built against, what every plugin speaks, how a plugin is versioned, how people are told outside the console and in whose name, what a plugin owes the plugins that read it, what a request from a messenger may do while it is answered, what a plugin's pages may draw, how several Slack workspaces share one console, what a person is told of their own work and who decides it.
+What is decided about this repository and its plugins and why, a page for each area.
+A page says what holds today: an entry is edited when its decision changes, and git history keeps what it said before.
 
-## Rules
+| Page | What it covers |
+|---|---|
+| [repository.md](repository.md) | What the repository holds and the shape it proposes, how a plugin is packaged, named on the registry and published, how it is versioned and which consoles it declares, the two languages, what an agent is handed every session, and how the documents and these decisions are written. |
+| [plugins.md](plugins.md) | What every plugin here holds to beyond the console's contract: what it owes the plugins that read it, who reads what it holds, and what its pages may draw. |
+| [messenger.md](messenger.md) | How people are told outside the console: the one plugin every notification leaves through, what a request from a messenger may do, the Slack workspaces and who accepts one, whose an account is, and who is told of what. |
+| [messenger-messages.md](messenger-messages.md) | What a message of the messenger says and carries: in whose name it is posted, who is mentioned, a decision's answers, its pictures and how it is drawn again, and what a channel is told of leave. |
 
-- Copy [`0000-template.md`](0000-template.md) to `NNNN-short-title.md` using the next free number.
-- Keep it under a page: context, decision, consequences. No essays.
-- An accepted ADR is never edited, apart from its status line. To change course, write a new ADR and mark the old one `Superseded by ADR-NNNN`.
-- If two changes take the same number, the one that lands second renumbers.
-- A new record takes a row at the end of the index: its number, its decision and its status; the date is the record's. The index stands in sections of twenty-five rows, each under the table's header again, once it reaches the twenty-sixth.
-- A record's status line and its row change together: where a later record supersedes or amends a point of it, both say which point and by which record.
+Decisions about the contract of a plugin are made in the console's repository, and decisions about SkillCDN in the main repository, never here.
+
+## Reading
+
+- Before you work in an area, or question how something in it is done, read its page: the table above says which, and it is one read.
+- Code and documents cite a decision by its number.
+  `git grep -n "^## .*ADR-0019" docs/adr` finds its entry, and the heading alone says what was decided.
+  For one decision read the entry, the lines from its heading down to the next, and not the page.
+- To find a decision by its subject, search the headings for a word: `git grep -n -i "^## ADR.*workspace" docs/adr`.
+- A decision of the console's is cited with those words before its number, `the console's ADR-0168`, every time, since the console numbers its own.
+  It is found in the console's repository the same way, and never here.
+- An entry says what holds and what was turned down, never what held before: `git log -L '/^## ADR-0019/,/^## /:docs/adr/plugins.md'` shows how an entry changed.
+- Until 2026-12-23 a decision was a file of its own that was never edited, with its context and its consequences.
+  Those thirty records are in git: `git show 2164ab0:docs/adr/` lists them, and a link of a version released before then leads to one of them.
+
+## What gets an entry
+
+A decision that is expensive to undo, or that someone would reasonably propose to undo: the shape of the repository, how a plugin is named, published or versioned, what a plugin owes another plugin or a reader of its data, a stored format, a security rule, a rule of how we work.
+
+Behaviour is not a decision: what a command answers, a limit, a default, a wording.
+It is written once, in the plugin's README or the page of its design, or in the guide ([docs/README.md](../README.md) says which document that is), and the commit that changes it says why.
+Where the next editor would otherwise undo it, a comment at the code says why as well.
+
+A change of behaviour gets an entry all the same when you turned down an alternative the next person would try: the way that looks simpler, or the one a reader of the code reaches for first.
+The entry is then what was chosen and its `Rejected:` line, which saves that attempt.
+
+When in doubt, ask two things.
+Would the entry have to be edited whenever the behaviour is tuned?
+Then it is behaviour.
+Did you choose against an alternative that someone will propose again?
+Then it is a decision, however small the behaviour.
+
+## Writing an entry
+
+```markdown
+## ADR-NNNN: <what is decided, as a statement under 100 characters>
+
+<What was chosen, at the level someone would have to undo. One to three sentences.>
+Why: <the reason that decided it.>
+Rejected: <what was turned down and why, a clause each; only what someone would propose again.>
+Open: <a question left open. Leave the line out when there is none.>
+Spec: [messenger's decisions.md](../../plugins/messenger/docs/decisions.md), "<section>".
+```
+
+- The number is the one `node scripts/check-decisions.mjs --next` prints.
+  If two changes take the same number, the one that lands second renumbers.
+- An entry goes on the page of its area, among the entries it belongs with, and the page's row in the table above still says what the page covers.
+  A new page is for a new area, and takes a row.
+- To change a decision, edit its entry where it stands, in the change that changes the code: the number stays, and so does every citation of it.
+  Records that amended one rule in turn are one entry, whose heading carries each number (`## ADR-0005, ADR-0006: ...`).
+  A decision that no longer holds and that nothing cites is deleted.
+- `Spec:` names where the behaviour is said, a plugin's README, a page of its design or a page of the guide, with the heading of each section in quotes; the entry does not say the behaviour again.
+  A decision about how we work, which no document specifies further, has no `Spec:` line.
+- `pnpm check` holds every number that code or a document cites to exactly one heading, every `Spec:` line to a file and to headings that are there, an entry to 2,000 characters and a page to 24 KiB, and warns from 1,400 characters and 16 KiB (`scripts/check-decisions.mjs`).
+  An entry that grows past that is carrying behaviour.
 - This repository is public: no business reasoning, no operations details, no comparisons with other products.
-- Decisions about the contract of a plugin are made in the console's repository, and decisions about SkillCDN in the main repository, never here.
-
-## Index
-
-| ADR | Decision | Status |
-|---|---|---|
-| [0001](0001-this-repository-holds-the-reference-plugins-and-proposes-a-shape-for-a-repository-of-several.md) | This repository holds the reference plugins of the console and proposes a shape for a repository of several; the contract stays in the console's repository, and nothing of it is defined or repeated here | Accepted |
-| [0002](0002-one-package-per-plugin-published-to-the-registry-under-one-scope-and-versioned-on-its-own.md) | One package per plugin under `plugins/<key>`, published to the registry as `@skillcdn/console-plugin-<key>` under MIT, versioned on its own from changesets through trusted publishing, never installed from a git tag | Accepted; point 3 stands as written (amended by ADR-0005, superseded); the first publish of point 2 superseded by ADR-0007 |
-| [0003](0003-every-plugin-is-built-against-one-version-of-the-console-and-they-move-together.md) | Every plugin is built against one version of `@skillcdn/console`, the catalog's, with the console's toolchain, and they move to the next line together | Accepted; point 2 amended by ADR-0006 |
-| [0004](0004-every-plugin-speaks-english-and-korean-from-its-first-commit.md) | Every plugin speaks English and Korean from its first commit: the manifest's maps, the pages' words, the skills' translations | Accepted |
-| [0005](0005-a-plugin-is-versioned-on-the-consoles-line-with-a-patch-of-its-own.md) | A published plugin's major and minor are the console's line, its patch its own; lines are adopted in order with one `minor` each, every other release is a `patch` read by its entry, and a new plugin's first number is the one written by hand | Superseded by ADR-0006 |
-| [0006](0006-a-plugin-has-a-version-of-its-own-and-declares-the-consoles-it-runs-on.md) | Each plugin is versioned on its own under semver from 0.1.0, the same rule as any plugin written elsewhere; the consoles it runs on are a semver range in its manifest once the console reads the field, and the catalog's console lies inside every range; no number is written by hand | Accepted; who publishes the first version superseded by ADR-0007 |
-| [0007](0007-a-plugin-is-named-on-the-registry-by-hand-and-its-first-version-is-the-workflows.md) | A maintainer publishes a new plugin once at 0.0.0, so that the package exists and its trusted publisher can be named, and its first version is the workflow's, with provenance, since a publisher that does not publish within two days expires | Accepted; who publishes `0.0.0` and names the publisher superseded by ADR-0012 |
-| [0008](0008-every-notification-leaves-the-console-through-the-messenger-plugin-which-reads-what-it-tells-as-a-principal.md) | Every notification leaves the console through one plugin, `messenger`, an adapter per messenger inside it; a producer emits the thin events it emits for itself, and `messenger` reads the rest as a principal holding a role in the producer and acts for a person through the console's call for one; what happens in a messenger returns through the console | Accepted; point 4 amended by ADR-0011; who is told of the board amended by ADR-0017 |
-| [0009](0009-a-message-about-a-persons-own-action-is-shown-as-theirs-under-the-apps-mark-and-as-the-plugins-where-nobody-matches.md) | A message about a person's own action is posted with their name and picture under the app's mark, with no notice and no switch; leave recorded by another is still the owner's, saying who recorded it; where no account matches by email, the message is the app's and names the person | Accepted |
-| [0010](0010-a-plugins-events-and-api-are-its-contract-with-other-plugins-and-a-plugin-calling-for-a-person-is-that-person.md) | A plugin's events, its `api` and the option keys of its decisions are its contract with other plugins, written in its README, held by a test and versioned with it; the `api` offers nothing the commands and queries do not; a plugin that calls for a person is that person, refused only for a security reason the design states | Accepted |
-| [0011](0011-an-incoming-request-from-a-messenger-is-answered-within-the-request-alone-and-what-others-read-is-the-hooks-and-the-jobs.md) | Within a request from a messenger, `messenger` answers the request alone: the signature verified, the form opened or checked for the person who pressed, a refusal told to the presser through the request's own address; nothing anyone else reads is written from it, the producer's events bringing the hooks what to write | Accepted; amends point 4 of ADR-0008 |
-| [0012](0012-an-agent-runs-a-plugins-first-publish-and-the-maintainer-gives-only-what-proves-who-they-are.md) | An agent runs a plugin's first publish from a maintainer's machine, from packing to naming the trusted publisher, and the maintainer gives only what proves who they are: the registry's sign-in and each write's second factor, which never passes through the agent | Accepted |
-| [0013](0013-a-plugins-look-is-the-consoles-parts-and-a-plugins-class-places-them.md) | A plugin's look is the console's parts: every `sc-` class it names is a part's in the console's catalogue and every token one the console defines; a class of the plugin's places a part and gives nothing a look; what a plugin still draws is listed in its `src/web/drawn.json`, which only gets shorter, and a part the console lacks is proposed there; `pnpm check:styles` holds it | Accepted |
-| [0014](0014-several-slack-workspaces-are-one-app-installed-in-each-and-a-project-is-told-in-the-workspace-it-is-for.md) | Several Slack workspaces in one console are one app, distributed and installed in each from a link whose return its state alone verifies; a connection per workspace names its projects, one the default; the bot token is kept per workspace in a secret setting with a value per key, proposed to the console; people matched in each workspace; a project told in its workspace, a request answered in the one it came from | Accepted |
-| [0015](0015-what-a-person-is-told-of-their-own-work-is-theirs-to-choose-on-the-console-and-through-their-agent.md) | The messenger tells each person of their own tasks, the decisions waiting on them and their agent accounts in a direct message, never whoever made the change; what each is told is theirs to choose by kind, by project, at once or daily, on a page every member has and through their agent's command, each message carrying a button that turns its kind off | Accepted; points 1 and 2 superseded by ADR-0017; the project page amended by ADR-0018; the button of point 3 amended by ADR-0023 |
-| [0016](0016-a-workspace-installed-through-a-link-waits-until-whoever-keeps-the-messenger-accepts-it.md) | A workspace that installs the messenger's app through a link waits, matched to nobody and told nothing, until whoever keeps the messenger accepts it on the console or with `workspace <id> --accept`; one connected already stays so when installed again | Accepted; adds to ADR-0014; who accepts, of point 2, superseded by ADR-0025 |
-| [0017](0017-the-console-decides-who-is-told-and-the-messenger-sends-on-what-it-told-of-which-each-member-chooses-what-reaches-them.md) | The console decides who is told of what happens on the board; the messenger holds `notifications:read` and sends on what the console told, to whom it told it and never to whom it woke itself; a member chooses in the messenger which of it reaches them in Slack, each kind and the tasks they turned on, at once or daily, kept in the messenger's own records | Accepted; supersedes points 1 and 2 of ADR-0015, amends ADR-0008 |
-| [0018](0018-the-messenger-has-no-page-on-a-project-and-the-workspace-each-is-told-in-is-said-on-its-connection-page.md) | The messenger has no page on a project; which workspace each project is told in is said on its Connection page, beside the workspaces, where there are several; the messenger is placed on projects by what an administrator chose, with no page on them | Accepted; amends ADR-0015 |
-| [0019](0019-what-a-plugin-holds-is-read-door-by-door-by-whoever-its-work-needs-it.md) | What a plugin holds is read door by door, by the role whose work needs it: a collection names no `read` unless someone reads it there, an event carries the id of one record or nothing, words a person writes are hidden in the event a command leaves, a log keeps no person and no thing; a README's "Who reads what" says it and a test holds it | Accepted; adds to ADR-0010; what it proposes to the console is not pursued (ADR-0020) |
-| [0020](0020-what-a-channel-is-told-of-leave-follows-hrs-own-settings.md) | What colleagues read of a leave is HR's to decide wherever they read it: HR's view of a request says whether they may read the kind, and the messenger says it in a channel only where they may | Accepted; adds to ADR-0009 and ADR-0019; carried to the leave itself by ADR-0026 |
-| [0021](0021-the-messenger-tells-the-console-whose-an-account-is-from-a-link-the-matching-wrote-and-nothing-else.md) | The messenger tells the console whose a Slack account is, with the optional capability `people:accounts`, from a link the matching by work email wrote and from nothing else, by Slack's ids, and only of a workspace an administrator of the console accepted; an account of another organization in Slack is nobody's; what the console keeps is brought to the live links with every matching and every hour, and a workspace taken away takes with it what was said of it; an agent account's wake from Slack then says which member wrote and whether a supervisor of the account did | Accepted; adds to ADR-0009, ADR-0014 and ADR-0016; point 3 amended by ADR-0025 |
-| [0022](0022-what-an-agent-is-handed-every-session-is-short-and-a-plugins-own-rules-are-an-agents-md-of-its-folder.md) | What every session is handed is short: the root `AGENTS.md` holds the rules and the workflow within 200 lines and 8 KiB, the rest is pages of `docs/agreement/` read when the work calls for them, a plugin's own rules are the `AGENTS.md` of its folder, and `pnpm check` holds the bound | Accepted; amends the order of a plugin's README in the conventions (ADR-0001, point 4) |
-| [0023](0023-a-message-that-asks-a-decision-carries-its-answers-and-no-button-that-turns-its-kind-off.md) | A message that asks a decision with its options carries its answers and no button that turns its kind off, which the page and `notify` do; every other message keeps it, and one sent with it before still turns the kind off | Accepted; amends ADR-0015, point 3 |
-| [0024](0024-a-person-a-message-names-is-mentioned-where-they-have-an-account-in-its-workspace.md) | A person a message names is mentioned where they have an account in its workspace, and named where they have none there: in direct messages, where it tells them nothing, and in a request's conversation and a channel, where it tells them; a notification says the name; an agent account is never mentioned where a mention would reach it; a line of the day's message keeps who did it by id | Accepted; adds to ADR-0009 and ADR-0017 |
-| [0025](0025-a-workspace-is-accepted-by-an-administrator-of-the-console.md) | Only an administrator of the console accepts a Slack workspace that installed the messenger's app, since its members' addresses then stand for the console's people; whoever keeps the messenger keeps the rest, and a workspace a keeper accepted before stays connected | Accepted; supersedes who accepts in ADR-0016, point 2; amends ADR-0021, point 3 |
-
-| ADR | Decision | Status |
-|---|---|---|
-| [0026](0026-a-channel-is-told-of-leave-only-where-hr-shows-it-to-everyone.md) | A Slack channel is told of approved leave only where HR's calendar shows leave to everyone, as HR's view of a request now says (`shownToAll`); a channel line never says who recorded the leave; a channel shared with another organization in Slack is no route, and is asked again before each telling | Accepted; adds to ADR-0020 |
-| [0027](0027-a-decisions-pictures-are-shown-in-its-message-from-a-copy-shared-in-no-conversation.md) | A decision's PNG, JPEG or GIF is shown in the message that asks it, from a copy in the workspace completed into no conversation, in place of a body line that is that picture alone, else after the body; a WebP, and every picture where Slack refuses the message with them, follow it as files | Accepted |
-| [0028](0028-a-decisions-picture-is-sent-to-slack-as-the-consoles-preview.md) | A decision's picture is sent to Slack as the preview the console draws, 1600 pixels on its longer side at most, where it draws one (from console 0.7.1), else as the file itself: a GIF, a WebP, one the console is too busy to draw; Slack is given the name ending as the bytes are | Accepted; adds to ADR-0027 |
-| [0029](0029-a-message-that-shows-a-picture-asks-slack-again-while-slack-reads-the-copy.md) | A message that shows a picture, refused by Slack while it reads the copy (`invalid_blocks`), asks again after one, two and four seconds; only then, or once the hook's time runs short, does it go without its pictures, which follow it | Accepted; adds to ADR-0027 |
-| [0030](0030-a-decisions-message-is-drawn-again-whole-once-it-is-answered-wherever-that-was.md) | A decision's message is drawn again whole once answered, its buttons gone and the answer above the question; each message that asks one is kept (`asked`) until `console:decision.answered` draws it again, wherever the answer was given; a press on one answered already draws it so too | Accepted; supersedes a consequence of ADR-0027 |

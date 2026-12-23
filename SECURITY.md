@@ -2,11 +2,15 @@
 
 ## Reporting a vulnerability
 
-Please report security issues privately. Do **not** open a public issue, discussion or pull request for a suspected vulnerability.
+Please report security issues privately.
+Do **not** open a public issue, discussion or pull request for a suspected vulnerability.
 
-Use GitHub's private vulnerability reporting for this repository: **Security → Report a vulnerability**. Include what you found, how to reproduce it, and the impact you expect. We will acknowledge the report, keep you informed while we investigate, and credit you when the fix ships unless you prefer otherwise.
+Use GitHub's private vulnerability reporting for this repository: **Security → Report a vulnerability**.
+Include what you found, how to reproduce it, and the impact you expect.
+We will acknowledge the report, keep you informed while we investigate, and credit you when the fix ships unless you prefer otherwise.
 
-If the issue is in the console itself, the host that runs plugins, the frames or the routes, rather than in a plugin here, report it to [`skillcdn/console`](https://github.com/skillcdn/console/security) the same way; if it is in SkillCDN, to [`skillcdn/skillcdn`](https://github.com/skillcdn/skillcdn/security). If it affects one installation rather than the code, tell whoever operates that installation.
+If the issue is in the console itself, the host that runs plugins, the frames or the routes, rather than in a plugin here, report it to [`skillcdn/console`](https://github.com/skillcdn/console/security) the same way; if it is in SkillCDN, to [`skillcdn/skillcdn`](https://github.com/skillcdn/skillcdn/security).
+If it affects one installation rather than the code, tell whoever operates that installation.
 
 ## Scope
 

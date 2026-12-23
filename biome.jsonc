@@ -84,10 +84,19 @@
       }
     },
     {
-      // The checks read the environment pnpm hands them; nothing of a plugin does.
+      // The checks read the environment pnpm hands them; nothing of a plugin does. A script
+      // imports the script beside it by the extension it has, .mjs.
       "includes": ["scripts/**/*.mjs"],
       "linter": {
         "rules": {
+          "correctness": {
+            "useImportExtensions": {
+              "level": "error",
+              "options": {
+                "forceJsExtensions": false
+              }
+            }
+          },
           "style": {
             "noProcessEnv": "off"
           }

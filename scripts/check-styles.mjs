@@ -1,4 +1,4 @@
-// Holds a plugin's pages to the console's parts (docs/adr/0013, docs/guide/conventions.md#pages):
+// Holds a plugin's pages to the console's parts (ADR-0013, docs/guide/conventions.md#pages):
 //
 //   1. every console class a plugin's web sources name (sc-...) is a class of a part in the
 //      console's catalogue, node_modules/@skillcdn/console/src/styles/README.md, never a class of

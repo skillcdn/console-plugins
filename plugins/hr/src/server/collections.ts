@@ -328,7 +328,7 @@ export const marks = defineCollection("marks", {
 /**
  * A task for HR that a person's call could not write: the console raises a decision in the board
  * project for whoever may use the plugin, but writes a task there only for someone who may see the
- * project (its ADR-0080), so the task waits here, one per key, until the daily job writes it as
+ * project (the console's ADR-0080), so the task waits here, one per key, until the daily job writes it as
  * the plugin and archives it.
  */
 export const chores = defineCollection("chores", {

@@ -1,5 +1,5 @@
 // Fails when a file an agent is handed without asking has grown past what a session should carry
-// (docs/adr/0022): AGENTS.md at the root and in a plugin's folder, CLAUDE.md and the rules under
+// (ADR-0022): AGENTS.md at the root and in a plugin's folder, CLAUDE.md and the rules under
 // .claude/rules/. Every session that works there reads such a file whole, and the longer it is,
 // the more of the session it takes and the less of it is followed. What does not fit moves to a
 // page the file links, with when to read it (docs/agreement/docs.md).

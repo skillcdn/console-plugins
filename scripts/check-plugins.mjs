@@ -8,7 +8,8 @@
 //      repository speaks (en and ko);
 //   3. the package is @skillcdn/console-plugin-<key>, MIT, ESM, with no runtime dependencies
 //      (everything it imports is bundled), the shared tools taken from the catalog, `files` that
-//      ship what runs, the scripts every plugin has, and its repository directory;
+//      ship what runs and the pages its README names, the
+//      scripts every plugin has, and its repository directory;
 //   4. the skills' manifest and every skill carry a Korean translation, and name this plugin's
 //      commands and the console's own, never another's;
 //   5. the stylesheet's classes carry the plugin's prefix, pl-<key>-, and it writes no colour of
@@ -19,7 +20,11 @@
 //   8. no Korean sentence of a plugin's sources writes a particle in both forms, "을(를)": the
 //      console's asObject, asSubject and asWay write the one its word takes;
 //   9. every README says who reads what, in the section its readers.test.ts holds to the code, and
-//      that test is the one plugins/hello has (docs/adr/0019).
+//      that test is the one plugins/hello has (ADR-0019);
+//  10. a README, the map of a plugin's design, and each page of its docs/ is one read: past
+//      PAGE_WARN_BYTES it is said to be growing long, and past PAGE_FAIL_BYTES it fails, to be
+//      parted by subject (docs/guide/conventions.md, "A plugin's README and the pages of its
+//      design").
 // Dependency-free but for the console's own manifest parser, which the root installs. Part of
 // `pnpm check`. A changed meaning is not caught here: a change to a plugin re-reads its README
 // and its skills by hand (docs/agreement/docs.md).
@@ -29,11 +34,14 @@ import process from "node:process";
 import { CURRENT_PLUGIN_API, parsePluginManifest } from "@skillcdn/console/plugin";
 
 const root = path.resolve(import.meta.dirname, "..");
-/** The languages every word for people is written in (docs/adr/0004). */
+/** The languages every word for people is written in (ADR-0004). */
 const LANGUAGES = ["en", "ko"];
 const SCOPE = "@skillcdn/console-plugin-";
 const SHIPPED = ["dist", "skills", "SKILLCDN.md", "console-plugin.json"];
 const SCRIPTS = ["build", "typecheck", "test", "check", "clean", "prepack", "postpack"];
+/** Where a page of a plugin's design is said to be growing long, and where it fails, in bytes. */
+const PAGE_WARN_BYTES = 16 * 1024;
+const PAGE_FAIL_BYTES = 24 * 1024;
 /** The test that holds who reads what to the code, the same in every plugin. */
 const READERS = "src/server/readers.test.ts";
 const REQUIRED_FILES = [
@@ -51,6 +59,7 @@ const REQUIRED_FILES = [
 ];
 
 const errors = [];
+const warnings = [];
 const fail = (file, message) => errors.push(`${file}: ${message}`);
 const read = (file) => readFileSync(path.join(root, file), "utf8");
 const exists = (file) => existsSync(path.join(root, file));
@@ -325,6 +334,10 @@ for (const key of plugins) {
         fail(file, `leaves ${shipped} out of files; the package ships what runs`);
       }
     }
+    // The README is the map of the design; the pages it names go where it goes.
+    if (isDirectory(`${dir}/docs`) && !(Array.isArray(pkg.files) && pkg.files.includes("docs"))) {
+      fail(file, "leaves docs out of files; the pages its README names ship with it");
+    }
     for (const script of SCRIPTS) {
       if (typeof pkg.scripts?.[script] !== "string") {
         fail(file, `has no ${script} script`);
@@ -390,7 +403,12 @@ for (const key of plugins) {
       fail(file, "does not start its body with a level-one heading");
     }
   }
-  for (const file of [`${dir}/SKILLCDN.md`, `${dir}/README.md`, ...skillFiles].filter(exists)) {
+  // The pages of the design, which say what the README's rows name.
+  const pages = isDirectory(`${dir}/docs`)
+    ? [...walk(`${dir}/docs`)].filter((file) => file.endsWith(".md"))
+    : [];
+  const said = [`${dir}/SKILLCDN.md`, `${dir}/README.md`, ...pages, ...skillFiles].filter(exists);
+  for (const file of said) {
     const text = read(file);
     for (const match of text.matchAll(/`console plugin ([a-z][a-z0-9-]*)/g)) {
       if (match[1] !== key && match[1] !== "<key>") {
@@ -458,6 +476,19 @@ for (const key of plugins) {
     fail(`${dir}/${READERS}`, `is not plugins/hello/${READERS}; it is copied and left as it is`);
   }
 
+  // 10. The map and its pages, each one read.
+  for (const file of [`${dir}/README.md`, ...pages].filter(exists)) {
+    const bytes = Buffer.byteLength(read(file).replaceAll("\r", ""));
+    if (bytes > PAGE_FAIL_BYTES) {
+      fail(
+        file,
+        `is ${bytes} bytes, over the ${PAGE_FAIL_BYTES} a page of a plugin's design may be; part it by subject`,
+      );
+    } else if (bytes > PAGE_WARN_BYTES) {
+      warnings.push(`${file}: is ${bytes} bytes and growing long (${PAGE_WARN_BYTES})`);
+    }
+  }
+
   // 7. The catalogs.
   if (!readme.includes(`](${dir}/)`)) {
     fail("README.md", `does not list ${dir}/ in its table of plugins`);
@@ -502,6 +533,9 @@ if (errors.length > 0) {
     process.stderr.write(`  ${error}\n`);
   }
   process.exit(1);
+}
+for (const warning of warnings) {
+  process.stdout.write(`plugins: warning: ${warning}\n`);
 }
 process.stdout.write(
   `plugins: ${plugins.length} plugin${plugins.length === 1 ? "" : "s"} (${plugins.join(", ")}) in the shape this repository asks, speaking ${LANGUAGES.join(" and ")}, naming ${commands.size} commands of the command line; ${links} links in ${markdown.length} Markdown files resolve\n`,

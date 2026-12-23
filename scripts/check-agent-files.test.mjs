@@ -1,8 +1,7 @@
-// Holds the check of the files an agent is handed (scripts/check-agent-files.mjs, docs/adr/0022)
+// Holds the check of the files an agent is handed (scripts/check-agent-files.mjs, ADR-0022)
 // to what it says: which files it measures, where it warns and where it fails.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-// biome-ignore lint/correctness/useImportExtensions: the module beside this one is .mjs, as every script here is
 import * as check from "./check-agent-files.mjs";
 
 const {
