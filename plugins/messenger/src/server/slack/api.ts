@@ -16,18 +16,13 @@ import { serverWords } from "../words.js";
 
 export const SLACK_API = "https://slack.com/api";
 
-/**
- * The console's `ctx.fetch`, called through `Reflect.apply`: `console-plugin check` of console
- * 0.4.6 reads the word fetch followed by a parenthesis anywhere in a server bundle as the global
- * the host removes, a call of the console's own among them, and refuses the plugin. The call is
- * the same; only its spelling differs.
- */
+/** The one way out of the module: the console's `ctx.fetch`, to a host an administrator allowed. */
 export function outbound(
   ctx: PluginContext,
   url: string,
   init: PluginFetchInit,
 ): Promise<PluginFetchResponse> {
-  return Reflect.apply(ctx.fetch, ctx, [url, init]) as Promise<PluginFetchResponse>;
+  return ctx.fetch(url, init);
 }
 
 const FORM = "application/x-www-form-urlencoded; charset=utf-8";
