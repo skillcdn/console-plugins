@@ -240,6 +240,18 @@ export const member = (id: string, email: string, extra: Record<string, unknown>
   ...extra,
 });
 
+/** A Slack whose workspace has these members: listed all at once, and found by address. */
+export const directoryOf = (
+  members: readonly { readonly profile: { readonly email: string } }[],
+): FakeSlack =>
+  fakeSlack({
+    "users.list": () => ({ ok: true, members: [...members] }),
+    "users.lookupByEmail": (params) => {
+      const user = members.find((one) => one.profile.email === params.email);
+      return user === undefined ? { ok: false, error: "users_not_found" } : { ok: true, user };
+    },
+  });
+
 export interface FakePerson {
   readonly id: string;
   readonly login: string;

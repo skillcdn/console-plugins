@@ -8,17 +8,21 @@ import { ACCOUNTS, sayAccountsOf } from "./accounts.js";
 import { disconnect, keep, match, onPersonChanged, status, workspace } from "./index.js";
 import { connectionsOf } from "./store.js";
 import {
+  brief,
+  calling,
   connected,
+  consoleEvent,
+  directoryOf,
   type FakePerson,
-  fakeSlack,
   HANA,
   JIHYE,
-  KEEPER,
   linked,
+  live,
   MINSU,
+  member,
   NOMAIL,
-  NOW,
   setup as plain,
+  type SetupOptions,
   TEAM,
 } from "./test-fakes.js";
 
@@ -32,35 +36,22 @@ const WITH = [
   ACCOUNTS,
 ];
 
-const member = (id: string, email: string, extra: Record<string, unknown> = {}) => ({
-  id,
-  team_id: TEAM,
-  name: id.toLowerCase(),
-  profile: { email, real_name: `Real ${id}`, display_name: `Shown ${id}` },
-  ...extra,
-});
-
-const directory = (members: readonly unknown[]) =>
-  fakeSlack({ "users.list": () => ({ ok: true, members: [...members] }) });
-
 const everyone = () =>
-  directory([member("U0MINSU01", "minsu@acme.example"), member("U0JIHYE01", "jihye@acme.example")]);
+  directoryOf([
+    member("U0MINSU01", "minsu@acme.example"),
+    member("U0JIHYE01", "jihye@acme.example"),
+  ]);
 
 /** Jihye, through whose link the workspaces of the tests were installed, an administrator. */
 const BOSS: FakePerson = { ...JIHYE, role: "admin" };
-const setup = (options: Parameters<typeof plain>[0] = {}) =>
+const setup = (options: SetupOptions = {}) =>
   plain({ people: [MINSU, BOSS, HANA, NOMAIL], ...options });
 
-/** Whoever keeps the messenger: Hana, no administrator, and Jihye as the administrator she is. */
-const HANA_KEEPS = {
-  ...KEEPER,
-  person: { id: HANA.id, login: HANA.login, name: HANA.name, language: "en", admin: false },
-} as typeof KEEPER;
-const BOSS_KEEPS = {
-  ...KEEPER,
-  person: { id: BOSS.id, login: BOSS.login, name: BOSS.name, language: "en", admin: true },
-} as typeof KEEPER;
-
+/** What the console keeps once it was told of both who have an account, in the order of `keptOf`. */
+const BOTH = [
+  [TEAM, MINSU.id, "U0MINSU01"],
+  [TEAM, JIHYE.id, "U0JIHYE01"],
+];
 const keptOf = (kept: readonly { personId: string; workspace: string; account: string }[]) =>
   kept.map((one) => [one.workspace, one.personId, one.account]).sort();
 
@@ -70,7 +61,7 @@ describe("what the console is told of an account", () => {
     await connected(ctx);
     await match.run(ctx, {});
     await keep.run?.(ctx);
-    expect(ctx.all("links").filter((record) => record.archivedAt === null)).toHaveLength(2);
+    expect(live(ctx, "links")).toHaveLength(2);
     expect(accounts.calls).toEqual([]);
     expect(accounts.kept).toEqual([]);
   });
@@ -78,7 +69,7 @@ describe("what the console is told of an account", () => {
   it("is each live link of the matching, by Slack's ids, and nothing a name or a message says", async () => {
     const { ctx, accounts } = setup({
       capabilities: WITH,
-      slack: directory([
+      slack: directoryOf([
         member("U0MINSU01", "minsu@acme.example"),
         member("U0JIHYE01", "jihye@acme.example"),
         // An account that carries a member's name and no address of theirs is nobody's.
@@ -95,12 +86,7 @@ describe("what the console is told of an account", () => {
     });
     await connected(ctx);
     await match.run(ctx, {});
-    expect(keptOf(accounts.kept)).toEqual(
-      [
-        [TEAM, MINSU.id, "U0MINSU01"],
-        [TEAM, JIHYE.id, "U0JIHYE01"],
-      ].sort(),
-    );
+    expect(keptOf(accounts.kept)).toEqual(BOTH);
     expect(accounts.kept.every((one) => one.messenger === "slack")).toBe(true);
     expect(JSON.stringify(accounts.kept)).not.toContain("U0FAKE001");
     expect(JSON.stringify(accounts.kept)).not.toContain("Kim");
@@ -117,7 +103,7 @@ describe("what the console is told of an account", () => {
     // Minsu's account is deleted in Slack, and Jihye's is another now.
     const later = setup({
       capabilities: WITH,
-      slack: directory([
+      slack: directoryOf([
         member("U0MINSU01", "minsu@acme.example", { deleted: true }),
         member("U0JIHYE02", "jihye@acme.example"),
       ]),
@@ -132,25 +118,11 @@ describe("what the console is told of an account", () => {
   });
 
   it("follows one person when the console says they changed, came back or left", async () => {
-    const slack = fakeSlack({
-      "users.lookupByEmail": (params) =>
-        params.email === "minsu@acme.example"
-          ? { ok: true, user: member("U0MINSU01", "minsu@acme.example") }
-          : { ok: false, error: "users_not_found" },
-    });
+    const slack = directoryOf([member("U0MINSU01", "minsu@acme.example")]);
     const { ctx, accounts } = setup({ capabilities: WITH, slack });
     await connected(ctx);
-    const event = (login: string) => ({
-      id: "console:1",
-      attempt: 1,
-      source: "console" as const,
-      kind: "person.email_changed",
-      at: NOW.toISOString(),
-      plugin: null,
-      project: null,
-      data: { login, set: true },
-    });
-    await onPersonChanged(ctx, event(MINSU.login) as never);
+    const changed = (login: string) => consoleEvent("person.email_changed", { login, set: true });
+    await onPersonChanged(ctx, changed(MINSU.login));
     expect(keptOf(accounts.kept)).toEqual([[TEAM, MINSU.id, "U0MINSU01"]]);
     // Hana has no account there: nothing is said of her, and what was said is taken back.
     accounts.kept.push({
@@ -159,7 +131,7 @@ describe("what the console is told of an account", () => {
       workspace: TEAM,
       account: "U0HANA001",
     });
-    await onPersonChanged(ctx, event(HANA.login) as never);
+    await onPersonChanged(ctx, changed(HANA.login));
     expect(keptOf(accounts.kept)).toEqual([[TEAM, MINSU.id, "U0MINSU01"]]);
   });
 
@@ -179,12 +151,7 @@ describe("what the console is told of an account", () => {
       `list ${TEAM}`,
       `list ${TEAM} after 1`,
     ]);
-    expect(keptOf(accounts.kept)).toEqual(
-      [
-        [TEAM, MINSU.id, "U0MINSU01"],
-        [TEAM, JIHYE.id, "U0JIHYE01"],
-      ].sort(),
-    );
+    expect(keptOf(accounts.kept)).toEqual(BOTH);
   });
 
   it("takes back everything said of a workspace that is taken away, and keeps the links for its return", async () => {
@@ -194,7 +161,7 @@ describe("what the console is told of an account", () => {
     expect(accounts.kept).toHaveLength(2);
     await disconnect.run(ctx, { workspace: TEAM });
     expect(accounts.kept).toEqual([]);
-    expect(ctx.all("links").filter((record) => record.archivedAt === null)).toHaveLength(2);
+    expect(live(ctx, "links")).toHaveLength(2);
     // A workspace that is away is not said again by the hourly pass.
     accounts.calls.length = 0;
     await keep.run?.(ctx);
@@ -202,7 +169,11 @@ describe("what the console is told of an account", () => {
   });
 
   it("is nothing of a workspace no administrator accepted, until one does", async () => {
-    const { ctx, accounts } = setup({ capabilities: WITH, slack: everyone(), caller: HANA_KEEPS });
+    const { ctx, accounts } = setup({
+      capabilities: WITH,
+      slack: everyone(),
+      caller: calling(HANA),
+    });
     await connected(ctx);
     // Installed again, it waits, and whoever keeps the messenger, no administrator, may not accept it.
     const id = ctx.all("connections")[0]?.id ?? "";
@@ -224,18 +195,13 @@ describe("what the console is told of an account", () => {
     await expect(workspace.run(ctx, { team: TEAM, accept: true })).rejects.toMatchObject({
       code: "not_pending",
     });
-    const boss = ctx.as(BOSS_KEEPS);
+    const boss = ctx.as(calling(BOSS));
     const asked = (await status.run(boss, {})) as StatusReport;
     expect(asked.workspaces[0]).toMatchObject({ accounts: "administrator", mayAccept: true });
     const answer = await workspace.run(boss, { team: TEAM, accept: true });
     expect(answer.text).toContain("told whose each account there is");
     // Said at once, and what else the workspace is stays as it was.
-    expect(keptOf(accounts.kept)).toEqual(
-      [
-        [TEAM, MINSU.id, "U0MINSU01"],
-        [TEAM, JIHYE.id, "U0JIHYE01"],
-      ].sort(),
-    );
+    expect(keptOf(accounts.kept)).toEqual(BOTH);
     expect(ctx.all("connections")[0]?.data).toMatchObject({
       state: "connected",
       default: true,
@@ -247,12 +213,13 @@ describe("what the console is told of an account", () => {
   });
 
   it("is said of one person no sooner than an administrator answers for the workspace", async () => {
-    const slack = fakeSlack({
-      "users.lookupByEmail": () => ({ ok: true, user: member("U0MINSU01", "minsu@acme.example") }),
+    const { ctx, accounts } = setup({
+      capabilities: WITH,
+      slack: everyone(),
+      people: [MINSU, JIHYE],
     });
-    const { ctx, accounts } = setup({ capabilities: WITH, slack, people: [MINSU, JIHYE] });
     await connected(ctx);
-    await match.run(ctx, { person: { id: MINSU.id, login: MINSU.login, name: MINSU.name } });
+    await match.run(ctx, { person: brief(MINSU) });
     expect(ctx.all("links")).toHaveLength(1);
     expect(accounts.calls).toEqual([]);
   });

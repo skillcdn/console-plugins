@@ -5,34 +5,28 @@ import { describe, expect, it } from "vitest";
 import type { PeopleReport } from "../shared/contracts.js";
 import { match, onPersonChanged, people } from "./index.js";
 import {
+  brief,
   CONSOLE,
   connected,
+  consoleEvent,
+  directoryOf,
   fakeSlack,
   HANA,
   JIHYE,
   linked,
+  live,
   MINSU,
+  member,
   NOMAIL,
   NOW,
+  OTHER,
   STRANGER,
   setup,
   TEAM,
 } from "./test-fakes.js";
 
-const member = (id: string, email: string, extra: Record<string, unknown> = {}) => ({
-  id,
-  team_id: TEAM,
-  name: id.toLowerCase(),
-  profile: {
-    email,
-    real_name: `Real ${id}`,
-    display_name: `Shown ${id}`,
-    image_192: `https://avatars.example.test/${id}.png`,
-  },
-  ...extra,
-});
-
-function directory() {
+/** The workspace's members in two pages: two people's, a bot's, a deleted one, and no account. */
+function inTwoPages() {
   return fakeSlack({
     "users.list": (params) =>
       params.cursor === undefined
@@ -55,7 +49,7 @@ function directory() {
 
 describe("match", () => {
   it("matches everyone by email, a page at a time, bots and the deleted left out", async () => {
-    const slack = directory();
+    const slack = inTwoPages();
     const { ctx } = setup({ slack });
     await connected(ctx);
     const result = await match.run(ctx, {});
@@ -67,7 +61,7 @@ describe("match", () => {
     expect(slack.of("users.list")[0]?.secrets).toEqual([
       { name: "slackBotToken", key: TEAM, as: "bearer" },
     ]);
-    const links = ctx.all("links").filter((record) => record.archivedAt === null);
+    const links = live(ctx, "links");
     expect(links.map((record) => [record.data.personId, record.data.memberId]).sort()).toEqual(
       [
         [JIHYE.id, "U0JIHYE01"],
@@ -88,107 +82,73 @@ describe("match", () => {
   it("matches nobody to an account of another organization, whatever address it carries", async () => {
     // Shared through a channel: what it says of itself is for the other organization to govern.
     const shared = [
-      member("U0STRANGE", "minsu@acme.example", { team_id: "T0OTHER01" }),
+      member("U0STRANGE", "minsu@acme.example", { team_id: OTHER.id }),
       member("U0STRANG2", "jihye@acme.example", { is_stranger: true }),
       member("U0STRANG3", "hana@acme.example", { is_external: true }),
       { ...member("U0STRANG4", "hana@acme.example"), team_id: undefined },
       member("U0STRANG5", "hana@acme.example", {
-        team_id: "T0OTHER01",
-        enterprise_user: { id: "W0STRANG5", teams: ["T0OTHER01", "T0OTHER02"] },
+        team_id: OTHER.id,
+        enterprise_user: { id: "W0STRANG5", teams: [OTHER.id, "T0OTHER02"] },
       }),
     ];
-    const slack = fakeSlack({
-      "users.list": () => ({ ok: true, members: shared }),
-      "users.lookupByEmail": (params) => ({
-        ok: true,
-        user: shared.find((one) => one.profile.email === params.email),
-      }),
-    });
-    const { ctx } = setup({ slack });
+    const { ctx } = setup({ slack: directoryOf(shared) });
     await connected(ctx);
     expect((await match.run(ctx, {})).data).toEqual({
       workspaces: [{ teamId: TEAM, matched: 0, unmatched: 4 }],
     });
     for (const person of [MINSU, JIHYE, HANA]) {
-      const one = await match.run(ctx, {
-        person: { id: person.id, login: person.login, name: person.name },
-      });
+      const one = await match.run(ctx, { person: brief(person) });
       expect(one.data).toMatchObject({ matched: false });
     }
     expect(ctx.all("links")).toEqual([]);
   });
 
   it("drops the link of one matched to such an account before, whichever way it is found", async () => {
-    const shared = member("U0STRANGE", "minsu@acme.example", { team_id: "T0OTHER01" });
-    for (const args of [{}, { person: { id: MINSU.id, login: MINSU.login, name: MINSU.name } }]) {
-      const slack = fakeSlack({
-        "users.list": () => ({ ok: true, members: [shared] }),
-        "users.lookupByEmail": () => ({ ok: true, user: shared }),
-      });
-      const { ctx } = setup({ slack });
+    const shared = member("U0STRANGE", "minsu@acme.example", { team_id: OTHER.id });
+    for (const args of [{}, { person: brief(MINSU) }]) {
+      const { ctx } = setup({ slack: directoryOf([shared]) });
       await connected(ctx);
       await linked(ctx, MINSU, "U0STRANGE");
       await match.run(ctx, args);
-      expect(ctx.all("links").filter((record) => record.archivedAt === null)).toEqual([]);
+      expect(live(ctx, "links")).toEqual([]);
     }
   });
 
   it("matches a member of another workspace of the same organization in Slack", async () => {
-    const slack = fakeSlack({
-      "users.list": () => ({
-        ok: true,
-        members: [
-          member("U0MINSU01", "minsu@acme.example", {
-            team_id: "T0SISTER1",
-            enterprise_user: { id: "W0MINSU01", teams: ["T0SISTER1", TEAM] },
-          }),
-        ],
+    const slack = directoryOf([
+      member("U0MINSU01", "minsu@acme.example", {
+        team_id: "T0SISTER1",
+        enterprise_user: { id: "W0MINSU01", teams: ["T0SISTER1", TEAM] },
       }),
-    });
+    ]);
     const { ctx } = setup({ slack });
     await connected(ctx);
     expect((await match.run(ctx, {})).data).toMatchObject({ workspaces: [{ matched: 1 }] });
   });
 
   it("drops a link whose account is gone, and writes nothing where nothing changed", async () => {
-    const slack = directory();
+    const slack = inTwoPages();
     const { ctx } = setup({ slack });
     await connected(ctx);
     await match.run(ctx, {});
     const before = ctx.all("links").map((record) => record.version);
     await match.run(ctx, {});
     expect(ctx.all("links").map((record) => record.version)).toEqual(before);
-    const quiet = fakeSlack({ "users.list": () => ({ ok: true, members: [] }) });
-    const again = setup({ slack: quiet });
+    const again = setup({ slack: directoryOf([]) });
     await connected(again.ctx);
-    await again.ctx.records("links").create({
-      personId: MINSU.id,
-      memberId: "U0MINSU01",
-      teamId: TEAM,
-      name: "Minsu",
-      image: null,
-      matchedAt: NOW.toISOString(),
-    });
+    await linked(again.ctx, MINSU, "U0MINSU01");
     await match.run(again.ctx, {});
-    expect(again.ctx.all("links")[0]?.archivedAt).not.toBe(null);
+    expect(live(again.ctx, "links")).toEqual([]);
   });
 
   it("looks one person up alone", async () => {
-    const slack = fakeSlack({
-      "users.lookupByEmail": (params) =>
-        params.email === "minsu@acme.example"
-          ? { ok: true, user: member("U0MINSU01", "minsu@acme.example") }
-          : { ok: false, error: "users_not_found" },
+    const { ctx } = setup({
+      slack: directoryOf([member("U0MINSU01", "minsu@acme.example")]),
     });
-    const { ctx } = setup({ slack });
     await connected(ctx);
-    const found = await match.run(ctx, {
-      person: { id: MINSU.id, login: MINSU.login, name: MINSU.name },
-    });
+    const found = await match.run(ctx, { person: brief(MINSU) });
     expect(found.text).toContain("Kim Minsu");
-    const none = await match.run(ctx, {
-      person: { id: HANA.id, login: HANA.login, name: HANA.name },
-    });
+    const none = await match.run(ctx, { person: brief(HANA) });
     expect(none.data).toEqual({ person: HANA.id, matched: false, workspaces: 0 });
   });
 
@@ -198,41 +158,44 @@ describe("match", () => {
         ok: true,
         members: [
           member(params.cursor === undefined ? "U0MINSU01" : "U0X", "minsu@acme.example", {
-            enterprise_user: { teams: [TEAM, "T0OTHER01"] },
+            enterprise_user: { teams: [TEAM, OTHER.id] },
           }),
         ],
       }),
       "users.lookupByEmail": () => ({
         ok: true,
-        user: member("U0MINSU09", "minsu@acme.example", { team_id: "T0OTHER01" }),
+        user: member("U0MINSU09", "minsu@acme.example", { team_id: OTHER.id }),
       }),
     });
     const { ctx } = setup({ slack });
     await connected(ctx);
-    await connected(ctx, "ko", { id: "T0OTHER01", name: "Other" });
+    await connected(ctx, "ko", OTHER);
     const all = await match.run(ctx, {});
-    expect(slack.of("users.list").map((call) => call.secrets[0]?.key)).toEqual([TEAM, "T0OTHER01"]);
+    expect(slack.of("users.list").map((call) => call.secrets[0]?.key)).toEqual([TEAM, OTHER.id]);
     expect(all.text.split("\n")).toHaveLength(2);
-    const live = ctx.all("links").filter((record) => record.archivedAt === null);
-    expect(live.map((record) => [record.data.personId, record.data.teamId]).sort()).toEqual(
+    expect(
+      live(ctx, "links")
+        .map((record) => [record.data.personId, record.data.teamId])
+        .sort(),
+    ).toEqual(
       [
         [MINSU.id, TEAM],
-        [MINSU.id, "T0OTHER01"],
+        [MINSU.id, OTHER.id],
       ].sort(),
     );
     // One workspace named, the others are left as they are.
     const one = await match.run(ctx, {
-      person: { id: MINSU.id, login: MINSU.login, name: MINSU.name },
-      workspace: "T0OTHER01",
+      person: brief(MINSU),
+      workspace: OTHER.id,
     });
     expect(one.data).toMatchObject({ matched: true, workspaces: 1 });
     expect(slack.of("users.lookupByEmail")).toHaveLength(1);
     const report = (await people.run(ctx, {})) as PeopleReport;
-    expect(report.workspaces.map((found) => found.teamId)).toEqual([TEAM, "T0OTHER01"]);
+    expect(report.workspaces.map((found) => found.teamId)).toEqual([TEAM, OTHER.id]);
     expect(report.people.find((row) => row.person.id === MINSU.id)?.slack).toHaveLength(2);
-    const narrowed = (await people.run(ctx, { workspace: "T0OTHER01" })) as PeopleReport;
+    const narrowed = (await people.run(ctx, { workspace: OTHER.id })) as PeopleReport;
     expect(narrowed.people.find((row) => row.person.id === MINSU.id)?.slack).toEqual([
-      { teamId: "T0OTHER01", memberId: "U0MINSU09", name: "Shown U0MINSU09" },
+      { teamId: OTHER.id, memberId: "U0MINSU09", name: "Shown U0MINSU09" },
     ]);
     await expect(match.run(ctx, { workspace: "T0NOWHERE" })).rejects.toMatchObject({
       code: "unknown_workspace",
@@ -250,21 +213,13 @@ describe("match", () => {
 
 describe("a person's address changed", () => {
   it("matches them again by the login the event names", async () => {
-    const slack = fakeSlack({
-      "users.lookupByEmail": () => ({ ok: true, user: member("U0HANA001", "hana@acme.example") }),
-    });
+    const slack = directoryOf([member("U0HANA001", "hana@acme.example")]);
     const { ctx } = setup({ slack });
     await connected(ctx);
-    await onPersonChanged(ctx.as(CONSOLE), {
-      source: "console",
-      id: "console:7",
-      attempt: 1,
-      kind: "console:person.email_changed",
-      at: NOW.toISOString(),
-      plugin: null,
-      project: null,
-      data: { login: HANA.login, set: true },
-    });
+    await onPersonChanged(
+      ctx.as(CONSOLE),
+      consoleEvent("person.email_changed", { login: HANA.login, set: true }),
+    );
     expect(slack.of("users.lookupByEmail")[0]?.params.email).toBe("hana@acme.example");
     expect(ctx.all("links")[0]?.data.memberId).toBe("U0HANA001");
   });
@@ -272,7 +227,7 @@ describe("a person's address changed", () => {
 
 describe("people", () => {
   it("says who is matched and why the others are not", async () => {
-    const { ctx } = setup({ slack: directory() });
+    const { ctx } = setup({ slack: inTwoPages() });
     await connected(ctx);
     await match.run(ctx, {});
     const report = (await people.run(ctx, {})) as PeopleReport;
