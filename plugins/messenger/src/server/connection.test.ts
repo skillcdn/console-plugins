@@ -134,6 +134,8 @@ describe("connect", () => {
       expect.objectContaining({ name: "휴가", callback_id: "leave-request", type: "global" }),
     ]);
     expect(manifest.display_information.name).toBe("콘솔");
+    // A bot's name is a handle, which Slack makes of Latin letters alone: the same in every language.
+    expect(manifest.features.bot_user.display_name).toBe("console");
     expect(app(ctx)).toMatchObject({
       appId: "A0NEWAPP1",
       clientId: "1234.5678",
