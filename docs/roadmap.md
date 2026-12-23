@@ -32,7 +32,7 @@ What exists, what is being built and what comes next, at a glance. This page say
 
 ## What exists
 
-Built, tested in this repository, and published where it says so. Each plugin is built for console 0.7 ([ADR-0006](adr/0006-a-plugin-has-a-version-of-its-own-and-declares-the-consoles-it-runs-on.md)).
+Built, tested in this repository, and published where it says so. Each plugin is built for console 0.8 ([ADR-0006](adr/0006-a-plugin-has-a-version-of-its-own-and-declares-the-consoles-it-runs-on.md)).
 
 | Area | What works | Where it is said |
 |---|---|---|

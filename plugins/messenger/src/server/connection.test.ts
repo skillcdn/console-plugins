@@ -874,7 +874,7 @@ describe("status", () => {
     expect(report.hr).toEqual({
       state: "on",
       version: "0.2.0",
-      range: ">=0.2.0 <0.11.0",
+      range: ">=0.2.0 <0.12.0",
       granted: ["hr"],
       asked: ["hr"],
     });
@@ -939,8 +939,8 @@ describe("status", () => {
     const next = setup({ hr: fakeHr({ version: "0.3.0" }) });
     expect(((await status.run(next.ctx, {})) as StatusReport).hr.state).toBe("on");
     // HR 0.4.0 moved to console 0.5, 0.5.0 to console 0.6, 0.6.0 to console 0.6.1, 0.7.0 to
-    // console 0.6.3, 0.8.0 to console 0.6.4 and 0.9.0 to console 0.6.6, each keeping what is read
-    // of its contract here.
+    // console 0.6.3, 0.8.0 to console 0.6.4, 0.9.0 to console 0.6.6, 0.10.0 to console 0.7 and
+    // 0.11.0 to console 0.8, each keeping what is read of its contract here.
     const moved = setup({ hr: fakeHr({ version: "0.4.0" }) });
     expect(((await status.run(moved.ctx, {})) as StatusReport).hr.state).toBe("on");
     const movedAgain = setup({ hr: fakeHr({ version: "0.5.0" }) });
@@ -953,7 +953,11 @@ describe("status", () => {
     expect(((await status.run(movedThrice.ctx, {})) as StatusReport).hr.state).toBe("on");
     const movedFourTimes = setup({ hr: fakeHr({ version: "0.9.0" }) });
     expect(((await status.run(movedFourTimes.ctx, {})) as StatusReport).hr.state).toBe("on");
-    const later = setup({ hr: fakeHr({ version: "0.11.0" }) });
+    const movedFiveTimes = setup({ hr: fakeHr({ version: "0.10.0" }) });
+    expect(((await status.run(movedFiveTimes.ctx, {})) as StatusReport).hr.state).toBe("on");
+    const movedSixTimes = setup({ hr: fakeHr({ version: "0.11.0" }) });
+    expect(((await status.run(movedSixTimes.ctx, {})) as StatusReport).hr.state).toBe("on");
+    const later = setup({ hr: fakeHr({ version: "0.12.0" }) });
     expect(((await status.run(later.ctx, {})) as StatusReport).hr.state).toBe("outside");
     const bare = setup({ grants: [] });
     expect(((await status.run(bare.ctx, {})) as StatusReport).hr.granted).toEqual([]);

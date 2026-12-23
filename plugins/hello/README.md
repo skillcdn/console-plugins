@@ -2,7 +2,7 @@
 
 The plugin `console-plugin init` writes, adapted to this repository's conventions ([docs/guide/conventions.md](../../docs/guide/conventions.md)): greetings kept as records, a command that greets, a query that reads the latest, a page and a widget that show them, and a skill an agent reads first. It is the worked example a new plugin here starts from, and the smoke test of the toolchain: `pnpm check` builds, typechecks and tests it, and checks the package as a console would. It is private, never published, and the root manifest keeps its skill out of what SkillCDN serves of this repository.
 
-The contract is `docs/specs/plugins.md` of the console's repository, shipped in `node_modules/@skillcdn/console/docs/specs/plugins.md`: every field of the manifest, every member of `ctx`, every bound and every refusal is there.
+The contract is `docs/specs/plugins.md` of the console's repository, shipped in `node_modules/@skillcdn/console/docs/specs/plugins.md`: every field of the manifest, every member of `ctx`, every bound and every refusal is there or on the page it names.
 
 ## The design
 

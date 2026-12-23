@@ -194,7 +194,7 @@ function board(): Board {
           option: chosen?.id ?? "",
           note: note ?? null,
           by: restPerson(personOf(by).id, personOf(by).login, personOf(by).name),
-          agent,
+          agent: agent ?? null,
           at: "2026-11-06T01:00:00.000Z",
         },
       });

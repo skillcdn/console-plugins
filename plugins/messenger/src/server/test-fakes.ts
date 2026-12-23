@@ -245,6 +245,9 @@ export function restPerson(person: FakePerson) {
     language: person.language,
     email: person.email,
     kind: person.kind ?? ("person" as const),
+    handle: person.kind === "agent" ? person.login : null,
+    title: null,
+    avatarParts: null,
   };
 }
 
@@ -567,6 +570,7 @@ export function setup(
         timeZone: "Asia/Seoul",
         timeZoneSet: true,
         weekStart: "auto",
+        peopleVisibility: "everyone",
         url,
         categories: (options.categories ?? []).map((one) => ({ ...one, color: "blue" })),
       }),

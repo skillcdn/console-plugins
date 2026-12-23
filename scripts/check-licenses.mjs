@@ -5,9 +5,7 @@
 // skillcdn command) stay on the machine that builds. This builds each plugin's bundles in memory
 // with a metafile, as its build.mjs builds them, reads the package every input file belongs to,
 // and holds each to a permissive license: no copyleft and nothing source-available
-// (docs/agreement/code.md, Dependencies). The one exception is the main repository's own
-// packages, @skillcdn/*, under its license, FSL-1.1-ALv2, should a bundle ever pull one in;
-// @skillcdn/console, which every plugin bundles from, is MIT and needs none. Part of `pnpm check`; no network.
+// (docs/agreement/code.md, Dependencies). Part of `pnpm check`; no network.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, resolve, sep } from "node:path";
 import process from "node:process";
@@ -31,10 +29,6 @@ const ALLOWED = new Set([
   "CC-BY-4.0",
   "Zlib",
 ]);
-
-/** The packages allowed under the main repository's license, by the prefix of their name. */
-const SKILLCDN_PACKAGES = "@skillcdn/";
-const SKILLCDN_LICENSE = "FSL-1.1-ALv2";
 
 /** `(MIT OR Apache-2.0)` is fine when one side is; `MIT AND X` only when both are. */
 function allowed(expression) {
@@ -102,9 +96,7 @@ for (const key of plugins) {
     });
   }
   for (const found of packages.values()) {
-    const own =
-      found.name.startsWith(SKILLCDN_PACKAGES) && found.license.trim() === SKILLCDN_LICENSE;
-    if (!own && !allowed(found.license)) {
+    if (!allowed(found.license)) {
       offenders.push(`${key} bundles ${found.name}@${found.version}: ${found.license}`);
     }
   }

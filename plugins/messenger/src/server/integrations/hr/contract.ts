@@ -26,9 +26,9 @@ export const HR = "hr";
  * moved to console 0.6.6 and reads the console's refusal of an archived board by its code,
  * changing nothing read here either, so it is read as 0.8. 0.10.0 moved to console 0.7 and says
  * whether its calendar shows the leave to everyone (`shownToAll`), without which no channel is
- * told.
+ * told; and 0.11.0 moved to console 0.8, changing nothing read here, so it is read as 0.10.
  */
-export const HR_VERSIONS = ">=0.2.0 <0.11.0";
+export const HR_VERSIONS = ">=0.2.0 <0.12.0";
 /** The role the messenger asks of HR, to read a request whole for its thread. */
 export const HR_ROLE = "hr";
 export const HR_CAPABILITY = `plugins:${HR}`;
