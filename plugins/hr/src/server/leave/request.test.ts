@@ -33,6 +33,7 @@ import {
   chain,
   contextWith,
   everyone,
+  failingOnce,
   HR,
   idIn,
   KO_ALICE,
@@ -507,6 +508,25 @@ describe("recording leave for someone else", () => {
     });
     expect(recorded.waiting).toBeUndefined();
     expect(stored(ctx, 1).decidedBy).toBe(personOf(HR).id);
+  });
+
+  it("leaves no leave behind where the ledger refuses the days of leave written as approved, and takes them once when asked again", async () => {
+    const ctx = await korea(board());
+    const asked = { person: personOf(ALICE), from: "2026-11-10", to: "2026-11-11", approved: true };
+    const flaky = failingOnce(ctx, "ledger", "create");
+    await expect(request.run(flaky, asked)).rejects.toMatchObject({ code: "plugin.unavailable" });
+    // The request stepped back with the days it could not take, and nobody was told of it.
+    const standing = () => ctx.all("requests").filter((record) => record.archivedAt === null);
+    expect(standing()).toEqual([]);
+    expect((await annualOf(ctx, ALICE)).available).toBe(15);
+    const said = () =>
+      ctx.emitted.map((event) => event.kind).filter((kind) => kind.startsWith("leave-"));
+    expect(said()).toEqual([]);
+    await request.run(flaky, asked);
+    expect(standing().map((record) => record.data.state)).toEqual(["approved"]);
+    expect(linesOf(ctx, "use")).toHaveLength(1);
+    expect((await annualOf(ctx, ALICE)).available).toBe(13);
+    expect(said()).toEqual(["leave-recorded", "leave-approved"]);
   });
 
   it("refuses HR its own leave as approved: nobody approves their own", async () => {

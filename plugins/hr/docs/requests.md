@@ -42,7 +42,8 @@ A plugin calling for a person records their own leave alone, since the console's
 The record keeps who wrote it, the person reads it on their page, and the plugin emits `leave-recorded`.
 
 Tests: a manager for their people, their own approval given as they write it; a manager's manager for the step below them; the steps they do not stand in still asked; refused for anyone else and for a member;
-an exception's approver for the leave it holds for alone, refused another kind, a shorter or a timely request with nothing of the person said, by the request or its preview; a late request refused to a manager under `refuse`; nobody else's leave through a plugin; `--approved` refused but to HR, and for HR's own leave; HR through the line, or outright.
+an exception's approver for the leave it holds for alone, refused another kind, a shorter or a timely request with nothing of the person said, by the request or its preview; a late request refused to a manager under `refuse`; nobody else's leave through a plugin; `--approved` refused but to HR, and for HR's own leave; HR through the line, or outright;
+leave written as approved taken back where the ledger refuses its days, and written once when asked again.
 
 ## Keep the line
 
@@ -102,7 +103,8 @@ The command `cancel`:
 
 Tests: each path, by the deadline, after it and from the day after the first; `upTo` by the leave's days; another's request refused; the decision reaches those the leave's first step asked; leave nobody had to approve goes to the manager;
 the person's own answer allowing it keeps the leave; HR cancels anyone's at once, and their own by its kind's rule as anyone does, what the rule leaves to HR being another HR's or an administrator's (`own_record`); an administrator cancels their own at once;
-cancels in full where the request's write or the ledger's failed and it is asked again, finished by nobody who may not cancel it; gives the days back once, said once, where two ask at once or one asks again while the first is still writing; says a waiting request's cancellation, which gives nothing back.
+cancels in full where the request's write or the ledger's failed and it is asked again, finished by nobody who may not cancel it; gives the days back once, said once, where two ask at once or one asks again while the first is still writing; says a waiting request's cancellation, which gives nothing back;
+cancels in full by a decision where the ledger's write or the request's failed and the answer is delivered again.
 
 ## Read the requests
 

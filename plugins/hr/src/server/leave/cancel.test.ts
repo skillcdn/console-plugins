@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 import type { LeaveType, OverviewReport, RequestView, TypeView } from "../../shared/contracts.js";
-import { cancel, overview, request, requestsQuery, type, typesQuery } from "../index.js";
+import {
+  cancel,
+  onDecisionAnswered,
+  overview,
+  request,
+  requestsQuery,
+  type,
+  typesQuery,
+} from "../index.js";
 import {
   ALICE,
   annualCancelling,
@@ -9,7 +17,9 @@ import {
   approvedBy,
   BOB,
   board,
+  CONSOLE,
   deciderOf,
+  eventFor,
   failingOnce,
   HR,
   heldOnce,
@@ -116,6 +126,33 @@ describe("cancel", () => {
     expect(stored(ctx)).toMatchObject({ state: "cancelled" });
     expect(linesOf(ctx, "reverse")).toHaveLength(1);
   });
+
+  it.each([
+    ["the days", "ledger", "create"],
+    ["the request", "requests", "update"],
+  ] as const)(
+    "cancels in full by a decision where the write of %s failed and the answer is delivered again",
+    async (_what, collection, write) => {
+      const theBoard = board();
+      const ctx = await korea(theBoard);
+      await annualCancelling(ctx, { cancel: "decision" });
+      const id = await approvedBy(ctx, theBoard, "2026-11-10", "2026-11-11");
+      const decisionId = (await cancel.run(ctx.as(ALICE), { id })).waiting ?? "";
+      theBoard.answer(decisionId, "approve", MANAGER);
+      const flaky = failingOnce(ctx.as(CONSOLE), collection, write);
+      await expect(onDecisionAnswered(flaky, eventFor(decisionId))).rejects.toMatchObject({
+        code: "plugin.unavailable",
+      });
+      // Delivered again, and once more after it went well.
+      for (const attempt of [2, 3]) {
+        await onDecisionAnswered(flaky, { ...eventFor(decisionId), attempt });
+      }
+      expect(stored(ctx).state).toBe("cancelled");
+      expect(linesOf(ctx, "reverse")).toHaveLength(1);
+      expect((await annualOf(ctx, ALICE)).available).toBe(15);
+      expect(ctx.emitted.filter((event) => event.kind === "leave-cancelled")).toHaveLength(1);
+    },
+  );
 
   it("refuses another person's request, and one that is not there", async () => {
     const theBoard = board();
