@@ -34,15 +34,17 @@ import {
   KEEPER_ADMIN,
   KEEPER_KO,
   linked,
+  live,
   MINSU,
   NOW,
+  OTHER,
   PUBLIC_URL,
+  routed,
   STRANGER,
   setup,
   TEAM,
+  threaded,
 } from "./test-fakes.js";
-
-const OTHER = { id: "T0OTHER01", name: "Other" };
 
 const created = {
   "apps.manifest.create": () => ({
@@ -61,38 +63,21 @@ const created = {
 /** A route, an account and a thread of a workspace the app is installed in. */
 async function workspaceRecords(ctx: TestContext, team: string = TEAM): Promise<void> {
   await linked(ctx, MINSU, "U0MINSU01", null, team);
-  await ctx.records("routes").create({
-    kind: "hr:leave-approved",
+  await routed(ctx, { teamId: team });
+  await threaded(ctx, {
     teamId: team,
-    channelId: "C0GENERAL",
-    channelName: "general",
-    language: "ko",
-    as: "person",
-  });
-  await ctx.records("threads").create({
-    plugin: "hr",
     thing: `0199a000-0000-7000-8000-0000000000${team === TEAM ? "aa" : "bb"}`,
-    personId: MINSU.id,
-    teamId: team,
-    channelId: "G0CONV1",
-    members: ["U0MINSU01"],
-    rootTs: "1794186001.000100",
-    rootAs: "person",
-    language: "ko",
-    steps: [],
-    posts: [],
-    state: "open",
   });
 }
 
-const kept = (ctx: TestContext, name: string) =>
-  ctx.all(name).filter((record) => record.archivedAt === null).length;
+const kept = (ctx: TestContext, name: string) => live(ctx, name).length;
+const statusOf = async (ctx: TestContext) => (await status.run(ctx, {})) as StatusReport;
 
 const app = (ctx: TestContext) => ctx.all("apps")[0]?.data;
 const workspaceOf = (ctx: TestContext, team: string) =>
   ctx.all("connections").find((record) => record.data.teamId === team && "state" in record.data);
 
-function manifestOf(params: Readonly<Record<string, string>>) {
+function manifestOf(params: Readonly<Record<string, string>> = {}) {
   return JSON.parse(params.manifest ?? "{}") as {
     features: {
       shortcuts?: { name: string; callback_id: string }[];
@@ -112,6 +97,18 @@ const stateOf = (ctx: TestContext) => {
   return installs.at(-1)?.state ?? "";
 };
 
+/** The day of every installation link given out so far passed. */
+async function lapse(ctx: TestContext): Promise<void> {
+  const record = ctx.all("apps")[0];
+  const installs = (record?.data.installs ?? []) as { state: string; until: string }[];
+  await ctx.records("apps").update(record?.id ?? "", {
+    installs: installs.map((link) => ({
+      ...link,
+      until: new Date(NOW.getTime() - 1000).toISOString(),
+    })),
+  });
+}
+
 describe("connect", () => {
   it("makes the app from the manifest, the secrets sealed, and gives a link to install it", async () => {
     const { ctx, slack } = setup({ slack: fakeSlack(created) });
@@ -125,7 +122,7 @@ describe("connect", () => {
     // The legacy verification token is withheld: the console keeps it nowhere and nothing reads it.
     expect(call?.withhold).toEqual(["$.credentials.verification_token"]);
     expect(JSON.stringify(ctx.all("apps"))).not.toContain("legacy-value");
-    const manifest = manifestOf(call?.params ?? {});
+    const manifest = manifestOf(call?.params);
     expect(manifest.settings.interactivity.request_url).toBe(
       `${PUBLIC_URL}/api/v1/plugins/messenger/x/slack`,
     );
@@ -161,13 +158,13 @@ describe("connect", () => {
     // The console lists the languages it speaks, English first on every console.
     const korean = setup({ slack: fakeSlack(created), caller: KEEPER_KO });
     await connect.run(korean.ctx, {});
-    const ko = manifestOf(korean.slack.of("apps.manifest.create")[0]?.params ?? {});
+    const ko = manifestOf(korean.slack.of("apps.manifest.create")[0]?.params);
     expect(ko.features.shortcuts?.[0]?.name).toBe("휴가");
     expect(ko.display_information.name).toBe("콘솔");
     expect(app(korean.ctx)?.language).toBe("ko");
     const english = setup({ slack: fakeSlack(created) });
     await connect.run(english.ctx, {});
-    const en = manifestOf(english.slack.of("apps.manifest.create")[0]?.params ?? {});
+    const en = manifestOf(english.slack.of("apps.manifest.create")[0]?.params);
     expect(en.features.shortcuts?.[0]?.name).toBe("Time off");
     expect(en.display_information.name).toBe("Console");
   });
@@ -176,10 +173,10 @@ describe("connect", () => {
     // Whoever connects reads English; the workspace was set to Korean.
     const { ctx, slack } = setup({ slack: fakeSlack(created), workspaceLanguage: "ko" });
     await connect.run(ctx, {});
-    const ko = manifestOf(slack.of("apps.manifest.create")[0]?.params ?? {});
+    const ko = manifestOf(slack.of("apps.manifest.create")[0]?.params);
     expect(ko.display_information.name).toBe("콘솔");
     expect(app(ctx)?.language).toBe("ko");
-    expect(((await status.run(ctx, {})) as StatusReport).workspaceLanguage).toBe("ko");
+    expect((await statusOf(ctx)).workspaceLanguage).toBe("ko");
     // Chosen, the language stands, the workspace's or not.
     const chosen = setup({ slack: fakeSlack(created), workspaceLanguage: "ko" });
     await connect.run(chosen.ctx, { language: "en" });
@@ -192,7 +189,7 @@ describe("connect", () => {
       capabilities: ["people:read", "endpoints", "outbound:slack.com"],
     });
     await connect.run(ctx, {});
-    expect(manifestOf(slack.of("apps.manifest.create")[0]?.params ?? {}).features.shortcuts).toBe(
+    expect(manifestOf(slack.of("apps.manifest.create")[0]?.params).features.shortcuts).toBe(
       undefined,
     );
     expect(app(ctx)?.shortcut).toBe(false);
@@ -205,7 +202,7 @@ describe("connect", () => {
     const said = await connect.run(ctx, { language: "en" });
     const update = slack.of("apps.manifest.update")[0];
     expect(update?.params.app_id).toBe("A0NEWAPP1");
-    expect(manifestOf(update?.params ?? {}).features.shortcuts?.[0]?.name).toBe("Time off");
+    expect(manifestOf(update?.params).features.shortcuts?.[0]?.name).toBe("Time off");
     expect(slack.of("apps.manifest.create")).toHaveLength(1);
     expect(ctx.all("apps")).toHaveLength(1);
     expect(said.text).toContain("https://api.slack.com/apps/A0NEWAPP1/distribute");
@@ -323,18 +320,18 @@ describe("the app's names and icon", () => {
   it("names the app and its bot as chosen, says so, and keeps them until told otherwise", async () => {
     const { ctx, slack } = setup({ slack: fakeSlack(created), caller: KEEPER_KO });
     const result = await connect.run(ctx, { "app-name": " 에이씨미 ", "bot-name": "Acme" });
-    const manifest = manifestOf(slack.of("apps.manifest.create")[0]?.params ?? {});
+    const manifest = manifestOf(slack.of("apps.manifest.create")[0]?.params);
     expect(manifest.display_information.name).toBe("에이씨미");
     expect(manifest.features.bot_user.display_name).toBe("Acme");
     expect(result.text).toContain('Slack에서 앱 이름은 "에이씨미", 봇 이름은 "Acme"입니다.');
     expect(app(ctx)).toMatchObject({ appName: "에이씨미", botName: "Acme" });
     // Not given, they stand; given empty, the language's own come back.
     await connect.run(ctx, { language: "en" });
-    expect(
-      manifestOf(slack.of("apps.manifest.update")[0]?.params ?? {}).display_information.name,
-    ).toBe("에이씨미");
+    expect(manifestOf(slack.of("apps.manifest.update")[0]?.params).display_information.name).toBe(
+      "에이씨미",
+    );
     await connect.run(ctx, { "app-name": "", "bot-name": "" });
-    const back = manifestOf(slack.of("apps.manifest.update")[1]?.params ?? {});
+    const back = manifestOf(slack.of("apps.manifest.update")[1]?.params);
     expect(back.display_information.name).toBe("Console");
     expect(back.features.bot_user.display_name).toBe("console");
   });
@@ -384,7 +381,7 @@ describe("the app's names and icon", () => {
     expect(result.text).toContain("아이콘을 올렸습니다.");
     await connect.run(ctx, {});
     expect(slack.of("apps.icon.set")).toHaveLength(1);
-    expect(((await status.run(ctx, {})) as StatusReport).app).toMatchObject({
+    expect((await statusOf(ctx)).app).toMatchObject({
       iconUrl: ICON,
       iconSet: true,
       iconProblem: null,
@@ -398,7 +395,7 @@ describe("the app's names and icon", () => {
     });
     const said = await connect.run(refused.ctx, { icon: ICON });
     expect(said.text).toContain("https://api.slack.com/apps/A0NEWAPP1/general");
-    expect(((await status.run(refused.ctx, {})) as StatusReport).app).toMatchObject({
+    expect((await statusOf(refused.ctx)).app).toMatchObject({
       iconSet: false,
       iconProblem: "manual",
     });
@@ -553,9 +550,9 @@ describe("the upgrade of the records", () => {
       shortcut: true,
       installs: [],
     });
-    const live = ctx.all("connections").filter((record) => record.archivedAt === null);
-    expect(live).toHaveLength(1);
-    expect(live[0]?.data).toEqual({
+    const standing = live(ctx, "connections");
+    expect(standing).toHaveLength(1);
+    expect(standing[0]?.data).toEqual({
       provider: "slack",
       teamId: TEAM,
       teamName: "Acme",
@@ -597,7 +594,7 @@ describe("the upgrade of the records", () => {
     });
     await upgrades.find((upgrade) => upgrade.to === 3)?.run(ctx.as(CONSOLE));
     expect(app(ctx)).toMatchObject({ appId: null, appName: "에이씨미" });
-    expect(ctx.all("connections").filter((record) => record.archivedAt === null)).toHaveLength(0);
+    expect(kept(ctx, "connections")).toBe(0);
     expect(kept(ctx, "routes")).toBe(0);
     expect(kept(ctx, "threads")).toBe(0);
   });
@@ -614,13 +611,16 @@ describe("the upgrade of the records", () => {
 });
 
 describe("an installation's return", () => {
-  const request = (query: Record<string, string>) => ({
-    method: "GET",
-    path: "",
-    query,
-    headers: {},
-    body: "",
-  });
+  const ACME = { id: TEAM, name: "Acme" };
+  /** Slack sending a browser back with a link's state, the newest one's unless said, and a code. */
+  const returned = (ctx: TestContext, query: Record<string, string> = { code: "code-1" }) =>
+    slackOauthEndpoint.run(ctx.as(CONSOLE), {
+      method: "GET",
+      path: "",
+      query: { state: stateOf(ctx), ...query },
+      headers: {},
+      body: "",
+    });
   const exchangedIn = (team: { id: string; name: string } | null, bot = "U0BOT0001") => ({
     ...created,
     "oauth.v2.access": () => ({
@@ -635,14 +635,11 @@ describe("an installation's return", () => {
   });
 
   it("exchanges the code for the workspace's bot token, sealed under its id, the workspace waiting to be accepted", async () => {
-    const { ctx, slack } = setup({ slack: fakeSlack(exchangedIn({ id: TEAM, name: "Acme" })) });
+    const { ctx, slack } = setup({ slack: fakeSlack(exchangedIn(ACME)) });
     await connect.run(ctx, {});
     const state = stateOf(ctx);
     // Whoever installs it may have no account on the console: the state alone is checked.
-    const answer = await slackOauthEndpoint.run(
-      ctx.as(CONSOLE),
-      request({ code: "code-1", state }),
-    );
+    const answer = await returned(ctx);
     expect(answer).toMatchObject({
       status: 200,
       body: expect.stringContaining("until an administrator of the console accepts it"),
@@ -669,11 +666,11 @@ describe("an installation's return", () => {
     ]);
     // A link is good once.
     expect(app(ctx)?.installs).toEqual([]);
-    const again = await slackOauthEndpoint.run(ctx.as(CONSOLE), request({ code: "code-1", state }));
+    const again = await returned(ctx, { code: "code-1", state });
     expect(again).toMatchObject({ status: 200, body: expect.stringContaining("used already") });
     expect(slack.of("oauth.v2.access")).toHaveLength(1);
     // Nothing is matched or told in a workspace that waits; the status says what to do.
-    const waiting = (await status.run(ctx, {})) as StatusReport;
+    const waiting = await statusOf(ctx);
     expect(waiting.next).toBe("accept");
     expect(waiting.text).toContain("Acme");
     expect(waiting.workspaces).toMatchObject([{ teamId: TEAM, state: "pending" }]);
@@ -690,7 +687,7 @@ describe("an installation's return", () => {
     expect(workspaceOf(ctx, TEAM)?.data).toMatchObject({ state: "pending", acceptedBy: null });
     // Accepted by an administrator, it is the default, its people matched within the hour.
     const admin = ctx.as(KEEPER_ADMIN);
-    const asked = (await status.run(admin, {})) as StatusReport;
+    const asked = await statusOf(admin);
     expect(asked.text).toContain("accept it on the Connection page");
     expect(asked.workspaces[0]?.mayAccept).toBe(true);
     const accepted = await workspace.run(admin, { team: TEAM, accept: true });
@@ -706,9 +703,9 @@ describe("an installation's return", () => {
   });
 
   it("refuses a workspace that waits by taking the app out of it", async () => {
-    const { ctx, slack } = setup({ slack: fakeSlack(exchangedIn({ id: TEAM, name: "Acme" })) });
+    const { ctx, slack } = setup({ slack: fakeSlack(exchangedIn(ACME)) });
     await connect.run(ctx, {});
-    await slackOauthEndpoint.run(ctx.as(CONSOLE), request({ code: "code-1", state: stateOf(ctx) }));
+    await returned(ctx);
     await disconnect.run(ctx, { workspace: TEAM });
     expect(slack.of("apps.uninstall")[0]?.secrets[0]).toEqual({
       name: "slackBotToken",
@@ -719,13 +716,10 @@ describe("an installation's return", () => {
   });
 
   it("keeps a connected workspace installed again as it was, and opens the app in Slack", async () => {
-    const { ctx } = setup({ slack: fakeSlack(exchangedIn({ id: TEAM, name: "Acme" })) });
+    const { ctx } = setup({ slack: fakeSlack(exchangedIn(ACME)) });
     await connected(ctx);
     await install.run(ctx, {});
-    const answer = await slackOauthEndpoint.run(
-      ctx.as(CONSOLE),
-      request({ code: "code-1", state: stateOf(ctx) }),
-    );
+    const answer = await returned(ctx);
     expect(answer).toMatchObject({
       status: 302,
       headers: { location: `https://slack.com/app_redirect?app=A0TESTAPP&team=${TEAM}` },
@@ -744,14 +738,11 @@ describe("an installation's return", () => {
       [{ connectedBy: HANA.id, acceptedBy: MINSU.id }, MINSU.id],
       [{ connectedBy: HANA.id, acceptedBy: null }, null],
     ] as const) {
-      const { ctx } = setup({ slack: fakeSlack(exchangedIn({ id: TEAM, name: "Acme" })) });
+      const { ctx } = setup({ slack: fakeSlack(exchangedIn(ACME)) });
       await connected(ctx);
       await ctx.records("connections").update(workspaceOf(ctx, TEAM)?.id ?? "", before);
       await install.run(ctx, {});
-      await slackOauthEndpoint.run(
-        ctx.as(CONSOLE),
-        request({ code: "code-1", state: stateOf(ctx) }),
-      );
+      await returned(ctx);
       expect(workspaceOf(ctx, TEAM)?.data).toMatchObject({
         state: "connected",
         connectedBy: JIHYE.id,
@@ -764,7 +755,7 @@ describe("an installation's return", () => {
     const { ctx } = setup({ slack: fakeSlack(exchangedIn(OTHER, "U0BOT0002")) });
     await connected(ctx);
     await connect.run(ctx, {});
-    await slackOauthEndpoint.run(ctx.as(CONSOLE), request({ code: "code-2", state: stateOf(ctx) }));
+    await returned(ctx);
     expect(workspaceOf(ctx, OTHER.id)?.data.state).toBe("pending");
     await workspace.run(ctx.as(KEEPER_ADMIN), { team: OTHER.id, accept: true });
     expect(workspaceOf(ctx, TEAM)?.data).toMatchObject({ state: "connected", default: true });
@@ -777,13 +768,13 @@ describe("an installation's return", () => {
   });
 
   it("brings a workspace back with its routes and accounts when the app is installed there again", async () => {
-    const { ctx } = setup({ slack: fakeSlack(exchangedIn({ id: TEAM, name: "Acme" })) });
+    const { ctx } = setup({ slack: fakeSlack(exchangedIn(ACME)) });
     await connected(ctx);
     await workspaceRecords(ctx);
     await disconnect.run(ctx, { workspace: TEAM });
     expect(workspaceOf(ctx, TEAM)?.data.state).toBe("removed");
     await install.run(ctx, {});
-    await slackOauthEndpoint.run(ctx.as(CONSOLE), request({ code: "code-3", state: stateOf(ctx) }));
+    await returned(ctx);
     // Taken away once, it waits to be accepted again.
     expect(workspaceOf(ctx, TEAM)?.data.state).toBe("pending");
     await workspace.run(ctx.as(KEEPER_ADMIN), { team: TEAM, accept: true });
@@ -796,36 +787,23 @@ describe("an installation's return", () => {
   });
 
   it("refuses a state it did not give out, or one past its day, in a line for whoever came", async () => {
-    const { ctx, slack } = setup({ slack: fakeSlack(exchangedIn({ id: TEAM, name: "Acme" })) });
+    const { ctx, slack } = setup({ slack: fakeSlack(exchangedIn(ACME)) });
     await connect.run(ctx, {});
-    const forged = await slackOauthEndpoint.run(
-      ctx.as(CONSOLE),
-      request({ code: "code-1", state: "forged" }),
-    );
+    const forged = await returned(ctx, { code: "code-1", state: "forged" });
     expect(forged).toMatchObject({
       status: 200,
       headers: { "content-type": "text/plain; charset=utf-8" },
     });
-    const record = ctx.all("apps")[0];
-    const installs = (record?.data.installs ?? []) as { state: string; until: string }[];
-    await ctx.records("apps").update(record?.id ?? "", {
-      installs: installs.map((link) => ({
-        ...link,
-        until: new Date(NOW.getTime() - 1000).toISOString(),
-      })),
-    });
-    await slackOauthEndpoint.run(ctx.as(CONSOLE), request({ code: "code-1", state: stateOf(ctx) }));
+    await lapse(ctx);
+    await returned(ctx);
     expect(slack.of("oauth.v2.access")).toHaveLength(0);
     expect(ctx.all("connections")).toHaveLength(0);
   });
 
   it("says what Slack said where the person declined, and spends the link", async () => {
-    const { ctx, slack } = setup({ slack: fakeSlack(exchangedIn({ id: TEAM, name: "Acme" })) });
+    const { ctx, slack } = setup({ slack: fakeSlack(exchangedIn(ACME)) });
     await connect.run(ctx, {});
-    const answer = await slackOauthEndpoint.run(
-      ctx.as(CONSOLE),
-      request({ error: "access_denied", state: stateOf(ctx) }),
-    );
+    const answer = await returned(ctx, { error: "access_denied" });
     expect(slack.of("oauth.v2.access")).toHaveLength(0);
     expect(answer).toMatchObject({ body: expect.stringContaining("access_denied") });
     expect(app(ctx)?.installs).toEqual([]);
@@ -834,20 +812,14 @@ describe("an installation's return", () => {
   it("refuses an installation for a whole organization, and one past the workspaces kept", async () => {
     const org = setup({ slack: fakeSlack(exchangedIn(null)) });
     await connect.run(org.ctx, {});
-    const said = await slackOauthEndpoint.run(
-      org.ctx.as(CONSOLE),
-      request({ code: "code-1", state: stateOf(org.ctx) }),
-    );
+    const said = await returned(org.ctx);
     expect(said).toMatchObject({ body: expect.stringContaining("Enterprise Grid") });
     expect(org.ctx.all("connections")).toHaveLength(0);
     const full = setup({
       slack: fakeSlack(exchangedIn(OTHER), { sealed: { slackBotToken: "too_many" } }),
     });
     await connect.run(full.ctx, {});
-    const refused = await slackOauthEndpoint.run(
-      full.ctx.as(CONSOLE),
-      request({ code: "code-1", state: stateOf(full.ctx) }),
-    );
+    const refused = await returned(full.ctx);
     expect(refused).toMatchObject({ body: expect.stringContaining("disconnect one") });
     expect(full.ctx.all("connections")).toHaveLength(0);
     expect(app(full.ctx)?.problem).toContain("disconnect one");
@@ -858,7 +830,7 @@ describe("status", () => {
   it("says the address, the secrets, the app, each workspace with its token, HR and the role asked there", async () => {
     const { ctx } = setup({ slack: fakeSlack(created) });
     await connect.run(ctx, {});
-    let report = (await status.run(ctx, {})) as StatusReport;
+    let report = await statusOf(ctx);
     expect(report.address).toEqual({ url: PUBLIC_URL, state: "ok" });
     expect(report.workspaceLanguage).toBe(null);
     expect(Object.keys(report.secrets)).toEqual([
@@ -881,7 +853,7 @@ describe("status", () => {
     });
     await connected(ctx);
     await connected(ctx, "ko", OTHER);
-    report = (await status.run(ctx, {})) as StatusReport;
+    report = await statusOf(ctx);
     expect(
       report.workspaces.map((found) => [found.teamId, found.default, found.token.set]),
     ).toEqual([
@@ -896,38 +868,30 @@ describe("status", () => {
   });
 
   it("says the next thing to do, a step at a time, in the caller's language", async () => {
-    const nextOf = async (ctx: TestContext) => (await status.run(ctx, {})) as StatusReport;
-    expect((await nextOf(setup({ url: null }).ctx)).next).toBe("address");
-    expect((await nextOf(setup({ secrets: {} }).ctx)).next).toBe("config_token");
-    const fresh = await nextOf(setup({ caller: KEEPER_KO }).ctx);
+    expect((await statusOf(setup({ url: null }).ctx)).next).toBe("address");
+    expect((await statusOf(setup({ secrets: {} }).ctx)).next).toBe("config_token");
+    const fresh = await statusOf(setup({ caller: KEEPER_KO }).ctx);
     expect(fresh.next).toBe("app");
     expect(fresh.text).toContain("앱을 만드세요");
     const madeOnly = setup({ slack: fakeSlack(created) });
     await connect.run(madeOnly.ctx, {});
-    const toInstall = await nextOf(madeOnly.ctx);
+    const toInstall = await statusOf(madeOnly.ctx);
     expect(toInstall.next).toBe("install");
     expect(toInstall.text).toContain("within a day");
     const ungranted = setup({ grants: [] });
     await connected(ungranted.ctx);
-    expect((await nextOf(ungranted.ctx)).next).toBe("hr_role");
+    expect((await statusOf(ungranted.ctx)).next).toBe("hr_role");
     // Octo has no email in the console.
     const mailless = setup();
     await connected(mailless.ctx);
-    const noEmail = await nextOf(mailless.ctx);
+    const noEmail = await statusOf(mailless.ctx);
     expect(noEmail).toMatchObject({ next: "no_email", noEmail: 1 });
     expect(noEmail.text).toContain("console person email");
     const everyone = setup({ people: [MINSU, JIHYE, HANA] });
     await connected(everyone.ctx);
-    expect((await nextOf(everyone.ctx)).next).toBe("no_route");
-    await everyone.ctx.records("routes").create({
-      kind: "hr:leave-approved",
-      teamId: TEAM,
-      channelId: "C0GENERAL",
-      channelName: "general",
-      language: "ko",
-      as: "person",
-    });
-    const ready = await nextOf(everyone.ctx);
+    expect((await statusOf(everyone.ctx)).next).toBe("no_route");
+    await routed(everyone.ctx);
+    const ready = await statusOf(everyone.ctx);
     expect(ready).toMatchObject({ next: "ready", noEmail: 0 });
     expect(ready.text).toBe('Ready: people use the shortcut "휴가" in Slack.');
   });
@@ -969,15 +933,8 @@ describe("status", () => {
   it("offers no installation once every link is past", async () => {
     const { ctx } = setup({ slack: fakeSlack(created) });
     await connect.run(ctx, {});
-    const record = ctx.all("apps")[0];
-    const installs = (record?.data.installs ?? []) as { state: string; until: string }[];
-    await ctx.records("apps").update(record?.id ?? "", {
-      installs: installs.map((link) => ({
-        ...link,
-        until: new Date(NOW.getTime() - 1000).toISOString(),
-      })),
-    });
-    const report = (await status.run(ctx, {})) as StatusReport;
+    await lapse(ctx);
+    const report = await statusOf(ctx);
     expect(report.authorizeUrl).toBe(null);
     expect(report.installUntil).toBe(null);
   });
@@ -1016,10 +973,10 @@ describe("the default workspace and the projects told in each", () => {
       },
     });
     await connected(ctx);
-    expect(((await status.run(ctx, {})) as StatusReport).projects).toEqual([]);
+    expect((await statusOf(ctx)).projects).toEqual([]);
     await connected(ctx, "ko", OTHER);
     await workspace.run(ctx, { team: OTHER.id, add: [B] });
-    const report = (await status.run(ctx, {})) as StatusReport;
+    const report = await statusOf(ctx);
     // Of those the caller may see, the ones the messenger is placed on, by no more than their names.
     expect(report.projects).toEqual([A, B]);
     expect(report.workspaces.map((found) => [found.teamId, found.projects])).toEqual([
@@ -1101,7 +1058,7 @@ describe("test and disconnect", () => {
     expect(await ctx.secrets.has("slackBotToken", OTHER.id)).toBe(true);
     expect(workspaceOf(ctx, TEAM)?.data).toMatchObject({ state: "removed", default: false });
     expect(workspaceOf(ctx, OTHER.id)?.data).toMatchObject({ state: "connected", default: true });
-    expect(ctx.all("threads").filter((record) => record.archivedAt === null)).toHaveLength(1);
+    expect(kept(ctx, "threads")).toBe(1);
     expect(kept(ctx, "routes")).toBe(2);
     expect(slack.of("apps.manifest.delete")).toHaveLength(0);
   });
