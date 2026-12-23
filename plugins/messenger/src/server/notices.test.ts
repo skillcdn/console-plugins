@@ -30,6 +30,7 @@ import {
   unheard,
 } from "./index.js";
 import {
+  answeredBy,
   blocksOf,
   brief,
   CONSOLE,
@@ -1077,7 +1078,7 @@ describe("decisions and agent accounts", () => {
     for (const [index, decision] of [
       {
         question: "Ship?",
-        answer: { option: "Yes" },
+        answer: answeredBy(JIHYE, "1"),
         options: [
           { id: "1", label: "Yes" },
           { id: "2", label: "No" },
@@ -1283,7 +1284,7 @@ describe("decisions and agent accounts", () => {
       ts: "1794186000.000100",
       shown: [],
     });
-    answer = { option: "Yes", note: null, by: brief(MINSU) };
+    answer = answeredBy(MINSU, "1");
     await onOwnWork(hook, event("decision.answered", { decisionId: DECISION, option: "Yes" }));
     // Asked once, of the workspace still there; neither is kept after.
     expect(slack.of("chat.update").map((call) => call.params.channel)).toEqual([
@@ -2902,11 +2903,7 @@ describe("what a message sent at once says beyond its line", () => {
     const { hook, slack, ctx } = await ready({
       now: () => at,
       decision: {
-        answer: {
-          option: "Ship it",
-          note: "Only after <!here> the copy.\nTell Hana.",
-          by: brief(JIHYE),
-        },
+        answer: answeredBy(JIHYE, "1", "Only after <!here> the copy.\nTell Hana."),
       },
     });
     const answered = event(
@@ -2934,7 +2931,7 @@ describe("what a message sent at once says beyond its line", () => {
       decision: {
         question: "Ship?",
         options: [{ id: "1", label: "Yes" }],
-        answer: { option: "1", note, by: brief(HANA), at: NOW.toISOString(), agent: null },
+        answer: answeredBy(HANA, "1", note),
       },
     });
     await onOwnWork(

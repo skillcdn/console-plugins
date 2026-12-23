@@ -7,6 +7,7 @@
 import { createHmac } from "node:crypto";
 import type {
   PluginCaller,
+  PluginContext,
   PluginFetchInit,
   PluginFetchResponse,
   PluginHookEvent,
@@ -318,6 +319,21 @@ export const NOMAIL: FakePerson = {
 
 /** A person as others are said of them: who they are, and nothing else the console knows. */
 export const brief = ({ id, login, name }: FakePerson) => ({ id, login, name });
+
+type Decision = NonNullable<Awaited<ReturnType<PluginContext["console"]["decisions"]["get"]>>>;
+
+/** A decision's answer as the console gives it: the option by its id, where its event says its label. */
+export const answeredBy = (
+  person: FakePerson,
+  option: string,
+  note: string | null = null,
+): NonNullable<Decision["answer"]> => ({
+  option,
+  note,
+  by: restPerson(person),
+  at: NOW.toISOString(),
+  agent: null,
+});
 
 /** A person calling, in the language they read: whoever keeps the messenger unless said. */
 export function calling(

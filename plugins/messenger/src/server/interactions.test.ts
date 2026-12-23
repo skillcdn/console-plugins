@@ -7,6 +7,7 @@ import { PluginRefusal } from "@skillcdn/console/plugin";
 import { describe, expect, it } from "vitest";
 import { slackEndpoint } from "./index.js";
 import {
+  answeredBy,
   brief,
   connected,
   type FakeSlack,
@@ -1196,7 +1197,7 @@ describe("an answer in one's own words", () => {
 
   it("says in the form an answer too long or of nothing, and one answered already, gone or not theirs, and answers nothing", async () => {
     const GONE = "0199b000-0000-7000-8000-00000000d002";
-    const OTHER = "0199b000-0000-7000-8000-00000000d003";
+    const ANSWERED = "0199b000-0000-7000-8000-00000000d003";
     const NOT_THEIRS = "0199b000-0000-7000-8000-00000000d004";
     const { ctx, slack, answered } = await ready({
       board: {
@@ -1204,8 +1205,8 @@ describe("an answer in one's own words", () => {
           get: async (id) =>
             id === GONE
               ? null
-              : id === OTHER
-                ? waiting({ id: OTHER, answer: { option: "Ship it" } })
+              : id === ANSWERED
+                ? waiting({ id, answer: answeredBy(JIHYE, "1") })
                 : waiting({ id }),
         },
       },
@@ -1227,7 +1228,7 @@ describe("an answer in one's own words", () => {
       "답은 120자까지 쓸 수 있습니다.",
     );
     expect(await errorOf(ownSubmission(" \n\t ", null))).toBe("답을 먼저 써 주세요.");
-    expect(await errorOf(ownSubmission("Yes", null, at(OTHER)))).toBe("이미 답한 결정입니다.");
+    expect(await errorOf(ownSubmission("Yes", null, at(ANSWERED)))).toBe("이미 답한 결정입니다.");
     expect(await errorOf(ownSubmission("Yes", null, at(GONE)))).toContain(
       "Slack에서 답할 수 없습니다",
     );
