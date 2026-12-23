@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { addressState } from "./address.js";
 import { leaveInputOf } from "./integrations/hr/form.js";
 import { spanOf } from "./integrations/hr/texts.js";
-import { clean, paragraph, safe, strike } from "./slack/blocks.js";
+import { clean, paragraph, safe, section, strike } from "./slack/blocks.js";
 import { appManifest, authorizeUrlOf, digestOf } from "./slack/manifest.js";
 import { isResponseUrl } from "./slack/payloads.js";
 
@@ -20,6 +20,11 @@ describe("what a person wrote, in Slack", () => {
     expect(clean(`Kim${control}\nMinsu`, 80)).toBe("Kim Minsu");
     expect([...clean("가".repeat(300), 80)]).toHaveLength(80);
     expect(paragraph(`line one\nline two${control}`, 100)).toBe("line one\nline two");
+  });
+
+  it("holds a section to the 3,000 characters Slack takes of one", () => {
+    expect(section("a".repeat(3000)).text).toEqual({ type: "mrkdwn", text: "a".repeat(3000) });
+    expect(section("a".repeat(3001)).text).toEqual({ type: "mrkdwn", text: "a".repeat(3000) });
   });
 
   it("strikes each line through on its own", () => {

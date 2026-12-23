@@ -4,7 +4,7 @@
 // first; once a day where they chose so; turned off from the message itself; and the choice made
 // on the page and through their agent with `notify` and `notices`.
 import { NOTIFICATION_KINDS } from "@skillcdn/console/api";
-import { defineCollection, type PluginHookEvent, z } from "@skillcdn/console/plugin";
+import { defineCollection, type PluginHookEvent, PluginRefusal, z } from "@skillcdn/console/plugin";
 import { describe, expect, it, vi } from "vitest";
 import {
   type ActivityRow,
@@ -42,6 +42,7 @@ import {
   KEEPER,
   linked,
   live,
+  MEMBER_JIHYE,
   MEMBER_MINSU,
   MINSU,
   NOW,
@@ -298,6 +299,43 @@ describe("a task's events", () => {
     );
     expect(slack.calls).toHaveLength(0);
   });
+
+  it.each([
+    [99, 1],
+    [100, 0],
+  ])(
+    "reads whom the console told to the hundredth: after %i others, sends %i",
+    async (others, sent) => {
+      const { hook, slack } = await ready();
+      const many = Array.from({ length: others }, (_, index) =>
+        told({ id: `0199f000-0000-7000-8000-${String(index).padStart(12, "0")}` }, "commented"),
+      );
+      await onOwnWork(
+        hook,
+        event("task.commented", { number: 12, excerpt: "Hi" }, [...many, told(MINSU, "commented")]),
+      );
+      expect(toWhom(slack)).toHaveLength(sent);
+    },
+  );
+
+  it.each([
+    [999, 1],
+    [1000, 0],
+  ])(
+    "reads no list on without end: after %i entries that are none, sends %i",
+    async (none, sent) => {
+      const { hook, slack } = await ready();
+      await onOwnWork(
+        hook,
+        event("task.commented", {
+          number: 12,
+          excerpt: "Hi",
+          told: [...Array.from({ length: none }, () => null), told(MINSU, "commented")],
+        }),
+      );
+      expect(toWhom(slack)).toHaveLength(sent);
+    },
+  );
 
   it("sends each event once, however often it is delivered", async () => {
     const { hook, slack } = await ready();
@@ -1075,6 +1113,27 @@ describe("decisions and agent accounts", () => {
     expect(blocksOf(slack.of("chat.postMessage")[0])).not.toContain("artwork");
   });
 
+  it("asks whole a decision with ten files, the most the console puts on one", async () => {
+    const { hook, slack } = await ready({
+      decision: {
+        question: "Ship?",
+        answer: null,
+        options: [
+          { id: "1", label: "Yes" },
+          { id: "2", label: "No" },
+        ],
+        files: Array.from({ length: 10 }, (_, at) => ({
+          id: `0199f000-0000-7000-8000-0000000000d${at}`,
+          file: { name: `plan-${at}.pdf`, size: 12, contentType: "application/pdf", sha256: "a" },
+        })),
+      },
+    });
+    await onOwnWork(hook, raised());
+    const call = slack.of("chat.postMessage")[0];
+    expect(buttonsOf(blocksIn(call))).toHaveLength(3);
+    expect(blocksOf(call)).toContain("plan-9.pdf");
+  });
+
   it("reads a decision an agent account raised for its manager as the decision it is, under their agent accounts", async () => {
     const { hook, slack, ctx } = await ready();
     // The manager has decisions off in the console, which tells them of it as of their agent account.
@@ -1672,6 +1731,19 @@ describe("an agent account stopped by its usage limit", () => {
     expect(limits()).toEqual([]);
   });
 
+  it.each([
+    [29, 1],
+    [30, 2],
+  ])(
+    "of a reset that moved %i minutes later, says %i messages in all",
+    async (minutes, messages) => {
+      const { slack, moment, stands } = await watched();
+      await stands("failed", "running", limit(moment(60)));
+      await stands("failed", "running", limit(moment(60 + minutes)));
+      expect(toWhom(slack)).toHaveLength(messages);
+    },
+  );
+
   it("says the limit once to the manager of an account whose machine sleeps through it, and its return once", async () => {
     const { slack, after, moment, stands, look, limits, silences } = await watched();
     const until = moment(300);
@@ -1996,6 +2068,49 @@ describe("the message of the day", () => {
     ]);
   });
 
+  it.each([
+    [["ready", "in_progress", "in_review"], "아이디어 → 준비 → 진행 중 → 검토 중"],
+    [["ready", "in_progress", "in_review", "done"], "아이디어 → … → 완료"],
+  ])(
+    "names four states a task went through, and the first and the last of more: %j",
+    async (states, said) => {
+      let at = NOW;
+      const { hook, slack, ctx } = await ready({ now: () => at });
+      await notify.run(ctx, { cadence: "daily", at: "11:30" });
+      let from = "idea";
+      for (const to of states) {
+        at = new Date(at.getTime() + 60_000);
+        await onOwnWork(
+          hook,
+          event("task.moved", { number: 12, from, to }, [told(MINSU, "moved")]),
+        );
+        from = to;
+      }
+      at = new Date(NOW.getTime() + 2 * 3_600_000);
+      await day.run(hook);
+      expect(sectionsOf(slack.of("chat.postMessage").at(-1))[1]).toContain(`*${said}* · Park Hana`);
+    },
+  );
+
+  it("keeps a day's lines for the next run where its message did not go, and sends the others theirs", async () => {
+    let at = NOW;
+    const { slack, state } = troubled("U0MINSU01");
+    const { hook, ctx } = await ready({ slack, now: () => at });
+    await notify.run(ctx, { cadence: "daily", at: "11:30" });
+    await notify.run(ctx.as(MEMBER_JIHYE), { cadence: "daily", at: "11:30" });
+    await onOwnWork(hook, event("task.created", { taskId: task().id, number: 12 }, BOTH));
+    at = new Date(NOW.getTime() + 2 * 3_600_000);
+    await day.run(hook);
+    const channels = () => slack.of("chat.postMessage").map((call) => call.params.channel);
+    expect(channels()).toEqual(["D0U0JIHYE01"]);
+    expect(live(ctx, "waiting").map((record) => record.data.personId)).toEqual([MINSU.id]);
+    state.failing = false;
+    at = new Date(at.getTime() + 5 * 60_000);
+    await day.run(hook);
+    expect(channels()).toEqual(["D0U0JIHYE01", "D0U0MINSU01"]);
+    expect(live(ctx, "waiting")).toHaveLength(0);
+  });
+
   it("counts what is past twenty things, and cuts no thing short", async () => {
     let at = NOW;
     const { hook, slack, ctx } = await ready({
@@ -2157,6 +2272,80 @@ describe("a delivery tried again", () => {
       "D0U0MINSU01",
     ]);
     expect(ctx.all("deliveries")[0]?.data).toMatchObject({ outcome: "sent", note: "told:2" });
+  });
+
+  it.each([
+    [
+      "the console ends the call",
+      () => {
+        throw new PluginRefusal("plugin.timeout", "the call took over ten seconds");
+      },
+      { code: "plugin.timeout" },
+      "console:plugin.timeout",
+    ],
+    [
+      "Slack asks to wait",
+      () => ({ status: 429, headers: { "retry-after": "7" }, body: {} }),
+      { code: "rate_limited", data: { retryAfterMs: 7000 } },
+      "rate_limited",
+    ],
+    [
+      "Slack refuses",
+      () => ({ ok: false, error: "invalid_auth" }),
+      { code: "invalid_auth" },
+      "slack:invalid_auth",
+    ],
+  ])(
+    "hands the console the failure, says it on the line and tells nobody twice, where %s",
+    async (_when, fails, error, note) => {
+      let failing = true;
+      const slack = fakeSlack({
+        "conversations.open": (params) => ({ ok: true, channel: { id: `D0${params.users}` } }),
+        "chat.postMessage": (params) =>
+          failing && params.channel === "D0U0MINSU01"
+            ? fails()
+            : { ok: true, channel: params.channel, ts: "1794186999.000100" },
+      });
+      const { ctx, hook } = await ready({ slack });
+      const once = event("task.created", { taskId: task().id, number: 12 }, BOTH);
+      await expect(onOwnWork(hook, once)).rejects.toMatchObject(error);
+      expect(ctx.all("deliveries")[0]?.data).toMatchObject({
+        outcome: "failed",
+        note,
+        told: [`${JIHYE.id}:assigned`],
+      });
+      failing = false;
+      slack.calls.length = 0;
+      await onOwnWork(hook, { ...once, attempt: 2 });
+      expect(slack.of("chat.postMessage").map((call) => call.params.channel)).toEqual([
+        "D0U0MINSU01",
+      ]);
+      expect(ctx.all("deliveries")).toHaveLength(1);
+      expect(ctx.all("deliveries")[0]?.data).toMatchObject({ outcome: "sent", note: "told:2" });
+    },
+  );
+
+  it("tells none of a hundred twice where the last of them failed", async () => {
+    const people = Array.from({ length: 100 }, (_, at) => ({
+      ...HANA,
+      id: `0199a000-0000-7000-8000-000000001${String(at).padStart(3, "0")}`,
+      login: `member${at}`,
+    }));
+    const { slack, state } = troubled("U0MEMBER99");
+    const { ctx, hook } = await ready({ slack, people });
+    for (const [at, person] of people.entries()) {
+      await linked(ctx, person, `U0MEMBER${at}`);
+    }
+    const once = event(
+      "task.archived",
+      { number: 12 },
+      people.map((person) => told(person, "archived")),
+    );
+    await expect(onOwnWork(hook, once)).rejects.toBeDefined();
+    expect(slack.of("chat.postMessage")).toHaveLength(99);
+    state.failing = false;
+    await onOwnWork(hook, { ...once, attempt: 2 });
+    expect(slack.of("chat.postMessage")).toHaveLength(100);
   });
 });
 
@@ -2553,6 +2742,22 @@ describe("what a message sent at once says beyond its line", () => {
     }
   });
 
+  it("names five of whoever was put on a task or taken off, and counts the rest", async () => {
+    const people = Array.from({ length: 6 }, (_, at) => ({
+      ...HANA,
+      id: `0199a000-0000-7000-8000-00000000010${at}`,
+      login: `member${at}`,
+      name: `Member ${at}`,
+    }));
+    const { hook, slack } = await ready({ people: [MINSU, JIHYE, HANA, ...people] });
+    const ids = people.map((person) => person.id);
+    await onOwnWork(hook, updated({ workers: { added: ids.slice(0, 5), removed: [] } }));
+    await onOwnWork(hook, updated({ workers: { added: [], removed: ids } }));
+    const [five, six] = slack.of("chat.postMessage").map((call) => textsOf(call)[1]);
+    expect(five).toBe("*작업자*: +Member 0, +Member 1, +Member 2, +Member 3, +Member 4");
+    expect(six).toBe("*작업자*: −Member 0, −Member 1, −Member 2, −Member 3, −Member 4 (+1)");
+  });
+
   it("says a comment's first lines in Slack's markup, read whole, in place of its first line", async () => {
     const COMMENT = "0199f000-0000-7000-8000-0000000000c1";
     const words = [
@@ -2588,6 +2793,29 @@ describe("what a message sent at once says beyond its line", () => {
       expect(kept).toHaveLength(3);
     }
   });
+
+  it.each([
+    ["six lines", Array(6).fill("줄").join("\n"), false],
+    ["a seventh", Array(7).fill("줄").join("\n"), true],
+    ["600 characters", "가".repeat(600), false],
+    ["one more", "가".repeat(601), true],
+  ])(
+    "says a comment of %s with the rest on the console only where there is more",
+    async (_what, body, more) => {
+      const { hook, slack } = await ready({ comment: (id) => ({ id, body }) });
+      await onOwnWork(
+        hook,
+        event(
+          "task.commented",
+          { number: 12, commentId: "0199f000-0000-7000-8000-0000000000c1", excerpt: "줄" },
+          [told(MINSU, "commented")],
+        ),
+      );
+      const texts = textsOf(slack.of("chat.postMessage")[0]);
+      expect(texts[1] === body).toBe(!more);
+      expect(texts.join("\n").includes("이어서 콘솔에서 보기")).toBe(more);
+    },
+  );
 
   it("says the closing words of the run that put a task up for review, and the words of a verdict", async () => {
     const RUN = "0199f000-0000-7000-8000-0000000000a1";
@@ -2680,6 +2908,26 @@ describe("what a message sent at once says beyond its line", () => {
     at = new Date(NOW.getTime() + 60 * MINUTE);
     await day.run(hook);
     expect(blocksOf(slack.of("chat.postMessage").at(-1))).not.toContain("Tell Hana");
+  });
+
+  it.each([
+    ["one\ntwo\nthree\nfour", "one\n> two\n> three\n> four"],
+    ["one\ntwo\nthree\nfour\nfive", "one\n> two\n> three\n> four\n> …"],
+  ])("says four lines of an answer's note: %j", async (note, said) => {
+    const { hook, slack } = await ready({
+      decision: {
+        question: "Ship?",
+        options: [{ id: "1", label: "Yes" }],
+        answer: { option: "1", note, by: brief(HANA), at: NOW.toISOString(), agent: null },
+      },
+    });
+    await onOwnWork(
+      hook,
+      event("decision.answered", { decisionId: DECISION, question: "Ship?", option: "Yes" }, [
+        told(MINSU, "answered"),
+      ]),
+    );
+    expect(textsOf(slack.of("chat.postMessage")[0])[1]).toBe(`*메모*\n> ${said}`);
   });
 
   it("reads nothing more where nobody is sent the message at once", async () => {
@@ -3004,6 +3252,33 @@ describe("a decision's files and pictures", () => {
     );
   });
 
+  it("asks once, and leaves to the next try, a message Slack refuses for another reason than its pictures", async () => {
+    let refused = true;
+    const { hook, slack, ctx } = await ready({
+      decision,
+      file: bytesOf,
+      capabilities: WITH_PICTURES,
+      slack: fakeSlack({
+        "chat.postMessage": (params) =>
+          refused
+            ? { ok: false, error: "fatal_error" }
+            : { ok: true, channel: params.channel, ts: "1794186999.000100" },
+      }),
+    });
+    const once = raised();
+    const waits = await waitsOf(() =>
+      expect(onOwnWork(hook, once)).rejects.toMatchObject({ code: "fatal_error" }),
+    );
+    expect(waits).toEqual([]);
+    expect(slack.of("chat.postMessage")).toHaveLength(1);
+    expect(ctx.all("asked")).toHaveLength(0);
+    refused = false;
+    await onOwnWork(hook, { ...once, attempt: 2 });
+    const posted = slack.of("chat.postMessage");
+    expect(posted).toHaveLength(2);
+    expect(blocksOf(posted[1])).toContain("slack_file");
+  });
+
   it("waits for Slack no longer once the hook's time runs short: the message goes without its pictures at once", async () => {
     const controller = new AbortController();
     const { hook, slack } = await ready({
@@ -3034,30 +3309,34 @@ describe("a decision's files and pictures", () => {
     ).toHaveLength(0);
   });
 
-  it("names a picture that could not be copied, and tries it no second time after the message", async () => {
-    const { hook, slack, ctx } = await ready({
-      decision,
-      file: bytesOf,
-      capabilities: WITH_PICTURES,
-      slack: fakeSlack({
-        // What the console answers a plugin whose call carries more than it takes.
-        upload: () => {
-          throw Object.assign(new Error("the body of ctx.fetch is over 10485760 bytes"), {
-            code: "plugin.too_many",
-          });
-        },
-      }),
-    });
-    await onOwnWork(hook, raised());
-    expect(slack.of("chat.postMessage")).toHaveLength(1);
-    const message = blocksOf(slack.of("chat.postMessage")[0]);
-    expect(message).not.toContain("slack_file");
-    expect(message).toContain("파일: hud.png, plan &lt;!here&gt;.pdf, fake.png");
-    expect(slack.of("upload")).toHaveLength(1);
-    expect(slack.of("files.completeUploadExternal")).toHaveLength(0);
-    expect(JSON.stringify(ctx.logged)).toContain("plugin.too_many");
-    expect(ctx.all("deliveries")[0]?.data.outcome).toBe("sent");
-  });
+  it.each([
+    // What the console answers a plugin whose call carries more than it takes, or takes too long.
+    ["plugin.too_many", "the body of ctx.fetch is over 10485760 bytes"],
+    ["plugin.timeout", "the call took over ten seconds"],
+  ])(
+    "names a picture that could not be copied, and tries it no second time after the message: %s",
+    async (code, words) => {
+      const { hook, slack, ctx } = await ready({
+        decision,
+        file: bytesOf,
+        capabilities: WITH_PICTURES,
+        slack: fakeSlack({
+          upload: () => {
+            throw new PluginRefusal(code, words);
+          },
+        }),
+      });
+      await onOwnWork(hook, raised());
+      expect(slack.of("chat.postMessage")).toHaveLength(1);
+      const message = blocksOf(slack.of("chat.postMessage")[0]);
+      expect(message).not.toContain("slack_file");
+      expect(message).toContain("파일: hud.png, plan &lt;!here&gt;.pdf, fake.png");
+      expect(slack.of("upload")).toHaveLength(1);
+      expect(slack.of("files.completeUploadExternal")).toHaveLength(0);
+      expect(JSON.stringify(ctx.logged)).toContain(code);
+      expect(ctx.all("deliveries")[0]?.data.outcome).toBe("sent");
+    },
+  );
 
   it("sends the preview the console draws of a picture, not its own bytes, named as the preview is", async () => {
     // A preview of a large PNG, drawn as a JPEG at 1600 on its longer side.
@@ -3132,23 +3411,26 @@ describe("a decision's files and pictures", () => {
     ]);
   });
 
+  const WEBP = {
+    id: "0199f000-0000-7000-8000-0000000000f4",
+    file: { name: "shot.webp", size: 16, contentType: "image/webp", sha256: "d" },
+  };
+  /** A decision whose one picture is a WebP, of which the console draws no preview: it is read as itself. */
+  const withWebp = {
+    decision: { ...decision, body: "![Shot](shot.webp)", files: [WEBP] },
+    file: (_decisionId: string, fileId: string, read?: { readonly preview: number }) =>
+      read === undefined && fileId === WEBP.id
+        ? {
+            id: fileId,
+            ...WEBP.file,
+            bytes: new TextEncoder().encode("RIFF\u0000\u0000\u0000\u0000WEBPVP8 "),
+          }
+        : null,
+    capabilities: WITH_PICTURES,
+  };
+
   it("sends a WebP after the message, which an image block does not show", async () => {
-    const WEBP = new TextEncoder().encode("RIFF\u0000\u0000\u0000\u0000WEBPVP8 ");
-    const files = [
-      {
-        id: "0199f000-0000-7000-8000-0000000000f4",
-        file: { name: "shot.webp", size: 16, contentType: "image/webp", sha256: "d" },
-      },
-    ];
-    const { hook, slack } = await ready({
-      decision: { ...decision, body: "![Shot](shot.webp)", files },
-      // The console draws no preview of a WebP: it is read as itself.
-      file: (_decisionId, fileId, read) =>
-        read === undefined && fileId === files[0]?.id
-          ? { id: fileId, ...files[0].file, bytes: WEBP }
-          : null,
-      capabilities: WITH_PICTURES,
-    });
+    const { hook, slack } = await ready(withWebp);
     await onOwnWork(hook, raised());
     const message = blocksOf(slack.of("chat.postMessage")[0]);
     expect(message).not.toContain("slack_file");
@@ -3160,28 +3442,52 @@ describe("a decision's files and pictures", () => {
     expect(shared[0]?.params.initial_comment).toBeUndefined();
   });
 
+  it("sends the pictures that follow to nobody more once the hook's time runs out, every message sent", async () => {
+    const controller = new AbortController();
+    const { hook, slack, ctx } = await ready({
+      ...withWebp,
+      slack: fakeSlack({
+        "files.completeUploadExternal": () => {
+          controller.abort();
+          return { ok: true, files: [] };
+        },
+      }),
+    });
+    await onOwnWork(ending(hook, controller.signal), raised([MINSU, JIHYE]));
+    expect(toWhom(slack)).toEqual(["U0MINSU01", "U0JIHYE01"]);
+    expect(slack.of("chat.postMessage")).toHaveLength(2);
+    expect(slack.of("files.completeUploadExternal")).toHaveLength(1);
+    // Kept as sent before the pictures went, so that no try after sends a message again.
+    expect(ctx.all("deliveries")[0]?.data).toMatchObject({ outcome: "sent", note: "told:2" });
+  });
+
   it("sends no picture where the capability is off, an upload address that is not Slack's, nor to a workspace that refused one", async () => {
     const off = await ready({ decision, file: bytesOf });
     await onOwnWork(off.hook, raised());
     expect(off.slack.of("files.getUploadURLExternal")).toHaveLength(0);
     expect(blocksOf(off.slack.of("chat.postMessage")[0])).toContain("파일: hud.png");
 
-    const elsewhere = await ready({
-      decision,
-      file: bytesOf,
-      capabilities: WITH_PICTURES,
-      slack: fakeSlack({
-        "files.getUploadURLExternal": () => ({
-          ok: true,
-          upload_url: "https://files.example.test/upload",
-          file_id: "F0FILE9",
+    for (const upload_url of [
+      "https://files.example.test/upload",
+      "https://files.slack.com.evil.example/upload/v1/A1001",
+      "http://files.slack.com/upload/v1/A1001",
+      "not an address",
+    ]) {
+      const elsewhere = await ready({
+        decision,
+        file: bytesOf,
+        capabilities: WITH_PICTURES,
+        slack: fakeSlack({
+          "files.getUploadURLExternal": () => ({ ok: true, upload_url, file_id: "F0FILE9" }),
         }),
-      }),
-    });
-    await onOwnWork(elsewhere.hook, raised());
-    expect(elsewhere.slack.of("upload")).toHaveLength(0);
-    expect(elsewhere.slack.of("response_url")).toHaveLength(0);
-    expect(elsewhere.slack.of("files.completeUploadExternal")).toHaveLength(0);
+      });
+      await onOwnWork(elsewhere.hook, raised());
+      expect(
+        elsewhere.slack.calls.filter((call) => !call.url.startsWith("https://slack.com/api/")),
+        upload_url,
+      ).toEqual([]);
+      expect(elsewhere.slack.of("files.completeUploadExternal"), upload_url).toHaveLength(0);
+    }
 
     const refused = await ready({
       decision,
