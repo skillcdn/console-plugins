@@ -119,6 +119,44 @@ describe("cancel", () => {
       code: "not_found",
     });
   });
+
+  it("refuses a cancellation that already waits, and of a request that is closed", async () => {
+    const theBoard = board();
+    const ctx = await korea(theBoard);
+    await annualCancelling(ctx, { cancel: "decision" });
+    const waiting = await approvedBy(ctx, theBoard, "2026-11-10");
+    await cancel.run(ctx.as(ALICE), { id: waiting });
+    await expect(cancel.run(ctx.as(ALICE), { id: waiting })).rejects.toMatchObject({
+      code: "already_cancelling",
+    });
+    expect(theBoard.asks.count).toBe(2);
+    const rejected = await request.run(ctx.as(ALICE), { from: "2026-11-12" });
+    theBoard.answer(rejected.waiting ?? "", "reject", MANAGER);
+    await answered(ctx, rejected.waiting ?? "");
+    const cancelled = idIn(await request.run(ctx.as(ALICE), { from: "2026-11-13" }));
+    await cancel.run(ctx.as(ALICE), { id: cancelled });
+    for (const id of [idIn(rejected), cancelled]) {
+      await expect(cancel.run(ctx.as(ALICE), { id })).rejects.toMatchObject({ code: "closed" });
+      await expect(cancel.run(ctx, { id })).rejects.toMatchObject({ code: "closed" });
+    }
+  });
+
+  it("keeps the leave, and says why, where the board is archived when the cancellation is asked", async () => {
+    const theBoard = board();
+    const ctx = await korea(theBoard);
+    await annualCancelling(ctx, { cancel: "decision" });
+    const id = await approvedBy(ctx, theBoard, "2026-11-10");
+    theBoard.archived = true;
+    await expect(cancel.run(ctx.as(ALICE), { id })).rejects.toMatchObject({
+      code: "board_archived",
+    });
+    expect(stored(ctx)).toMatchObject({ state: "approved", cancelDecisionId: null });
+    expect((await annualOf(ctx, ALICE)).available).toBe(14);
+    // Restored, the same cancellation is asked of the manager.
+    theBoard.archived = false;
+    const asked = await cancel.run(ctx.as(ALICE), { id });
+    expect(deciderOf(theBoard, asked.waiting)).toBe(personOf(MANAGER).id);
+  });
 });
 
 // NOW is Friday 2026-11-06 09:00 in Seoul: a deadline of 08:00 on the first day has passed for

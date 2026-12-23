@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { enroll, policy, runDaily, setup } from "../index.js";
+import { enroll, offboard, policy, runDaily, setup } from "../index.js";
 import {
   ALICE,
   BOB,
   board,
   CONSOLE,
+  clockAt,
   contextWith,
   everyone,
+  korea,
   personOf,
   restPerson,
 } from "../test-fakes.js";
@@ -70,5 +72,37 @@ describe("the daily job", () => {
     ]);
     expect(outcome.holidays).toBe(0);
     expect(ctx.all("marks").some((mark) => mark.data.key === "holidays:kr:2027")).toBe(true);
+  });
+
+  it("turns leave off the day after the last day HR wrote, and writes nothing for the person after it", async () => {
+    const clock = clockAt("2026-11-06");
+    const ctx = await korea(board(), {}, undefined, { now: clock.now });
+    await offboard.run(ctx, { person: personOf(ALICE), on: "2026-11-30" });
+    // On the last day itself the person is still here.
+    clock.set("2026-11-30");
+    expect((await runDaily(ctx.as(CONSOLE))).turnedOff).toBe(0);
+    expect(ctx.all("people")[0]?.data).toMatchObject({ leave: true });
+    clock.set("2026-12-01");
+    expect((await runDaily(ctx.as(CONSOLE))).turnedOff).toBe(1);
+    expect(ctx.all("people")[0]?.data).toMatchObject({ leave: false, leftOn: "2026-11-30" });
+    // The fifteen days of the anniversary to come, 2027-03-15, are owed to nobody.
+    const lines = ctx.all("ledger").length;
+    clock.set("2027-03-20");
+    expect((await runDaily(ctx.as(CONSOLE))).people).toBe(0);
+    expect(ctx.all("ledger")).toHaveLength(lines);
+  });
+
+  it("writes on where the directory does not answer, looking for nobody who left, and says so", async () => {
+    const theBoard = board();
+    const people = everyone();
+    const ctx = contextWith(theBoard, people);
+    await setup.run(ctx, { country: "kr" });
+    await enroll.run(ctx, { person: personOf(BOB), leave: "on", "hired-on": "2024-01-10" });
+    people[3] = restPerson(BOB, { status: "deactivated" });
+    theBoard.refuse.add("directory");
+    const outcome = await runDaily(ctx.as(CONSOLE));
+    expect(outcome).toMatchObject({ people: 1, turnedOff: 0 });
+    expect(ctx.all("people")[0]?.data).toMatchObject({ leave: true });
+    expect(ctx.logged.filter((entry) => entry.level === "warn")).toHaveLength(1);
   });
 });
