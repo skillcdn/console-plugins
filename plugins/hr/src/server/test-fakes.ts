@@ -404,15 +404,18 @@ export function contextWith(
   });
 }
 
+/** A write of a record that a test fails or holds. */
+type Write = "create" | "update" | "archive";
+
 /** The context with something done before the next write of one kind in a collection, once. */
 function beforeNext(
   real: PluginContext,
   collection: string,
-  write: "create" | "update",
+  write: Write,
   act: () => Promise<void>,
 ): PluginContext {
   let waiting = true;
-  const once = async (made: "create" | "update"): Promise<void> => {
+  const once = async (made: Write): Promise<void> => {
     if (waiting && made === write) {
       waiting = false;
       await act();
@@ -435,6 +438,10 @@ function beforeNext(
         await once("update");
         return handle.update(...given);
       },
+      archive: async (...given: Parameters<typeof handle.archive>) => {
+        await once("archive");
+        return handle.archive(...given);
+      },
     };
   }) as PluginContext["records"];
   return { ...real, records };
@@ -445,11 +452,7 @@ function beforeNext(
  * answer refuses it: what the call wrote before it stays written, and the call made again, on
  * this context or another of the same records, finds it.
  */
-export function failingOnce(
-  real: PluginContext,
-  collection: string,
-  write: "create" | "update",
-): PluginContext {
+export function failingOnce(real: PluginContext, collection: string, write: Write): PluginContext {
   return beforeNext(real, collection, write, async () => {
     throw new PluginRefusal("plugin.unavailable", "the store does not answer");
   });

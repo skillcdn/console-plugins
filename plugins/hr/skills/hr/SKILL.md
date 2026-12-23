@@ -44,6 +44,7 @@ A query prints JSON.
 3. Where someone must approve, the command prints the decision's id and the project it waits in, and exits with 3: wait with `console decision <id> --wait 100`, which reads it from any checkout.
    A line of several steps goes on by itself, and `request-view <id>` says how far it has come and whom it waits for.
    Where nobody has to approve, the leave is recorded at once.
+   A request that still waits though its decision reads answered is settled by the plugin's daily job at its next run: say so, and do not cancel it to ask again.
 4. An answer in someone's own words returns the request, with their words in its note: read them to the person, who cancels it and asks again as the words say.
 5. A request the person made in a messenger, through another plugin, is theirs as any other: `requests` and `request-view` name the plugin it came through as `requestedVia`.
 

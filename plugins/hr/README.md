@@ -32,7 +32,7 @@ The commands, the queries, the hooks and the job are tried against the console's
 | Request leave | an agent for the person, or the person on the page | the command `request` | [requests](docs/requests.md#request-leave) |
 | Keep the line | HR | the configuration's `line` and `rules` | [requests](docs/requests.md#keep-the-line) |
 | Hold authority over the people below | whoever stands above a person, at any depth | the `managerId` of the directory | [requests](docs/requests.md#hold-authority-over-the-people-below) |
-| Approve or reject, in the decider's own words if they choose | those the step asks, or anyone above them | the hook on `console:decision.answered` | [requests](docs/requests.md#approve-or-reject) |
+| Approve or reject, in the decider's own words if they choose | those the step asks, or anyone above them | the hook on `console:decision.answered`; the job `daily` for an answer the hook did not hear | [requests](docs/requests.md#approve-or-reject) |
 | Record leave for someone else | a manager; whoever a line asks; HR | `request --person <login>` | [requests](docs/requests.md#record-leave-for-someone-else) |
 | How a kind of leave is taken | HR, per kind | a kind's `notice`, `late`, `autoApprove` and `unit` | [kinds](docs/kinds-and-holidays.md#how-a-kind-of-leave-is-taken) |
 | See what a request would be, before it is made | the person; their manager; HR | the query `preview` | [requests](docs/requests.md#see-what-a-request-would-be) |

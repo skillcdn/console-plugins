@@ -108,6 +108,7 @@ Enter a person's past leave after enrolling them, with `request --person <login>
 When the console deactivates a person, the plugin turns their leave off from that day and leaves HR a task to settle what is left; when a person comes back, it leaves HR a task to say whether their leave is on again, and `enroll <login> --leave on` takes away the day they left.
 The daily job writes the days due, closes expired credits as expired or paid out, carries days over where the policy says, turns leave off for a person past the day they left, and leaves HR a task where someone must act: days about to expire (the use-promotion notice), a period to grant by hand, someone the console deactivated, to settle.
 A day written with `offboard` leaves no task: HR wrote it.
+The daily job also finishes a request that still waits though its decision was answered, as happens where the answer was given while the plugin was disabled: it settles the answer at its next run, so do not cancel such a request or record it again unless the person cannot wait a day.
 
 ## Rules
 

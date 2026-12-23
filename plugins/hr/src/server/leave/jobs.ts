@@ -1,18 +1,20 @@
 // What time brings, once a day: the tasks left as chores since the last run (the line to mend
 // that a request left, since a call for a person writes no task on the board, and any task the
-// board refused); the credits the policies owe by today, the expiries and the carry-overs; leave
+// board refused); the requests an answer or a call left half done, finished as the hook would
+// have; the credits the policies owe by today, the expiries and the carry-overs; leave
 // turned off for people past the day they left, and for people deactivated in the console whose
 // event the hooks missed; tasks for HR where a person must act (days about to expire, a period to
 // grant by hand, a leaver to settle); and next year's holidays where a calendar is set. Every
 // write is idempotent by a ref or a mark, so a run repeated on the same day changes nothing more.
-import type { JobDefinition, PluginContext } from "@skillcdn/console/plugin";
-import { ANNUAL, type Person, type Policy } from "../../shared/contracts.js";
+import type { JobDefinition, PluginContext, PluginRecord } from "@skillcdn/console/plugin";
+import { ANNUAL, type LeaveRequest, type Person, type Policy } from "../../shared/contracts.js";
 import { addDays, dayIn, daysBetween, monthOf, yearOf } from "../../shared/days.js";
-import { people } from "../collections.js";
+import { people, requests } from "../collections.js";
 import { configOf } from "../config.js";
 import {
   allTypes,
   balancedTypes,
+  type Clock,
   clockOf,
   languageOfHr,
   listAll,
@@ -24,11 +26,24 @@ import { settle } from "./balance.js";
 import { writeHolidays } from "./commands.js";
 import { ledgerOf, syncPerson } from "./engine.js";
 import { builtInHolidays } from "./holidays.js";
+import { readAnswer, settleAnswer, takeDays } from "./hooks.js";
 import { mark, marked, nameOf, taskOnce, turnOffLeaver, writeChores } from "./leavers.js";
 import { periodOf } from "./rules.js";
 
-/** Days within which a reminder's day is still acted on, so that a job that missed a day catches up. */
+/**
+ * Days within which a reminder's day is still acted on, so that a job that missed a day catches
+ * up, and for which approved leave that is over is still looked at for its days.
+ */
 const CATCH_UP_DAYS = 6;
+
+/**
+ * How long what was answered or approved is left alone. The console delivers an answer to the
+ * hook within minutes, its tries again among them, and a command is between its writes for less
+ * than a second; a job and a hook of one plugin may run at once, and two that go on to a next
+ * step at once would each raise its decision. So the job finishes what has stood for this long,
+ * and leaves the rest to its next run.
+ */
+const LEFT_ALONE_MS = 60 * 60 * 1000;
 
 interface ReminderRow {
   readonly who: string;
@@ -37,6 +52,8 @@ interface ReminderRow {
 
 export interface DailyOutcome {
   people: number;
+  /** The requests finished that an answer or a call left half done. */
+  finished: number;
   written: number;
   turnedOff: number;
   tasks: number;
@@ -50,6 +67,7 @@ export async function runDaily(ctx: PluginContext): Promise<DailyOutcome> {
   const words = serverWords(await languageOfHr(ctx, clock));
   const outcome: DailyOutcome = {
     people: 0,
+    finished: 0,
     written: 0,
     turnedOff: 0,
     tasks: 0,
@@ -67,6 +85,8 @@ export async function runDaily(ctx: PluginContext): Promise<DailyOutcome> {
   // The chores first: a task the board refuses in this run is asked of it again at the next,
   // and not a second time in this one.
   outcome.tasks += await writeChores(ctx, clock);
+  // Before the people: the days taken here count in what is written and reminded of below.
+  outcome.finished = await finishHalfDone(ctx, clock);
   const task = async (key: string, title: string, body: string) => {
     if (await taskOnce(ctx, clock, key, title, body)) {
       outcome.tasks += 1;
@@ -149,6 +169,78 @@ export async function runDaily(ctx: PluginContext): Promise<DailyOutcome> {
   return outcome;
 }
 
+/**
+ * The requests an answer or a call left half done, finished as the hook would have, each once.
+ *
+ * A request that waits, for its approval or its cancellation, though its decision was answered:
+ * the console tells an enabled plugin of what happens from then on, so an answer given while the
+ * plugin was disabled is never delivered, and an answer whose delivery failed six times is passed
+ * over. The decision is read, and its answer settled as the hook settles one.
+ *
+ * Approved leave that took no days, the store not answering between the two writes until nothing
+ * tried again, of the hook or of `request` as it wrote leave that asks nobody: looked for among
+ * the leave still to come or over within the catch-up days, so that the listing stays the size of
+ * the leave ahead and not of every year's. Leave approved longer after its last day is not
+ * looked at.
+ *
+ * Each request by itself: one the console or the store refuses is said in the log and tried at
+ * the next run, and the run goes on. Answers how many were finished.
+ */
+async function finishHalfDone(ctx: PluginContext, clock: Clock): Promise<number> {
+  let finished = 0;
+  const stood = (since: string | null): boolean =>
+    since === null || !(clock.now.getTime() - Date.parse(since) < LEFT_ALONE_MS);
+  const each = async (
+    record: PluginRecord<LeaveRequest>,
+    finish: () => Promise<boolean>,
+  ): Promise<void> => {
+    try {
+      if (await finish()) {
+        finished += 1;
+      }
+    } catch (error) {
+      ctx.log.warn("a request could not be finished", {
+        requestId: record.id,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  };
+  for (const state of ["requested", "cancelling"] as const) {
+    const waiting = await listAll<LeaveRequest>(ctx.records(requests), { where: { state } });
+    for (const record of waiting) {
+      const decisionId =
+        state === "requested" ? record.data.decisionId : record.data.cancelDecisionId;
+      if (decisionId === null) {
+        continue;
+      }
+      await each(record, async () => {
+        const decision = await ctx.console.decisions.get(decisionId);
+        const given = decision?.answer ?? null;
+        if (given === null || !stood(given.at)) {
+          return false;
+        }
+        const answer = readAnswer({ data: null, at: given.at }, decision);
+        return answer !== null && (await settleAnswer(ctx, clock, record, decisionId, answer));
+      });
+    }
+  }
+  const approved = await listAll<LeaveRequest>(ctx.records(requests), {
+    where: { state: "approved", to: { gte: addDays(clock.today, -CATCH_UP_DAYS) } },
+  });
+  for (const record of approved) {
+    if (!stood(record.data.decidedAt)) {
+      continue;
+    }
+    // Whoever the line of the days would have named: the decider, else whoever wrote leave that
+    // asked nobody, else the console for an answer that named nobody.
+    const by =
+      record.data.decidedBy ??
+      (record.data.decisionId === null ? record.data.requestedBy : "console");
+    await each(record, () => takeDays(ctx, record, by));
+  }
+  return finished;
+}
+
 function collectManual(
   policy: Policy,
   record: Person,
@@ -205,7 +297,7 @@ async function collectReminders(
 
 export const daily: JobDefinition = {
   about:
-    "Writes what the policies owe by today, turns leave off for people who left, reminds HR as tasks of expiring days and periods to grant by hand, and writes next year's holidays.",
+    "Writes what the policies owe, finishes requests whose answer went unheard, turns leave off for leavers, reminds HR of expiring days and periods to grant by hand, and writes next year's holidays.",
   every: "P1D",
   at: "03:00",
   async run(ctx) {

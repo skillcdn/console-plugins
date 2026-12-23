@@ -1,7 +1,7 @@
 # Requests and approval
 
 A page of HR's design, whose map is the [README](../README.md#the-design): a request of leave from its preview to its cancellation, the line it travels, and what an answer to one of its decisions does.
-Read it before you change `request`, `preview` or `cancel`, the line or who stands in it, the hook on a decision's answer, or what `requests` and `request-view` answer.
+Read it before you change `request`, `preview` or `cancel`, the line or who stands in it, the hook on a decision's answer and what the daily job finishes of it, or what `requests` and `request-view` answer.
 Its tests are in `src/server/leave/`: `request.test.ts` (asking for leave, how a kind is taken, recording it for someone else, the preview), `decisions.test.ts` (who stands above a person, whom a decision goes to, the decision answered) and `cancel.test.ts` (cancelling, by the rule of a kind).
 Beside them, `queries.test.ts` holds the requests, the calendar and one request in full, and `approval.test.ts` the line of a request.
 
@@ -81,10 +81,18 @@ The hook on `console:decision.answered`, reading the answer by the key the plugi
 - At the end of the line the request is written first, under its version, and the `use` line after it.
   A delivery that fails between the two leaves the request approved with no days taken, and the console delivers again: finding the request approved by that decision, the hook takes the days, and says `leave-approved` as it writes the line.
   Of two lines written at once the later steps back, so that one stands; a delivery that fails after the line and before the event leaves `leave-approved` unsaid, since a later one that said it could say it twice.
+- An answer the hook does not hear is settled by [the daily job](balances.md#write-what-time-brings), as the hook would have settled it: the next step's decision, the request approved, rejected or returned, the cancellation allowed or the leave kept.
+  The console tells an enabled plugin of what happens from then on, so an answer given while the plugin was disabled is never delivered, and an answer whose delivery failed six times is passed over: the request would wait on a decision nobody can answer again.
+  The job reads the decision of every request that waits, for its approval or its cancellation, and settles an answer given an hour ago or more.
+  A younger one is left to the hook and to the next run: a job and a hook of one plugin may run at once, and two that go on to a next step at once would each raise its decision.
+- Approved leave that took no days has them taken by the daily job, which says `leave-approved` as it writes the line: where the store did not answer after the request was written, until the console stopped delivering the answer, or as `request` wrote leave that asks nobody and could not take it back.
+  The job looks at the leave approved an hour ago or more that is still to come or was over six days ago at most; leave approved longer after its last day is not looked at.
+  A request the console or the store refuses the job is said in the log and tried again at the next run, and the run goes on.
 
 Tests: approves once though delivered twice, and in full where the request's write or the ledger's failed and the answer is delivered again; takes the days once where two deliveries run at once;
 an answer through an agent counts as its person's, and from the event alone where the decision cannot be read; goes on to the next step once though delivered twice; asks all of a step in turn, the days taken at the end alone;
 rejects at any step; returns; ignores a decision it knows nothing of; a person's answer to their own decision sent back, and to their own cancellation the leave kept; a refused decision goes on up, and a task asks once a day, at once from the hook, and from the job for a request and where the board refused the hook's.
+What the daily job finishes is tried with the job, in `jobs.test.ts`.
 
 ## Cancel a request
 

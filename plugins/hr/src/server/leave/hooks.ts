@@ -3,7 +3,9 @@
 // deactivated in the console: their leave is off, and HR settles. Someone came back: HR says whether their leave is on again. Delivery is
 // at least once, so each hook reads the record's state before acting and leaves one that has
 // moved as it is, but for what a delivery that failed left half done, which the next finishes.
-// The plugin never answers a decision itself.
+// An answer the console never delivered, or gave up delivering, is the daily job's to settle as
+// the hook would have (`settleAnswer` and `takeDays`, which the two share). The plugin never
+// answers a decision itself.
 import type { PluginContext, PluginHookEvent, PluginRecord } from "@skillcdn/console/plugin";
 import type { LeaveRequest, Person } from "../../shared/contracts.js";
 import { dayIn } from "../../shared/days.js";
@@ -62,9 +64,13 @@ export interface Answer {
 /**
  * What the answer chose, read by the key the plugin gave the option: from the event, where the
  * console sends it (`optionKey`), else from the decision's own option. Anything else is words of
- * the decider's own. Nothing while the decision still waits.
+ * the decider's own. Nothing while the decision still waits. The daily job, which reads an answer
+ * no event told of, gives the decision with no content and the moment of its answer.
  */
-export function readAnswer(event: PluginHookEvent, decision: RestDecision | null): Answer | null {
+export function readAnswer(
+  event: Pick<PluginHookEvent, "data" | "at">,
+  decision: RestDecision | null,
+): Answer | null {
   const answer = decision?.answer ?? null;
   const chosen =
     answer === null ? undefined : decision?.options.find((option) => option.id === answer.option);
@@ -164,15 +170,18 @@ async function goOn(
  * by the delivery whose line stands. A delivery that fails after the line and before the event
  * leaves the leave approved and its days taken with `leave-approved` unsaid: no later delivery
  * says it, since none can tell that failure from a delivery that said it, and would say it twice.
+ * Answers whether this call took them.
  */
-async function takeDays(
+export async function takeDays(
   ctx: PluginContext,
   request: PluginRecord<LeaveRequest>,
   by: string,
-): Promise<void> {
-  if (await writeUse(ctx, request, by)) {
-    await emit(ctx, "leave-approved", { requestId: request.id });
+): Promise<boolean> {
+  if (!(await writeUse(ctx, request, by))) {
+    return false;
   }
+  await emit(ctx, "leave-approved", { requestId: request.id });
+  return true;
 }
 
 export async function onDecisionAnswered(
@@ -211,7 +220,23 @@ export async function onDecisionAnswered(
   if (answer === null) {
     return;
   }
-  const clock = await clockOf(ctx);
+  await settleAnswer(ctx, await clockOf(ctx), found, decisionId, answer);
+}
+
+/**
+ * What an answer does to the request its decision was raised for, at the step it waits at or on
+ * its cancellation: for the hook, which hears the answer as it is given, and for the daily job,
+ * which reads the answer of a decision the hook never heard. Every write of the request is under
+ * the version it was read at, so that of two who settle it at once one does. Answers whether the
+ * request waited for this decision.
+ */
+export async function settleAnswer(
+  ctx: PluginContext,
+  clock: Clock,
+  found: PluginRecord<LeaveRequest>,
+  decisionId: string,
+  answer: Answer,
+): Promise<boolean> {
   const by = answer.by ?? "console";
   const note = answer.note;
   if (found.data.state === "requested" && found.data.decisionId === decisionId) {
@@ -235,14 +260,14 @@ export async function onDecisionAnswered(
         { baseVersion: found.version },
       );
       await emit(ctx, "leave-returned", { requestId: found.id });
-      return;
+      return true;
     }
     if (answer.verdict === "approve") {
       const steps = approvedAt(found.data.steps, found.data.step, by, answer.at);
       const next = nextOf(steps);
       if (next !== null) {
         await goOn(ctx, clock, found, decisionId, steps, next);
-        return;
+        return true;
       }
       const updated = await ctx
         .records(requests)
@@ -274,7 +299,7 @@ export async function onDecisionAnswered(
       );
       await emit(ctx, "leave-returned", { requestId: found.id });
     }
-    return;
+    return true;
   }
   if (found.data.state === "cancelling" && found.data.cancelDecisionId === decisionId) {
     // Nobody allows the cancellation of their own leave, unless nobody else was asked. The
@@ -290,7 +315,7 @@ export async function onDecisionAnswered(
           { baseVersion: found.version },
         );
       await emit(ctx, "leave-kept", { requestId: found.id });
-      return;
+      return true;
     }
     if (answer.verdict === "approve") {
       await reverseUse(ctx, found, by);
@@ -312,7 +337,9 @@ export async function onDecisionAnswered(
         );
       await emit(ctx, "leave-kept", { requestId: found.id });
     }
+    return true;
   }
+  return false;
 }
 
 /** The enrolled record of a login, among the people whose leave is on or off as asked. */
