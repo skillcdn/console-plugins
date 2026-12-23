@@ -75,10 +75,11 @@ Who starts it: those the step asks, or anyone above them, at the decision's own 
 The hook on `console:decision.answered`, reading the answer by the key the plugin gave the option: the next step's decision, or at the end of the line the request approved (a `use` line written, once), rejected at any step, or returned with the words.
 
 - A decision goes to those the step asks, as `deciderIds`, in the language of the first of them; the console refusing them, it goes on up the person's managers, to the administrators and to HR, with a task to mend it, written by the hook where the hook raised the decision and by the daily job where a request did, since a call for a person writes no task on the board.
+  A task the board refuses the hook is the daily job's to write too, at [its next run](balances.md#write-what-time-brings).
 - An answer by the person themselves sends the request back, and allowing the cancellation of their own leave keeps the leave, whether given on the page or through their agent, unless nobody else was asked.
 
 Tests: approves once though delivered twice; an answer through an agent counts as its person's, and from the event alone where the decision cannot be read; goes on to the next step once though delivered twice; asks all of a step in turn, the days taken at the end alone;
-rejects at any step; returns; ignores a decision it knows nothing of; a person's answer to their own decision sent back, and to their own cancellation the leave kept; a refused decision goes on up, and a task asks once a day, at once from the hook and from the job for a request.
+rejects at any step; returns; ignores a decision it knows nothing of; a person's answer to their own decision sent back, and to their own cancellation the leave kept; a refused decision goes on up, and a task asks once a day, at once from the hook, and from the job for a request and where the board refused the hook's.
 
 ## Cancel a request
 

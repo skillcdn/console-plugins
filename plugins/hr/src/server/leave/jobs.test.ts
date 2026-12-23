@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { enroll, offboard, policy, runDaily, setup } from "../index.js";
+import { enroll, offboard, onPersonDeactivated, policy, runDaily, setup } from "../index.js";
 import {
   ALICE,
   BOB,
   board,
   CONSOLE,
   clockAt,
+  consoleEvent,
   contextWith,
   everyone,
   korea,
@@ -143,6 +144,48 @@ describe("the daily job", () => {
     expect(keys).toContain("daily:2026-11-06");
     expect(keys).not.toContain(`left:${personOf(BOB).id}`);
   });
+
+  it.each([
+    ["the daily job finds that they left", "job"],
+    ["the hook hears that they left", "hook"],
+  ] as const)(
+    "asks HR to settle a leaver once the board takes a task again, where %s",
+    async (_what, by) => {
+      const theBoard = board();
+      const people = everyone();
+      const clock = clockAt("2026-11-06");
+      const ctx = contextWith(theBoard, people, { now: clock.now });
+      await setup.run(ctx, { country: "kr" });
+      await enroll.run(ctx, { person: personOf(BOB), leave: "on", "hired-on": "2024-01-10" });
+      people[3] = restPerson(BOB, { status: "deactivated" });
+      // The board refuses the task on the day BOB is found to have left.
+      theBoard.archived = true;
+      if (by === "job") {
+        expect(await runDaily(ctx.as(CONSOLE))).toMatchObject({ turnedOff: 1, tasks: 0 });
+      } else {
+        await onPersonDeactivated(
+          ctx.as(CONSOLE),
+          consoleEvent("person.deactivated", { login: "bob" }),
+        );
+      }
+      expect(ctx.all("people")[0]?.data).toMatchObject({ leave: false, leftOn: "2026-11-01" });
+      // Refused the day after too: the task waits, as one chore.
+      clock.set("2026-11-07");
+      expect((await runDaily(ctx.as(CONSOLE))).tasks).toBe(0);
+      expect(ctx.all("chores")).toHaveLength(1);
+      // Restored, and the days go by: the task is written at the next run, and at no run after it.
+      theBoard.archived = false;
+      const written: number[] = [];
+      for (const day of ["2026-11-08", "2026-11-09"]) {
+        clock.set(day);
+        written.push((await runDaily(ctx.as(CONSOLE))).tasks);
+      }
+      expect(written).toEqual([1, 0]);
+      expect(theBoard.tasks.map((task) => task.title)).toEqual([
+        expect.stringContaining("BOB left"),
+      ]);
+    },
+  );
 
   it.each([
     ["2026-11-07", 1],

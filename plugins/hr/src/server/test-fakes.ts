@@ -126,8 +126,8 @@ export interface Board {
   /**
    * The people the console refuses a decision to; "everyone" refuses it to all; "board" is a
    * caller who may not see the board project, whose tasks are then not found to them; "directory"
-   * is a console whose list of people does not answer, and "decision" one that does not answer
-   * the read of a decision.
+   * is a console whose list of people does not answer, "decision" one that does not answer the
+   * read of a decision, and "tasks" one that does not answer the writing of a task.
    */
   readonly refuse: Set<string>;
   /**
@@ -366,6 +366,9 @@ export function contextWith(
         },
         create: async (_project, task) => {
           refuseWhileArchived();
+          if (theBoard.refuse.has("tasks")) {
+            throw new Error("the board does not answer");
+          }
           theBoard.tasks.push({ title: task.title, body: task.body ?? "" });
           const written: RestTask = {
             id: `00000000-0000-7000-8000-0000000007${String(theBoard.tasks.length).padStart(2, "0")}`,

@@ -318,6 +318,27 @@ describe("the line of a request", () => {
     expect(ctx.all("chores")).toHaveLength(0);
   });
 
+  it("asks HR to mend the line at the daily job's next run where the board refused the hook's task", async () => {
+    const theBoard = board();
+    const ctx = await korea(theBoard, {
+      line: MANAGER_THEN_HR,
+    });
+    const result = await request.run(ctx.as(ALICE), { from: "2026-11-10" });
+    theBoard.refuse.add(personOf(HR).id);
+    // The board takes the decision that went on up, and not the task that says so.
+    theBoard.refuse.add("tasks");
+    theBoard.answer(result.waiting ?? "", "approve", MANAGER);
+    await answered(ctx, result.waiting ?? "");
+    expect(stored(ctx).step).toBe(1);
+    expect(theBoard.tasks).toHaveLength(0);
+    theBoard.refuse.delete("tasks");
+    await runDaily(ctx.as(CONSOLE));
+    await runDaily(ctx.as(CONSOLE));
+    expect(theBoard.tasks.map((task) => task.title)).toEqual([
+      expect.stringContaining("could not reach those asked for ALICE"),
+    ]);
+  });
+
   it("goes on to the administrators, then to HR, past those refused", async () => {
     const theBoard = board();
     const ctx = await korea(theBoard, {}, withAdmin());

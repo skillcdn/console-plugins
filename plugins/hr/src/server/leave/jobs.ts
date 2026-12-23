@@ -1,10 +1,10 @@
-// What time brings, once a day: the credits the policies owe by today, the expiries and the
-// carry-overs; leave turned off for people past the day they left, and for people deactivated in
-// the console whose event the hooks missed; tasks for HR where a person must act (days about to
-// expire, a period to grant by hand, a leaver to settle, and the line to mend that a request left
-// as a chore, since a call for a person writes no task on the board); and next year's holidays
-// where a calendar is set. Every write is idempotent by a ref or a mark, so a run repeated on the
-// same day changes nothing more.
+// What time brings, once a day: the tasks left as chores since the last run (the line to mend
+// that a request left, since a call for a person writes no task on the board, and any task the
+// board refused); the credits the policies owe by today, the expiries and the carry-overs; leave
+// turned off for people past the day they left, and for people deactivated in the console whose
+// event the hooks missed; tasks for HR where a person must act (days about to expire, a period to
+// grant by hand, a leaver to settle); and next year's holidays where a calendar is set. Every
+// write is idempotent by a ref or a mark, so a run repeated on the same day changes nothing more.
 import type { JobDefinition, PluginContext } from "@skillcdn/console/plugin";
 import { ANNUAL, type Person, type Policy } from "../../shared/contracts.js";
 import { addDays, dayIn, daysBetween, monthOf, yearOf } from "../../shared/days.js";
@@ -64,6 +64,9 @@ export async function runDaily(ctx: PluginContext): Promise<DailyOutcome> {
       error: error instanceof Error ? error.message : String(error),
     });
   }
+  // The chores first: a task the board refuses in this run is asked of it again at the next,
+  // and not a second time in this one.
+  outcome.tasks += await writeChores(ctx, clock);
   const task = async (key: string, title: string, body: string) => {
     if (await taskOnce(ctx, clock, key, title, body)) {
       outcome.tasks += 1;
@@ -119,7 +122,6 @@ export async function runDaily(ctx: PluginContext): Promise<DailyOutcome> {
       words.manualTaskBody(periodStart, rows),
     );
   }
-  outcome.tasks += await writeChores(ctx, clock);
   if (config.holidayCalendar !== "none") {
     const year = yearOf(clock.today);
     const years = monthOf(clock.today) >= 10 ? [year, year + 1] : [year];

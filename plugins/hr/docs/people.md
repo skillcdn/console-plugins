@@ -20,6 +20,7 @@ Tests: nothing accrues after it; a request past it is refused; HR's own is anoth
 ## Hear that someone left the console
 
 The hooks on `console:person.deactivated` and `console:person.reactivated`: leave off from the day they left, with a task for HR to settle; a task for HR to say whether a returner's leave is on again.
+A task the board refuses is written by [the daily job](balances.md#write-what-time-brings) once the board takes it.
 
 Tests: turns off and asks once though delivered twice; takes the day from the directory, else from the event; ignores a login never enrolled; asks about a returner once a day and leaves their leave off.
 

@@ -104,8 +104,9 @@ The days due, the expiries, the carry-overs; leave off for leavers; reminders.
 Who starts it: the console, daily at 03:00 in the workspace's time zone; HR by hand.
 
 The job `daily` and the command `accrue`, idempotent by refs and marks; tasks on the board project for days about to expire, a period to grant by hand, a leaver to settle; the catch-up for a deactivation the hooks missed.
+A task the board refuses, its project archived or the console not answering, whether the job or a hook asked for it, waits as a record of `chores`: the job writes it at the start of its next run, once, and asks the board again each day until it takes it, for the thirty days a chore is kept.
 
-Tests: writes what is due and nothing twice; turns off a person deactivated in the console and asks HR to settle, unless the hook did; reminds once; asks for a manual period; writes next year's holidays.
+Tests: writes what is due and nothing twice; turns off a person deactivated in the console and asks HR to settle, unless the hook did; reminds once; asks for a manual period; writes next year's holidays; goes on where the board refuses a task, and writes a leaver's once the board takes it, whether the job or the hook found that they left.
 
 ## The year as a file
 

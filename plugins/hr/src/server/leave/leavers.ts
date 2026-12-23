@@ -30,12 +30,33 @@ export async function mark(
   await ctx.records(marks).create({ key, at: stamp(clock), summary: summary.slice(0, 2000) });
 }
 
+/** A task left for the daily job to write, one per key. */
+async function leaveChore(
+  ctx: PluginContext,
+  clock: Clock,
+  key: string,
+  title: string,
+  body: string,
+): Promise<void> {
+  const waiting = await ctx.records(chores).list({ where: { key }, limit: 1 });
+  if (waiting.items.length === 0) {
+    await ctx.records(chores).create({
+      key,
+      title: title.slice(0, 300),
+      body: body.slice(0, 8000),
+      at: stamp(clock),
+    });
+  }
+}
+
 /**
  * A task for HR on the board project, once per key: nothing without a board, nothing twice, and
  * a board that refuses is logged rather than thrown, so that what the caller was doing goes on.
  * A call for a person writes none: the console writes a task in the board project only for
  * someone who may see it (the console's ADR-0080), so the task waits as a chore for the daily job, which
- * writes it as the plugin. Answers whether a task was written.
+ * writes it as the plugin. A task the board refuses waits the same way: whoever asked for it has
+ * moved on, a leaver's leave is off and their event heard, and would not ask again. Answers
+ * whether a task was written.
  */
 export async function taskOnce(
   ctx: PluginContext,
@@ -49,15 +70,7 @@ export async function taskOnce(
     return false;
   }
   if (ctx.caller.kind === "person" || (ctx.caller.kind === "plugin" && ctx.caller.for !== null)) {
-    const waiting = await ctx.records(chores).list({ where: { key }, limit: 1 });
-    if (waiting.items.length === 0) {
-      await ctx.records(chores).create({
-        key,
-        title: title.slice(0, 300),
-        body: body.slice(0, 8000),
-        at: stamp(clock),
-      });
-    }
+    await leaveChore(ctx, clock, key, title, body);
     return false;
   }
   try {
@@ -67,6 +80,7 @@ export async function taskOnce(
       key,
       error: error instanceof Error ? error.message : String(error),
     });
+    await leaveChore(ctx, clock, key, title, body);
     return false;
   }
   await mark(ctx, key, clock, title);
@@ -74,8 +88,8 @@ export async function taskOnce(
 }
 
 /**
- * The tasks the calls for a person left as chores, written as the plugin, each once; a chore
- * stays until its task is written. Answers how many were written.
+ * The tasks left as chores, by a call for a person or where the board refused one, written as
+ * the plugin, each once; a chore stays until its task is written. Answers how many were written.
  */
 export async function writeChores(ctx: PluginContext, clock: Clock): Promise<number> {
   let written = 0;
