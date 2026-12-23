@@ -42,7 +42,7 @@
     "@skillcdn/cli": "^0.8.0",
     "@skillcdn/console": "catalog:",
     "esbuild": "catalog:",
-    "turbo": "^2.11.14",
+    "turbo": "^2.11.17",
     "typescript": "catalog:"
   }
 }
