@@ -190,6 +190,7 @@ What goes through each door, and why, is a third cell of the row or, where the d
   Its `description` says what it does and when to use it in a person's words: `console plugin <key> skills` prints it for every skill.
 - A skill names this plugin's commands and the console's own (`console decision <id> --wait`, `console report`), never another plugin's; the check reads both.
 - The plugin's `SKILLCDN.md` carries the rules every skill of the plugin follows and stands alone: a console serves the plugin's skills from its package, without this repository's root manifest.
+  Its description says the jobs the skills do in its first sentence, in 240 characters at most, which is what a client is shown of it; `plugins/SKILLCDN.md` describes the folder of plugins in one sentence, by which SkillCDN tells a connecting client the kinds of work the pack has skills for, and it names a new plugin's work when one is added.
 
 ## Tests
 

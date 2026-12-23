@@ -13,7 +13,7 @@ A future session starts with no memory of this one; the repository must be enoug
 | What a plugin offers other plugins: an event, an entry of its `api`, an option key of a decision | the contract's page of the plugin, the test that holds it, a changeset that says what a reader must change |
 | A skill added, renamed or its description's first sentence changed | the README's table of skills, written again by `pnpm exec skillcdn catalog --write README.md`; its row in `docs/start.md`, the page `SKILLCDN.md` names as the first an agent reads |
 | The shape of a plugin's records | `dataVersion` and an `upgrades` entry; the changeset says so |
-| A plugin added, started, finished or dropped | `docs/roadmap.md`, kept as its "How this page is kept" says; the table in the root `README.md`; `SKILLCDN.md` where what is served changes |
+| A plugin added, started, finished or dropped | `docs/roadmap.md`, kept as its "How this page is kept" says; the table in the root `README.md`; `SKILLCDN.md` where what is served changes, and `plugins/SKILLCDN.md`, which says the work the plugins' skills do |
 | A convention every plugin follows | `docs/guide/conventions.md`; `scripts/check-plugins.mjs`, or `scripts/check-styles.mjs` for the pages, where the rule is mechanical; `plugins/hello` where the example should show it |
 | How a plugin is worked on, what was learned working on it | the `AGENTS.md` of its folder |
 | How a plugin is added, run on a local console or released | the page of `docs/guide/` that says so |

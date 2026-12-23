@@ -1,16 +1,17 @@
 ---
 name: SkillCDN Console Plugins
-description: "Leave, announcements and Slack for a team on the SkillCDN Console: its reference plugins, HR and Messenger, each one npm package a deployment installs and an administrator turns on, with the skills an agent works it by; and how a repository of several plugins is kept. Use to work a plugin of the console through its skills, or to see how a plugin, or a repository of them, is written."
+description: "Leave, announcements and Slack notifications for a team on the SkillCDN Console: its reference plugins, HR and Messenger, with the skills an agent works them by. Use to work a plugin of the console, or to see how a plugin is written."
 license: MIT
 language: en
 start: docs/start.md
 translations:
   ko:
     name: SkillCDN 콘솔 플러그인
-    description: "SkillCDN 콘솔에서 팀의 휴가, 공지, Slack 알림을 맡는 공식 플러그인 HR과 메신저. 각각은 배포가 설치하고 관리자가 켜는 npm 패키지 하나이며, 에이전트가 쓰는 스킬이 함께 있습니다. 플러그인 여러 개를 한 저장소에 두는 법도 여기 있습니다. 콘솔의 플러그인을 스킬로 다룰 때, 또는 플러그인이나 플러그인 저장소가 어떻게 쓰이는지 볼 때 쓰세요."
+    description: "SkillCDN 콘솔에서 팀의 휴가, 공지, Slack 알림을 맡는 공식 플러그인 HR과 메신저, 그리고 에이전트가 이를 다루는 스킬입니다. 콘솔의 플러그인을 스킬로 다룰 때, 또는 플러그인을 어떻게 만드는지 볼 때 씁니다."
 documents:
   - docs
 exclude:
+  - .claude
   - plugins/hello
 metadata:
   author: skillcdn

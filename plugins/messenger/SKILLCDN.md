@@ -1,6 +1,6 @@
 ---
 name: Messenger
-description: "The skills of Messenger, a plugin of the SkillCDN Console: how whoever keeps the messenger connects Slack, routes plugin events to channels, matches people to their accounts, and reads what was sent; and how a person chooses which of what the console tells them reaches them in Slack."
+description: "The skills of Messenger, a plugin of the SkillCDN Console: how whoever keeps it connects Slack, routes plugin events to channels, matches people to accounts and reads what was sent; and how a person chooses what reaches them in Slack."
 license: MIT
 language: en
 metadata:
