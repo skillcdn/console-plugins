@@ -30,7 +30,7 @@ import {
 } from "../test-fakes.js";
 
 describe("adjust and accrue", () => {
-  it("writes a credit with its expiry and a debit, in quarters, with a note, for HR alone", async () => {
+  it("writes a credit and a debit, in quarters, for HR alone, of a kind that keeps a balance", async () => {
     const ctx = await korea(board());
     await adjust.run(ctx, {
       person: personOf(ALICE),

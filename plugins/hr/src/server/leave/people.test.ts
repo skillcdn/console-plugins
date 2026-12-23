@@ -72,7 +72,7 @@ describe("enroll", () => {
     ).rejects.toMatchObject({ code: "unknown_policy" });
   });
 
-  it("is HR's alone, and a member reads their own record only", async () => {
+  it("is HR's alone", async () => {
     const ctx = await korea(board());
     await expect(
       enroll.run(ctx.as(ALICE), { person: personOf(BOB), leave: "on", "hired-on": "2026-01-01" }),
@@ -97,7 +97,7 @@ describe("people", () => {
     expect(ctx.all("people")[0]?.data).toMatchObject({ leave: true, leftOn: "2026-12-31" });
   });
 
-  it("offboards a person: nothing accrues after their last day", async () => {
+  it("writes a last day to come, takes no leave past it, and refuses one before the hire", async () => {
     const ctx = await korea(board());
     await offboard.run(ctx, { person: personOf(ALICE), on: "2026-12-31" });
     expect(ctx.all("people")[0]?.data).toMatchObject({ leftOn: "2026-12-31", leave: true });

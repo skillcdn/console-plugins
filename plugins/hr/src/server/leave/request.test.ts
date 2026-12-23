@@ -235,7 +235,7 @@ describe("request", () => {
     expect(ctx.all("requests").filter((record) => record.archivedAt === null)).toHaveLength(30);
   });
 
-  it("asks for a reason where the kind requires one, and keeps none where it hides it", async () => {
+  it("asks for a reason where the kind requires one", async () => {
     await expect(
       request.run(ctx.as(ALICE), { from: "2026-11-10", type: "sick" }),
     ).rejects.toMatchObject({
