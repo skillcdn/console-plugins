@@ -1,7 +1,7 @@
 // An instant on the pages, by the console's one rule: the year only where it is not this one; and
 // a page drawn again after a command of its own.
 import type { PluginFrame } from "@skillcdn/console/plugin/web";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { DASH, dateTimeIn, runCommand, runInPlace, watch } from "./ui.js";
 import { wordsFor } from "./words.js";
 
@@ -28,6 +28,39 @@ describe("an instant as the pages write it", () => {
 
   it("reads a language it does not know as English", () => {
     expect(dateTimeIn("not a tag", now)(thisYear)).toBe("Nov 16, 2:04 PM");
+  });
+});
+
+describe("a page that hears of a change", () => {
+  it("is drawn again once for a burst of them, of its records, its commands or the plugin's own events", () => {
+    vi.useFakeTimers();
+    try {
+      let heard: readonly string[] = [];
+      let say: () => void = () => undefined;
+      const frame = {
+        onEvent: (kinds: readonly string[], handler: () => void) => {
+          heard = kinds;
+          say = handler;
+          return () => undefined;
+        },
+      } as unknown as PluginFrame;
+      let drawn = 0;
+      watch(frame, async () => {
+        drawn += 1;
+      });
+      expect(heard).toEqual(["records", "command", "plugin"]);
+      say();
+      vi.advanceTimersByTime(149);
+      say();
+      vi.advanceTimersByTime(149);
+      expect(drawn).toBe(0);
+      vi.advanceTimersByTime(1);
+      expect(drawn).toBe(1);
+      vi.advanceTimersByTime(1000);
+      expect(drawn).toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 
