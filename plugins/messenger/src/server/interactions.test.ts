@@ -258,6 +258,54 @@ describe("the signature", () => {
     expect(slack.calls).toHaveLength(0);
   });
 
+  it("refuses a body, a moment or a header that is not the one signed", async () => {
+    const { ctx, slack } = await ready();
+    const signed = signedRequest(shortcut());
+    const later = String(Number(signed.headers["x-slack-request-timestamp"]) + 1);
+    const without = (name: "x-slack-signature" | "x-slack-request-timestamp") =>
+      Object.fromEntries(Object.entries(signed.headers).filter(([header]) => header !== name));
+    for (const [what, request] of [
+      ["another's press", { ...signed, body: signedRequest(shortcut("U0OTHER01")).body }],
+      ["a character more", { ...signed, body: `${signed.body} ` }],
+      [
+        "another moment",
+        { ...signed, headers: { ...signed.headers, "x-slack-request-timestamp": later } },
+      ],
+      ["no signature", { ...signed, headers: without("x-slack-signature") }],
+      ["no moment", { ...signed, headers: without("x-slack-request-timestamp") }],
+      ["no header", { ...signed, headers: {} }],
+    ] as const) {
+      expect((await slackEndpoint.run(ctx, request)).status, what).toBe(401);
+    }
+    expect(slack.calls).toHaveLength(0);
+    // The same request as it was signed is taken.
+    expect((await slackEndpoint.run(ctx, signed)).status).toBe(200);
+  });
+
+  it.each([
+    [-300, 200],
+    [-301, 401],
+    [300, 200],
+    [301, 401],
+  ])(
+    "answers a request signed %i seconds from the console's clock with %i",
+    async (seconds, status) => {
+      const { ctx, slack } = await ready();
+      const at = new Date(NOW.getTime() + seconds * 1000);
+      expect((await slackEndpoint.run(ctx, signedRequest(shortcut(), { at }))).status).toBe(status);
+      expect(slack.calls.length > 0).toBe(status === 200);
+    },
+  );
+
+  it.each([
+    ["holds no signing secret", {}],
+    ["cannot verify with the one it holds", { slackSigningSecret: { [TEAM]: "kept by key" } }],
+  ] as const)("refuses every request where the console %s", async (_why, secrets) => {
+    const { ctx, slack } = await ready({ secrets });
+    expect((await send(ctx, shortcut())).status).toBe(401);
+    expect(slack.calls).toHaveLength(0);
+  });
+
   it("answers a signed request with no payload as a bad request", async () => {
     const { ctx } = setup();
     await connected(ctx);

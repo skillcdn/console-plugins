@@ -224,9 +224,20 @@ describe("connect", () => {
       })),
     });
     await install.run(ctx, {});
-    const installs = (app(ctx)?.installs ?? []) as { state: string }[];
-    expect(installs).toHaveLength(16);
-    expect(installs.some((link) => link.state === "0".repeat(32))).toBe(false);
+    const states = () =>
+      ((app(ctx)?.installs ?? []) as { state: string }[]).map((link) => link.state);
+    expect(states()).toHaveLength(16);
+    expect(states()).not.toContain("0".repeat(32));
+    // The twentieth stands beside the rest; the one after it puts the oldest away.
+    const oldest = states()[0];
+    for (let given = 0; given < 4; given += 1) {
+      await install.run(ctx, {});
+    }
+    expect(states()).toHaveLength(20);
+    expect(states()[0]).toBe(oldest);
+    await install.run(ctx, {});
+    expect(states()).toHaveLength(20);
+    expect(states()).not.toContain(oldest);
   });
 
   it("refuses where Slack cannot reach the console", async () => {
@@ -615,15 +626,23 @@ describe("the upgrade of the records", () => {
 describe("an installation's return", () => {
   const ACME = { id: TEAM, name: "Acme" };
   /** Slack sending a browser back with a link's state, the newest one's unless said, and a code. */
-  const returned = (ctx: TestContext, query: Record<string, string> = { code: "code-1" }) =>
-    slackOauthEndpoint.run(ctx.as(CONSOLE), {
+  const returned = (
+    ctx: TestContext,
+    query: Record<string, string> = { code: "code-1" },
+    within: (console_: TestContext) => TestContext = (console_) => console_,
+  ) =>
+    slackOauthEndpoint.run(within(ctx.as(CONSOLE)), {
       method: "GET",
       path: "",
       query: { state: stateOf(ctx), ...query },
       headers: {},
       body: "",
     });
-  const exchangedIn = (team: { id: string; name: string } | null, bot = "U0BOT0001") => ({
+  const exchangedIn = (
+    team: { id: string; name: string } | null,
+    bot = "U0BOT0001",
+    installer: unknown = "U0INSTALL1",
+  ) => ({
     ...created,
     "oauth.v2.access": () => ({
       ok: true,
@@ -631,7 +650,7 @@ describe("an installation's return", () => {
       bot_user_id: bot,
       app_id: "A0NEWAPP1",
       team,
-      authed_user: { id: "U0INSTALL1" },
+      authed_user: { id: installer },
     }),
     "users.info": () => ({ ok: true, user: { id: bot, name: "console2" } }),
   });
@@ -777,8 +796,8 @@ describe("an installation's return", () => {
     expect(workspaceOf(ctx, TEAM)?.data.state).toBe("removed");
     await install.run(ctx, {});
     await returned(ctx);
-    // Taken away once, it waits to be accepted again.
-    expect(workspaceOf(ctx, TEAM)?.data.state).toBe("pending");
+    // Taken away once, it waits to be accepted again, whoever accepted it then.
+    expect(workspaceOf(ctx, TEAM)?.data).toMatchObject({ state: "pending", acceptedBy: null });
     await workspace.run(ctx.as(KEEPER_ADMIN), { team: TEAM, accept: true });
     expect(workspaceOf(ctx, TEAM)?.data).toMatchObject({ state: "connected", default: true });
     expect(ctx.all("connections")).toHaveLength(1);
@@ -800,6 +819,85 @@ describe("an installation's return", () => {
     await returned(ctx);
     expect(slack.of("oauth.v2.access")).toHaveLength(0);
     expect(ctx.all("connections")).toHaveLength(0);
+  });
+
+  it("keeps no installer Slack names by what is no member's id", async () => {
+    for (const installer of ["<!channel>", "u0install1", `U${"0".repeat(41)}`, 5, null]) {
+      const { ctx } = setup({ slack: fakeSlack(exchangedIn(ACME, "U0BOT0001", installer)) });
+      await connect.run(ctx, {});
+      await returned(ctx);
+      expect(workspaceOf(ctx, TEAM)?.data, String(installer)).toMatchObject({
+        state: "pending",
+        installedBy: null,
+      });
+    }
+  });
+
+  it.each(["not_a_string", "too_long", "echoed"] as const)(
+    "connects nothing where the console did not seal the bot's token: %s",
+    async (outcome) => {
+      const { ctx } = setup({
+        slack: fakeSlack(exchangedIn(ACME), { sealed: { slackBotToken: outcome } }),
+      });
+      await connect.run(ctx, {});
+      const answer = await returned(ctx);
+      expect(answer).toMatchObject({ status: 200, body: expect.stringContaining("bot's token") });
+      expect(ctx.all("connections")).toHaveLength(0);
+      expect(app(ctx)?.problem).toContain("bot's token");
+      // The link is spent all the same.
+      expect(app(ctx)?.installs).toEqual([]);
+    },
+  );
+
+  describe("a link spent while something else wrote to the app", () => {
+    /** The console, something done between what it reads of the app and what it first writes of it. */
+    const overtaken = (act: () => Promise<unknown>) => (console_: TestContext) => {
+      let before: (() => Promise<unknown>) | null = act;
+      const records = (name: Parameters<TestContext["records"]>[0]) => {
+        const kept = console_.records(name);
+        return {
+          ...kept,
+          update: async (...given: Parameters<typeof kept.update>) => {
+            const first = before;
+            before = null;
+            await first?.();
+            return kept.update(...given);
+          },
+        };
+      };
+      return new Proxy(console_, {
+        get: (target, key) => (key === "records" ? records : Reflect.get(target, key, target)),
+      });
+    };
+
+    it("lets one of two returns of it in", async () => {
+      const { ctx, slack } = setup({ slack: fakeSlack(exchangedIn(ACME)) });
+      await connect.run(ctx, {});
+      const state = stateOf(ctx);
+      const answer = await returned(
+        ctx,
+        { state, code: "code-1" },
+        overtaken(() => returned(ctx, { state, code: "code-2" })),
+      );
+      expect(answer).toMatchObject({ body: expect.stringContaining("used already") });
+      expect(slack.of("oauth.v2.access").map((call) => call.params.code)).toEqual(["code-2"]);
+      expect(app(ctx)?.installs).toEqual([]);
+    });
+
+    it("keeps the link given out meanwhile", async () => {
+      const { ctx, slack } = setup({ slack: fakeSlack(exchangedIn(ACME)) });
+      await connect.run(ctx, {});
+      const state = stateOf(ctx);
+      await returned(
+        ctx,
+        { state, code: "code-1" },
+        overtaken(() => install.run(ctx, {})),
+      );
+      expect(slack.of("oauth.v2.access")).toHaveLength(1);
+      expect(workspaceOf(ctx, TEAM)?.data.state).toBe("pending");
+      expect(app(ctx)?.installs).toHaveLength(1);
+      expect(stateOf(ctx)).not.toBe(state);
+    });
   });
 
   it("says what Slack said where the person declined, and spends the link", async () => {

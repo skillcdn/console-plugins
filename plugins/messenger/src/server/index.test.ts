@@ -1,11 +1,19 @@
 // The module as the console loads it, held to its design: every command, query, endpoint, hook
 // and job the default export defines is a row of README.md's table, each needs a capability the
-// manifest declares, and the manifest asks nothing the module does not use. The rows themselves
-// are proven in the test files beside this one.
+// manifest declares, and the manifest asks nothing the module does not use; and every door of it
+// tried by whoever may not open it. The rows themselves are proven in the test files beside this
+// one.
 import { readFileSync } from "node:fs";
-import { describePlugin, descriptionProblems, parsePluginManifest } from "@skillcdn/console/plugin";
+import {
+  describePlugin,
+  descriptionProblems,
+  type PluginCaller,
+  type PluginContext,
+  parsePluginManifest,
+} from "@skillcdn/console/plugin";
 import { describe, expect, it } from "vitest";
 import plugin from "./index.js";
+import { CONSOLE, connected, linked, MEMBER_MINSU, MINSU, STRANGER, setup } from "./test-fakes.js";
 
 const package_ = new URL("../../", import.meta.url);
 const read = (path: string) => readFileSync(new URL(path, package_), "utf8");
@@ -78,4 +86,62 @@ describe("the module", () => {
     expect(Object.keys(parsed.manifest.roles)).toEqual(["member", "messenger"]);
     expect(parsed.manifest.defaultRole).toBe("member");
   });
+});
+
+describe("who may call what", () => {
+  /** What a member chooses and reads of their own notices; every other door is the keeper's. */
+  const MEMBERS = new Set(["notify", "notices", "project-notices"]);
+  /** Another plugin that calls this one as itself, holding a role an administrator granted it. */
+  const crm = (role: string): PluginCaller => ({
+    kind: "plugin",
+    plugin: "crm",
+    roles: [role],
+    for: null,
+    project: null,
+  });
+  const doors = Object.entries({ ...plugin.commands, ...plugin.queries }) as [
+    string,
+    {
+      readonly roles?: readonly string[];
+      readonly run: (ctx: PluginContext, args: Record<string, unknown>) => Promise<unknown>;
+    },
+  ][];
+  const of = (members: boolean) => doors.filter(([name]) => MEMBERS.has(name) === members);
+  /** The plugin connected, so that a door that opened would find something to read and to do. */
+  const standing = async () => {
+    const made = setup({ caller: STRANGER });
+    await connected(made.ctx);
+    await linked(made.ctx, MINSU, "U0MINSU01");
+    return made;
+  };
+
+  it.each(of(false))("opens %s to whoever keeps the messenger alone", async (_name, door) => {
+    expect(door.roles).toEqual(["messenger"]);
+    const { ctx, slack } = await standing();
+    // Refused before what they gave is read, which here is nothing.
+    for (const [who, caller] of [
+      ["someone with no role", STRANGER],
+      ["a member", MEMBER_MINSU],
+      ["a plugin granted the role", crm("messenger")],
+    ] as const) {
+      await expect(door.run(ctx.as(caller), {}), who).rejects.toMatchObject({ code: "forbidden" });
+    }
+    expect(slack.calls).toHaveLength(0);
+  });
+
+  it.each(of(true))(
+    "opens %s to a member, never to the console itself nor to whoever holds no role",
+    async (_name, door) => {
+      expect(door.roles).toEqual(["member"]);
+      const { ctx, slack } = await standing();
+      for (const [who, caller, code] of [
+        ["someone with no role", STRANGER, "forbidden"],
+        ["a plugin without the role", crm("messenger"), "forbidden"],
+        ["the console itself", CONSOLE, "no_person"],
+      ] as const) {
+        await expect(door.run(ctx.as(caller), {}), who).rejects.toMatchObject({ code });
+      }
+      expect(slack.calls).toHaveLength(0);
+    },
+  );
 });
