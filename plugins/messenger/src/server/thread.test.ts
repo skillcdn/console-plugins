@@ -2,7 +2,7 @@
 // person's name, each step asked with buttons and closed when answered, the channels told at
 // approval, a cancellation struck through where it was said; each event told once, what a person
 // wrote never read as Slack's markup, and nothing told where Slack, HR or the role is missing.
-import type { PluginHookEvent } from "@skillcdn/console/plugin";
+import { type PluginHookEvent, PluginRefusal } from "@skillcdn/console/plugin";
 import { describe, expect, it } from "vitest";
 import type { ActivityRow } from "../shared/contracts.js";
 import type { StepData } from "./collections.js";
@@ -12,6 +12,7 @@ import {
   brief,
   CONSOLE,
   connected,
+  type FakePerson,
   type FakeSlack,
   fakeHr,
   fakeSlack,
@@ -173,6 +174,9 @@ describe("a request", () => {
     const once = event("leave-requested");
     await onLeaveEvent(hook, once);
     await onLeaveEvent(hook, { ...once, attempt: 2 });
+    expect(slack.of("chat.postMessage")).toHaveLength(2);
+    // Nor is a step asked again by another event that comes to the same decision.
+    await onLeaveEvent(hook, event("leave-requested"));
     expect(slack.of("chat.postMessage")).toHaveLength(2);
   });
 
@@ -438,6 +442,20 @@ describe("the end of a request", () => {
     expect(blocksOf(channel)).not.toContain("Family trip");
     expect(ctx.all("threads")[0]?.data.posts).toHaveLength(1);
   });
+
+  it.each(["approved", "rejected", "returned", "cancelled", "kept"])(
+    "says %s once, however often it is delivered",
+    async (ended) => {
+      const { hook, slack, views } = await requested();
+      const state = ended === "kept" ? "approved" : ended;
+      views[REQUEST] = view({ state, decidedBy: brief(JIHYE), asked: [] });
+      const once = event(`leave-${ended}`);
+      await onLeaveEvent(hook, once);
+      const said = slack.calls.length;
+      await onLeaveEvent(hook, { ...once, attempt: 2 });
+      expect(slack.calls).toHaveLength(said);
+    },
+  );
 
   it("tells the channels of leave approved as it was written, with no thread before it", async () => {
     const { hook, slack, ctx } = await ready({ [REQUEST]: view({ state: "approved", asked: [] }) });
@@ -758,5 +776,182 @@ describe("what stands in the way", () => {
     const lines = (await activity.run(ctx, { outcome: "failed" })) as ActivityRow[];
     expect(lines).toHaveLength(1);
     expect(lines[0]?.note).toBe("rate_limited");
+  });
+});
+
+describe("how many a request asks in Slack", () => {
+  /** So many people who decide, each with an account in the tests' workspace. */
+  const deciders = (many: number): FakePerson[] =>
+    Array.from({ length: many }, (_, at) => ({
+      ...HANA,
+      id: `0199a000-0000-7000-8000-0000000001${String(at).padStart(2, "0")}`,
+      login: `decider${at}`,
+      name: `Decider ${at}`,
+    }));
+
+  it.each([
+    [7, 8, 0],
+    [8, 8, 1],
+    [17, 8, 10],
+    [18, 8, 10],
+  ])(
+    "holds the person and %i who decide in a conversation of %i, and asks %i of them directly",
+    async (many, members, direct) => {
+      const people = deciders(many);
+      const line = [{ deciders: people.map(brief), mode: "any", approvedBy: [], state: "waiting" }];
+      const { ctx, hook, slack } = await ready(
+        { [REQUEST]: view({ asked: people.map(brief), line }) },
+        { people: [MINSU, JIHYE, ...people] },
+      );
+      for (const [at, person] of people.entries()) {
+        await linked(ctx, person, `U0DECIDER${at}`);
+      }
+      await onLeaveEvent(hook, event("leave-requested"));
+      const [conversation, ...asked] = slack
+        .of("conversations.open")
+        .map((call) => (call.params.users ?? "").split(","));
+      expect(conversation).toHaveLength(members);
+      expect(conversation?.[0]).toBe("U0MINSU01");
+      expect(asked).toHaveLength(direct);
+      // Nobody is asked twice, in the conversation and directly.
+      expect(new Set([...(conversation ?? []), ...asked.flat()]).size).toBe(members + direct);
+    },
+  );
+});
+
+describe("what Slack, HR or the console refuses", () => {
+  /** Minsu's request told in Slack and approved since, with two channels to tell. */
+  async function approved(slack: FakeSlack) {
+    const views: Record<string, unknown> = { [REQUEST]: view({}) };
+    const made = await ready(views, { slack });
+    await routed(made.ctx, { channelId: "C0GENERAL", channelName: "general" });
+    await routed(made.ctx, { channelId: "C0OFFICE1", channelName: "office" });
+    await onLeaveEvent(made.hook, event("leave-requested"));
+    views[REQUEST] = view({ state: "approved", decidedBy: brief(JIHYE), asked: [] });
+    return made;
+  }
+
+  it.each(["message_not_found", "token_revoked"])(
+    "tells the rest where the step it asked cannot be closed: %s",
+    async (error) => {
+      const slack = fakeSlack({ "chat.update": () => ({ ok: false, error }) });
+      const { ctx, hook } = await approved(slack);
+      await onLeaveEvent(hook, event("leave-approved"));
+      expect(slack.of("chat.update")).toHaveLength(1);
+      expect(inChannels(slack).map((call) => call.params.channel)).toEqual([
+        "C0GENERAL",
+        "C0OFFICE1",
+      ]);
+      expect(ctx.all("deliveries").at(-1)?.data).toMatchObject({
+        outcome: "sent",
+        note: "approved:2",
+      });
+    },
+  );
+
+  it.each([
+    ["chat.postMessage", "not_in_channel"],
+    ["conversations.info", "channel_not_found"],
+  ])("tells the other channels where one is refused at %s, and names it", async (method, error) => {
+    const slack = fakeSlack({
+      [method]: (params: Readonly<Record<string, string>>) =>
+        params.channel === "C0GENERAL"
+          ? { ok: false, error }
+          : { ok: true, channel: { id: params.channel }, ts: "1794186999.000100" },
+    });
+    const { ctx, hook } = await approved(slack);
+    await onLeaveEvent(hook, event("leave-approved"));
+    expect(inChannels(slack).at(-1)?.params.channel).toBe("C0OFFICE1");
+    expect(ctx.all("deliveries").at(-1)?.data).toMatchObject({
+      outcome: "sent",
+      note: `approved_partly:#general: ${error}`,
+    });
+    expect(ctx.all("threads")[0]?.data.posts).toHaveLength(1);
+  });
+
+  it.each([
+    ["the request's own message", 1],
+    ["the step it asks", 2],
+  ])(
+    "says each message once over two tries, where the console ended the call for %s",
+    async (_what, at) => {
+      let tried = 0;
+      const taken: (string | undefined)[] = [];
+      const slack = fakeSlack({
+        "chat.postMessage": (params) => {
+          tried += 1;
+          if (tried === at) {
+            throw new PluginRefusal("plugin.timeout", "the call took over ten seconds");
+          }
+          taken.push(params.thread_ts);
+          return { ok: true, channel: params.channel, ts: "1794186999.000100" };
+        },
+      });
+      const { ctx, hook } = await ready({ [REQUEST]: view({}) }, { slack });
+      const once = event("leave-requested");
+      await expect(onLeaveEvent(hook, once)).rejects.toMatchObject({ code: "plugin.timeout" });
+      expect(ctx.all("deliveries")[0]?.data).toMatchObject({
+        outcome: "failed",
+        note: "console:plugin.timeout",
+      });
+      await onLeaveEvent(hook, { ...once, attempt: 2 });
+      // The request, and the step threaded under it.
+      expect(taken).toEqual([undefined, "1794186999.000100"]);
+      expect(ctx.all("threads")).toHaveLength(1);
+      expect(ctx.all("deliveries")).toHaveLength(1);
+      expect(ctx.all("deliveries")[0]?.data).toMatchObject({ outcome: "sent", attempt: 2 });
+    },
+  );
+
+  it.each(["plugin.not_found", "plugin.forbidden", "plugin.hr.forbidden"])(
+    "passes over a request HR does not show the messenger, its role granted: %s",
+    async (absent) => {
+      const { ctx, slack } = setup({ hr: fakeHr({ absent }) });
+      await connected(ctx);
+      await onLeaveEvent(ctx.as(CONSOLE), event("leave-requested"));
+      expect(ctx.all("deliveries")[0]?.data).toMatchObject({ outcome: "skipped", note: "hidden" });
+      expect(slack.calls).toHaveLength(0);
+    },
+  );
+
+  it.each(["plugin.timeout", "plugin.unavailable"])(
+    "hands HR's failure to the console, which tries again, and tells nothing: %s",
+    async (absent) => {
+      const { ctx, slack } = setup({ hr: fakeHr({ absent }) });
+      await connected(ctx);
+      await expect(onLeaveEvent(ctx.as(CONSOLE), event("leave-requested"))).rejects.toMatchObject({
+        code: absent,
+      });
+      expect(ctx.all("deliveries")[0]?.data).toMatchObject({
+        outcome: "failed",
+        note: `console:${absent}`,
+      });
+      expect(slack.calls).toHaveLength(0);
+    },
+  );
+
+  it("tells nothing of a request HR answers in another shape than its contract's", async () => {
+    const { hook, slack, ctx } = await ready({
+      [REQUEST]: { ...view({}), request: { ...view({}).request, from: "<!channel>" } },
+    });
+    await expect(onLeaveEvent(hook, event("leave-requested"))).rejects.toBeDefined();
+    expect(ctx.all("deliveries")[0]?.data).toMatchObject({ outcome: "failed", note: "failed" });
+    expect(slack.calls).toHaveLength(0);
+  });
+
+  it("reads no request an event names by what is no id of one", async () => {
+    const longest = "a".repeat(64);
+    const { hook, slack, ctx, hr } = await ready({ [longest]: { ...view({}), id: longest } });
+    for (const requestId of ["a".repeat(65), 5, { $ne: "" }, undefined]) {
+      await onLeaveEvent(hook, { ...event("leave-requested"), data: { requestId } });
+    }
+    expect(ctx.all("deliveries").map((line) => [line.data.outcome, line.data.note])).toEqual(
+      Array.from({ length: 4 }, () => ["skipped", "not_leave"]),
+    );
+    expect(hr.calls).toHaveLength(0);
+    expect(slack.calls).toHaveLength(0);
+    // The longest an id may be is read.
+    await onLeaveEvent(hook, event("leave-requested", longest));
+    expect(ctx.all("deliveries").at(-1)?.data).toMatchObject({ outcome: "sent", thing: longest });
   });
 });
