@@ -112,6 +112,15 @@ describe("adjust and accrue", () => {
     });
     expect(ctx.all("ledger")).toHaveLength(lines);
   });
+
+  it("writes nothing for a person whose leave is off, and names them as skipped", async () => {
+    const ctx = await korea(board());
+    await enroll.run(ctx, { person: personOf(BOB), leave: "off", "hired-on": "2024-01-10" });
+    const lines = ctx.all("ledger").length;
+    const outcome = await accrue.run(ctx, { person: personOf(BOB) });
+    expect(outcome.data).toEqual({ written: 0, people: 0, skipped: ["bob"] });
+    expect(ctx.all("ledger")).toHaveLength(lines);
+  });
 });
 
 describe("what a policy caps and carries over", () => {

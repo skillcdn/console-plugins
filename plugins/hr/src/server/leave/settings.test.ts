@@ -298,6 +298,20 @@ describe("policies, kinds and holidays", () => {
     });
     expect(records()).toBe(before);
   });
+
+  it("takes a policy of forty tiers, and refuses one more, none, and a year said twice", async () => {
+    const ctx = await korea(board());
+    const tiersOf = (count: number) =>
+      Array.from({ length: count }, (_, year) => `${year}:15`).join(",");
+    for (const tiers of [tiersOf(41), " , ", "1:15,3:16,1:17"]) {
+      await expect(policy.run(ctx, { key: "kr-statutory", tiers })).rejects.toMatchObject({
+        code: "tiers",
+      });
+    }
+    await policy.run(ctx, { key: "kr-statutory", tiers: tiersOf(40) });
+    const kept = ctx.all("policies").find((record) => record.data.key === "kr-statutory");
+    expect(kept?.data.tiers).toHaveLength(40);
+  });
 });
 
 describe("the words of a policy and of a kind of leave", () => {

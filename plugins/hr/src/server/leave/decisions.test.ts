@@ -630,4 +630,11 @@ describe("the decision answered", () => {
       }),
     ]);
   });
+
+  it("changes nothing for an event of a decision that still waits", async () => {
+    const emitted = ctx.emitted.length;
+    await answered(ctx, decisionId);
+    expect(stored(ctx)).toMatchObject({ state: "requested", decidedBy: null, note: null });
+    expect(ctx.emitted).toHaveLength(emitted);
+  });
 });
