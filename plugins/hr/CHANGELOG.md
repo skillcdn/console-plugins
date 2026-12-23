@@ -1,5 +1,38 @@
 # @skillcdn/console-plugin-hr
 
+## 0.11.1
+
+### Patch Changes
+
+- [`c6f32c9`](https://github.com/skillcdn/console-plugins/commit/c6f32c95d9c12a5f4b9a623a9479e436961913fa) Thanks [@samo-lucid](https://github.com/samo-lucid)! - The package now carries `THIRD-PARTY-NOTICES.txt`: the name, the version, the license and the license and notice texts of every package its bundles hold code of, the console's among them, which is under the Apache License 2.0 from 0.8.0 and asks that its license and its notice go with every copy. Versions before this one bundled that code and shipped neither. Nothing changes in what the plugin does, and there is nothing to change on installing it.
+
+- [`812550c`](https://github.com/skillcdn/console-plugins/commit/812550cfc6884c6b70ab8479671dcbebf88cb525) Thanks [@samo-lucid](https://github.com/samo-lucid)! - Leave cancelled at once gives its days back even where the write of them failed once.
+  
+  - Before, `cancel` wrote the request as cancelled and then the line that gives the days back. Where that second write failed, the store not answering for a moment, the leave read cancelled while its days stayed taken, and asking again was refused: "The request is closed."
+  - Now `console plugin hr cancel <id>` asked again, by the person or by HR, writes the line that was missing, says `leave-cancelled` and answers as a cancellation does. Where the days are back already it is refused as before. However often it is asked, and where two ask at once, the days come back once and the event is said once.
+  - One gap stays as it was: a call that fails after the days are back and before the event is said leaves `leave-cancelled` unsaid, and asking again says nothing, since it could say it twice. The events of `hr` are the same, with the same content.
+  
+  Nothing to change on installing it. Leave that an earlier version left cancelled with its days still taken is mended the same way: `console plugin hr cancel <id>` once more, by its person or by HR, gives the days back. Such a request reads cancelled while `console plugin hr ledger --person <login>` shows the days it took and no line that gives them back.
+
+- [`f098027`](https://github.com/skillcdn/console-plugins/commit/f0980278d769b2b32fef73b8e199c346dc1eab04) Thanks [@samo-lucid](https://github.com/samo-lucid)! - A task for HR that the board refuses is no longer lost.
+  
+  - Before, when someone left the console while HR's board project was archived, or while the console did not answer, their leave was turned off and the task that asks HR to settle their unused days was only logged: nothing asked again, that day or after it. The task that asks HR to mend a line whose approver the console refused, written as a later step's decision is raised, was lost the same way.
+  - Now such a task waits, and the daily job writes it at the start of its next run, once, asking the board again each day until the board takes it. A reminder of days about to expire and a period to grant by hand wait the same way. A task waits thirty days at most: one the board refused for that long is given up.
+  
+  Nothing to change on installing it. It reaches nobody who left before this version: where a leaver's leave was turned off while the board refused, nothing recorded that a task was owed, and none is written now. `console plugin hr people` lists everyone with their status; for someone who left and whose task HR never had, read `console plugin hr balance --person <login>` and settle the days left with `console plugin hr adjust`, as the task would have asked.
+
+- [`cbc5982`](https://github.com/skillcdn/console-plugins/commit/cbc5982433c391e9158a94b9925b48f317c706ed) Thanks [@samo-lucid](https://github.com/samo-lucid)! - HR reads the workspace's time zone and the day its week begins on, and whom the console addressed a decision to, as a console of 0.8 always gives them. What it did where a console left them out, UTC, Monday and the first decider alone, is gone with the consoles that did. Nothing changes in what the plugin does, and there is nothing to change on installing it.
+
+- [`1974146`](https://github.com/skillcdn/console-plugins/commit/1974146528f429996d9854120f5d2f34e3b9512a) Thanks [@samo-lucid](https://github.com/samo-lucid)! - The README is now the map of the plugin's design, a row for each thing it does, and the pages its rows name ship with the package, in `docs/`: what each row does, what it refuses and the tests that hold it. What the README said before is all there, on the page of its subject. The skills and the rules beside them are written a sentence to a line, with no word changed. Nothing changes in what the plugin does, and there is nothing to change on installing it.
+
+- [`f8b7d1f`](https://github.com/skillcdn/console-plugins/commit/f8b7d1febc928728f6ec4b5842d54d1c79bd11ee) Thanks [@samo-lucid](https://github.com/samo-lucid)! - Leave approved by a decision takes its days even where the write of them failed once.
+  
+  - Before, the answer to the last decision of a line wrote the request as approved and then the days into the ledger. Where that second write failed, the store not answering for a moment, the console delivered the answer again and the plugin, finding the request approved, did nothing: the leave stood approved, the balance whole, and `leave-approved` was never said. `recount` did not mend it.
+  - Now a delivery that finds the request approved by that decision takes the days where they are not taken, and says `leave-approved` as it does. However often the answer is delivered, and where two deliveries run at once, the days are taken once and the event said once.
+  - One gap stays as it was: a delivery that fails after the days are taken and before the event is said leaves `leave-approved` unsaid. No later delivery says it, since it could not tell that from an event already said and would say it twice. The events of `hr` are the same, with the same content.
+  
+  Nothing to change on installing it. Leave that an earlier version left approved without its days stays as it is, since the console no longer delivers that answer, and so does leave whose every delivery failed, which the console gives up after five more tries: the request reads approved and `console plugin hr ledger --person <login>` has no line for it. HR mends one by cancelling it and recording it again, which takes the days: `console plugin hr cancel <id>`, then `console plugin hr request <from> [<to>] --person <login> --approved`.
+
 ## 0.11.0
 
 ### Minor Changes
