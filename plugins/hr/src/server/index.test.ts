@@ -1,15 +1,8 @@
 // The server module against the console's test context: records in memory, the console answering
 // what the test provides (people, a board, decisions, tasks) and refusing the rest. One test per
 // row of the design in README.md: what a command does, what it refuses, what it tells people.
-import {
-  defineCollection,
-  isCalendarDay,
-  type PluginCaller,
-  type PluginContext,
-  PluginRefusal,
-  z,
-} from "@skillcdn/console/plugin";
-import { createTestContext, type TestContext } from "@skillcdn/console/plugin/testing";
+import { defineCollection, isCalendarDay, type PluginCaller, z } from "@skillcdn/console/plugin";
+import type { TestContext } from "@skillcdn/console/plugin/testing";
 import { beforeEach, describe, expect, it } from "vitest";
 import type {
   AnnouncementList,
@@ -72,323 +65,44 @@ import {
   typesQuery,
   upgrades,
 } from "./index.js";
+import {
+  ADMIN,
+  ALICE,
+  type Apart,
+  addedUp,
+  annualCancelling,
+  annualOf,
+  answered,
+  apartFor,
+  approvedBy,
+  BOB,
+  type Board,
+  board,
+  byCalendarYear,
+  CONSOLE,
+  caller,
+  chain,
+  contextWith,
+  everyone,
+  HR,
+  idIn,
+  KO_ALICE,
+  KO_HR,
+  korea,
+  lineWith,
+  MANAGER,
+  NOW,
+  PLUGIN_ITSELF,
+  personOf,
+  pluginFor,
+  type RestPerson,
+  restPerson,
+  stored,
+  viewAs,
+  withAdmin,
+  writtenLeave,
+} from "./test-fakes.js";
 import { noteIn, serverWords } from "./words.js";
-
-type RestPerson = Awaited<ReturnType<PluginContext["console"]["people"]["list"]>>[number];
-type RestDecision = NonNullable<Awaited<ReturnType<PluginContext["console"]["decisions"]["get"]>>>;
-
-const NOW = new Date("2026-11-06T09:00:00+09:00");
-
-function restPerson(
-  id: string,
-  login: string,
-  name: string | null,
-  status: "active" | "deactivated" = "active",
-  more: { managerId?: string; language?: string; role?: "admin" | "member"; teams?: string[] } = {},
-): RestPerson {
-  return {
-    id,
-    login,
-    name,
-    managerId: more.managerId ?? null,
-    teams: more.teams ?? [],
-    language: more.language ?? "en",
-    avatar: null,
-    role: more.role ?? "member",
-    status,
-    source: "listed",
-    deactivatedAt: status === "deactivated" ? "2026-11-01T00:00:00.000Z" : null,
-  } as unknown as RestPerson;
-}
-
-function caller(
-  id: string,
-  login: string,
-  roles: string[],
-  admin = false,
-  language = "en",
-): PluginCaller {
-  return {
-    kind: "person",
-    person: { id, login, name: login.toUpperCase(), language, admin },
-    agent: null,
-    roles,
-    run: null,
-    project: null,
-  };
-}
-
-const HR = caller("00000000-0000-7000-8000-000000000001", "hana", ["hr", "member"]);
-const MANAGER = caller("00000000-0000-7000-8000-000000000002", "minho", ["member"]);
-const ALICE = caller("00000000-0000-7000-8000-000000000003", "alice", ["member"]);
-const BOB = caller("00000000-0000-7000-8000-000000000004", "bob", ["member"]);
-const ADMIN = caller("00000000-0000-7000-8000-000000000005", "ada", ["hr", "member"], true);
-const CONSOLE: PluginCaller = {
-  kind: "console",
-  roles: ["member", "hr"],
-  project: null,
-};
-
-function personOf(who: PluginCaller) {
-  if (who.kind !== "person") {
-    throw new Error("a person");
-  }
-  return { id: who.person.id, login: who.person.login, name: who.person.name };
-}
-
-interface Board {
-  readonly decisions: Map<string, RestDecision>;
-  readonly tasks: { title: string; body: string }[];
-  /**
-   * The people the console refuses a decision to; "everyone" refuses it to all; "board" is a
-   * caller who may not see the board project, whose tasks are then not found to them.
-   */
-  readonly refuse: Set<string>;
-  /**
-   * Whether the board project is archived, where nothing is written (the console's ADR-0193): the
-   * test context refuses every write there as a console does, read when the context is made.
-   */
-  archived: boolean;
-  /** How many decisions were asked for, those refused among them. */
-  readonly asks: { count: number };
-  /** The decisions the console does not show the caller. */
-  readonly unseen: Set<string>;
-  answer(
-    id: string,
-    option: "approve" | "reject" | "own",
-    by: PluginCaller,
-    note?: string,
-    agent?: string,
-  ): void;
-}
-
-function board(): Board {
-  const decisions = new Map<string, RestDecision>();
-  const tasks: { title: string; body: string }[] = [];
-  return {
-    decisions,
-    tasks,
-    refuse: new Set(),
-    archived: false,
-    unseen: new Set(),
-    asks: { count: 0 },
-    answer(id, option, by, note, agent) {
-      const decision = decisions.get(id);
-      if (decision === undefined) {
-        throw new Error(`no decision ${id}`);
-      }
-      const options = [...decision.options];
-      let chosen = option === "approve" ? options[0] : options[1];
-      if (option === "own") {
-        chosen = {
-          id: "own-1",
-          label: "Only the first two days",
-          own: true,
-        } as RestDecision["options"][number];
-        options.push(chosen);
-      }
-      decisions.set(id, {
-        ...decision,
-        options,
-        answer: {
-          option: chosen?.id ?? "",
-          note: note ?? null,
-          by: restPerson(personOf(by).id, personOf(by).login, personOf(by).name),
-          agent: agent ?? null,
-          at: "2026-11-06T01:00:00.000Z",
-        },
-      });
-    },
-  };
-}
-
-/** The directory: Alice reports to Minho, and nobody else reports to anyone. */
-const everyone = (): RestPerson[] =>
-  [HR, MANAGER, ALICE, BOB].map((who) =>
-    restPerson(
-      personOf(who).id,
-      personOf(who).login,
-      personOf(who).name,
-      "active",
-      who === ALICE ? { managerId: personOf(MANAGER).id } : {},
-    ),
-  );
-
-/** The directory with Minho reporting to Bob, who stands above Alice too. */
-const chain = (): RestPerson[] =>
-  everyone().map((person) =>
-    person.login === "minho" ? { ...person, managerId: personOf(BOB).id } : person,
-  );
-
-/** The directory with an administrator in it. */
-const withAdmin = (people: RestPerson[] = everyone()): RestPerson[] => [
-  ...people,
-  restPerson(personOf(ADMIN).id, "ada", "ADA", "active", { role: "admin" }),
-];
-
-type RestTeam = Awaited<ReturnType<PluginContext["console"]["teams"]["list"]>>[number];
-
-/**
- * A console that keeps its people apart (the console's ADR-0168). The test context answers every
- * caller alike, so a test says whom the console shows the caller it is about to run as.
- */
-interface Apart {
-  /** The ids a read with `seenByCaller` answers. */
-  seen: ReadonlySet<string>;
-  /** The reads of people made with `seenByCaller`, each by its method. */
-  readonly asked: string[];
-}
-
-function apartFor(...shown: PluginCaller[]): Apart {
-  return { seen: new Set(shown.map((who) => personOf(who).id)), asked: [] };
-}
-
-function contextWith(
-  theBoard: Board,
-  people: RestPerson[] = everyone(),
-  timeZone = "Asia/Seoul",
-  teams: readonly RestTeam[] = [],
-  timeZoneSet = timeZone !== "UTC",
-  /** The workspace's language where an administrator set one; English, unset, where not given. */
-  language?: string,
-  /** Where given, the console keeps its people apart, and shows the caller those it names. */
-  apart?: Apart,
-): TestContext {
-  let counter = 0;
-  // What a read of people answers: everyone, or with `seenByCaller` whom the console shows.
-  const shown = (method: string, options?: { readonly seenByCaller?: boolean }): RestPerson[] => {
-    if (options?.seenByCaller !== true) {
-      return people;
-    }
-    apart?.asked.push(method);
-    return apart === undefined ? people : people.filter((person) => apart.seen.has(person.id));
-  };
-  return createTestContext({
-    collections,
-    caller: HR,
-    now: () => NOW,
-    plugin: {
-      key: "hr",
-      settings: {},
-      board: { id: "00000000-0000-7000-8000-00000000b0a4", key: "hr" },
-    },
-    console: {
-      archived: theBoard.archived ? ["hr"] : [],
-      workspace: async () => ({
-        name: "Test",
-        language: language ?? "en",
-        languageSet: language !== undefined,
-        languages: language === "ko" ? ["ko", "en"] : ["en", "ko"],
-        timeZone,
-        timeZoneSet,
-        weekStart: "auto",
-        peopleVisibility: apart === undefined ? "everyone" : "shared_projects",
-        url: null,
-        categories: [],
-      }),
-      teams: {
-        list: async () => teams,
-        get: async (key) => teams.find((team) => team.key === key) ?? null,
-      },
-      people: {
-        list: async (options) => shown("list", options),
-        get: async (id, options) =>
-          shown("get", options).find((person) => person.id === id) ?? null,
-        granted: async (role) =>
-          role === "hr" ? people.filter((person) => person.id === personOf(HR).id) : [],
-      },
-      decisions: {
-        ask: async (_project, ask) => {
-          theBoard.asks.count += 1;
-          if (
-            theBoard.refuse.has("everyone") ||
-            ask.deciderIds?.some((id) => theBoard.refuse.has(id))
-          ) {
-            throw new Error("the person named to decide may not work in the project");
-          }
-          counter += 1;
-          const id = `00000000-0000-7000-8000-00000000d${String(counter).padStart(3, "0")}`;
-          const decision = {
-            id,
-            question: ask.question,
-            body: ask.body ?? "",
-            options: ask.options.map((option, index) => ({
-              id: `${id}-o${index}`,
-              label: option.label,
-              ...(option.key === undefined ? {} : { key: option.key }),
-            })),
-            taskId: null,
-            taskNumber: null,
-            raisedBy: people[0] as RestPerson,
-            decider:
-              people.find((person) => person.id === (ask.deciderIds?.[0] ?? ask.deciderId)) ??
-              (people[0] as RestPerson),
-            deciders: (ask.deciderIds ?? []).map((id) => people.find((person) => person.id === id)),
-            run: null,
-            plugin: "hr",
-            answer: null,
-            outcome: null,
-            createdAt: "2026-11-06T00:00:00.000Z",
-            updatedAt: "2026-11-06T00:00:00.000Z",
-          } as RestDecision;
-          theBoard.decisions.set(id, decision);
-          return decision;
-        },
-        get: async (id) => (theBoard.unseen.has(id) ? null : (theBoard.decisions.get(id) ?? null)),
-      },
-      tasks: {
-        list: async () => {
-          if (theBoard.refuse.has("board")) {
-            throw new PluginRefusal("plugin.not_found", "no project hr the call may see");
-          }
-          return [];
-        },
-        create: async (_project, task) => {
-          theBoard.tasks.push({ title: task.title, body: task.body ?? "" });
-          return {
-            id: `task-${theBoard.tasks.length}`,
-            number: theBoard.tasks.length,
-            title: task.title,
-          } as never;
-        },
-      },
-    },
-  });
-}
-
-/** A workspace set up for Korea by hire date, with Alice enrolled since 2025-03-15 under Minho. */
-async function korea(
-  theBoard: Board,
-  config: Parameters<typeof configure.run>[1] = {},
-  people?: RestPerson[],
-): Promise<TestContext> {
-  const ctx = contextWith(theBoard, people);
-  await setup.run(ctx, { country: "kr" });
-  await configure.run(ctx, config);
-  await enroll.run(ctx, {
-    person: personOf(ALICE),
-    leave: "on",
-    "hired-on": "2025-03-15",
-  });
-  return ctx;
-}
-
-/** Annual leave's rule of cancelling, as HR writes it with `type`. */
-async function annualCancelling(
-  ctx: TestContext,
-  args: Omit<Parameters<typeof type.run>[1], "key">,
-): Promise<void> {
-  await type.run(ctx, { key: "annual", ...args });
-}
-
-async function annualOf(ctx: TestContext, who: PluginCaller) {
-  const report = (await balance.run(ctx.as(who), {})) as BalanceReport;
-  const annual = report.types.find((item) => item.type === "annual");
-  if (annual === undefined) {
-    throw new Error("no annual balance");
-  }
-  return annual;
-}
 
 describe("setup", () => {
   it("writes the kinds of leave, a default policy from the country's preset and the holidays of this and next year", async () => {
@@ -626,7 +340,7 @@ describe("request", () => {
     // Asked and cancelled again and again, as a loop would, filling the records and the plates.
     for (let time = 0; time < 30; time += 1) {
       const asked = await request.run(ctx.as(ALICE), { from: "2026-11-10" });
-      await cancel.run(ctx.as(ALICE), { id: (asked.data as { id: string }).id });
+      await cancel.run(ctx.as(ALICE), { id: idIn(asked) });
     }
     await expect(request.run(ctx.as(ALICE), { from: "2026-11-10" })).rejects.toMatchObject({
       code: "too_many_requests",
@@ -649,7 +363,7 @@ describe("request", () => {
   it("of requests made at once past what a day holds, writes no more than it holds", async () => {
     for (let time = 0; time < 28; time += 1) {
       const asked = await request.run(ctx.as(ALICE), { from: "2026-11-10" });
-      await cancel.run(ctx.as(ALICE), { id: (asked.data as { id: string }).id });
+      await cancel.run(ctx.as(ALICE), { id: idIn(asked) });
     }
     const results = await Promise.allSettled(
       ["2026-11-11", "2026-11-12", "2026-11-13", "2026-11-16"].map((from) =>
@@ -832,11 +546,9 @@ describe("the people events", () => {
     ctx.all("people").find((record) => record.data.personId === personOf(BOB).id);
 
   it("turns leave off on the day the directory says and asks HR to settle, once; the daily job adds nothing", async () => {
-    const people = [HR, MANAGER, ALICE, BOB].map((who) =>
-      restPerson(personOf(who).id, personOf(who).login, personOf(who).name),
-    );
+    const people = everyone();
     const { ctx, theBoard } = await enrolledBob(people);
-    people[3] = restPerson(personOf(BOB).id, "bob", "BOB", "deactivated");
+    people[3] = restPerson(BOB, { status: "deactivated" });
     await onPersonDeactivated(ctx.as(CONSOLE), peopleEvent("deactivated", "bob"));
     await onPersonDeactivated(ctx.as(CONSOLE), peopleEvent("deactivated", "bob"));
     expect(bobRecord(ctx)?.data).toMatchObject({ leave: false, leftOn: "2026-11-01" });
@@ -847,9 +559,7 @@ describe("the people events", () => {
   });
 
   it("takes the day from the event where the directory does not say, and ignores a login never enrolled", async () => {
-    const people = [HR, MANAGER, ALICE, BOB].map((who) =>
-      restPerson(personOf(who).id, personOf(who).login, personOf(who).name),
-    );
+    const people = everyone();
     const { ctx, theBoard } = await enrolledBob(people);
     await onPersonDeactivated(ctx.as(CONSOLE), peopleEvent("deactivated", "carol"));
     expect(theBoard.tasks).toHaveLength(0);
@@ -859,9 +569,7 @@ describe("the people events", () => {
   });
 
   it("asks HR once when someone who left comes back, and nothing of a person whose leave is on", async () => {
-    const people = [HR, MANAGER, ALICE, BOB].map((who) =>
-      restPerson(personOf(who).id, personOf(who).login, personOf(who).name),
-    );
+    const people = everyone();
     const { ctx, theBoard } = await enrolledBob(people);
     await onPersonReactivated(ctx.as(CONSOLE), peopleEvent("reactivated", "bob"));
     expect(theBoard.tasks).toHaveLength(0);
@@ -1021,14 +729,12 @@ describe("adjust and accrue", () => {
 describe("the daily job", () => {
   it("writes what is due, turns off leave for a person deactivated in the console and asks HR to settle", async () => {
     const theBoard = board();
-    const people = [HR, MANAGER, ALICE, BOB].map((who) =>
-      restPerson(personOf(who).id, personOf(who).login, personOf(who).name),
-    );
+    const people = everyone();
     const ctx = contextWith(theBoard, people);
     await setup.run(ctx, { country: "kr" });
     await enroll.run(ctx, { person: personOf(ALICE), leave: "on", "hired-on": "2025-03-15" });
     await enroll.run(ctx, { person: personOf(BOB), leave: "on", "hired-on": "2024-01-10" });
-    people[3] = restPerson(personOf(BOB).id, "bob", "BOB", "deactivated");
+    people[3] = restPerson(BOB, { status: "deactivated" });
     const outcome = await runDaily(ctx.as(CONSOLE));
     expect(outcome.people).toBe(2);
     expect(outcome.turnedOff).toBe(1);
@@ -1273,7 +979,7 @@ describe("requests, calendar and the overview", () => {
     });
     // A line another wrote of their balance stays as it was written.
     const taken = await adjust.run(ctx.as(ADMIN), { ...own, days: -2, note: "Correction" });
-    const line = (taken.data as { id: string }).id;
+    const line = idIn(taken);
     await expect(reverse.run(ctx, { line, note: "Not so" })).rejects.toMatchObject({
       code: "own_record",
     });
@@ -1283,7 +989,7 @@ describe("requests, calendar and the overview", () => {
     const ids: string[] = [];
     for (const from of ["2026-11-02", "2026-11-12"]) {
       const written = await request.run(ctx.as(ADMIN), { ...own, from, approved: true });
-      ids.push((written.data as { id: string }).id);
+      ids.push(idIn(written));
     }
     const [past, ahead] = ids as [string, string];
     const view = (await requestView.run(ctx, { id: past })) as RequestView;
@@ -1298,7 +1004,7 @@ describe("requests, calendar and the overview", () => {
       from: "2026-11-02",
       approved: true,
     });
-    await cancel.run(ctx, { id: (alices.data as { id: string }).id });
+    await cancel.run(ctx, { id: idIn(alices) });
   });
 
   it("refuses --approved to anyone but HR, rather than leave it unread", async () => {
@@ -1603,23 +1309,6 @@ describe("people, policies, types and holidays", () => {
   });
 });
 
-const KO_HR = caller("00000000-0000-7000-8000-000000000001", "hana", ["hr", "member"], false, "ko");
-const KO_ALICE = caller("00000000-0000-7000-8000-000000000003", "alice", ["member"], false, "ko");
-
-const lineWith = (steps: unknown[]): string => JSON.stringify(steps);
-const stored = (ctx: TestContext, index = 0) =>
-  ctx.all("requests")[index]?.data as unknown as LeaveRequest;
-const eventFor = (decisionId: string) => ({
-  id: "event-1",
-  kind: "console:decision.answered",
-  plugin: null,
-  actor: null,
-  data: { decisionId },
-  at: "2026-11-06T01:00:00.000Z",
-});
-const answered = (ctx: TestContext, decisionId: string) =>
-  onDecisionAnswered(ctx.as(CONSOLE), eventFor(decisionId) as never);
-
 describe("who stands above a person", () => {
   it("reaches every level below, with the same sight as the nearest manager", async () => {
     const ctx = await korea(board(), {}, chain());
@@ -1736,7 +1425,7 @@ describe("the line of a request", () => {
 
   it("goes where the console sends it where nobody else is left", async () => {
     const theBoard = board();
-    const hana = restPerson(personOf(HR).id, "hana", "HANA");
+    const hana = restPerson(HR);
     const ctx = contextWith(theBoard, [hana]);
     await setup.run(ctx, { country: "kr" });
     await enroll.run(ctx.as(ADMIN), {
@@ -2155,7 +1844,7 @@ describe("the language of what the plugin writes", () => {
   it("writes a decision in the language of whoever is to answer it", async () => {
     const theBoard = board();
     const people = everyone();
-    people[1] = restPerson(personOf(MANAGER).id, "minho", "민호", "active", { language: "ko" });
+    people[1] = restPerson(MANAGER, { name: "민호", language: "ko" });
     const ctx = await korea(theBoard, {}, people);
     const result = await request.run(ctx.as(ALICE), { from: "2026-11-10", reason: "family" });
     const decision = theBoard.decisions.get(result.waiting ?? "");
@@ -2169,14 +1858,8 @@ describe("the language of what the plugin writes", () => {
   it("writes in the caller's language for a decider the pages have not seen", async () => {
     const theBoard = board();
     const people = everyone();
-    people[1] = {
-      ...restPerson(personOf(MANAGER).id, "minho", "민호"),
-      language: null,
-    } as RestPerson;
-    people[2] = restPerson(personOf(ALICE).id, "alice", "ALICE", "active", {
-      language: "ko",
-      managerId: personOf(MANAGER).id,
-    });
+    people[1] = restPerson(MANAGER, { name: "민호", language: null });
+    people[2] = restPerson(ALICE, { language: "ko", managerId: personOf(MANAGER).id });
     const ctx = await korea(theBoard, {}, people);
     const result = await request.run(ctx.as(KO_ALICE), { from: "2026-11-10" });
     expect(theBoard.decisions.get(result.waiting ?? "")?.question).toContain("휴가 결재");
@@ -2186,8 +1869,8 @@ describe("the language of what the plugin writes", () => {
   it("writes a task in HR's language, and refuses in the caller's", async () => {
     const theBoard = board();
     const people = everyone();
-    people[0] = restPerson(personOf(HR).id, "hana", "하나", "active", { language: "ko" });
-    people[3] = restPerson(personOf(BOB).id, "bob", "BOB", "deactivated");
+    people[0] = restPerson(HR, { name: "하나", language: "ko" });
+    people[3] = restPerson(BOB, { status: "deactivated" });
     const ctx = contextWith(theBoard, people);
     await setup.run(ctx, { country: "kr" });
     await enroll.run(ctx, { person: personOf(BOB), leave: "on", "hired-on": "2024-01-10" });
@@ -2371,27 +2054,6 @@ describe("what a request would be", () => {
   });
 });
 
-/** A workspace set up for Korea by the calendar year, the first year's days in full, with Alice enrolled since 2025-06-23. */
-async function byCalendarYear(theBoard: Board): Promise<TestContext> {
-  const ctx = contextWith(theBoard);
-  await setup.run(ctx, { country: "kr", basis: "fiscal" });
-  await policy.run(ctx, { key: "kr-fiscal-year", "first-period": "full" });
-  await enroll.run(ctx, { person: personOf(ALICE), leave: "on", "hired-on": "2025-06-23" });
-  return ctx;
-}
-
-/** What the figures of a balance come to, which is what is left when they tell the truth. */
-function addedUp(annual: Awaited<ReturnType<typeof annualOf>>): number {
-  return (
-    annual.carriedIn +
-    annual.granted +
-    annual.adjusted -
-    annual.used -
-    annual.pending -
-    annual.expired
-  );
-}
-
 describe("a history entered after the credits were closed", () => {
   it("counts as expired what the expiries really took", async () => {
     const ctx = await byCalendarYear(board());
@@ -2525,14 +2187,14 @@ describe("the workspace's time zone", () => {
   });
 
   it("is said when leave is set up on UTC, since today and every notice time follow it", async () => {
-    const ctx = contextWith(board(), everyone(), "UTC");
+    const ctx = contextWith(board(), everyone(), { timeZone: "UTC" });
     const result = await setup.run(ctx, { country: "kr" });
     expect(result.text).toContain("UTC");
     expect(result.text).toContain("console workspace edit --time-zone");
   });
 
   it("is not said where an administrator chose UTC", async () => {
-    const ctx = contextWith(board(), everyone(), "UTC", [], true);
+    const ctx = contextWith(board(), everyone(), { timeZone: "UTC", timeZoneSet: true });
     const result = await setup.run(ctx, { country: "kr" });
     expect(result.text).toContain("Time zone: UTC.");
     expect(result.text).not.toContain("--time-zone");
@@ -2712,7 +2374,9 @@ describe("what a setting command reads back", () => {
     expect(said).toContain("Approval: 1. the person's manager.");
     expect(said).toContain("Time zone: Asia/Seoul.");
     expect(said).toContain("before enrolling anyone");
-    const utc = (await setup.run(contextWith(board(), everyone(), "UTC"), { country: "kr" })).text;
+    const utc = (
+      await setup.run(contextWith(board(), everyone(), { timeZone: "UTC" }), { country: "kr" })
+    ).text;
     expect(utc).toContain("Time zone: none is set, so UTC.");
   });
 
@@ -2791,7 +2455,7 @@ describe("what a setting command reads back", () => {
 
   it("reads back in the caller's language", async () => {
     const ctx = contextWith(board());
-    const korean = caller(personOf(HR).id, "hana", ["hr", "member"], false, "ko");
+    const korean = KO_HR;
     const said = (await setup.run(ctx.as(korean), { country: "kr" })).text;
     expect(said).toContain("프리셋이 고른 값입니다");
     expect(said).toContain("결재선: 1. 매니저.");
@@ -2856,10 +2520,10 @@ describe("what every member hears", () => {
     const theBoard = board();
     const ctx = await korea(theBoard);
     const asked = await request.run(ctx.as(ALICE), { from: "2026-11-10", reason: "a surgery" });
-    await cancel.run(ctx.as(ALICE), { id: (asked.data as { id: string }).id, reason: "put off" });
+    await cancel.run(ctx.as(ALICE), { id: idIn(asked), reason: "put off" });
     await request.run(ctx.as(MANAGER), { from: "2026-11-12", person: personOf(ALICE) });
     const line = await adjust.run(ctx, { person: personOf(ALICE), days: -1, note: "a correction" });
-    await reverse.run(ctx, { line: (line.data as { id: string }).id, note: "not that one" });
+    await reverse.run(ctx, { line: idIn(line), note: "not that one" });
     await enroll.run(ctx, { person: personOf(ALICE), note: "for HR alone" });
     await policy.run(ctx, { key: "executives", preset: "manual" });
     await type.run(ctx, { key: "burnout", name: ["en=Burnout"], enabled: "off" });
@@ -2893,7 +2557,7 @@ describe("a line reversed by hand", () => {
       days: -1,
       note: "offset a monthly day",
     });
-    const id = (written.data as { id: string }).id;
+    const id = idIn(written);
     const lines = (await ledgerQuery.run(ctx, { person: personOf(ALICE) })) as EntryView[];
     expect(lines.find((line) => line.id === id)).toMatchObject({
       reversed: false,
@@ -2931,7 +2595,7 @@ describe("a line reversed by hand", () => {
     });
     const hand = await adjust.run(ctx, { person: personOf(ALICE), days: 1, note: "a gift" });
     await expect(
-      reverse.run(ctx.as(ALICE), { line: (hand.data as { id: string }).id, note: "mine" }),
+      reverse.run(ctx.as(ALICE), { line: idIn(hand), note: "mine" }),
     ).rejects.toMatchObject({ code: "hr_only" });
     const own = (await ledgerQuery.run(ctx.as(ALICE), {})) as EntryView[];
     expect(own.every((line) => !line.reversible)).toBe(true);
@@ -2939,20 +2603,7 @@ describe("a line reversed by hand", () => {
 });
 
 describe("a plugin that calls for a person", () => {
-  const forAlice: PluginCaller = {
-    kind: "plugin",
-    plugin: "messenger",
-    roles: ["member"],
-    for: { ...personOf(ALICE), language: "ko", admin: false },
-    project: null,
-  };
-  const asItself: PluginCaller = {
-    kind: "plugin",
-    plugin: "messenger",
-    roles: ["member", "hr"],
-    for: null,
-    project: null,
-  };
+  const forAlice = pluginFor(KO_ALICE);
 
   it("requests and cancels as the person, in their language, and the request says through what", async () => {
     const ctx = await korea(board());
@@ -2982,9 +2633,9 @@ describe("a plugin that calls for a person", () => {
     ).rejects.toMatchObject({ code: "insufficient", message: expect.stringMatching(/[가-힣]/) });
     await enroll.run(ctx, { person: personOf(BOB), leave: "on", "hired-on": "2025-03-15" });
     const bobs = await request.run(ctx.as(BOB), { from: "2026-11-12" });
-    await expect(
-      api.cancel.run(ctx.as(forAlice), { id: (bobs.data as { id: string }).id }),
-    ).rejects.toMatchObject({ code: "not_yours" });
+    await expect(api.cancel.run(ctx.as(forAlice), { id: idIn(bobs) })).rejects.toMatchObject({
+      code: "not_yours",
+    });
     await expect(
       api.balance.run(ctx.as(forAlice), { personId: personOf(BOB).id }),
     ).rejects.toMatchObject({ code: "not_visible" });
@@ -2992,15 +2643,12 @@ describe("a plugin that calls for a person", () => {
 
   it("never records leave as approved outright, for HR either", async () => {
     const ctx = await korea(board());
-    const forHr: PluginCaller = {
-      kind: "plugin",
-      plugin: "messenger",
-      roles: ["member", "hr"],
-      for: { ...personOf(HR), language: "en", admin: false },
-      project: null,
-    };
     await expect(
-      request.run(ctx.as(forHr), { from: "2026-11-10", person: personOf(ALICE), approved: true }),
+      request.run(ctx.as(pluginFor(HR, ["member", "hr"])), {
+        from: "2026-11-10",
+        person: personOf(ALICE),
+        approved: true,
+      }),
     ).rejects.toMatchObject({ code: "approved_through_plugin" });
     expect(ctx.all("requests")).toHaveLength(0);
   });
@@ -3009,22 +2657,24 @@ describe("a plugin that calls for a person", () => {
     const ctx = await korea(board());
     await request.run(ctx.as(ALICE), { from: "2026-11-10", reason: "family" });
     const id = ctx.all("requests")[0]?.id ?? "";
-    const view = (await api["request-view"].run(ctx.as(asItself), { id })) as RequestView;
+    const view = (await api["request-view"].run(ctx.as(PLUGIN_ITSELF), { id })) as RequestView;
     expect(view.request).toMatchObject({ state: "requested", reason: "family" });
     await expect(
-      api["request-view"].run(ctx.as({ ...asItself, roles: ["member"] }), { id }),
+      api["request-view"].run(ctx.as({ ...PLUGIN_ITSELF, roles: ["member"] }), { id }),
     ).rejects.toMatchObject({ code: "not_found" });
-    const report = (await api.balance.run(ctx.as(asItself), {
+    const report = (await api.balance.run(ctx.as(PLUGIN_ITSELF), {
       personId: personOf(ALICE).id,
     })) as BalanceReport;
     expect(report.person.login).toBe("alice");
-    await expect(api.balance.run(ctx.as(asItself), {})).rejects.toMatchObject({
+    await expect(api.balance.run(ctx.as(PLUGIN_ITSELF), {})).rejects.toMatchObject({
       code: "person_only",
     });
-    await expect(api.request.run(ctx.as(asItself), { from: "2026-11-12" })).rejects.toMatchObject({
+    await expect(
+      api.request.run(ctx.as(PLUGIN_ITSELF), { from: "2026-11-12" }),
+    ).rejects.toMatchObject({
       code: "person_only",
     });
-    await expect(api.cancel.run(ctx.as(asItself), { id })).rejects.toMatchObject({
+    await expect(api.cancel.run(ctx.as(PLUGIN_ITSELF), { id })).rejects.toMatchObject({
       code: "person_only",
     });
   });
@@ -3080,7 +2730,7 @@ describe("the console's teams", () => {
     );
 
   async function withTeams(theBoard: Board, config: Parameters<typeof configure.run>[1] = {}) {
-    const ctx = contextWith(theBoard, teamed(), "Asia/Seoul", TEAMS);
+    const ctx = contextWith(theBoard, teamed(), { teams: TEAMS });
     await setup.run(ctx, { country: "kr" });
     await configure.run(ctx, config);
     for (const who of [ALICE, BOB]) {
@@ -3090,7 +2740,7 @@ describe("the console's teams", () => {
   }
 
   async function calendarOfBob(people: RestPerson[]): Promise<string[]> {
-    const ctx = contextWith(board(), people, "Asia/Seoul", TEAMS);
+    const ctx = contextWith(board(), people, { teams: TEAMS });
     await setup.run(ctx, { country: "kr" });
     await configure.run(ctx, { "calendar-visibility": "team", line: "[]" });
     await enroll.run(ctx, { person: personOf(ALICE), leave: "on", "hired-on": "2025-03-15" });
@@ -3170,7 +2820,7 @@ describe("the console's teams", () => {
       audience: ["team-one"],
       publish: true,
     });
-    const id = (written.data as { id: string }).id;
+    const id = idIn(written);
     const titles = async (who: PluginCaller) =>
       ((await announcementsQuery.run(ctx.as(who), {})) as AnnouncementList).items.map(
         (item) => item.title,
@@ -3192,7 +2842,7 @@ describe("the console's teams", () => {
 
   it("keep a team the console removed where an exception named it, and refuse a key of no shape", async () => {
     const teams = [...TEAMS];
-    const ctx = contextWith(board(), teamed(), "Asia/Seoul", teams);
+    const ctx = contextWith(board(), teamed(), { teams });
     await setup.run(ctx, { country: "kr" });
     const toHr = (name: string, team: string) => ({
       name,
@@ -3223,7 +2873,7 @@ describe("the console's teams", () => {
 
   it("keep an announcement for a team the console removed to HR and its writer, by the key", async () => {
     const teams = [...TEAMS];
-    const ctx = contextWith(board(), teamed(), "Asia/Seoul", teams);
+    const ctx = contextWith(board(), teamed(), { teams });
     await setup.run(ctx, { country: "kr" });
     const written = await announcement.run(ctx, {
       title: "Team Two lunch",
@@ -3231,7 +2881,7 @@ describe("the console's teams", () => {
       audience: ["Team-Two"],
       publish: true,
     });
-    const id = (written.data as { id: string }).id;
+    const id = idIn(written);
     teams.splice(1, 1);
     const seen = (await announcementView.run(ctx, { id })) as AnnouncementView;
     expect(seen.audience).toEqual([{ key: "team-two", name: "team-two" }]);
@@ -3250,7 +2900,7 @@ describe("the console's teams", () => {
   });
 
   it("are written into the records the upgrade finds without them", async () => {
-    const ctx = contextWith(board(), teamed(), "Asia/Seoul", TEAMS);
+    const ctx = contextWith(board(), teamed(), { teams: TEAMS });
     const loose = (name: string) => defineCollection(name, { schema: z.looseObject({}) });
     const rule = { name: "Old", kinds: [], daysAtLeast: 5, lateOnly: false, steps: [] };
     await ctx.records(loose("config")).create({ ...DEFAULT_CONFIG, rules: [rule] });
@@ -3275,19 +2925,6 @@ describe("the console's teams", () => {
     expect(ctx.all("announcements")[0]?.data).toMatchObject({ audience: [] });
   });
 });
-
-/** The request of a day as it stands, and what the person reads of it. */
-async function viewAs(ctx: TestContext, who: PluginCaller, id: string): Promise<RequestView> {
-  return (await requestView.run(ctx.as(who), { id })) as RequestView;
-}
-
-/** Alice's leave from a day, approved as it is written: the line asks nobody. */
-async function writtenLeave(ctx: TestContext, from: string, to = from): Promise<string> {
-  await request.run(ctx.as(ALICE), { from, to });
-  const made = ctx.all("requests").find((record) => record.data.from === from);
-  expect(made?.data.state).toBe("approved");
-  return made?.id ?? "";
-}
 
 // NOW is Friday 2026-11-06 09:00 in Seoul: a deadline of 08:00 on the first day has passed for
 // leave of today, one of 10:00 has not; Monday's leave is still ahead.
@@ -3398,25 +3035,12 @@ describe("cancelling by the rule of a kind", () => {
     const ctx = await korea(board());
     await annualCancelling(ctx, { cancel: "hr", "cancel-late": "hr" });
     const made = await request.run(ctx.as(ALICE), { from: "2026-11-20" });
-    const id = (made.data as { id: string }).id;
+    const id = idIn(made);
     expect((await viewAs(ctx, ALICE, id)).cancellation).toBe("now");
     await cancel.run(ctx.as(ALICE), { id });
     expect(ctx.all("requests")[0]?.data.state).toBe("cancelled");
   });
 });
-
-/** Alice's leave approved by her manager's decision. */
-async function approvedBy(
-  ctx: TestContext,
-  theBoard: Board,
-  from: string,
-  to = from,
-): Promise<string> {
-  const made = await request.run(ctx.as(ALICE), { from, to });
-  theBoard.answer(made.waiting ?? "", "approve", MANAGER);
-  await answered(ctx, made.waiting ?? "");
-  return (made.data as { id: string }).id;
-}
 
 describe("a kind's rule of cancelling, as HR writes it", () => {
   it("cancels a new kind by the deadline its requests keep, and reads the rule back", async () => {
@@ -3576,20 +3200,7 @@ describe("the upgrade of the rule of cancelling", () => {
 });
 
 describe("one's own requests, through the api", () => {
-  const forAlice: PluginCaller = {
-    kind: "plugin",
-    plugin: "messenger",
-    roles: ["member"],
-    for: { ...personOf(ALICE), language: "ko", admin: false },
-    project: null,
-  };
-  const asItself: PluginCaller = {
-    kind: "plugin",
-    plugin: "messenger",
-    roles: ["member", "hr"],
-    for: null,
-    project: null,
-  };
+  const forAlice = pluginFor(KO_ALICE);
 
   it("answers the person's requests as the query does, with what cancelling each comes to", async () => {
     const theBoard = board();
@@ -3610,7 +3221,7 @@ describe("one's own requests, through the api", () => {
       from: "2026-11-12",
       limit: 1,
     })) as RequestView[];
-    expect(ahead.map((view) => view.id)).toEqual([(waiting.data as { id: string }).id]);
+    expect(ahead.map((view) => view.id)).toEqual([idIn(waiting)]);
     expect(await api.requests.run(ctx.as(ALICE), {})).toEqual(
       await requestsQuery.run(ctx.as(ALICE), {}),
     );
@@ -3618,7 +3229,7 @@ describe("one's own requests, through the api", () => {
 
   it("refuses what the query refuses, a plugin as itself, and input it does not take", async () => {
     const ctx = await korea(board());
-    await expect(api.requests.run(ctx.as(asItself), {})).rejects.toMatchObject({
+    await expect(api.requests.run(ctx.as(PLUGIN_ITSELF), {})).rejects.toMatchObject({
       code: "person_only",
     });
     await expect(api.requests.run(ctx.as(forAlice), { scope: "all" })).rejects.toMatchObject({
@@ -3645,7 +3256,7 @@ describe("the workspace's language", () => {
   it("is what the plugin writes to whoever has none of their own, once an administrator set it", async () => {
     const theBoard = board();
     const people = everyone().map((person) => ({ ...person, language: null }) as RestPerson);
-    const ctx = contextWith(theBoard, people, "Asia/Seoul", [], true, "ko");
+    const ctx = contextWith(theBoard, people, { language: "ko" });
     await setup.run(ctx, { country: "kr" });
     await enroll.run(ctx, { person: personOf(ALICE), leave: "on", "hired-on": "2025-03-15" });
     const made = await request.run(ctx.as(ALICE), { from: "2026-11-10" });
@@ -3674,7 +3285,7 @@ describe("the workspace's language", () => {
         ? ({ ...person, status: "deactivated", language: null } as RestPerson)
         : ({ ...person, language: null } as RestPerson),
     );
-    const ctx = contextWith(theBoard, people, "Asia/Seoul", [], true, "ko");
+    const ctx = contextWith(theBoard, people, { language: "ko" });
     await setup.run(ctx, { country: "kr" });
     await enroll.run(ctx, { person: personOf(BOB), leave: "on", "hired-on": "2024-01-10" });
     await runDaily(ctx.as(CONSOLE));
@@ -3683,13 +3294,6 @@ describe("the workspace's language", () => {
 });
 
 describe("what the review before 0.3.0 found", () => {
-  const forPerson = (who: PluginCaller): PluginCaller => ({
-    kind: "plugin",
-    plugin: "messenger",
-    roles: ["member"],
-    for: { ...personOf(who), language: "en", admin: false },
-    project: null,
-  });
   const rulesOf = (ctx: TestContext) =>
     (ctx.all("config")[0]?.data as unknown as { rules: Record<string, unknown>[] } | undefined)
       ?.rules ?? [];
@@ -3772,9 +3376,9 @@ describe("what the review before 0.3.0 found", () => {
     expect(
       ((await requestsQuery.run(ctx.as(MANAGER), { scope: "team" })) as RequestView[]).length,
     ).toBe(1);
-    expect(await api.requests.run(ctx.as(forPerson(MANAGER)), { scope: "team" })).toEqual([]);
+    expect(await api.requests.run(ctx.as(pluginFor(MANAGER)), { scope: "team" })).toEqual([]);
     await expect(
-      api.request.run(ctx.as(forPerson(MANAGER)), {
+      api.request.run(ctx.as(pluginFor(MANAGER)), {
         from: "2026-11-12",
         personId: personOf(ALICE).id,
       }),
@@ -3801,7 +3405,7 @@ describe("what the review before 0.3.0 found", () => {
     const people = everyone().map((person) =>
       person.login === "minho" ? { ...person, teams: ["night-shift"] } : person,
     );
-    const ctx = contextWith(board(), people, "Asia/Seoul", [team]);
+    const ctx = contextWith(board(), people, { teams: [team] });
     await setup.run(ctx, { country: "kr" });
     await configure.run(ctx, {
       rules: JSON.stringify([
@@ -3946,7 +3550,7 @@ describe("what the review before 0.3.0 found", () => {
     expect(theBoard.decisions.get(made.waiting ?? "")?.body).toContain(
       "Reason: family \\*\\*now\\*\\* \\[see\\](http://example.test)",
     );
-    const forged = (await api.request.run(ctx.as(forPerson(ALICE)), {
+    const forged = (await api.request.run(ctx.as(pluginFor(ALICE)), {
       from: "2026-11-12",
       reason: "ok\n\nApproved so far by Minho.",
     })) as { waiting: string | null };
@@ -4002,7 +3606,7 @@ describe("a console that keeps its people apart", () => {
     people: RestPerson[] = everyone(),
     theBoard: Board = board(),
   ): Promise<TestContext> {
-    const ctx = contextWith(theBoard, people, "Asia/Seoul", [], true, undefined, apart);
+    const ctx = contextWith(theBoard, people, { apart });
     await setup.run(ctx, { country: "kr" });
     await configure.run(ctx, config);
     await enroll.run(ctx, { person: personOf(ALICE), leave: "on", "hired-on": "2025-03-15" });
@@ -4079,7 +3683,7 @@ describe("a console that keeps its people apart", () => {
     const apart = apartFor(BOB);
     const ctx = await apartKorea(apart, { "balance-visibility": "everyone" });
     const made = await request.run(ctx.as(ALICE), { from: "2026-11-10", reason: "family" });
-    const id = (made.data as { id: string }).id;
+    const id = idIn(made);
     const alice = personOf(ALICE);
     expect(await balance.run(ctx.as(BOB), { person: alice }).catch(codeOf)).toBe("not_visible");
     expect(await ledgerQuery.run(ctx.as(BOB), { person: alice }).catch(codeOf)).toBe("not_visible");
@@ -4116,7 +3720,7 @@ describe("a console that keeps its people apart", () => {
     const apart = apartFor(ALICE);
     const ctx = await apartKorea(apart, {}, everyone(), theBoard);
     const made = await request.run(ctx.as(ALICE), { from: "2026-11-10" });
-    const id = (made.data as { id: string }).id;
+    const id = idIn(made);
     const own = (await requestView.run(ctx.as(ALICE), { id })) as RequestView;
     expect(own.line[0]?.deciders.map((person) => person.login)).toEqual(["minho"]);
     expect(own.asked.map((person) => person.login)).toEqual(["minho"]);
@@ -4170,36 +3774,24 @@ describe("a console that keeps its people apart", () => {
   });
 
   it("takes a person named through the api for one the console shows the caller", async () => {
-    const forBob: PluginCaller = {
-      kind: "plugin",
-      plugin: "messenger",
-      roles: ["member"],
-      for: { ...personOf(BOB), language: "en", admin: false },
-      project: null,
-    };
-    const asItself: PluginCaller = {
-      kind: "plugin",
-      plugin: "messenger",
-      roles: ["member", "hr"],
-      for: null,
-      project: null,
-    };
     const apart = apartFor(BOB);
     const ctx = await apartKorea(apart, { "balance-visibility": "everyone" });
     apart.asked.length = 0;
-    await expect(api.balance.run(ctx.as(forBob), { personId: idOf(ALICE) })).rejects.toMatchObject({
+    await expect(
+      api.balance.run(ctx.as(pluginFor(BOB)), { personId: idOf(ALICE) }),
+    ).rejects.toMatchObject({
       code: "unknown_person",
     });
     expect(apart.asked).toEqual(["get"]);
     apart.seen = new Set([idOf(BOB), idOf(ALICE)]);
-    const report = (await api.balance.run(ctx.as(forBob), {
+    const report = (await api.balance.run(ctx.as(pluginFor(BOB)), {
       personId: idOf(ALICE),
     })) as BalanceReport;
     expect(report.person.login).toBe("alice");
     // A plugin as itself has no caller whose view it would be: it reads by its roles alone.
     apart.seen = new Set();
     apart.asked.length = 0;
-    const itself = (await api.balance.run(ctx.as(asItself), {
+    const itself = (await api.balance.run(ctx.as(PLUGIN_ITSELF), {
       personId: idOf(ALICE),
     })) as BalanceReport;
     expect(itself.person.login).toBe("alice");
@@ -4209,7 +3801,7 @@ describe("a console that keeps its people apart", () => {
   it("tells HR whom everyone is, and says nothing of it where the console shows everyone", async () => {
     const said = serverWords("en").peopleApart;
     const apart = apartFor();
-    const ctx = contextWith(board(), everyone(), "Asia/Seoul", [], true, undefined, apart);
+    const ctx = contextWith(board(), everyone(), { apart });
     expect((await setup.run(ctx, { country: "kr" })).text).toContain(said);
     // Nothing is opened to everyone: there is nothing to say.
     expect((await configure.run(ctx, { "calendar-visibility": "hr" })).text).not.toContain(said);

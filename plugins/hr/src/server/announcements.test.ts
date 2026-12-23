@@ -1,7 +1,7 @@
 // Announcements against the console's test context: one test per row of the design in README.md,
 // what a command does, what it refuses, and above all who reads a draft.
-import type { PluginCaller, PluginContext } from "@skillcdn/console/plugin";
-import { createTestContext, type TestContext } from "@skillcdn/console/plugin/testing";
+import type { PluginCaller } from "@skillcdn/console/plugin";
+import type { TestContext } from "@skillcdn/console/plugin/testing";
 import { describe, expect, it } from "vitest";
 import type {
   Announcement,
@@ -16,77 +16,39 @@ import {
   announcements,
   announcementsQuery,
   announcementView,
-  collections,
   overview,
 } from "./index.js";
+import {
+  ALICE,
+  type Apart,
+  apartFor,
+  board,
+  caller,
+  contextWith,
+  everyone,
+  HR,
+  KO_ALICE,
+  personOf,
+} from "./test-fakes.js";
 
-type RestPerson = Awaited<ReturnType<PluginContext["console"]["people"]["list"]>>[number];
-
+// Sunday 2026-11-08, 09:00 in Seoul.
 const NOW = new Date("2026-11-08T09:00:00+09:00");
 
-function caller(
-  id: string,
-  login: string,
-  roles: string[],
-  more: { agent?: string; language?: string } = {},
-): PluginCaller {
-  return {
-    kind: "person",
-    person: { id, login, name: login, language: more.language ?? "en", admin: false },
-    agent: more.agent ?? null,
-    roles,
-    run: null,
-    project: null,
-  };
-}
-
-const HR_ID = "00000000-0000-7000-8000-000000000001";
-const HR = caller(HR_ID, "hana", ["hr", "member"]);
+const HR_ID = personOf(HR).id;
 const HR_AGENT = caller(HR_ID, "hana", ["hr", "member"], { agent: "an agent" });
-const HR_TOO_ID = "00000000-0000-7000-8000-000000000002";
-const HR_TOO = caller(HR_TOO_ID, "hyun", ["hr", "member"]);
-const ALICE = caller("00000000-0000-7000-8000-000000000003", "alice", ["member"]);
-const KOREAN_ALICE = caller("00000000-0000-7000-8000-000000000003", "alice", ["member"], {
-  language: "ko",
-});
 const KOREAN_AGENT = caller(HR_ID, "hana", ["hr", "member"], { agent: "an agent", language: "ko" });
+/** Someone else of HR, whom the directory of these tests does not list. */
+const HR_TOO_ID = "00000000-0000-7000-8000-000000000006";
+const HR_TOO = caller(HR_TOO_ID, "hyun", ["hr", "member"]);
 
-function context(peopleVisibility: "everyone" | "shared_projects" = "everyone"): TestContext {
-  const people = [
-    { id: HR_ID, login: "hana", name: "Hana", managerId: null, language: "en" },
-  ] as unknown as RestPerson[];
-  return createTestContext({
-    collections,
-    caller: HR,
+/** A console people reach at an address, with one team; its people apart where a test says so. */
+const context = (apart?: Apart): TestContext =>
+  contextWith(board(), everyone(), {
     now: () => NOW,
-    plugin: { key: "hr", settings: {}, board: { id: "b", key: "hr" } },
-    console: {
-      workspace: async () => ({
-        name: "Test",
-        language: "en",
-        languageSet: false,
-        languages: ["en", "ko"],
-        timeZone: "Asia/Seoul",
-        timeZoneSet: true,
-        weekStart: "auto",
-        peopleVisibility,
-        url: "https://console.example.com/",
-        categories: [],
-      }),
-      teams: {
-        list: async () => [
-          { id: "t1", key: "team-one", name: "Team One", memberIds: [], createdAt: "" },
-        ],
-        get: async () => null,
-      },
-      people: {
-        list: async () => people,
-        get: async (id) => people.find((person) => person.id === id) ?? null,
-        granted: async () => [],
-      },
-    },
+    url: "https://console.example.com/",
+    teams: [{ id: "t1", key: "team-one", name: "Team One", memberIds: [], createdAt: "" }],
+    ...(apart === undefined ? {} : { apart }),
   });
-}
 
 const picture = (type = "image/png") => ({ handle: "h", name: "a.png", type, bytes: 10 });
 
@@ -247,7 +209,7 @@ describe("publishing", () => {
       fresh: true,
       onTop: false,
       cover: null,
-      author: { login: "hana", name: "Hana" },
+      author: { login: "hana", name: "HANA" },
     });
     const view = (await announcementView.run(ctx.as(ALICE), { id })) as AnnouncementView;
     expect(view.body).toBe("We meet on **Friday**.");
@@ -293,7 +255,7 @@ describe("publishing", () => {
   });
 
   it("says whom everyone is where the console keeps its people apart, and only there", async () => {
-    const apart = context("shared_projects");
+    const apart = context(apartFor(HR));
     const toAll = await announcement.run(apart, { id: await draft(apart), publish: true });
     expect(toAll.text).toContain("customers and outside participants");
     // For a team, it reaches that team: there is nothing to say.
@@ -322,7 +284,7 @@ describe("publishing", () => {
     await expect(
       announcement.run(ctx.as(KOREAN_AGENT), { title: "x", publish: true }),
     ).rejects.toThrow("게시하려면 본문이 필요합니다");
-    await expect(announcementView.run(ctx.as(KOREAN_ALICE), { id: "nothing" })).rejects.toThrow(
+    await expect(announcementView.run(ctx.as(KO_ALICE), { id: "nothing" })).rejects.toThrow(
       "해당 공지가 없습니다",
     );
   });
