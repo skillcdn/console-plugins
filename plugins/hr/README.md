@@ -20,7 +20,9 @@ The plugin counts as it was told to, shows every count with the line that produc
 ## The design
 
 The table a plugin is read against: a row per thing the feature does, who starts it and what it became ([building-a-plugin](https://github.com/skillcdn/console/blob/main/skills/building-a-plugin/SKILL.md), phase 1).
-Each row's last cell names the page and the section that says the rest, down to its tests: `src/server/index.test.ts` holds the commands, the queries, the hook and the job against the console's test context, and a page names the other tests of its rows.
+Each row's last cell names the page and the section that says the rest, down to its tests.
+The commands, the queries, the hooks and the job are tried against the console's test context in the files of `src/server/leave/` named for what they try (`request`, `decisions`, `cancel`, `ledger`, `people`, `jobs`, `settings`, `queries` and `api`, each a `.test.ts`), and a page names the tests of its rows.
+`src/server/index.test.ts` holds what is true across the module: what every member hears, the language of what the plugin writes, what is HR's alone, and what bounds every argument and every collection.
 
 | Row | Who starts it | What it is | Where it is said |
 |---|---|---|---|
@@ -111,6 +113,7 @@ Read it before you write a plugin that reads this one.
 | `src/server/leave/rules.ts`, `approval.ts`, `balance.ts`, `presets.ts`, `holidays.ts`, `types.ts` | The pure rules: periods, tiers, credits due, what is in time and what cancelling comes to; the line of a request; the settlement of a ledger; the presets; the holiday calendars; the kinds of leave a workspace starts with |
 | `src/server/leave/engine.ts`, `decisions.ts`, `commands.ts`, `queries.ts`, `hooks.ts`, `jobs.ts` | The rules meeting the records: balances and the sync; raising a decision in its reader's words; the commands; the queries; the hooks; the daily job |
 | `src/server/announcements.ts` | Announcements: their commands and queries |
+| `src/server/test-fakes.ts` | For the tests alone: the one stand-in of the console, its board and its people, that every test begins from |
 | `src/web/rich-text.ts`, `src/web/editor/schema.ts`, `src/web/editor/typing.ts`, `src/web/pages/announcement-editor.ts` | An announcement read, what the editor can hold, what typing Markdown at the start of a line does, and the editor with its toolbar, loaded when it is opened |
 | `src/web/index.ts`, `words.ts`, `ui.ts`, `pages/`, `index.css` | The web bundle: the seven pages and the four widgets, in the person's language, speaking to the console through the bridge alone |
 | `skills/hr/`, `skills/hr-administration/`, `skills/hr-announcements/`, `SKILLCDN.md` | The skills an agent reads: leave and announcements for the person it works for; keeping leave, for HR; writing announcements, for HR |

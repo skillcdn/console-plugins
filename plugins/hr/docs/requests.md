@@ -2,7 +2,8 @@
 
 A page of HR's design, whose map is the [README](../README.md#the-design): a request of leave from its preview to its cancellation, the line it travels, and what an answer to one of its decisions does.
 Read it before you change `request`, `preview` or `cancel`, the line or who stands in it, the hook on a decision's answer, or what `requests` and `request-view` answer.
-Beside `src/server/index.test.ts`, its tests are in `src/server/leave/approval.test.ts` (the line of a request).
+Its tests are in `src/server/leave/`: `request.test.ts` (asking for leave, how a kind is taken, recording it for someone else, the preview), `decisions.test.ts` (who stands above a person, whom a decision goes to, the decision answered) and `cancel.test.ts` (cancelling, by the rule of a kind).
+Beside them, `queries.test.ts` holds the requests, the calendar and one request in full, and `approval.test.ts` the line of a request.
 
 ## Request leave
 

@@ -2,7 +2,7 @@
 
 A page of HR's design, whose map is the [README](../README.md#the-design): the policies and their presets, how a balance is counted from the ledger, the lines HR writes by hand, and what the daily job writes as time goes by.
 Read it before you change a policy's fields or a preset, the settlement, `balance`, `ledger`, `adjust`, `recount`, `reverse`, `accrue`, `export` or the daily job.
-Beside `src/server/index.test.ts`, its tests are in `src/server/leave/rules.test.ts` (the periods, the tiers, the credits each policy owes and what is in time) and `src/server/leave/balance.test.ts` (the settlement of a ledger).
+Its tests are in `src/server/leave/ledger.test.ts` (the commands that write the ledger, what a policy caps and carries over, a history entered late, the export), `src/server/leave/jobs.test.ts` (the daily job), `src/server/leave/rules.test.ts` (the periods, the tiers, the credits each policy owes and what is in time) and `src/server/leave/balance.test.ts` (the settlement of a ledger).
 
 ## Keep the policies
 

@@ -2,7 +2,7 @@
 
 A page of HR's design, whose map is the [README](../README.md#the-design): what HR sets up for the workspace before anyone requests leave, a country's start, the kinds of leave with the rules each is taken by, the holidays, and the configuration, and where an organization's own rule goes.
 Read it before you change `setup`, `type`, `types`, the holiday commands or a calendar, `configure` or `config`.
-Beside `src/server/index.test.ts`, its tests are in `src/server/leave/holidays.test.ts` (the calendars).
+Its tests are in `src/server/leave/settings.test.ts` (`setup`, the configuration, the policies, the kinds and the holidays as their commands write them and read them back) and `src/server/leave/holidays.test.ts` (the calendars).
 
 ## Set leave up for a country
 
