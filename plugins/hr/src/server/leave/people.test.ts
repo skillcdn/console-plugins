@@ -250,4 +250,22 @@ describe("the people events", () => {
     expect(theBoard.tasks[1]?.body).toContain("console plugin hr enroll bob --leave on");
     expect(bobRecord(ctx)?.data).toMatchObject({ leave: false });
   });
+
+  it.each([
+    ["nothing", undefined],
+    ["null", null],
+    ["a text", "bob"],
+    ["a list", ["bob"]],
+    ["no login", {}],
+    ["a login that is a number", { login: 4 }],
+    ["a login that is an object", { login: { login: "bob" } }],
+    ["a login of nobody, however long", { login: "b".repeat(100_000) }],
+  ])("writes nothing for an event whose content is %s", async (_what, data) => {
+    const { ctx, theBoard } = await enrolledBob(everyone());
+    const before = JSON.stringify(ctx.all("people"));
+    await onPersonDeactivated(ctx.as(CONSOLE), consoleEvent("person.deactivated", data));
+    await onPersonReactivated(ctx.as(CONSOLE), consoleEvent("person.reactivated", data));
+    expect(JSON.stringify(ctx.all("people"))).toBe(before);
+    expect(theBoard.tasks).toEqual([]);
+  });
 });

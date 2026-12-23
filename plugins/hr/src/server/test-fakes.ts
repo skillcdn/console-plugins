@@ -125,12 +125,14 @@ export interface Board {
   readonly tasks: { title: string; body: string }[];
   /**
    * The people the console refuses a decision to; "everyone" refuses it to all; "board" is a
-   * caller who may not see the board project, whose tasks are then not found to them.
+   * caller who may not see the board project, whose tasks are then not found to them; "directory"
+   * is a console whose list of people does not answer.
    */
   readonly refuse: Set<string>;
   /**
-   * Whether the board project is archived, where nothing is written (the console's ADR-0193): the
-   * test context refuses every write there as a console does, read when the context is made.
+   * Whether the board project is archived, where nothing is written (the console's ADR-0193): a
+   * decision or a task asked for while it is, before or after the context is made, is refused as
+   * a console refuses it.
    */
   archived: boolean;
   /** How many decisions were asked for, those refused among them. */
@@ -247,6 +249,15 @@ export function contextWith(
     apart?.asked.push(method);
     return apart === undefined ? people : people.filter((person) => apart.seen.has(person.id));
   };
+  // The test context refuses a board archived when it is made; one archived later is refused here.
+  const refuseWhileArchived = (): void => {
+    if (theBoard.archived) {
+      throw new PluginRefusal(
+        "project.archived",
+        "the project is archived, and nothing is written in it",
+      );
+    }
+  };
   return createTestContext({
     collections,
     caller: HR,
@@ -275,7 +286,12 @@ export function contextWith(
         get: async (key) => teams.find((team) => team.key === key) ?? null,
       },
       people: {
-        list: async (options) => shown("list", options),
+        list: async (options) => {
+          if (theBoard.refuse.has("directory")) {
+            throw new Error("the directory does not answer");
+          }
+          return shown("list", options);
+        },
         get: async (id, options) =>
           shown("get", options).find((person) => person.id === id) ?? null,
         granted: async (role) =>
@@ -283,6 +299,7 @@ export function contextWith(
       },
       decisions: {
         ask: async (_project, ask) => {
+          refuseWhileArchived();
           theBoard.asks.count += 1;
           if (
             theBoard.refuse.has("everyone") ||
@@ -336,6 +353,7 @@ export function contextWith(
           return [];
         },
         create: async (_project, task) => {
+          refuseWhileArchived();
           theBoard.tasks.push({ title: task.title, body: task.body ?? "" });
           const written: RestTask = {
             id: `00000000-0000-7000-8000-0000000007${String(theBoard.tasks.length).padStart(2, "0")}`,
@@ -369,6 +387,18 @@ export function contextWith(
       },
     },
   });
+}
+
+/** A clock a test moves: 09:00 in Seoul on the day it was set to last. */
+export function clockAt(day: string): { now: () => Date; set: (day: string) => void } {
+  const nine = (on: string): Date => new Date(`${on}T09:00:00+09:00`);
+  let at = nine(day);
+  return {
+    now: () => at,
+    set: (on) => {
+      at = nine(on);
+    },
+  };
 }
 
 /** A workspace set up for Korea by hire date, with Alice enrolled since 2025-03-15 under Minho. */
@@ -466,7 +496,7 @@ export const rulesOf = (ctx: TestContext) =>
 export const idIn = (result: { data?: unknown }): string => (result.data as { id: string }).id;
 
 /** An event of the console as a hook is handed one, in the envelope of a console 0.8. */
-export const consoleEvent = (kind: string, data: Record<string, unknown>): PluginHookEvent => ({
+export const consoleEvent = (kind: string, data: unknown): PluginHookEvent => ({
   source: "console",
   id: "console:1",
   attempt: 1,

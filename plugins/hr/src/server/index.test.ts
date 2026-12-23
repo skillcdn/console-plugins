@@ -5,13 +5,16 @@ import type { BalanceReport, ConfigReport, EntryView } from "../shared/contracts
 import plugin, {
   adjust,
   announcement,
+  announcementPictures,
   balance,
   cancel,
+  chores,
   collections,
   configQuery,
   configure,
   enroll,
   ledgerQuery,
+  marks,
   offboard,
   policy,
   request,
@@ -22,6 +25,7 @@ import plugin, {
 } from "./index.js";
 import {
   ALICE,
+  answered,
   BOB,
   board,
   CONSOLE,
@@ -33,6 +37,7 @@ import {
   KO_HR,
   korea,
   MANAGER,
+  NOW,
   personOf,
   pluginFor,
   type RestPerson,
@@ -273,6 +278,146 @@ describe("what is HR's alone", () => {
         );
       }
       await expect(queryOf(name)?.run(ctx, QUERIES[name] as never)).resolves.toBeTruthy();
+    },
+  );
+});
+
+describe("what the module takes in", () => {
+  interface Declared {
+    readonly type: string;
+    readonly max?: number;
+    readonly min?: number;
+    readonly options?: readonly string[];
+    readonly of?: Declared;
+  }
+  /** Whether an argument says how much it takes, where that is the plugin's to say. */
+  function bounded(arg: Declared): boolean {
+    switch (arg.type) {
+      case "text":
+      case "markdown":
+        return arg.max !== undefined;
+      case "number":
+        return arg.min !== undefined && arg.max !== undefined;
+      case "enum":
+        return (arg.options ?? []).length > 0;
+      case "list":
+        return (
+          arg.of !== undefined &&
+          bounded(arg.of) &&
+          (arg.max !== undefined || arg.of.type === "enum")
+        );
+      default:
+        // A day, a boolean, a person, a record and a file are the console's to check whole.
+        return true;
+    }
+  }
+
+  it("bounds every argument: a text by its length, a number on both sides, a list by its items", () => {
+    const open: string[] = [];
+    for (const operations of [plugin.commands, plugin.queries]) {
+      for (const [name, operation] of Object.entries(operations)) {
+        const args = (operation as { args?: Record<string, Declared> }).args ?? {};
+        for (const [arg, declared] of Object.entries(args)) {
+          if (!bounded(declared)) {
+            open.push(`${name} --${arg}`);
+          }
+        }
+      }
+    }
+    // The version an announcement is edited from has no highest: it is compared, never stored.
+    expect(open).toEqual(["announcement --base"]);
+  });
+
+  // Past every bound a schema says, and within the 64 KiB the console takes of any record, so that
+  // it is the schema that refuses.
+  const LONG = "x".repeat(30_000);
+  const MANY = Array.from({ length: 2_000 }, () => "x");
+  const deep = (): unknown => {
+    let value: unknown = "x";
+    for (let level = 0; level < 200; level += 1) {
+      value = { value };
+    }
+    return value;
+  };
+  /** A value with each text inside it grown past any bound, and each list, one at a time. */
+  function grown(value: unknown): unknown[] {
+    if (typeof value === "string") {
+      return [LONG];
+    }
+    if (Array.isArray(value)) {
+      const longer = Array.from({ length: 150 }, () => value[0] ?? "x");
+      return [
+        longer,
+        ...value.flatMap((item, at) => grown(item).map((one) => value.with(at, one))),
+      ];
+    }
+    if (value !== null && typeof value === "object") {
+      return Object.entries(value).flatMap(([key, inner]) =>
+        grown(inner).map((one) => ({ ...value, [key]: one })),
+      );
+    }
+    return [];
+  }
+
+  /** A workspace where every collection holds a record, written by the commands where they can. */
+  async function everyRecord(): Promise<TestContext> {
+    const theBoard = board();
+    const teams = [{ id: "t1", key: "team-one", name: "Team One", memberIds: [], createdAt: "" }];
+    const rules = JSON.stringify([
+      {
+        name: "Long leave",
+        kinds: ["annual"],
+        daysAtLeast: 5,
+        lateOnly: false,
+        teams: ["team-one"],
+        steps: [{ sources: ["hr"], people: [personOf(BOB).id], mode: "any" }],
+      },
+    ]);
+    const ctx = await korea(theBoard, { rules }, undefined, { teams });
+    await enroll.run(ctx, { person: personOf(ALICE), "work-days": ["mon", "tue"], title: "Dev" });
+    const asked = await request.run(ctx.as(ALICE), { from: "2026-11-10", reason: "family" });
+    theBoard.answer(asked.waiting ?? "", "approve", MANAGER, "enjoy");
+    await answered(ctx, asked.waiting ?? "");
+    const draft = idIn(await announcement.run(ctx, { title: "Party", body: "On Friday." }));
+    await announcement.run(ctx, { id: draft, publish: true, audience: ["team-one"] });
+    await ctx.records(announcementPictures).create({});
+    await ctx
+      .records(marks)
+      .create({ key: "daily:2026-11-06", at: NOW.toISOString(), summary: "" });
+    await ctx.records(chores).create({ key: "k", title: "t", body: "b", at: NOW.toISOString() });
+    return ctx;
+  }
+
+  it.each(collections.map((collection) => collection.name))(
+    "refuses a record of %s with a field past any bound: a text, a list, a number, a nesting",
+    async (name) => {
+      const ctx = await everyRecord();
+      const collection = collections.find((one) => one.name === name);
+      const record = ctx.all(name)[0];
+      if (collection === undefined || record === undefined) {
+        throw new Error(`no record of ${name} to try`);
+      }
+      const taken: string[] = [];
+      for (const [field, value] of Object.entries(record.data)) {
+        const hostile = [LONG, MANY, deep(), 1e300, Number.NaN, ...grown(value)];
+        for (const [at, one] of hostile.entries()) {
+          const outcome = await ctx
+            .records(collection)
+            .update(record.id, { [field]: one } as never)
+            .then(
+              () => "written",
+              (error: { code?: string; message?: string }) => `${error.code}: ${error.message}`,
+            );
+          // Refused by the schema, not for the size of the whole record.
+          if (!outcome.startsWith("plugin.invalid_args") || outcome.includes("bytes at most")) {
+            taken.push(`${field} #${at}: ${outcome.slice(0, 80)}`);
+          }
+        }
+      }
+      expect(taken).toEqual([]);
+      // And a field the schema does not name is not kept.
+      const kept = await ctx.records(collection).update(record.id, { smuggled: "x" } as never);
+      expect(kept.data).not.toHaveProperty("smuggled");
     },
   );
 });

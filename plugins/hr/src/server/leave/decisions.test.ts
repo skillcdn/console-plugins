@@ -449,6 +449,8 @@ describe("the decision answered", () => {
         decisionId,
         option: "Approve",
         optionKey: "approve",
+        // Answered through another plugin for the person, which the hook reads no differently.
+        via: "messenger",
         actor: { id: personOf(MANAGER).id, login: "minho", name: "MINHO" },
       }),
     );
@@ -537,5 +539,23 @@ describe("the decision answered", () => {
     theBoard.answer(own.waiting ?? "", "approve", HR);
     await answered(ctx, own.waiting ?? "");
     expect(stored(ctx)).toMatchObject({ state: "approved", decidedBy: personOf(HR).id });
+  });
+
+  it.each([
+    ["nothing", undefined],
+    ["null", null],
+    ["a text", "decision"],
+    ["a number", 42],
+    ["a list", [{ decisionId: "x" }]],
+    ["no id", {}],
+    ["an id that is a number", { decisionId: 42 }],
+    ["an id that is an object", { decisionId: { decisionId: "x" } }],
+    ["an id of no decision, however long", { decisionId: "x".repeat(100_000) }],
+  ])("writes nothing for an event whose content is %s", async (_what, data) => {
+    theBoard.answer(decisionId, "approve", MANAGER);
+    const before = JSON.stringify([ctx.all("requests"), ctx.all("ledger")]);
+    await onDecisionAnswered(ctx.as(CONSOLE), consoleEvent("decision.answered", data));
+    expect(JSON.stringify([ctx.all("requests"), ctx.all("ledger")])).toBe(before);
+    expect(ctx.emitted.filter((item) => item.kind === "leave-approved")).toEqual([]);
   });
 });
