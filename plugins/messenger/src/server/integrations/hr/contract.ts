@@ -164,10 +164,20 @@ export function refusalCode(error: unknown): string | null {
   return null;
 }
 
-/** Whether a refusal says the plugin called is not there to answer: off, gone or failing. */
+/**
+ * The refusals that say the plugin called is not there to answer: off, waiting for consent to its
+ * new version (`plugin.disabled` too before console 0.8), gone or failing.
+ */
+const ABSENT = new Set([
+  "plugin.disabled",
+  "plugin.needs_consent",
+  "plugin.not_found",
+  "plugin.unavailable",
+]);
+
 export function isAbsent(error: unknown): boolean {
   const code = refusalCode(error);
-  return code === "plugin.disabled" || code === "plugin.not_found" || code === "plugin.unavailable";
+  return code !== null && ABSENT.has(code);
 }
 
 /** How HR stands: reachable in a version this module reads, off, or out of reach. */

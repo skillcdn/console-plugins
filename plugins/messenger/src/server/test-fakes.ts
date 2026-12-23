@@ -339,7 +339,8 @@ export function fakeHr(
     readonly version?: string;
     readonly views?: Record<string, unknown>;
     readonly request?: (personId: string | null, input: unknown) => unknown;
-    readonly absent?: boolean;
+    /** Whether HR is off, or the code the console refuses a call on it with. */
+    readonly absent?: boolean | "plugin.needs_consent";
     /** Whether HR keeps leave for the person: not, and their balance says `leave: false`. */
     readonly enrolled?: boolean;
     /** One's requests as HR 0.3.0's `requests` answers them; HR has no `requests` unless given. */
@@ -351,6 +352,14 @@ export function fakeHr(
   const calls: { readonly as: string | null; readonly name: string; readonly input: unknown }[] =
     [];
   const views = options.views ?? {};
+  const refuseAbsent = () => {
+    if (options.absent === "plugin.needs_consent") {
+      throw new PluginRefusal(options.absent, "hr waits for consent to its new version");
+    }
+    if (options.absent === true) {
+      throw new PluginRefusal("plugin.disabled", "hr is disabled");
+    }
+  };
   // In HR's order: a kind in whole days that asks a reason first, annual leave in quarters, one in
   // halves that keeps no reason, and one disabled, which HR answers a person never.
   const kinds = [
@@ -392,9 +401,7 @@ export function fakeHr(
   const apiFor = (personId: string | null) => ({
     "request-view": async (input: unknown) => {
       calls.push({ as: personId, name: "request-view", input });
-      if (options.absent === true) {
-        throw new PluginRefusal("plugin.disabled", "hr is disabled");
-      }
+      refuseAbsent();
       const view = views[(input as { id: string }).id];
       if (view === undefined) {
         throw new PluginRefusal("plugin.not_found", "no such request");
@@ -403,9 +410,7 @@ export function fakeHr(
     },
     types: async (input: unknown) => {
       calls.push({ as: personId, name: "types", input });
-      if (options.absent === true) {
-        throw new PluginRefusal("plugin.disabled", "hr is disabled");
-      }
+      refuseAbsent();
       return kinds;
     },
     balance: async (input: unknown) => {

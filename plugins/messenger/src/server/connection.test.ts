@@ -934,6 +934,8 @@ describe("status", () => {
   it("says HR is out of reach, in another version, or not granted", async () => {
     const off = setup({ hr: fakeHr({ absent: true }) });
     expect(((await status.run(off.ctx, {})) as StatusReport).hr.state).toBe("off");
+    const waits = setup({ hr: fakeHr({ absent: "plugin.needs_consent" }) });
+    expect(((await status.run(waits.ctx, {})) as StatusReport).hr.state).toBe("off");
     const next = setup({ hr: fakeHr({ version: "0.3.0" }) });
     expect(((await status.run(next.ctx, {})) as StatusReport).hr.state).toBe("on");
     // HR 0.4.0 moved to console 0.5, 0.5.0 to console 0.6, 0.6.0 to console 0.6.1, 0.7.0 to
