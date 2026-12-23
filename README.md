@@ -29,8 +29,8 @@ Nothing of it is defined or repeated here, and a plugin that lives in a reposito
 | Plugin | Package | Tab | What it does | Status |
 |---|---|---|---|---|
 | [`plugins/hello/`](plugins/hello/) | `@skillcdn/console-plugin-hello` | Operations | The plugin `console-plugin init` writes, adapted to this repository's conventions: greetings kept as records, a command, a query, a page, a widget and a skill. The worked example a new plugin starts from, and the smoke test of the toolchain; private, never published. | example |
-| [`plugins/hr/`](plugins/hr/) | `@skillcdn/console-plugin-hr` | People | HR: leave and announcements. Leave requested by an agent or on the page and approved by each person's manager, balances from a policy over a ledger of every change, holidays, a daily job and tasks for HR; what HR tells everyone, on a page and a widget. Attendance and the people's records come next. | published: 0.11.0, built for console 0.8 |
-| [`plugins/messenger/`](plugins/messenger/) | `@skillcdn/console-plugin-messenger` | Operations | Messenger: every message a plugin has for people, carried to the messengers an organization uses and back, Slack first. What the console tells each member sent on as they choose, a decision answered from its message, routes for each plugin's events; for HR, a shortcut that requests and cancels leave. | published: 0.15.0, built for console 0.8, reading `hr` 0.2 to 0.11 |
+| [`plugins/hr/`](plugins/hr/) | `@skillcdn/console-plugin-hr` | People | HR: leave and announcements. Leave requested by an agent or on the page and approved by each person's manager, balances from a policy over a ledger of every change, holidays, a daily job and tasks for HR; what HR tells everyone, on a page and a widget. Attendance and the people's records come next. | published: 0.11.1, built for console 0.8 |
+| [`plugins/messenger/`](plugins/messenger/) | `@skillcdn/console-plugin-messenger` | Operations | Messenger: every message a plugin has for people, carried to the messengers an organization uses and back, Slack first. What the console tells each member sent on as they choose, a decision answered from its message, routes for each plugin's events; for HR, a shortcut that requests and cancels leave. | published: 0.15.1, built for console 0.8, reading `hr` 0.11 |
 | `plugins/crm/` | `@skillcdn/console-plugin-crm` | Customers | CRM: customers, contacts and deals as records with search, the follow-ups as tasks on the board, the pipeline on a page. | planned |
 | `plugins/finance/` | `@skillcdn/console-plugin-finance` | Money | Finance: expenses, invoices and budgets as records, approvals as decisions, the figures read from the records. | planned |
 
@@ -62,7 +62,7 @@ Each plugin's manifest names the consoles it runs on, `console`: `hr` 0.11 and `
 
 ```sh
 cd plugins                      # the deployment's own list: a package.json and its lockfile, nothing that runs
-npm install --save-exact --package-lock-only --ignore-scripts @skillcdn/console-plugin-hr@0.11.0
+npm install --save-exact --package-lock-only --ignore-scripts @skillcdn/console-plugin-hr@0.11.1
 ```
 
 The image is then built and rolled out as a release of the deployment, and an administrator enables the plugin on the console's settings page, or their agent does with `console plugin <key> enable`, consenting to each capability the manifest asks, making or choosing its board project, naming the projects it is on and filling its settings.
