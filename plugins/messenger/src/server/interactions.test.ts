@@ -404,7 +404,32 @@ describe("the leave shortcut", () => {
     const view = viewOf(slack.of("views.open")[0]);
     expect(view.title.text).toBe("사용할 수 없음");
   });
+
+  it.each([
+    ["Slack refuses it", () => ({ ok: false, error: "expired_trigger_id" })],
+    [
+      "the console ends the call",
+      () => {
+        throw new PluginRefusal("plugin.timeout", "the call took over ten seconds");
+      },
+    ],
+  ])("answers the press all the same where the form does not open: %s", async (_why, open) => {
+    const { ctx } = await ready({ slack: fakeSlack({ "views.open": open }) });
+    // An error here would have Slack say the app failed, and post the press again.
+    expect(await send(ctx, shortcut())).toEqual({ status: 200 });
+    expect(ctx.logged.map((line) => line.message)).toEqual(["the leave form did not open"]);
+  });
 });
+
+/** What a form says where HR's api cannot be reached, by the console's code, or fails otherwise. */
+const HR_ABSENT = [
+  "plugin.disabled",
+  "plugin.needs_consent",
+  "plugin.not_found",
+  "plugin.unavailable",
+] as const;
+const HR_FAILED = ["plugin.timeout", "plugin.forbidden", "plugin.invalid_args"] as const;
+const UNAVAILABLE = "지금은 Slack에서 휴가를 신청할 수 없습니다. 콘솔에서 신청하세요.";
 
 describe("a kind chosen in the form", () => {
   it("draws the form again for it: its parts of a day, its reason, its rules, the days kept", async () => {
@@ -497,6 +522,24 @@ describe("the form's submission", () => {
       errors: { [field]: `HR의 말: ${code}` },
     });
     // Nothing was requested, so no thread is kept for it.
+    expect(ctx.all("threads")).toHaveLength(0);
+  });
+
+  it.each([
+    ...HR_ABSENT.map((code) => [code, UNAVAILABLE] as const),
+    ...HR_FAILED.map(
+      (code) => [code, "신청하지 못했습니다. 다시 시도하거나 콘솔에서 신청하세요."] as const,
+    ),
+  ])("says in its own words what the console says of HR: %s", async (code, said) => {
+    const { ctx } = await ready({
+      hr: fakeHr({
+        request: () => {
+          throw new PluginRefusal(code, "the console's own words");
+        },
+      }),
+    });
+    const answer = await send(ctx, submission(filled("2026-11-20", "2026-11-21")));
+    expect(answer.body).toEqual({ response_action: "errors", errors: { from: said } });
     expect(ctx.all("threads")).toHaveLength(0);
   });
 
@@ -745,6 +788,40 @@ describe("one's upcoming leave, and its cancellation", () => {
     expect(slack.of("views.update")).toHaveLength(0);
   });
 
+  it.each([
+    ...HR_ABSENT.map((code) => [code, UNAVAILABLE] as const),
+    ...HR_FAILED.map(
+      (code) => [code, "취소하지 못했습니다. 다시 시도하거나 콘솔에서 취소하세요."] as const,
+    ),
+  ])("says in its own words what the console says of HR's cancel: %s", async (code, said) => {
+    const { ctx } = await ready({
+      hr: fakeHr({
+        cancel: () => {
+          throw new PluginRefusal(code, "the console's own words");
+        },
+      }),
+    });
+    const answer = await send(ctx, cancelSubmission(JSON.stringify({ id: leaveId(1) }), null));
+    expect(answer.body).toEqual({ response_action: "errors", errors: { reason: said } });
+  });
+
+  it("puts to HR a reason of 2,000 characters, and none longer", async () => {
+    const reasons: unknown[] = [];
+    const hr = fakeHr({
+      cancel: (_, input) => {
+        reasons.push((input as { readonly reason?: unknown }).reason);
+        return {};
+      },
+    });
+    const { ctx } = await ready({ hr });
+    const metadata = JSON.stringify({ id: leaveId(1) });
+    const long = await send(ctx, cancelSubmission(metadata, "가".repeat(2001)));
+    expect(long.body).toMatchObject({ response_action: "errors" });
+    expect(reasons).toEqual([]);
+    await send(ctx, cancelSubmission(metadata, "가".repeat(2000)));
+    expect(reasons).toEqual(["가".repeat(2000)]);
+  });
+
   it("cancels nothing for what the form did not carry, nor for a presser with no account", async () => {
     const cancelled: unknown[] = [];
     const hr = fakeHr({
@@ -894,19 +971,30 @@ describe("an option of a decision told at once", () => {
   it("tells the presser alone where the decision is gone, not theirs, or has no such option", async () => {
     const GONE = "0199b000-0000-7000-8000-00000000d002";
     const { ctx, slack, answered } = await ready({
-      board: { decisions: { get: async (id) => (id === GONE ? null : waiting()) } },
+      board: {
+        decisions: {
+          get: async (id) =>
+            id === GONE
+              ? null
+              : waiting({
+                  options: [...waiting().options, { id: "3", label: "Theirs", own: true }],
+                }),
+        },
+      },
       answer: () => {
         throw new PluginRefusal("plugin.forbidden", "not on their plate");
       },
     });
-    for (const value of [`${GONE} 1`, `${DECISION} 1`, `${DECISION} 9`]) {
+    // The last names someone's own answer, which is an option of nobody else's.
+    for (const value of [`${GONE} 1`, `${DECISION} 1`, `${DECISION} 9`, `${DECISION} 3`]) {
       await send(ctx, press("decide-1", value));
     }
     const told = saidBack(slack);
-    expect(told.map((one) => one.response_type)).toEqual(["ephemeral", "ephemeral", "ephemeral"]);
+    expect(told.map((one) => one.response_type)).toEqual(Array(4).fill("ephemeral"));
     expect(told[0]?.text).toContain("https://console.example.test/decisions");
     expect(told[1]?.text).toContain("Slack에서 답할 수 없습니다");
     expect(told[2]?.text).toContain("답이 전달되지 않았습니다");
+    expect(told[3]?.text).toBe(told[2]?.text);
     // Only the one that waits, with an option it has, was put to the console, which refused it.
     expect(answered).toHaveLength(0);
   });
@@ -964,6 +1052,33 @@ describe("a decision's button", () => {
     expect(told[0]).toMatchObject({ response_type: "ephemeral" });
     expect(told[0]?.text).toContain("https://console.example.test/decisions");
     expect(told[1]?.text).toBe("이미 답한 결정입니다.");
+  });
+
+  it("tells the presser it did not go through where the console fails, and says none of its words", async () => {
+    const { ctx, slack } = await ready({
+      answer: () => {
+        throw new PluginRefusal("plugin.unavailable", "the console's own words");
+      },
+    });
+    expect(await send(ctx, press("approve", DECISION))).toEqual({ status: 200 });
+    expect(saidBack(slack).map((one) => one.text)).toEqual([
+      "답이 전달되지 않았습니다. 다시 시도하거나 콘솔에서 답하세요.",
+    ]);
+  });
+
+  it("answers the press all the same where the presser cannot be told why it did nothing", async () => {
+    const { ctx } = await ready({
+      slack: fakeSlack({
+        response_url: () => {
+          throw new PluginRefusal("plugin.timeout", "the call took over ten seconds");
+        },
+      }),
+      answer: () => {
+        throw new PluginRefusal("plugin.forbidden", "not on their plate");
+      },
+    });
+    expect(await send(ctx, press("approve", DECISION))).toEqual({ status: 200 });
+    expect(ctx.logged.at(-1)).toMatchObject({ fields: { code: "plugin.timeout" } });
   });
 
   it("answers nothing for a presser with no account, nor for a value that is no decision", async () => {

@@ -109,6 +109,20 @@ describe("the form, read back", () => {
     });
   });
 
+  it("takes a reason of 2,000 characters", () => {
+    const reason = "가".repeat(2000);
+    expect(
+      leaveInputOf(
+        {
+          kind: value({ selected_option: { value: "annual" } }),
+          from: value({ selected_date: "2026-11-20" }),
+          reason: value({ value: reason }),
+        },
+        "en",
+      ),
+    ).toMatchObject({ ok: true, input: { reason } });
+  });
+
   it("refuses what is no kind, no day, or too long, each beside its field", () => {
     const read = leaveInputOf(
       {
