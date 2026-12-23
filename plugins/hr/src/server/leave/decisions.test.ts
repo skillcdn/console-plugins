@@ -426,6 +426,19 @@ describe("whom a decision went to", () => {
     expect(stored(ctx)).toMatchObject({ state: "cancelling", asked: [personOf(MANAGER).id] });
     expect(ctx.emitted.map((event) => event.kind)).toContain("leave-cancelling");
   });
+
+  it("is the first decider alone where the console names no list", async () => {
+    const theBoard = board();
+    theBoard.unlisted = true;
+    const ctx = await korea(theBoard);
+    await request.run(ctx.as(ALICE), { from: "2026-11-10" });
+    expect(theBoard.decisions.get(stored(ctx).decisionId ?? "")?.deciders).toEqual([]);
+    expect(stored(ctx).asked).toEqual([personOf(MANAGER).id]);
+    const managers = (await requestsQuery.run(ctx.as(MANAGER), {
+      scope: "waiting",
+    })) as RequestView[];
+    expect(managers.map((view) => view.mine)).toEqual([true]);
+  });
 });
 
 describe("the decision answered", () => {

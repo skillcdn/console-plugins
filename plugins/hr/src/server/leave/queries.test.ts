@@ -23,12 +23,14 @@ import {
   approvedBy,
   BOB,
   board,
+  caller,
   everyone,
   HR,
   korea,
   MANAGER,
   NOVEMBER,
   personOf,
+  restPerson,
   stored,
 } from "../test-fakes.js";
 
@@ -90,6 +92,17 @@ describe("balances and visibility", () => {
     expect(whole.types[0]?.buckets?.length).toBeGreaterThan(0);
     const glance = (await overview.run(ctx.as(ALICE), {})) as OverviewReport;
     expect(glance.balance?.types[0]).not.toHaveProperty("buckets");
+  });
+
+  it("names a caller the directory does not list as the call names them, enrolled or not", async () => {
+    const ctx = await korea(board(), {}, [restPerson(HR)]);
+    const bobs = (await overview.run(ctx.as(BOB), {})) as OverviewReport;
+    expect(bobs.person).toEqual(personOf(BOB));
+    expect(bobs.enrolled).toBe(false);
+    // Alice's record keeps the name she was enrolled under; the call's is the one of today.
+    const renamed = caller(personOf(ALICE).id, "alice-kim", ["member"]);
+    const mine = (await balance.run(ctx.as(renamed), {})) as BalanceReport;
+    expect(mine.person).toEqual(personOf(renamed));
   });
 });
 

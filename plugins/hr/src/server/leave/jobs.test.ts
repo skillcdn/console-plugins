@@ -105,4 +105,17 @@ describe("the daily job", () => {
     expect(ctx.all("people")[0]?.data).toMatchObject({ leave: true });
     expect(ctx.logged.filter((entry) => entry.level === "warn")).toHaveLength(1);
   });
+
+  it("takes today for the last day of a person the console deactivated without saying when", async () => {
+    const theBoard = board();
+    const people = everyone();
+    const ctx = contextWith(theBoard, people);
+    await setup.run(ctx, { country: "kr" });
+    await enroll.run(ctx, { person: personOf(BOB), leave: "on", "hired-on": "2024-01-10" });
+    people[3] = restPerson(BOB, { status: "deactivated", deactivatedAt: null });
+    const outcome = await runDaily(ctx.as(CONSOLE));
+    expect(outcome.turnedOff).toBe(1);
+    expect(ctx.all("people")[0]?.data).toMatchObject({ leave: false, leftOn: "2026-11-06" });
+    expect(theBoard.tasks).toHaveLength(1);
+  });
 });

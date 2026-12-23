@@ -135,6 +135,11 @@ export interface Board {
    * a console refuses it.
    */
   archived: boolean;
+  /**
+   * Whether the console answers a decision with no list of whom it went to: the plugin reads the
+   * list where there is one and the first decider where there is none, and this is the second.
+   */
+  unlisted: boolean;
   /** How many decisions were asked for, those refused among them. */
   readonly asks: { count: number };
   /** The decisions the console does not show the caller. */
@@ -156,6 +161,7 @@ export function board(): Board {
     tasks,
     refuse: new Set(),
     archived: false,
+    unlisted: false,
     unseen: new Set(),
     asks: { count: 0 },
     answer(id, option, by, note, agent) {
@@ -328,7 +334,7 @@ export function contextWith(
             taskNumber: null,
             raisedBy: restPerson(HR),
             decider: deciders[0] ?? restPerson(HR),
-            deciders,
+            deciders: theBoard.unlisted ? [] : deciders,
             run: null,
             plugin: "hr",
             answer: null,
