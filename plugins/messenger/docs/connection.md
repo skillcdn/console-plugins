@@ -18,8 +18,9 @@ The command `connect`:
 - The bot's handle read back with `users.info` in each workspace once installed, and again when the bot is renamed.
 - The client id kept as a plain field, since Slack puts it in addresses.
 - An app whose secrets were not sealed taken away again.
+- What the app said went wrong last taken off the Connection page once Slack takes the manifest, as an installation that completes takes it off; a `connect` Slack refuses leaves it.
 
-Tests: `connection.test.ts`, "connect".
+Tests: `connection.test.ts`, "connect"; "a problem of the app that is over".
 
 ## Install the app in a workspace
 
@@ -94,7 +95,7 @@ The job `keep`:
 - Where `outbound:files.slack.com` is on, a workspace whose installation does not give `files:write` (the scopes Slack answers `auth.test` with) said to need the app installed again, as its problem on the Connection page.
 
 What goes wrong is said on the app or on the workspace, with its moment, for the Connection page: what Slack refused, in Slack's code.
-A token Slack would not renew is said to have expired, for an administrator to paste a new one, and the word is taken back by the run that renews it.
+A token Slack would not renew is said to have expired, for an administrator to paste a new one, and the word is taken back by the run that renews it, or by a `connect` Slack takes.
 A call the console ended before Slack answered (`plugin.timeout`, a call's ten seconds in all; `plugin.rate_limited`; `plugin.failed`) says nothing of Slack or of the token: it is logged with the console's code and done at the next run, and so is a renewal Slack asked to wait with.
 The day's matching and the manifest written when HR comes or goes say nothing of such a call either.
 

@@ -427,12 +427,15 @@ export const connect = defineCommand({
             "config",
           ),
         );
+        // What the app said went wrong is over once Slack takes its manifest, as for a new app.
         app = await saveApp(ctx, {
           language,
           ...chosen,
           shortcut: wanted.shortcut,
           manifestDigest: digestOf(wanted.manifest),
           manifestAt: ctx.now().toISOString(),
+          problem: null,
+          problemAt: null,
         });
       } else {
         const answer = await withConfigToken(ctx, () =>

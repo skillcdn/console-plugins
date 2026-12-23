@@ -1233,6 +1233,42 @@ describe("how long the configuration token has left", () => {
   });
 });
 
+describe("a problem of the app that is over", () => {
+  it.each([
+    ["the next hourly run", (ctx: TestContext) => keepConnection(ctx.as(CONSOLE))],
+    ["connect", (ctx: TestContext) => connect.run(ctx, {})],
+  ])("is taken off the page by %s", async (_by, mend) => {
+    let bad = true;
+    const slack = fakeSlack({
+      "tooling.tokens.rotate": () =>
+        bad
+          ? { ok: false, error: "invalid_refresh_token" }
+          : { ok: true, token: "rotated", refresh_token: "rotated-too", exp: 1794229200 },
+    });
+    const { ctx } = setup({ slack });
+    await connected(ctx);
+    await keepConnection(ctx.as(CONSOLE));
+    expect(app(ctx)?.problem).not.toBeNull();
+    bad = false;
+    await mend(ctx);
+    expect(app(ctx)?.problem).toBeNull();
+  });
+
+  it("stays on the page where Slack refuses connect", async () => {
+    const slack = fakeSlack({
+      "tooling.tokens.rotate": () => ({ ok: false, error: "invalid_refresh_token" }),
+      "apps.manifest.update": () => ({ ok: false, error: "internal_error" }),
+    });
+    const { ctx } = setup({ slack });
+    await connected(ctx);
+    await keepConnection(ctx.as(CONSOLE));
+    const said = app(ctx)?.problem;
+    expect(said).not.toBeNull();
+    await expect(connect.run(ctx, {})).rejects.toBeInstanceOf(Error);
+    expect(app(ctx)?.problem).toBe(said);
+  });
+});
+
 describe("the hourly job and HR's lifecycle", () => {
   const rotating = {
     "tooling.tokens.rotate": () => ({
