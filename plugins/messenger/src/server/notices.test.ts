@@ -859,6 +859,17 @@ describe("who did it, mentioned", () => {
 });
 
 describe("the log of what was sent", () => {
+  /** A line of an event told to nobody, and why. */
+  const passedOver = (note: string, at: string, kind = "console:task.moved") => ({
+    eventId: `${kind}${at}`,
+    kind,
+    thing: task().id,
+    outcome: "skipped" as const,
+    note,
+    attempt: 1,
+    at,
+  });
+
   it("says when, what kind, how it went and why, and never whose it was or what it was about", async () => {
     const { hook, ctx } = await ready();
     await onOwnWork(hook, event("task.created", { taskId: task().id, number: 12 }, BOTH));
@@ -883,23 +894,14 @@ describe("the log of what was sent", () => {
     const { hook, ctx } = await ready();
     // An account the console told nobody of: a line keeps the event from being followed twice.
     await onOwnWork(hook, event("agent.state_changed", { login: "acme-otis", state: "idle" }));
-    const old = (note: string, at: string, kind = "console:task.moved") => ({
-      eventId: `${kind}${at}`,
-      kind,
-      thing: task().id,
-      outcome: "skipped" as const,
-      note,
-      attempt: 1,
-      at,
-    });
     for (let minute = 0; minute < 60; minute += 1) {
       const at = `2026-11-20T09:${String(minute).padStart(2, "0")}:00.000Z`;
-      await ctx.records(deliveries).create(old("nobody", at));
+      await ctx.records(deliveries).create(passedOver("nobody", at));
     }
-    await ctx.records(deliveries).create(old("not_connected", "2026-11-19T09:00:00.000Z"));
+    await ctx.records(deliveries).create(passedOver("not_connected", "2026-11-19T09:00:00.000Z"));
     await ctx
       .records(deliveries)
-      .create(old("nobody", "2026-11-18T09:00:00.000Z", "plugin:hr:leave-requested"));
+      .create(passedOver("nobody", "2026-11-18T09:00:00.000Z", "plugin:hr:leave-requested"));
     const lines = (await activity.run(ctx.as(KEEPER), { limit: 5 })) as ActivityRow[];
     // What stands behind sixty of them is reached, and a request of leave nobody has in Slack is told.
     expect(lines.map((line) => [line.kind, line.note])).toEqual([
@@ -907,6 +909,20 @@ describe("the log of what was sent", () => {
       ["plugin:hr:leave-requested", "nobody"],
     ]);
     expect((await activity.run(ctx.as(KEEPER), { limit: 1 })) as ActivityRow[]).toHaveLength(1);
+  });
+
+  it.each([
+    [1999, 1],
+    [2000, 0],
+  ])("looks behind %i lines it does not list, and finds %i", async (unlisted, found) => {
+    const { ctx } = await ready();
+    const start = Date.parse("2026-11-20T09:00:00.000Z");
+    for (let second = 0; second < unlisted; second += 1) {
+      const at = new Date(start + second * 1000).toISOString();
+      await ctx.records(deliveries).create(passedOver("nobody", at));
+    }
+    await ctx.records(deliveries).create(passedOver("not_connected", "2026-11-19T09:00:00.000Z"));
+    expect(await activity.run(ctx.as(KEEPER), {})).toHaveLength(found);
   });
 });
 

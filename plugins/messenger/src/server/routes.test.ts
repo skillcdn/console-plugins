@@ -169,4 +169,25 @@ describe("channels", () => {
     const some = (await channels.run(ctx, { search: "TEAM" })) as ChannelView[];
     expect(some.map((channel) => channel.id)).toEqual(["C0TEAM001"]);
   });
+
+  it("reads five pages of channels and no more, whatever Slack says is left", async () => {
+    const slack = fakeSlack({
+      "conversations.list": (params) => ({
+        ok: true,
+        channels: [{ id: `C0PAGE${params.cursor ?? "1"}`, name: `page-${params.cursor ?? "1"}` }],
+        response_metadata: { next_cursor: String(Number(params.cursor ?? "1") + 1) },
+      }),
+    });
+    const { ctx } = setup({ slack });
+    await connected(ctx);
+    const found = (await channels.run(ctx, {})) as ChannelView[];
+    expect(found.map((channel) => channel.name)).toEqual([
+      "page-1",
+      "page-2",
+      "page-3",
+      "page-4",
+      "page-5",
+    ]);
+    expect(slack.of("conversations.list")).toHaveLength(5);
+  });
 });

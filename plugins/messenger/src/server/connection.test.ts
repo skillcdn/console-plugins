@@ -1215,6 +1215,34 @@ describe("test and disconnect", () => {
   });
 });
 
+describe("how long the configuration token has left", () => {
+  /** The context the job runs in, where the console says when the token it keeps ends. */
+  const ending = (ctx: TestContext, expiresAt: string): TestContext =>
+    new Proxy(ctx, {
+      get: (target, key) =>
+        key === "secrets"
+          ? {
+              ...target.secrets,
+              status: async (name: string) => ({
+                ...(await target.secrets.status(name)),
+                expiresAt,
+              }),
+            }
+          : Reflect.get(target, key, target),
+    });
+
+  it.each([
+    ["four hours", 0, 0],
+    ["a second less than four hours", -1, 1],
+  ])("is left as it is or renewed with %s left", async (_left, seconds, renewals) => {
+    const { ctx, slack } = setup();
+    await connected(ctx);
+    const end = new Date(NOW.getTime() + (4 * 60 * 60 + seconds) * 1000).toISOString();
+    await keepConnection(ending(ctx.as(CONSOLE), end));
+    expect(slack.of("tooling.tokens.rotate")).toHaveLength(renewals);
+  });
+});
+
 describe("the hourly job and HR's lifecycle", () => {
   const rotating = {
     "tooling.tokens.rotate": () => ({

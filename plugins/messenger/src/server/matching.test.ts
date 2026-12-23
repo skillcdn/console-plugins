@@ -79,6 +79,20 @@ describe("match", () => {
     });
   });
 
+  it("reads fifty pages of members and no more, whatever Slack says is left", async () => {
+    const slack = fakeSlack({
+      "users.list": () => ({
+        ok: true,
+        members: [],
+        response_metadata: { next_cursor: "another-page" },
+      }),
+    });
+    const { ctx } = setup({ slack });
+    await connected(ctx);
+    await match.run(ctx, {});
+    expect(slack.of("users.list")).toHaveLength(50);
+  });
+
   it("matches nobody to an account of another organization, whatever address it carries", async () => {
     // Shared through a channel: what it says of itself is for the other organization to govern.
     const shared = [
