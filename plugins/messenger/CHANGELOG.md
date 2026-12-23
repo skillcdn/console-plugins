@@ -1,5 +1,19 @@
 # @skillcdn/console-plugin-messenger
 
+## 0.15.0
+
+### Minor Changes
+
+- [`5a30fc5`](https://github.com/skillcdn/console-plugins/commit/5a30fc51604b03bc1880458e631b524c603d19a8) Thanks [@samo-lucid](https://github.com/samo-lucid)! - Breaking: built for console 0.8. The manifest's `console` is now `>=0.8.0 <0.9.0`.
+  
+  - A console of the 0.8 line refuses a plugin built for the 0.7 line, so the messenger 0.14 stops on it as `failed`. Put this version into the same image as console 0.8.0, with HR 0.11.0; nothing is upgraded, and nothing new is asked of an administrator.
+  - A console before 0.8.0 refuses this version: the console and its plugins move in one release.
+  - HR is read up to 0.11.
+
+### Patch Changes
+
+- [`cb53754`](https://github.com/skillcdn/console-plugins/commit/cb53754a9eb251445f3316e3f8388d09e270f303) Thanks [@samo-lucid](https://github.com/samo-lucid)! - Where HR waits for an administrator's consent to its new version, the Connection page and `status` say that HR is off, and a request sent from Slack is answered with where to make it instead. Console 0.8 refuses a call on such a plugin as `plugin.needs_consent`, where consoles before said `plugin.disabled`; read as the messenger was, the page would have said that HR is on.
+
 ## 0.14.1
 
 ### Patch Changes
