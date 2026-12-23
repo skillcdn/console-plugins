@@ -2,7 +2,7 @@
 // answers what a test gives it (a directory, teams, a board with its decisions and tasks, a
 // workspace) and refuses what the test says it refuses, and the steps most tests begin with: a
 // workspace set up, leave requested, a decision answered. Every value here is invented.
-import type { PluginCaller, PluginContext } from "@skillcdn/console/plugin";
+import type { PluginCaller, PluginContext, PluginHookEvent } from "@skillcdn/console/plugin";
 import { PluginRefusal } from "@skillcdn/console/plugin";
 import { createTestContext, type TestContext } from "@skillcdn/console/plugin/testing";
 import type { BalanceReport, LeaveRequest, RequestView } from "../shared/contracts.js";
@@ -24,6 +24,7 @@ export type RestDecision = NonNullable<
   Awaited<ReturnType<PluginContext["console"]["decisions"]["get"]>>
 >;
 export type RestTeam = Awaited<ReturnType<PluginContext["console"]["teams"]["list"]>>[number];
+type RestTask = Awaited<ReturnType<PluginContext["console"]["tasks"]["create"]>>;
 
 /** Friday 2026-11-06, 09:00 in Seoul: what a context says it is unless a test gives it a clock. */
 export const NOW = new Date("2026-11-06T09:00:00+09:00");
@@ -95,7 +96,10 @@ export const PLUGIN_ITSELF: PluginCaller = {
   project: null,
 };
 
-/** A person as the console's directory answers them, from the caller they are in a test. */
+/**
+ * A person as the directory of a console 0.8 answers them, every field of it, from the caller they
+ * are in a test: a person and not an agent, with no handle, title or picture unless the test says.
+ */
 export function restPerson(who: PluginCaller, more: Partial<RestPerson> = {}): RestPerson {
   const status = more.status ?? "active";
   return {
@@ -108,8 +112,12 @@ export function restPerson(who: PluginCaller, more: Partial<RestPerson> = {}): R
     status,
     source: "listed",
     deactivatedAt: status === "deactivated" ? "2026-11-01T00:00:00.000Z" : null,
+    kind: "person",
+    handle: null,
+    title: null,
+    avatarParts: null,
     ...more,
-  } as unknown as RestPerson;
+  };
 }
 
 export interface Board {
@@ -156,11 +164,7 @@ export function board(): Board {
       const options = [...decision.options];
       let chosen = option === "approve" ? options[0] : options[1];
       if (option === "own") {
-        chosen = {
-          id: "own-1",
-          label: "Only the first two days",
-          own: true,
-        } as RestDecision["options"][number];
+        chosen = { id: "own-1", label: "Only the first two days", own: true };
         options.push(chosen);
       }
       decisions.set(id, {
@@ -288,7 +292,13 @@ export function contextWith(
           }
           counter += 1;
           const id = `00000000-0000-7000-8000-00000000d${String(counter).padStart(3, "0")}`;
-          const decision = {
+          // Everyone the decision is addressed to, the first of them first, as a console answers:
+          // whoever is named and is in the directory, or the person the call is made as.
+          const named = (ask.deciderIds ?? (ask.deciderId === undefined ? [] : [ask.deciderId]))
+            .map((one) => people.find((person) => person.id === one))
+            .filter((person) => person !== undefined);
+          const deciders = named.length > 0 ? named : [restPerson(HR)];
+          const decision: RestDecision = {
             id,
             question: ask.question,
             body: ask.body ?? "",
@@ -299,18 +309,20 @@ export function contextWith(
             })),
             taskId: null,
             taskNumber: null,
-            raisedBy: people[0] as RestPerson,
-            decider:
-              people.find((person) => person.id === (ask.deciderIds?.[0] ?? ask.deciderId)) ??
-              (people[0] as RestPerson),
-            deciders: (ask.deciderIds ?? []).map((id) => people.find((person) => person.id === id)),
+            raisedBy: restPerson(HR),
+            decider: deciders[0] ?? restPerson(HR),
+            deciders,
             run: null,
             plugin: "hr",
             answer: null,
             outcome: null,
+            outcomeBy: null,
+            outcomeAgent: null,
+            outcomeAt: null,
+            files: [],
             createdAt: "2026-11-06T00:00:00.000Z",
             updatedAt: "2026-11-06T00:00:00.000Z",
-          } as RestDecision;
+          };
           theBoard.decisions.set(id, decision);
           return decision;
         },
@@ -325,11 +337,34 @@ export function contextWith(
         },
         create: async (_project, task) => {
           theBoard.tasks.push({ title: task.title, body: task.body ?? "" });
-          return {
-            id: `task-${theBoard.tasks.length}`,
+          const written: RestTask = {
+            id: `00000000-0000-7000-8000-0000000007${String(theBoard.tasks.length).padStart(2, "0")}`,
             number: theBoard.tasks.length,
             title: task.title,
-          } as never;
+            body: task.body ?? "",
+            state: "ready",
+            priority: "normal",
+            owner: restPerson(HR),
+            plugin: "hr",
+            agent: null,
+            workers: [],
+            reviewer: null,
+            parentId: null,
+            category: null,
+            goalId: null,
+            startsOn: null,
+            dueOn: null,
+            startedAt: null,
+            doneAt: null,
+            lastRunEndedAt: null,
+            archivedAt: null,
+            links: [],
+            openDecisions: 0,
+            openRuns: 0,
+            createdAt: "2026-11-06T00:00:00.000Z",
+            updatedAt: "2026-11-06T00:00:00.000Z",
+          };
+          return written;
         },
       },
     },
@@ -402,19 +437,25 @@ export const stored = (ctx: TestContext, index = 0) =>
 /** The id a command answers of what it wrote. */
 export const idIn = (result: { data?: unknown }): string => (result.data as { id: string }).id;
 
-/** The console's event that a decision was answered. */
-export const eventFor = (decisionId: string) => ({
-  id: "event-1",
-  kind: "console:decision.answered",
-  plugin: null,
-  actor: null,
-  data: { decisionId },
+/** An event of the console as a hook is handed one, in the envelope of a console 0.8. */
+export const consoleEvent = (kind: string, data: Record<string, unknown>): PluginHookEvent => ({
+  source: "console",
+  id: "console:1",
+  attempt: 1,
+  kind: `console:${kind}`,
   at: "2026-11-06T01:00:00.000Z",
+  plugin: null,
+  project: null,
+  data,
 });
+
+/** The console's event that a decision was answered. */
+export const eventFor = (decisionId: string): PluginHookEvent =>
+  consoleEvent("decision.answered", { decisionId });
 
 /** The hook run as the console runs it, once the board holds the answer. */
 export const answered = (ctx: TestContext, decisionId: string) =>
-  onDecisionAnswered(ctx.as(CONSOLE), eventFor(decisionId) as never);
+  onDecisionAnswered(ctx.as(CONSOLE), eventFor(decisionId));
 
 /** The request of a day as it stands, and what the person reads of it. */
 export async function viewAs(

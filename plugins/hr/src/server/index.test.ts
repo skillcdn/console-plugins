@@ -82,6 +82,7 @@ import {
   CONSOLE,
   caller,
   chain,
+  consoleEvent,
   contextWith,
   everyone,
   HR,
@@ -523,16 +524,8 @@ describe("the decision answered", () => {
 });
 
 describe("the people events", () => {
-  const peopleEvent = (kind: "deactivated" | "reactivated", login: string) => ({
-    source: "console" as const,
-    id: "console:1",
-    attempt: 1,
-    kind: `console:person.${kind}`,
-    at: NOW.toISOString(),
-    plugin: null,
-    project: null,
-    data: { login, actor: null },
-  });
+  const peopleEvent = (kind: "deactivated" | "reactivated", login: string) =>
+    consoleEvent(`person.${kind}`, { login, actor: null });
 
   async function enrolledBob(people: RestPerson[]): Promise<{ ctx: TestContext; theBoard: Board }> {
     const theBoard = board();
