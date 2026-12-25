@@ -37,6 +37,7 @@ Not measured yet ([docs/roadmap.md](../../../docs/roadmap.md), "In progress"):
 - Whether closing it brings back the leave form drawn again.
 - How long a configuration refresh token lasts.
 - Whether a decision's pictures show in its message to whom it is sent, from a copy shared in no conversation, and how a WebP reads after it.
+- Whether the pictures of a comment, a verdict and a run's closing words show in the message that says them, and how it reads with one in place of its line and one after the words: written from the console's contract and tried against the tests' own console and Slack, on no real workspace.
 - How the form of an answer in one's own words reads.
 - How the moment a usage limit resets reads in a direct message, which is Slack's own date markup, to a reader in another time zone and in each language.
 - How the message of a run the console ended reads, which a console of one machine showed as far as the hook, the console telling the run's member under `ready` and the event kept in `deliveries`, and no further with no Slack to reach.

@@ -58,8 +58,9 @@ What goes through each, and why, in the table's order:
 - The queries `notices`, `project-notices`: one's own choice, and what one chose to be told of in the console, which nobody else's call reads; the workspace a project one may see is told in.
 - The events: the messenger emits none.
 - A direct message: what the console told them, and what of the thing they read on the console: a task's changes, the names of whoever was put on it or taken off, its description's changed lines and its first lines, its priority, due day and state, a comment's or a verdict's first lines, a run's closing words, for how many hours a run of theirs the console ended went unheard, an answer's note;
-  of a decision that waits, its whole question, its body as far as a message holds it, its options and its files by name, and its pictures where `outbound:files.slack.com` is on, each as the console's preview of it where it draws one, shown in the message from a copy Slack keeps in the workspace and shares in no conversation,
-  or, a WebP and any Slack would not show there, after it as files of the conversation; once answered, the answer and whose it is, mentioned where they have an account in the workspace, which the console shows whoever may read the decision.
+  of a decision that waits, its whole question, its body as far as a message holds it, its options and its files by name, and once answered, the answer and whose it is, mentioned where they have an account in the workspace, which the console shows whoever may read the decision;
+  and where `outbound:files.slack.com` is on, the pictures put on a decision and those that came with a comment, a verdict or a run's closing words, each as the console's preview of it, a decision's as the file itself where the console draws none,
+  shown in the message from a copy Slack keeps in the workspace and shares in no conversation, or, a decision's WebP and any Slack would not show there, after it as files of the conversation.
 - A request's conversation in Slack: the request, its reason and what was answered; to whom the line asks outside the conversation, the same in a direct message of their own.
 - A channel of a route: who is out and when, only where HR's calendar shows leave to everyone; the kind only where HR shows it to colleagues; never the reason or who recorded it.
 
@@ -89,11 +90,11 @@ Each as the administrator reads it:
 | `endpoints` | Takes what Slack sends when someone presses a shortcut or a button, verified with the signing secret, and the return of the app's installation, for whoever holds the messenger role. |
 | `outbound:slack.com` | Calls Slack's Web API with the tokens the console holds: makes and updates the app, renews its token, lists members and channels, opens conversations and forms, posts and edits messages. |
 | `outbound:hooks.slack.com` | Answers the person who pressed a button, through the address Slack gave that press. |
-| `outbound:files.slack.com`, optional | Shows the pictures put on a decision in the message that asks it, to whom the console told of it, in their direct message, from a copy Slack keeps in the workspace and shares in no conversation. |
+| `outbound:files.slack.com`, optional | Shows the pictures put on a decision in the message that asks it, and those that came with a comment, a verdict or a run's closing words in the message that says them, to whom the console told of it, in their direct message, from a copy Slack keeps in the workspace and shares in no conversation. |
 | `people:accounts`, optional | Tells the console which Slack account is which member's, as the matching by work email found it, in the workspaces an administrator of the console accepted. An agent account's wake from Slack says by it which member wrote and whether one of its supervisors did, whose own word there it takes as an instruction: turn it on where the Slack workspace's addresses are held as surely as a sign-in to the console. Off, the messenger says nothing and works as before. |
 | `plugins:hr`, optional | Reads HR's kinds of leave, a person's balance and their own upcoming leave, and requests or cancels leave for the person who used the form; with HR's role `hr` granted to it (the manifest's `grants`), reads each request whole, its line and its reason, for its thread. |
 
-- `outbound:files.slack.com`: a WebP, which a message cannot show, and a picture Slack would not show in it, come after it, where Slack keeps them as files of that conversation.
+- `outbound:files.slack.com`: a decision's WebP, which a message cannot show, and a picture Slack would not show in it, come after it, where Slack keeps them as files of that conversation.
   Each workspace then installs the app again to give it `files:write`, which the Connection page says.
   Off, the message names them and the console shows them.
 

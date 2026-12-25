@@ -14,7 +14,7 @@ import type {
   PluginRecord,
   SealOutcome,
 } from "@skillcdn/console/plugin";
-import { PluginRefusal } from "@skillcdn/console/plugin";
+import { isPreviewEdge, PluginRefusal } from "@skillcdn/console/plugin";
 import { createTestContext, type TestContext } from "@skillcdn/console/plugin/testing";
 import { collections, type RouteData, routes, type ThreadData, threads } from "./collections.js";
 
@@ -335,6 +335,28 @@ export const answeredBy = (
   agent: null,
 });
 
+/** A picture's preview as the console answers one of a comment's picture, or of a run's. */
+export type Preview = NonNullable<
+  Awaited<ReturnType<PluginContext["console"]["comments"]["file"]>>
+>;
+
+/**
+ * The console's `comments.file` or `runs.file`, around what a test says each picture's preview
+ * is: the preview is all a plugin reads there, so a call that asks for the file itself, or for a
+ * size the console does not draw, is refused as the console refuses it.
+ */
+export function previewsOf(
+  drawn: (id: string, fileId: string, edge: number) => Preview | null,
+): (id: string, fileId: string, read?: { readonly preview?: unknown }) => Promise<Preview | null> {
+  return async (id, fileId, read) => {
+    const edge = read?.preview;
+    if (typeof edge !== "number" || !isPreviewEdge(edge)) {
+      throw new PluginRefusal("plugin.invalid_args", "preview is one of 512, 1024, 1600, 2048");
+    }
+    return drawn(id, fileId, edge);
+  };
+}
+
 /** A person calling, in the language they read: whoever keeps the messenger unless said. */
 export function calling(
   person: FakePerson,
@@ -576,8 +598,15 @@ export interface SetupOptions {
         read?: { readonly preview: number },
       ) => Promise<unknown>;
     };
-    readonly comments?: { readonly get?: (id: string) => Promise<unknown> };
-    readonly runs?: { readonly get?: (id: string) => Promise<unknown> };
+    /** A comment and a run by id, and their pictures (`previewsOf`), refused unless given. */
+    readonly comments?: {
+      readonly get?: (id: string) => Promise<unknown>;
+      readonly file?: ReturnType<typeof previewsOf>;
+    };
+    readonly runs?: {
+      readonly get?: (id: string) => Promise<unknown>;
+      readonly file?: ReturnType<typeof previewsOf>;
+    };
     readonly projects?: { readonly list?: () => Promise<unknown[]> };
   };
 }

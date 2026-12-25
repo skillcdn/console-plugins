@@ -3,7 +3,7 @@
 // each chose here, in their language and in a workspace they have an account in, the project's
 // first; once a day where they chose so; turned off from the message itself; and the choice made
 // on the page and through their agent with `notify` and `notices`.
-import { NOTIFICATION_KINDS } from "@skillcdn/console/api";
+import { NOTIFICATION_KINDS, placesFile } from "@skillcdn/console/api";
 import { defineCollection, type PluginHookEvent, PluginRefusal, z } from "@skillcdn/console/plugin";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -48,6 +48,8 @@ import {
   MINSU,
   NOW,
   OTHER,
+  type Preview,
+  previewsOf,
   type SetupOptions,
   STRANGER,
   setup,
@@ -120,9 +122,26 @@ async function ready(
       fileId: string,
       read?: { readonly preview: number },
     ) => unknown;
+    /**
+     * The preview of a picture of a comment, and of one of a run, as the console draws it at a
+     * size, by the comment's or the run's id and the file's; the console refuses the call unless
+     * said, as one before 0.8.1 does.
+     */
+    readonly commentFile?: (commentId: string, fileId: string, edge: number) => Preview | null;
+    readonly runFile?: (runId: string, fileId: string, edge: number) => Preview | null;
   } = {},
 ) {
-  const { task: one, tasks, decision, comment, run, file, ...around } = options;
+  const {
+    task: one,
+    tasks,
+    decision,
+    comment,
+    run,
+    file,
+    commentFile,
+    runFile,
+    ...around
+  } = options;
   const made = setup({
     caller: MEMBER_MINSU,
     people: [
@@ -154,8 +173,14 @@ async function ready(
         file: async (decisionId: string, fileId: string, read?: { readonly preview: number }) =>
           file?.(decisionId, fileId, read) ?? null,
       },
-      comments: { get: async (id: string) => comment?.(id) ?? null },
-      runs: { get: async (id: string) => run?.(id) ?? null },
+      comments: {
+        get: async (id: string) => comment?.(id) ?? null,
+        ...(commentFile === undefined ? {} : { file: previewsOf(commentFile) }),
+      },
+      runs: {
+        get: async (id: string) => run?.(id) ?? null,
+        ...(runFile === undefined ? {} : { file: previewsOf(runFile) }),
+      },
       projects: { list: async () => [{ id: PROJECT.id, key: PROJECT.key, name: "Web" }] },
     },
   });
@@ -3093,8 +3118,57 @@ describe("what a message sent at once says beyond its line", () => {
   });
 });
 
+const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
+/** What an administrator consented to, the pictures sent to Slack among it. */
+const WITH_PICTURES = [
+  "people:read",
+  "people:read:all",
+  "board:read",
+  "events:console",
+  "notifications:read",
+  "outbound:slack.com",
+  "outbound:hooks.slack.com",
+  "outbound:files.slack.com",
+];
+/** A context whose time runs out as a test says: its signal the test's, the rest as it is. */
+const ending = <Context extends object>(context: Context, signal: AbortSignal): Context =>
+  new Proxy(context, {
+    get: (target, key) => (key === "signal" ? signal : Reflect.get(target, key, target)),
+  });
+/** What Slack answers a message that shows a copy, `refusals` times before it shows it. */
+const refusing = (refusals: number) => {
+  let left = refusals;
+  return fakeSlack({
+    "chat.postMessage": (params) => {
+      if ((params.blocks ?? "").includes("slack_file") && left > 0) {
+        left -= 1;
+        return { ok: false, error: "invalid_blocks" };
+      }
+      return { ok: true, channel: params.channel, ts: "1794186999.000100" };
+    },
+  });
+};
+/** Runs a hook with every wait it makes passed at once; answers the waits, in milliseconds. */
+const waitsOf = async (run: () => Promise<unknown>): Promise<number[]> => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  const set = vi.spyOn(globalThis, "setTimeout");
+  try {
+    let ended = false;
+    const running = run().finally(() => {
+      ended = true;
+    });
+    while (!ended) {
+      await vi.advanceTimersByTimeAsync(250);
+    }
+    await running;
+    return set.mock.calls.map(([, ms]) => Number(ms));
+  } finally {
+    set.mockRestore();
+    vi.useRealTimers();
+  }
+};
+
 describe("a decision's files and pictures", () => {
-  const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
   const PDF = new TextEncoder().encode("%PDF-1.7 ...");
   const FILES = [
     {
@@ -3128,16 +3202,6 @@ describe("a decision's files and pictures", () => {
     const bytes = found.file.name === "hud.png" ? PNG : PDF;
     return { id: fileId, ...found.file, bytes };
   };
-  const WITH_PICTURES = [
-    "people:read",
-    "people:read:all",
-    "board:read",
-    "events:console",
-    "notifications:read",
-    "outbound:slack.com",
-    "outbound:hooks.slack.com",
-    "outbound:files.slack.com",
-  ];
   /** The decision asked of its deciders: Minsu alone unless said. */
   const raised = (deciders: readonly FakePerson[] = [MINSU]) =>
     event(
@@ -3145,43 +3209,6 @@ describe("a decision's files and pictures", () => {
       { decisionId: DECISION, question: "Ship?" },
       deciders.map((person) => told(person, "decision")),
     );
-  /** A context whose time runs out as a test says: its signal the test's, the rest as it is. */
-  const ending = <Context extends object>(context: Context, signal: AbortSignal): Context =>
-    new Proxy(context, {
-      get: (target, key) => (key === "signal" ? signal : Reflect.get(target, key, target)),
-    });
-  /** What Slack answers a message that shows a copy, `refusals` times before it shows it. */
-  const refusing = (refusals: number) => {
-    let left = refusals;
-    return fakeSlack({
-      "chat.postMessage": (params) => {
-        if ((params.blocks ?? "").includes("slack_file") && left > 0) {
-          left -= 1;
-          return { ok: false, error: "invalid_blocks" };
-        }
-        return { ok: true, channel: params.channel, ts: "1794186999.000100" };
-      },
-    });
-  };
-  /** Runs a hook with every wait it makes passed at once; answers the waits, in milliseconds. */
-  const waitsOf = async (run: () => Promise<unknown>): Promise<number[]> => {
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-    const set = vi.spyOn(globalThis, "setTimeout");
-    try {
-      let ended = false;
-      const running = run().finally(() => {
-        ended = true;
-      });
-      while (!ended) {
-        await vi.advanceTimersByTimeAsync(250);
-      }
-      await running;
-      return set.mock.calls.map(([, ms]) => Number(ms));
-    } finally {
-      set.mockRestore();
-      vi.useRealTimers();
-    }
-  };
 
   it("shows its pictures in the message that asks it, from a copy in the workspace shared nowhere, where the capability is on", async () => {
     const { hook, slack, ctx } = await ready({
@@ -3313,6 +3340,32 @@ describe("a decision's files and pictures", () => {
       },
     ]);
     expect(blocks.filter((block) => block.type === "image")).toHaveLength(1);
+  });
+
+  it("shows after the body a picture whose line is where the body is cut", async () => {
+    // The line would be past the 2,900 characters a message says of a body: it is no line of
+    // the message, and the picture is not lost for having been placed.
+    const { hook, slack } = await ready({
+      decision: { ...decision, body: `${"a".repeat(2880)}\n\n![The HUD](hud.png)` },
+      file: bytesOf,
+      capabilities: WITH_PICTURES,
+    });
+    await onOwnWork(hook, raised());
+    const blocks = JSON.parse(blocksOf(slack.of("chat.postMessage")[0])) as Record<
+      string,
+      unknown
+    >[];
+    expect(blocks.slice(1, 4)).toEqual([
+      { type: "section", text: { type: "mrkdwn", text: `${"a".repeat(2880)}\n…` } },
+      {
+        type: "image",
+        slack_file: { id: "F0FILE1001" },
+        alt_text: "hud.png",
+        title: { type: "plain_text", text: "hud.png" },
+      },
+      expect.objectContaining({ type: "context" }),
+    ]);
+    expect(blocksOf(slack.of("chat.postMessage")[0])).not.toContain("파일: hud.png");
   });
 
   it("copies a picture once for every reader in the workspace, and shows it to each", async () => {
@@ -3672,6 +3725,565 @@ describe("a decision's files and pictures", () => {
     expect(message).not.toContain("answer-own");
     expect(message).not.toContain("decide-");
     expect(message).toContain('"value":"decision"');
+  });
+});
+
+describe("the pictures of a comment, a verdict and a run's closing words", () => {
+  const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 9, 9, 9]);
+  const COMMENT = "0199f000-0000-7000-8000-0000000000c5";
+  const RUN = "0199f000-0000-7000-8000-0000000000a5";
+  /** A file as the console lists it with a comment, and with what a run handed in. */
+  const listed = (end: string, name: string, contentType = "image/png") => ({
+    id: `0199f000-0000-7000-8000-${end.padStart(12, "0")}`,
+    file: { name, size: 11, contentType, sha256: end },
+  });
+  const SHOT = listed("e1", "shot.png");
+  const CHART = listed("e2", "chart.jpg", "image/jpeg");
+  const NOTES = listed("e3", "notes.pdf", "application/pdf");
+  const AS_PNG: Preview = { contentType: "image/png", width: 1600, height: 900, bytes: PNG };
+  const AS_JPEG: Preview = { contentType: "image/jpeg", width: 1600, height: 900, bytes: JPEG };
+  const idOf = (one: unknown) => (one as { readonly id?: unknown } | null)?.id;
+  const nameOf = (one: unknown) =>
+    (one as { readonly file?: { readonly name?: unknown } | null } | null)?.file?.name;
+
+  /**
+   * A console that keeps one comment and one run, and answers their pictures as its contract
+   * says: the preview of a file that is the comment's or the run's own, of a run's only where
+   * its closing words place it, and none where the test says it draws none. `reads` is what was
+   * asked of it, by where the picture is, the end of the file's id and the size.
+   */
+  const kept = (
+    words: {
+      readonly comment?: { readonly body: string; readonly files: readonly unknown[] };
+      readonly run?: { readonly summary: string; readonly artifacts: readonly unknown[] };
+    },
+    drawn: (fileId: string) => Preview | null = (fileId) =>
+      fileId === CHART.id ? AS_JPEG : AS_PNG,
+  ) => {
+    const reads: string[] = [];
+    return {
+      reads,
+      capabilities: WITH_PICTURES,
+      comment: (id: string) =>
+        id === COMMENT && words.comment !== undefined
+          ? { id, author: brief(HANA), ...words.comment }
+          : null,
+      run: (id: string) => (id === RUN && words.run !== undefined ? { id, ...words.run } : null),
+      commentFile: (commentId: string, fileId: string, edge: number) => {
+        reads.push(`comment:${fileId.slice(-2)}:${edge}`);
+        const own =
+          commentId === COMMENT && words.comment?.files.some((one) => idOf(one) === fileId);
+        return own === true ? drawn(fileId) : null;
+      },
+      runFile: (runId: string, fileId: string, edge: number) => {
+        reads.push(`run:${fileId.slice(-2)}:${edge}`);
+        const own =
+          runId === RUN ? words.run?.artifacts.find((one) => idOf(one) === fileId) : undefined;
+        const name = nameOf(own);
+        return typeof name === "string" && placesFile(words.run?.summary ?? "", name)
+          ? drawn(fileId)
+          : null;
+      },
+    };
+  };
+  /** The test's setup around such a console, and what was asked of it. */
+  const readyWith = async (
+    board: ReturnType<typeof kept>,
+    more: Parameters<typeof ready>[0] = {},
+  ) => {
+    const { reads, ...options } = board;
+    return { ...(await ready({ ...options, ...more })), reads };
+  };
+
+  const commented = (whom: readonly FakePerson[] = [MINSU]) =>
+    event(
+      "task.commented",
+      { taskId: task().id, number: 12, commentId: COMMENT, excerpt: "Before" },
+      whom.map((person) => told(person, "commented")),
+    );
+  /** A verdict given with words: the task out of review, the words a comment. */
+  const judged = () =>
+    event(
+      "task.moved",
+      {
+        taskId: task().id,
+        number: 12,
+        from: "in_review",
+        to: "in_progress",
+        commentId: COMMENT,
+        excerpt: "Before",
+      },
+      [told(MINSU, "review")],
+    );
+  /** A task put up for review by a run that ended with closing words. */
+  const handedIn = () =>
+    event(
+      "task.moved",
+      { taskId: task().id, number: 12, from: "in_progress", to: "in_review", runId: RUN },
+      [told(MINSU, "review")],
+    );
+  type Drawn = Record<string, unknown> & { readonly type: string };
+  const drawnIn = (call: Parameters<typeof blocksOf>[0]) =>
+    JSON.parse(blocksOf(call) || "[]") as Drawn[];
+  /** The image block of a copy in Slack, as a message shows it. */
+  const image = (slackId: string, name: string, words = name) => ({
+    type: "image",
+    slack_file: { id: slackId },
+    alt_text: words,
+    title: { type: "plain_text", text: name },
+  });
+  const words = (text: string) => ({ type: "section", text: { type: "mrkdwn", text } });
+  /** The copies handed to Slack that went into a conversation, as the pictures that follow do. */
+  const followed = (slack: ReturnType<typeof fakeSlack>) =>
+    slack.of("files.completeUploadExternal").filter((call) => call.params.channel_id !== undefined);
+
+  const BODY = [
+    "Before",
+    "",
+    "![The shot](shot.png)",
+    "",
+    "After, see ![chart](chart.jpg) and [the notes](notes.pdf)",
+  ].join("\n");
+  const said = { comment: { body: BODY, files: [SHOT, CHART, NOTES] } };
+  /** The same words as a message says them where it shows no picture, as before, to Minsu and to Jihye. */
+  const NAMED = "Before\n\n[그림: The shot]\n\nAfter, see [그림: chart] and the notes";
+  const NAMED_EN = "Before\n\n[Picture: The shot]\n\nAfter, see [Picture: chart] and the notes";
+
+  it.each([
+    ["a comment", commented],
+    ["a verdict given with words", judged],
+  ])(
+    "shows the pictures of %s in the message, from the console's previews: one in place of its line, one after the words",
+    async (_what, happened) => {
+      const { hook, slack, ctx, reads } = await readyWith(kept(said));
+      await onOwnWork(hook, happened());
+      // Each picture asked for as its preview at 1600, and a file that is no picture not at all.
+      expect(reads).toEqual(["comment:e1:1600", "comment:e2:1600"]);
+      // The previews' own bytes, named as they are, copied before the message into no conversation.
+      expect(slack.of("files.getUploadURLExternal").map((call) => call.params)).toEqual([
+        { filename: "shot.png", length: String(PNG.length), alt_txt: "shot.png" },
+        { filename: "chart.jpg", length: String(JPEG.length), alt_txt: "chart.jpg" },
+      ]);
+      expect(slack.of("upload").map((call) => call.params.bytes)).toEqual([
+        String(PNG.length),
+        String(JPEG.length),
+      ]);
+      expect(slack.of("files.completeUploadExternal").map((call) => call.params)).toEqual([
+        { files: JSON.stringify([{ id: "F0FILE1001", title: "shot.png" }]) },
+        { files: JSON.stringify([{ id: "F0FILE1002", title: "chart.jpg" }]) },
+      ]);
+      const order = slack.calls.map((call) => call.method);
+      expect(order.lastIndexOf("files.completeUploadExternal")).toBeLessThan(
+        order.indexOf("chat.postMessage"),
+      );
+      // One message: the line, the words around the picture that is a line alone, the one the
+      // words name within a line after them, then the page that chooses and the button.
+      expect(slack.of("chat.postMessage")).toHaveLength(1);
+      expect(drawnIn(slack.of("chat.postMessage")[0]).slice(1)).toEqual([
+        words("Before"),
+        image("F0FILE1001", "shot.png", "The shot"),
+        words("After, see [그림: chart] and the notes"),
+        image("F0FILE1002", "chart.jpg"),
+        expect.objectContaining({ type: "context" }),
+        expect.objectContaining({ type: "actions", block_id: "notice" }),
+      ]);
+      // No record of the message is kept, which is a decision's, and nothing follows it.
+      expect(ctx.all("asked")).toHaveLength(0);
+      expect(ctx.all("deliveries")[0]?.data).toMatchObject({ outcome: "sent", note: "told:1" });
+      expect(ctx.logged.filter((line) => line.level !== "info")).toEqual([]);
+    },
+  );
+
+  it("shows the pictures a run's closing words place, and asks for none the words do not hold the name of", async () => {
+    const artifact = (file: ReturnType<typeof listed>) => ({
+      ...file,
+      kind: "file",
+      url: null,
+      label: null,
+      createdAt: NOW.toISOString(),
+    });
+    const { hook, slack, reads } = await readyWith(
+      kept({
+        run: {
+          summary: "Done.\n\n![After](./shot.png)\n\nMade `chart.jpg` too.",
+          artifacts: [
+            // A link it handed in, a picture its words do not name, the one they place, and one
+            // they name without placing it, which the console answers no picture of.
+            {
+              id: "0199f000-0000-7000-8000-0000000000e9",
+              kind: "link",
+              url: "https://git.example.test/pr/7",
+              label: "shot.png",
+              file: null,
+              createdAt: NOW.toISOString(),
+            },
+            artifact(listed("e8", "unnamed.png")),
+            artifact(SHOT),
+            artifact(CHART),
+          ],
+        },
+      }),
+    );
+    await onOwnWork(hook, handedIn());
+    expect(reads).toEqual(["run:e1:1600", "run:e2:1600"]);
+    expect(slack.of("files.getUploadURLExternal").map((call) => call.params.filename)).toEqual([
+      "shot.png",
+    ]);
+    expect(drawnIn(slack.of("chat.postMessage")[0]).slice(1, 4)).toEqual([
+      words("Done."),
+      image("F0FILE1001", "shot.png", "After"),
+      words("Made `chart.jpg` too."),
+    ]);
+    expect(followed(slack)).toHaveLength(0);
+  });
+
+  it("copies a picture once for every reader in the workspace, and shows it to each", async () => {
+    const { hook, slack, reads } = await readyWith(kept(said));
+    await onOwnWork(hook, commented([MINSU, JIHYE]));
+    expect(toWhom(slack).sort()).toEqual(["U0JIHYE01", "U0MINSU01"]);
+    expect(reads).toHaveLength(2);
+    expect(slack.of("files.getUploadURLExternal")).toHaveLength(2);
+    for (const call of slack.of("chat.postMessage")) {
+      expect(blocksOf(call)).toContain('"slack_file":{"id":"F0FILE1001"}');
+      expect(blocksOf(call)).toContain('"slack_file":{"id":"F0FILE1002"}');
+    }
+  });
+
+  it("shows after the words a picture they place past the lines a message says, before the way to the rest", async () => {
+    const lines = Array.from({ length: 7 }, (_, at) => `line ${at + 1}`);
+    const { hook, slack } = await readyWith(
+      kept({ comment: { body: [...lines, "![Late](shot.png)"].join("\n"), files: [SHOT] } }),
+    );
+    await onOwnWork(hook, commented());
+    expect(drawnIn(slack.of("chat.postMessage")[0]).slice(1, 4)).toEqual([
+      words(`${lines.slice(0, 6).join("\n")}\n…`),
+      image("F0FILE1001", "shot.png"),
+      expect.objectContaining({ type: "context" }),
+    ]);
+    expect(blocksOf(slack.of("chat.postMessage")[0])).toContain("|이어서 콘솔에서 보기>");
+  });
+
+  it("shows after the words a picture whose line is where the words are cut", async () => {
+    // Six hundred characters are said: the picture's line would be past them, so it is no line
+    // of the message, and the picture is not lost for having been placed.
+    const { hook, slack } = await readyWith(
+      kept({ comment: { body: `${"가".repeat(590)}\n\n![Cut](shot.png)`, files: [SHOT] } }),
+    );
+    await onOwnWork(hook, commented());
+    expect(drawnIn(slack.of("chat.postMessage")[0]).slice(1, 3)).toEqual([
+      words(`${"가".repeat(590)}\n…`),
+      image("F0FILE1001", "shot.png"),
+    ]);
+  });
+
+  it("names a picture the console draws no preview of, a GIF or a WebP, and sends nothing of it", async () => {
+    const GIF = listed("e4", "moving.gif", "image/gif");
+    const WEBP = listed("e5", "shot.webp", "image/webp");
+    const { hook, slack, ctx, reads } = await readyWith(
+      kept(
+        { comment: { body: "![Moving](moving.gif)\n![Shot](shot.webp)", files: [GIF, WEBP] } },
+        () => null,
+      ),
+    );
+    await onOwnWork(hook, commented());
+    // Asked for as a preview once each, and never as the file itself, which the console refuses.
+    expect(reads).toEqual(["comment:e4:1600", "comment:e5:1600"]);
+    expect(slack.calls.filter((call) => call.method.startsWith("files."))).toEqual([]);
+    expect(slack.of("upload")).toEqual([]);
+    expect(drawnIn(slack.of("chat.postMessage")[0])[1]).toEqual(
+      words("[그림: Moving]\n[그림: Shot]"),
+    );
+    expect(ctx.logged.filter((line) => line.level !== "info")).toEqual([]);
+    expect(ctx.all("deliveries")[0]?.data.outcome).toBe("sent");
+  });
+
+  it("says the words as before, and reads and sends no picture, where the capability is off", async () => {
+    const { hook, slack, reads } = await readyWith(kept(said), { capabilities: undefined });
+    await onOwnWork(hook, commented());
+    expect(reads).toEqual([]);
+    expect(slack.calls.filter((call) => call.method !== "conversations.open")).toHaveLength(1);
+    expect(drawnIn(slack.of("chat.postMessage")[0])[1]).toEqual(words(NAMED));
+  });
+
+  it("says the words as before in a workspace whose installation may not take files, asked once", async () => {
+    const { hook, slack, ctx } = await readyWith(kept(said), {
+      slack: fakeSlack({
+        "files.getUploadURLExternal": () => ({ ok: false, error: "missing_scope" }),
+      }),
+    });
+    await onOwnWork(hook, commented([MINSU, JIHYE]));
+    expect(slack.of("files.getUploadURLExternal")).toHaveLength(1);
+    expect(slack.of("chat.postMessage").map((call) => drawnIn(call)[1])).toEqual([
+      words(NAMED),
+      words(NAMED_EN),
+    ]);
+    expect(followed(slack)).toHaveLength(0);
+    expect(ctx.all("deliveries")[0]?.data).toMatchObject({ outcome: "sent", note: "told:2" });
+  });
+
+  it("names a picture the console answers nothing of: a file that is not the comment's own", async () => {
+    // Listed with the comment, and kept by the console with another: it answers nothing of it.
+    const { hook, slack, reads } = await readyWith(
+      kept({ comment: { body: BODY, files: [CHART] } }),
+      {
+        comment: (id) =>
+          id === COMMENT ? { id, author: brief(HANA), body: BODY, files: [SHOT, CHART] } : null,
+      },
+    );
+    await onOwnWork(hook, commented());
+    expect(reads).toEqual(["comment:e1:1600", "comment:e2:1600"]);
+    expect(slack.of("files.getUploadURLExternal").map((call) => call.params.alt_txt)).toEqual([
+      "chart.jpg",
+    ]);
+    expect(drawnIn(slack.of("chat.postMessage")[0]).slice(1, 3)).toEqual([
+      words(NAMED),
+      image("F0FILE1001", "chart.jpg"),
+    ]);
+  });
+
+  it("quotes the first line as before, and asks for no picture, of a comment it may not read", async () => {
+    const { hook, slack, reads } = await readyWith(kept({}));
+    await onOwnWork(hook, commented());
+    expect(reads).toEqual([]);
+    expect(textsOf(slack.of("chat.postMessage")[0])[0]).toContain("\n> Before");
+    expect(blocksOf(slack.of("chat.postMessage")[0])).not.toContain("slack_file");
+  });
+
+  it("names the pictures, and sends the message, where the console refuses the call, as one before 0.8.1 does", async () => {
+    const { reads, commentFile: _refused, ...board } = kept(said);
+    const { hook, slack, ctx } = await ready(board);
+    await onOwnWork(hook, commented());
+    expect(reads).toEqual([]);
+    expect(slack.of("files.getUploadURLExternal")).toHaveLength(0);
+    expect(drawnIn(slack.of("chat.postMessage")[0])[1]).toEqual(words(NAMED));
+    expect(JSON.stringify(ctx.logged)).toContain("a comment's pictures were not sent");
+    expect(followed(slack)).toHaveLength(0);
+    expect(ctx.all("deliveries")[0]?.data.outcome).toBe("sent");
+  });
+
+  it("shows the pictures once Slack has read the copies, asking again a moment later each time it refuses the message", async () => {
+    const { hook, slack, ctx } = await readyWith(kept(said), { slack: refusing(2) });
+    const waits = await waitsOf(() => onOwnWork(hook, commented()));
+    expect(waits).toEqual([1000, 2000]);
+    const posted = slack.of("chat.postMessage");
+    expect(posted).toHaveLength(3);
+    expect(blocksOf(posted[2])).toContain('"slack_file":{"id":"F0FILE1001"}');
+    expect(slack.of("files.getUploadURLExternal")).toHaveLength(2);
+    expect(followed(slack)).toHaveLength(0);
+    expect(ctx.all("deliveries")[0]?.data.outcome).toBe("sent");
+    expect(JSON.stringify(ctx.logged)).not.toContain("not shown in its message");
+  });
+
+  it("says the words as before and sends the pictures after them, where Slack will not show a copy after seven seconds", async () => {
+    const { hook, slack, ctx } = await readyWith(kept(said), {
+      slack: refusing(Number.POSITIVE_INFINITY),
+    });
+    const waits = await waitsOf(() => onOwnWork(hook, commented([MINSU, JIHYE])));
+    expect(waits).toEqual([1000, 2000, 4000]);
+    // Refused four times in the workspace: the second reader is sent no copy to be refused again.
+    const posted = slack.of("chat.postMessage");
+    expect(posted).toHaveLength(6);
+    expect(posted.slice(0, 4).every((call) => blocksOf(call).includes("slack_file"))).toBe(true);
+    expect(posted.slice(4).map((call) => drawnIn(call)[1])).toEqual([
+      words(NAMED),
+      words(NAMED_EN),
+    ]);
+    // Both pictures in a message of their own after each, in the same conversation, once the
+    // event is kept as sent.
+    const shared = followed(slack);
+    expect(shared.map((call) => call.params.channel_id)).toEqual([
+      posted[4]?.params.channel,
+      posted[5]?.params.channel,
+    ]);
+    expect(
+      shared.map((call) => (JSON.parse(call.params.files ?? "[]") as unknown[]).length),
+    ).toEqual([2, 2]);
+    expect(ctx.all("deliveries")[0]?.data).toMatchObject({ outcome: "sent", note: "told:2" });
+    expect(JSON.stringify(ctx.logged)).toContain(
+      "a comment's pictures were not shown in its message",
+    );
+  });
+
+  it("sends the message without its pictures at once where the hook's time has run short", async () => {
+    const { hook, slack, reads } = await readyWith(kept(said));
+    await onOwnWork(ending(hook, AbortSignal.abort()), commented());
+    expect(reads).toEqual([]);
+    expect(slack.of("files.getUploadURLExternal")).toHaveLength(0);
+    expect(drawnIn(slack.of("chat.postMessage")[0])[1]).toEqual(words(NAMED));
+  });
+
+  it.each([
+    ["no conversation is opened", "conversations.open"],
+    ["the message is refused", "chat.postMessage"],
+  ])(
+    "tells nobody twice, and shows the second reader the pictures, where %s for them at first",
+    async (_what, method) => {
+      const state = { failing: true };
+      const refused = (asked: string, second: boolean) =>
+        state.failing && asked === method && second ? { ok: false, error: "fatal_error" } : null;
+      /** The messages Slack took, by the conversation each went to and the pictures it showed. */
+      const went: string[] = [];
+      const { hook, slack, ctx } = await readyWith(kept(said), {
+        slack: fakeSlack({
+          "conversations.open": (params) =>
+            refused("conversations.open", params.users === "U0JIHYE01") ?? {
+              ok: true,
+              channel: { id: `D0${params.users}` },
+            },
+          "chat.postMessage": (params) => {
+            const no = refused("chat.postMessage", params.channel === "D0U0JIHYE01");
+            if (no !== null) {
+              return no;
+            }
+            went.push(`${params.channel}:${(params.blocks ?? "").split("slack_file").length - 1}`);
+            return { ok: true, channel: params.channel, ts: "1794186999.000100" };
+          },
+        }),
+      });
+      const once = commented([MINSU, JIHYE]);
+      await expect(onOwnWork(hook, once)).rejects.toMatchObject({ code: "fatal_error" });
+      expect(went).toEqual(["D0U0MINSU01:2"]);
+      expect(ctx.all("deliveries")[0]?.data).toMatchObject({
+        outcome: "failed",
+        told: [`${MINSU.id}:commented`],
+      });
+      state.failing = false;
+      await onOwnWork(hook, { ...once, attempt: 2 });
+      // Each reader has one message, with both pictures: the copies of the second try are its
+      // own, those of the first left in the workspace, shared nowhere.
+      expect(went).toEqual(["D0U0MINSU01:2", "D0U0JIHYE01:2"]);
+      expect(followed(slack)).toHaveLength(0);
+      expect(ctx.all("deliveries")).toHaveLength(1);
+      expect(ctx.all("deliveries")[0]?.data).toMatchObject({ outcome: "sent", note: "told:2" });
+    },
+  );
+
+  it("keeps naming the pictures in the day's message, and reads none for it", async () => {
+    let at = NOW;
+    const { hook, slack, ctx, reads } = await readyWith(kept(said), { now: () => at });
+    await notify.run(ctx, { cadence: "daily", at: "11:00" });
+    await onOwnWork(hook, commented());
+    at = new Date(NOW.getTime() + 60 * MINUTE);
+    await day.run(hook);
+    expect(reads).toEqual([]);
+    expect(slack.calls.filter((call) => call.method.startsWith("files."))).toEqual([]);
+    expect(slack.of("chat.postMessage")).toHaveLength(1);
+    expect(blocksOf(slack.of("chat.postMessage")[0])).not.toContain("slack_file");
+  });
+
+  it("reads the files as data: an entry that is no file of the console's is asked for nowhere", async () => {
+    const png = { name: "shot.png", size: 11, contentType: "image/png", sha256: "a" };
+    const { hook, slack, reads } = await readyWith(
+      kept({
+        comment: {
+          body: BODY,
+          files: [
+            null,
+            "shot.png",
+            { id: "../../files/shot.png", file: png },
+            { id: "<!channel>", file: png },
+            { id: "", file: png },
+            { id: 12, file: png },
+            { id: `${SHOT.id}\n`, file: png },
+            { id: SHOT.id, file: null },
+            { id: SHOT.id, file: { ...png, name: 7 } },
+            { id: SHOT.id, file: { ...png, size: -1 } },
+            { id: SHOT.id, file: { ...png, contentType: `image/png;${"x".repeat(200)}` } },
+            { id: SHOT.id, file: { ...png, contentType: "text/html" } },
+          ],
+        },
+      }),
+    );
+    await onOwnWork(hook, commented());
+    expect(reads).toEqual([]);
+    expect(slack.calls.filter((call) => call.method.startsWith("files."))).toEqual([]);
+    expect(drawnIn(slack.of("chat.postMessage")[0])[1]).toEqual(words(NAMED));
+  });
+
+  it("says a picture's name as words, whatever markup it holds, where it shows it and where it names it", async () => {
+    const LOUD = listed("e6", "<!channel> *loud*.png");
+    const loud = {
+      comment: {
+        body: "See ![](<!channel>%20*loud*.png)\n\n![](<!channel>%20*loud*.png)",
+        files: [LOUD],
+      },
+    };
+    const { hook, slack } = await readyWith(kept(loud));
+    await onOwnWork(hook, commented());
+    const blocks = drawnIn(slack.of("chat.postMessage")[0]);
+    // Named within a line, escaped; shown under a title Slack reads as plain words.
+    expect(blocks.slice(1, 3)).toEqual([
+      words("See [그림: &lt;!channel&gt; *loud*.png]"),
+      image("F0FILE1001", "<!channel> *loud*.png"),
+    ]);
+    const markup = blocks
+      .filter((block) => block.type !== "image")
+      .map((block) => JSON.stringify(block))
+      .join("\n");
+    expect(markup).not.toContain("<!channel>");
+    expect(slack.of("files.getUploadURLExternal")[0]?.params).toMatchObject({
+      filename: "<!channel> *loud*.png",
+    });
+    const off = await readyWith(kept(loud), { capabilities: undefined });
+    await onOwnWork(off.hook, commented());
+    expect(blocksOf(off.slack.of("chat.postMessage")[0])).not.toContain("<!channel>");
+  });
+
+  it.each([
+    ["ten pictures", 10, 10],
+    ["an eleventh", 11, 10],
+  ])("shows ten pictures at most of those words place: %s", async (_what, count, shown) => {
+    const artifacts = Array.from({ length: count }, (_, at) =>
+      listed((0x1000 + at).toString(16), `p${at}.png`),
+    );
+    const summary = artifacts.map(({ file }) => `![](${file.name})`).join(" ");
+    const { hook, slack, reads } = await readyWith(
+      kept({ run: { summary, artifacts } }, () => AS_PNG),
+    );
+    await onOwnWork(hook, handedIn());
+    expect(reads).toHaveLength(shown);
+    expect(slack.of("files.getUploadURLExternal")).toHaveLength(shown);
+    const blocks = drawnIn(slack.of("chat.postMessage")[0]);
+    expect(blocks.filter((block) => block.type === "image")).toHaveLength(shown);
+    // Within what Slack takes of one message.
+    expect(blocks.length).toBeLessThanOrEqual(50);
+  });
+
+  it.each([
+    ["the tenth file of a comment", "comment", 9, 1],
+    ["the eleventh", "comment", 10, 0],
+    ["the fiftieth thing a run handed in", "run", 49, 1],
+    ["the fifty-first", "run", 50, 0],
+  ] as const)(
+    "reads a list no further than the console lets it grow: %s",
+    async (_what, of, at, shown) => {
+      const files = Array.from({ length: at + 1 }, (_, index) =>
+        index === at
+          ? SHOT
+          : listed((0x1000 + index).toString(16), `notes-${index}.pdf`, "text/plain"),
+      );
+      const { hook, slack } = await readyWith(
+        kept(
+          of === "comment"
+            ? { comment: { body: "See ![After](shot.png)", files } }
+            : { run: { summary: "Done: ![After](shot.png)", artifacts: files } },
+        ),
+      );
+      await onOwnWork(hook, of === "comment" ? commented() : handedIn());
+      expect(slack.of("files.getUploadURLExternal")).toHaveLength(shown);
+    },
+  );
+
+  it("asks for ten pictures at most of a list longer than the console lets one grow", async () => {
+    const files = Array.from({ length: 400 }, (_, at) =>
+      listed((0x1000 + at).toString(16), `p${at}.png`),
+    );
+    const { hook, slack, reads } = await readyWith(
+      kept({ comment: { body: "Pictures.", files } }, () => AS_PNG),
+    );
+    await onOwnWork(hook, commented());
+    expect(reads).toHaveLength(10);
+    expect(slack.of("files.getUploadURLExternal")).toHaveLength(10);
   });
 });
 

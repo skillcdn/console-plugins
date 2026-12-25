@@ -39,7 +39,7 @@ export interface ServerWords {
     readonly unknownWorkspace: (team: string) => string;
     readonly workspaceNeeded: string;
     readonly workspaceGone: (name: string) => string;
-    /** A workspace whose installation does not let the app send a decision's pictures. */
+    /** A workspace whose installation does not let the app send pictures, a decision's or a comment's. */
     readonly needsFiles: string;
     readonly tooManyWorkspaces: string;
     readonly orgInstall: string;
@@ -367,7 +367,7 @@ const EN: ServerWords = {
     workspaceGone: (name) =>
       `${name} took the app away in Slack, so nothing is told there now: install it there again to bring it back.`,
     needsFiles:
-      "The app here may not send the pictures of a decision yet: install it in this workspace again, with the link above, so that it may (files:write).",
+      "The app here may not send pictures yet, a decision's or a comment's: install it in this workspace again, with the link above, so that it may (files:write).",
     tooManyWorkspaces:
       "The app is installed in as many workspaces as the console keeps a token for: disconnect one before installing it in another.",
     orgInstall:
@@ -739,7 +739,7 @@ const KO: ServerWords = {
     workspaceGone: (name) =>
       `${name}에서 Slack 앱을 제거해 이제 그곳에는 아무것도 알리지 않습니다. 다시 설치하면 돌아옵니다.`,
     needsFiles:
-      "이 워크스페이스의 앱은 아직 결정의 그림을 보낼 수 없습니다. 위의 링크로 이 워크스페이스에 앱을 다시 설치하면 보냅니다(files:write).",
+      "이 워크스페이스의 앱은 아직 결정이나 댓글의 그림을 보낼 수 없습니다. 위의 링크로 이 워크스페이스에 앱을 다시 설치하면 보냅니다(files:write).",
     tooManyWorkspaces:
       "콘솔이 토큰을 보관할 수 있는 만큼 워크스페이스에 앱이 설치되어 있습니다. 다른 곳에 설치하려면 먼저 하나를 연결 해제하세요.",
     orgInstall:

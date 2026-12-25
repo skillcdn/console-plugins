@@ -29,6 +29,8 @@ where it draws one, else as itself ([ADR-0028](../../../docs/adr/messenger-messa
   the message then sent again without them, [ADR-0029](../../../docs/adr/messenger-messages.md)), sent after it in the same conversation in a message of their own, the pictures alone with no words, once the event is kept as sent, so that a hook ended part way sends no message twice.
 - A picture not sent staying named in the message, and one that could not be copied not tried again after it.
 
+The pictures that came with a comment, a verdict or a run's closing words go the same way, from the preview alone: [notices](notices.md#the-pictures-of-a-comment-a-verdict-and-a-runs-closing-words).
+
 Of the copies and the waits:
 
 - The copies are made before the message, so a hook ended while they are made has sent nothing yet: it is tried again and makes them again, and a copy of the first try stays in the workspace, shared nowhere, where nobody sees it.

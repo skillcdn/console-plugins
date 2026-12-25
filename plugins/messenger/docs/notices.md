@@ -50,6 +50,21 @@ A run of theirs the console ended, not heard from (`console:run.ended` with the 
 - In a message sent at once the task's priority, due day and state as it stands now, without its description.
 - Nothing of it under any other kind, and an end of a run the console were to tell under `ready` for another reason said as a task ready to begin.
 
+### The pictures of a comment, a verdict and a run's closing words
+
+A message sent at once shows the pictures that came with the words it says, where an administrator turned on `outbound:files.slack.com` and the workspace's installation gives `files:write`, copied and shown as a decision's are ([decisions](decisions.md#its-pictures)):
+
+- A comment's, and those of a verdict's words, which are a comment: the pictures among its files, as `comments.get` lists them, each read with `comments.file`.
+- Those of a run's closing words: the pictures among what the run handed in whose name the words hold, each read with `runs.file`, which answers one the words place and no other.
+- Ten at most, of a list read as data and no further than the console lets one grow, ten files of a comment and fifty things a run handed in, an entry of another shape or with an id that is none left out.
+- Each read as the preview the console draws, 1600 pixels on its longer side at most, and never as the file itself, which the console hands no plugin: a GIF, a WebP and any other it answers nothing of stay named in the words, and nothing of them is sent.
+- Each shown in place of the line of the words that is that picture alone, else after the words, as where its line is past the lines the message says, and before the console's page to read the rest on.
+- Where Slack refuses the message with them to the end, the message as it reads without them and the pictures after it in a message of their own.
+
+Without the capability, in a workspace whose installation does not give `files:write`, and of a comment or a run the plugin may not read, the message reads as it does with no picture shown: each by its name, and nothing read or sent for it.
+A task's description names its pictures, as the day's message names every one.
+The log says whose pictures a line is of: "a comment's pictures were not shown in its message", "a run's pictures were not sent".
+
 ### How a message reads
 
 In a direct message in their language, or for someone the console knows no language of in the workspace's where an administrator set one, else the app's, read at a glance:
@@ -64,7 +79,7 @@ Where blocks are not read, a notification, the same in one sentence, what happen
 In the workspace the project is told in where they have an account there, else the default, else another they have one in; a link to the page, and a button that turns off, for Slack, what let the message through, but on a decision asked with its options, whose buttons are its answers alone ([ADR-0023](../../../docs/adr/messenger-messages.md)); or kept for the day's message.
 Each event sent once, by its id in `deliveries`, kept by whom it was sent to, so that a retry tells nobody twice.
 
-Tests: `notices.test.ts`, "a task's events", "a run the console ended", "decisions and agent accounts", "what a message sent at once says beyond its line", "a decision's files and pictures"; `slack/markdown.test.ts`.
+Tests: `notices.test.ts`, "a task's events", "a run the console ended", "decisions and agent accounts", "what a message sent at once says beyond its line", "a decision's files and pictures", "the pictures of a comment, a verdict and a run's closing words"; `slack/markdown.test.ts`; `pieces.test.ts`, "a file's name, in a run's closing words".
 
 ## Send the day's message
 

@@ -63,6 +63,7 @@ Beside them, `followed`: the tasks whose bell you turned on yourself in the cons
   pressing an option answers it as yours, where it is yours to answer, and the other opens a form for a line of your own and a note; the message then says your answer above the question, its buttons gone and the rest kept.
   Answered anywhere else, on the console or by someone else, it says so the same way, with whose answer it was.
   Where the administrator turned that on, its pictures are in it, each where its body puts it, else under the body; a WebP, which Slack does not show there, comes after it in a message of its own.
+  So are the pictures that came with a comment, a verdict or a run's closing words, each where the words put it, else under them; a GIF or a WebP among those is said by its name.
   The day's message has no buttons and none of that.
   The day's message says each task, decision or agent account once, with everything that happened to it since the last, what waits on the person first.
 - A message sent at once has a button that turns off, for Slack, what let it through: its kind, or the tasks turned on; a decision asked with its buttons has none, and its kind is turned off on the page or with `notify`.

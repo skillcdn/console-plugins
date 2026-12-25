@@ -108,7 +108,7 @@ Read the skill first: the package ships it (`skills/messenger/SKILL.md`), and th
 
 1. Consent to the capabilities, each read as its sentence ([records](docs/records.md#capabilities)); turn on `plugins:hr` where HR is installed, and `people:accounts` where agent accounts are to be told in a wake from Slack which member wrote and whether a supervisor of theirs did:
    the console then takes a supervisor's Slack account, as matched by work email, for that supervisor's, so it is turned on by whoever answers for how the Slack workspace keeps its members' addresses, and is said only of a workspace an administrator accepted;
-   and `outbound:files.slack.com` where the pictures put on a decision are to reach Slack, after which each workspace installs the app again for `files:write`, which its row on the Connection page asks for.
+   and `outbound:files.slack.com` where the pictures of a decision, a comment or a run's closing words are to reach Slack, after which each workspace installs the app again for `files:write`, which its row on the Connection page asks for.
    A version that asks a capability the install was not consented to waits, disabled, until an administrator consents again: coming from 0.6, that is `notifications:read`.
 2. No board project.
    Place it on every project whose people are to be sent what the console tells them, all of them unless some are named: nothing of a project the messenger is not on reaches Slack.
@@ -126,7 +126,7 @@ Read the skill first: the package ships it (`skills/messenger/SKILL.md`), and th
 ## What the deployment must provide
 
 - A public address over https (`PUBLIC_URL`) that Slack can reach: Slack posts the presses to the endpoint `slack` and sends the installer back to `slack-oauth` under it.
-- Outbound https to `slack.com` and `hooks.slack.com`, and to `files.slack.com` where a decision's pictures are sent.
+- Outbound https to `slack.com` and `hooks.slack.com`, and to `files.slack.com` where pictures are sent.
 - `AUTH_SECRET`, which the console seals the secret settings with.
 - Console 0.8.1 or later, before 0.9.0, as the manifest's `console` says: the first that refuses a call whose secret holds no value by a code of its own, which the messenger reads.
 

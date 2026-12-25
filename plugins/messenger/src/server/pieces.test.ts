@@ -1,7 +1,10 @@
 // The small pieces the rest stands on: what a person wrote made safe for Slack's markup, the
-// address Slack must reach, the manifest and its digest, and the form read back.
+// address Slack must reach, the manifest and its digest, the form read back, and whether words
+// hold a file's name.
+import { placesFile } from "@skillcdn/console/api";
 import { describe, expect, it } from "vitest";
 import { addressState } from "./address.js";
+import { holdsName } from "./details.js";
 import { leaveInputOf } from "./integrations/hr/form.js";
 import { spanOf } from "./integrations/hr/texts.js";
 import { clean, paragraph, safe, section, strike } from "./slack/blocks.js";
@@ -153,5 +156,43 @@ describe("a leave's days, in words", () => {
     expect(spanOf("2026-11-20", "2026-11-20", "q4", "en")).toBe(
       "Fri, Nov 20, Late-afternoon quarter",
     );
+  });
+});
+
+describe("a file's name, in a run's closing words", () => {
+  // The console answers a plugin the pictures those words place, as its `placesFile` reads them:
+  // the plugin asks for one only where the words hold its name, which must be wherever they
+  // place it.
+  it.each([
+    ["as an image", "Done. ![After](shot.png)", "shot.png"],
+    ["as a link", "See [the shot](shot.png).", "shot.png"],
+    ["beside the words, with a dot", "![After](./shot.png)", "shot.png"],
+    ["with a title", '![After](shot.png "The page")', "shot.png"],
+    ["in angle brackets, with a space", "![](<my shot.png>)", "my shot.png"],
+    ["as an address writes a space", "![](my%20shot.png)", "my shot.png"],
+    ["as an address writes another script", `![](${encodeURIComponent("화면.png")})`, "화면.png"],
+    [
+      "with characters written after a backslash",
+      "![](<R\\&D \\<draft\\>.png>)",
+      "R&D <draft>.png",
+    ],
+    [
+      "with a backslash of its own beside one written before a mark",
+      "![](<a\\b \\&c.png>)",
+      "a\\b &c.png",
+    ],
+    ["in parentheses of its own", "![](shot(1).png)", "shot(1).png"],
+    ["with a percent sign of its own", "![](<100%.png>)", "100%.png"],
+    ["with a percent sign as an address writes it", "![](100%25.png)", "100%.png"],
+    ["as it is, where an address would read it as another", "![](100%25.png)", "100%25.png"],
+  ])("is held by words that place it %s", (_how, words, name) => {
+    expect(placesFile(words, name)).toBe(true);
+    expect(holdsName(words, name)).toBe(true);
+  });
+
+  it("is not held by words that say another, nor is a name of nothing", () => {
+    expect(holdsName("Done. ![After](other.png)", "shot.png")).toBe(false);
+    expect(holdsName("Done. See the pictures.", "shot.png")).toBe(false);
+    expect(holdsName("Done. ![After](shot.png)", "")).toBe(false);
   });
 });

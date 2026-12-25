@@ -43,26 +43,27 @@ Why: in one row with the answers, a press meant for an answer turns off every de
 Rejected: the button on no message, since turning off what is noisy is what it is for and a task's message has that one button; the button in an overflow menu of the message, a control of its own beside the answers for the click the page gives.
 Spec: [messenger's decisions.md](../../plugins/messenger/docs/decisions.md), "A decision that waits, asked in a message sent at once".
 
-## ADR-0027, ADR-0029: A decision's pictures are shown in its message, from a copy shared in no conversation
+## ADR-0027, ADR-0029: A message's pictures are shown in it, from a copy shared in no conversation
 
-A decision's PNG, JPEG or GIF is shown in the message that asks it, from a copy made in the reader's workspace before the message goes: completed into no conversation with the bot's token, one copy a workspace, and named by an image block of the message.
+A PNG, JPEG or GIF of a decision, or of words a message says, is shown in that message, from a copy made in the reader's workspace before the message goes: completed into no conversation with the bot's token, one copy a workspace, and named by an image block of the message.
 Where Slack refuses the message while it still reads a copy just made, the message asks again after a wait, a few times within the hook's time, and only then goes without its pictures.
 What the message cannot show follows it as files: a WebP, which an image block does not take, and every picture Slack went on refusing.
 Why: pictures that follow a message read as two messages, the question in one and the picture its body speaks of in the other; Slack refuses a message that names a copy until it has read the copy, which its documentation does not say.
 Rejected: uploading into the conversation with the decision's blocks on the file's own message, where Slack documents text alone; a picture's public address in an image block, which makes it public to anyone with the link; asking Slack whether the copy is read, a scope for which each workspace installs the app again;
 a fixed wait before every such message, a guess; the pictures added to the message once read, two calls and a notification before them.
 Open: whether whoever reads the message sees a copy shared in no conversation, which only a real workspace shows.
-Spec: [messenger's decisions.md](../../plugins/messenger/docs/decisions.md), "Its pictures".
+Spec: [messenger's decisions.md](../../plugins/messenger/docs/decisions.md), "Its pictures"; [notices.md](../../plugins/messenger/docs/notices.md), "The pictures of a comment, a verdict and a run's closing words".
 
-## ADR-0028: A decision's picture is sent to Slack as the preview the console draws
+## ADR-0028: A picture is sent to Slack as the preview the console draws
 
-Each picture is read from the console as the preview it draws ([the console's ADR-0287](https://github.com/skillcdn/console/blob/main/docs/adr/documents-and-files.md)), at the size that keeps a screenshot's words readable when Slack opens it large, and as the file itself where the console draws none.
+Each picture is read from the console as the preview it draws ([the console's ADR-0287](https://github.com/skillcdn/console/blob/main/docs/adr/documents-and-files.md)), at the size that keeps a screenshot's words readable when Slack opens it large, and a decision's as the file itself where the console draws none.
+Of a comment's picture or a run's the preview is all the console hands a plugin, so one it draws none of is named and not sent.
 What is read is taken for a picture by its own first bytes, whatever its type says, and Slack is given the file's name ending as the bytes are.
 The plugin decodes no picture.
 Why: a photograph is megabytes at a size no reader sees in a message, held in the plugin's host and uploaded within a hook's time; the console decodes within bounds it reads off the picture's header, in a thread of its own.
 Rejected: decoding and shrinking in the plugin, a codec in every plugin that shows a picture and an untrusted picture decoded in a host nothing bounds, where the codecs tried call `fetch`, which the host refuses, or carry a decoder with a known overflow;
 a larger preview, more pixels of which a reader sees none in a message; the size the console's own pages show, too small for a screenshot's words.
-Spec: [messenger's decisions.md](../../plugins/messenger/docs/decisions.md), "Its pictures".
+Spec: [messenger's decisions.md](../../plugins/messenger/docs/decisions.md), "Its pictures"; [notices.md](../../plugins/messenger/docs/notices.md), "The pictures of a comment, a verdict and a run's closing words".
 
 ## ADR-0030: A decision's message is drawn again whole once it is answered, wherever that was
 

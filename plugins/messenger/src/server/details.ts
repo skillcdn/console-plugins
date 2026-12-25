@@ -6,13 +6,23 @@
 // plugin with `board:read`, to whom the console told of the event and to nobody else. Each part
 // is held to a few lines and cut at the end of one, the console's page linked for the rest; the
 // day's message says none of it. What a person wrote is escaped, and a diff is shown as text in a
-// block of code, never as markup.
+// block of code, never as markup. The pictures that came with a comment, a verdict or a run's
+// closing words are read with them, by what the console lists, for the message to show
+// (`pictures.ts`); a task's description has none of the console's own.
 import type { PluginContext } from "@skillcdn/console/plugin";
 import { z } from "@skillcdn/console/plugin";
 import { HOURS_AT_MOST } from "./collections.js";
 import { refusalCode } from "./integrations/hr/contract.js";
+import {
+  type FileRef,
+  type PictureSource,
+  type Pictures,
+  picturesOf,
+  type Shown,
+  shownAmong,
+} from "./pictures.js";
 import { type Block, clean, context, link, paragraph, safe, section } from "./slack/blocks.js";
-import { markupOf } from "./slack/markdown.js";
+import { type MarkupWords, markupOf } from "./slack/markdown.js";
 import type { serverWords } from "./words.js";
 
 type NoticeWords = ReturnType<typeof serverWords>["notice"];
@@ -33,6 +43,8 @@ export interface Excerpt {
   readonly markdown: string;
   readonly lines: number;
   readonly chars: number;
+  /** The pictures the words came with, a comment's or a run's, for the message to show. */
+  readonly pictures?: Pictures;
 }
 
 export interface Detail {
@@ -70,6 +82,14 @@ const NOTE = { lines: 4, chars: 400 } as const;
 const NAMES_AT_MOST = 5;
 /** What the console bounds a text it hands over to, read no further (its `MAX_BODY_LENGTH`). */
 const READ_AT_MOST = 20_000;
+/**
+ * The files a comment carries and the artifacts a run hands in at most, a list read no further
+ * (the console's `MAX_FILES_PER_COMMENT`, `MAX_ARTIFACTS_PER_RUN`); and the pictures of either a
+ * message shows, as many as a decision carries.
+ */
+const COMMENT_FILES_AT_MOST = 10;
+const RUN_ARTIFACTS_AT_MOST = 50;
+export const PICTURES_AT_MOST = 10;
 
 /** The fields of a task said as what they were and became, in this order. */
 const SHORT_FIELDS = ["title", "priority", "startsOn", "dueOn", "category", "reviewer"] as const;
@@ -241,26 +261,120 @@ export function excerptOf(
   return { markdown: markdown.slice(0, READ_AT_MOST), ...bound };
 }
 
-/** A comment's words whole, by the id an event names it by; none where it cannot be read. */
+/** A file as the console lists it with a comment, and with what a run handed in, where that is one. */
+const listedFile = z.object({
+  id: z.string().regex(ID),
+  file: z.object({
+    name: z.string(),
+    size: z.number().int().min(0),
+    contentType: z.string().max(200),
+  }),
+});
+
+/**
+ * The pictures among the files the console lists with a comment or a run, read as data: the list
+ * no further than the console lets one grow, an entry of another shape left out, as is a link a
+ * run handed in and a file that does not say it is a picture or that `named` does not take, the
+ * first ten of the rest.
+ */
+function picturesAmong(
+  listed: unknown,
+  most: number,
+  named: (name: string) => boolean = () => true,
+): FileRef[] {
+  if (!Array.isArray(listed)) {
+    return [];
+  }
+  const files = listed.slice(0, most).flatMap((entry: unknown): FileRef[] => {
+    const parsed = listedFile.safeParse(entry);
+    if (!parsed.success || !named(parsed.data.file.name)) {
+      return [];
+    }
+    const { id, file } = parsed.data;
+    return [{ id, name: clean(file.name, 200), contentType: file.contentType, size: file.size }];
+  });
+  return picturesOf(files).slice(0, PICTURES_AT_MOST);
+}
+
+/** The words with the pictures they came with, where there are any. */
+function withPictures(words: Excerpt, source: PictureSource, files: readonly FileRef[]): Excerpt {
+  return files.length === 0 ? words : { ...words, pictures: { source, files } };
+}
+
+/** What an address writes for some characters (`%20` for a space), a run of it. */
+const WRITTEN_FOR = /(?:%[0-9A-Fa-f]{2})+/g;
+
+/** A mark Markdown reads as the mark alone where a backslash is written before it. */
+const AFTER_BACKSLASH = /\\([!-/:-@[-`{-~])/g;
+
+/**
+ * Whether words hold a file's name: as it is once a backslash before a mark is taken off, or as
+ * an address writes it. A picture of a run is asked of the console only where its closing words
+ * hold its name, since the console answers those they place (`![words](name)`, or a link) and no
+ * other: this says of every name they place that they hold it, and whether they place one they
+ * hold is the console's to say.
+ */
+export function holdsName(words: string, name: string): boolean {
+  if (name.length === 0) {
+    return false;
+  }
+  const bare = words.replace(AFTER_BACKSLASH, "$1");
+  const read = bare.replace(WRITTEN_FOR, (written) => {
+    try {
+      return decodeURIComponent(written);
+    } catch {
+      return written;
+    }
+  });
+  return bare.includes(name) || read.includes(name);
+}
+
+/**
+ * A comment's words whole, by the id an event names it by, with the pictures among its files;
+ * none where it cannot be read.
+ */
 export async function commentOf(ctx: PluginContext, id: unknown): Promise<Excerpt | undefined> {
   if (typeof id !== "string" || !ID.test(id)) {
     return undefined;
   }
   try {
-    return excerptOf((await ctx.console.comments.get(id))?.body, SAID);
+    const comment: { readonly body?: unknown; readonly files?: unknown } | null =
+      await ctx.console.comments.get(id);
+    const words = excerptOf(comment?.body, SAID);
+    return words === undefined
+      ? undefined
+      : withPictures(
+          words,
+          { kind: "comment", id },
+          picturesAmong(comment?.files, COMMENT_FILES_AT_MOST),
+        );
   } catch (error) {
     ctx.log.warn("a comment was not read for its words", { code: refusalCode(error) });
     return undefined;
   }
 }
 
-/** A run's closing words, by the id an event names it by; none where it cannot be read. */
+/**
+ * A run's closing words, by the id an event names it by, with the pictures among what it handed
+ * in that the words hold the name of; none where it cannot be read.
+ */
 export async function summaryOf(ctx: PluginContext, id: unknown): Promise<Excerpt | undefined> {
   if (typeof id !== "string" || !ID.test(id)) {
     return undefined;
   }
   try {
-    return excerptOf((await ctx.console.runs.get(id))?.summary, SAID);
+    const run: { readonly summary?: unknown; readonly artifacts?: unknown } | null =
+      await ctx.console.runs.get(id);
+    const words = excerptOf(run?.summary, SAID);
+    return words === undefined
+      ? undefined
+      : withPictures(
+          words,
+          { kind: "run", id },
+          picturesAmong(run?.artifacts, RUN_ARTIFACTS_AT_MOST, (name) =>
+            holdsName(words.markdown, name),
+          ),
+        );
   } catch (error) {
     ctx.log.warn("a run was not read for its closing words", { code: refusalCode(error) });
     return undefined;
@@ -326,7 +440,7 @@ export function noteOf(note: unknown): string | undefined {
 /** Markdown held to its first lines and characters in Slack's markup, and whether it was cut. */
 export function excerptMarkup(
   excerpt: Excerpt,
-  picture: (name: string) => string,
+  words: MarkupWords,
 ): { readonly text: string; readonly cut: boolean } {
   const lines = excerpt.markdown.split("\n");
   // Blank lines count for nothing: a paragraph's break is no line of what was said.
@@ -343,7 +457,7 @@ export function excerptMarkup(
   }
   const more =
     kept.length < lines.length && lines.slice(kept.length).some((line) => line.trim().length > 0);
-  const { text, cut } = markupOf(kept.join("\n"), { picture }, excerpt.chars);
+  const { text, cut } = markupOf(kept.join("\n"), words, excerpt.chars);
   return { text, cut: cut || more };
 }
 
@@ -369,13 +483,16 @@ function valueWords(words: NoticeWords, value: FieldValue, thisYear: number): st
 /**
  * What a message sent at once says of a thing under its line, as Slack's blocks: a task's
  * standing, what its fields were and became, whoever was put on it or taken off, the lines its
- * description changed by in a block of code, the first lines of what was said, an answer's note.
+ * description changed by in a block of code, the first lines of what was said, with the pictures
+ * of it the message shows, each in place of the line that is that picture alone, else after the
+ * words, an answer's note.
  */
 export function detailBlocks(
   words: NoticeWords,
   detail: Detail,
   url: string | null,
   thisYear: number,
+  shown: readonly Shown[] = [],
 ): Block[] {
   const blocks: Block[] = [];
   const onConsole = (said: string) => (url === null ? said : `${said} — ${link(url, words.open)}`);
@@ -422,12 +539,14 @@ export function detailBlocks(
     }
   }
   if (detail.text !== undefined) {
-    const { text, cut } = excerptMarkup(detail.text, words.decide.picture);
-    if (text.length > 0) {
-      blocks.push(section(cut ? `${text}\n…` : text));
-      if (cut && url !== null) {
-        blocks.push(context(link(url, words.decide.more)));
-      }
+    const excerpt = detail.text;
+    const said = shownAmong(
+      (place) => excerptMarkup(excerpt, { picture: words.decide.picture, shown: place }),
+      shown,
+    );
+    blocks.push(...said.blocks);
+    if (said.blocks.length > 0 && said.cut && url !== null) {
+      blocks.push(context(link(url, words.decide.more)));
     }
   }
   if (detail.note !== undefined) {
