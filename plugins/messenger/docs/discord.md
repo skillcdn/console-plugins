@@ -52,7 +52,7 @@ Who starts it: an administrator of the console accepts; the messenger role says 
 A server is listed once the bot is seen in it (`GET /users/@me/guilds`, with `discord-connect` and every hour) and waits (`pending`): nothing is said to the console of its accounts and no role is given there.
 Twenty servers are kept at the most.
 
-The command `discord-server <id>`:
+The command `discord-server <id>`, the server's id given in place as `discord-choices` takes it, or by `--server`:
 
 - `--accept`, an administrator's alone as a Slack workspace's is ([ADR-0016](../../../docs/adr/messenger.md)): the server is asked of Discord itself, connected, its one command written (`/link`, 연결 in Korean), its entrance set to the channel Discord says it greets in unless one is named, the links said to the console and their roles given.
   Anyone else is refused (`forbidden`).
@@ -81,7 +81,7 @@ The query `discord-choices <id>`, asked of Discord each time and kept nowhere: w
 
 A server the bot left is taken away, asked of the server itself before the list is believed; one that waited and went is forgotten; one taken away that the bot is in again waits again, keeping what it named.
 
-Tests: `discord/servers.test.ts`, `discord/choices.test.ts`.
+Tests: `discord/servers.test.ts`, `discord/choices.test.ts`; `skills.test.ts`, "takes a Discord server's id in place".
 
 ## Answer what Discord sends
 

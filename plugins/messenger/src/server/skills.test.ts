@@ -3,7 +3,7 @@
 // written, and `console-plugin check` reads a skill's format and never its commands. What a line
 // means is still read by hand.
 import { readdirSync, readFileSync } from "node:fs";
-import type { ArgDescription } from "@skillcdn/console/plugin";
+import { type ArgDescription, parseArgv } from "@skillcdn/console/plugin";
 import { describe, expect, it } from "vitest";
 import plugin from "./index.js";
 
@@ -75,6 +75,32 @@ function faultsOf(line: string): string[] {
       }
     }
   }
+  // A word that is no flag and no flag's value stands in a place, and the console refuses a word
+  // in a place the command does not have: `discord-server <id>` was written so in the skill while
+  // the command took the server by `--server` alone.
+  const places = Object.values(operation.args).filter((one) => one.positional === true).length;
+  const words = line
+    .replaceAll(/<[^>]*>/g, "<value>")
+    .replaceAll(/[[\]]|\.\.\./g, " ")
+    .split(/\s+/)
+    .slice(1)
+    .filter((word) => word.length > 0);
+  let placed = 0;
+  for (let index = 0; index < words.length; index += 1) {
+    const word = words[index] ?? "";
+    if (!word.startsWith("--")) {
+      placed += 1;
+      continue;
+    }
+    const flag = word.slice(2).split("=")[0] ?? "";
+    const alone = flag === "json" || operation.args[flag]?.type === "boolean";
+    if (!alone && !word.includes("=")) {
+      index += 1;
+    }
+  }
+  if (placed > places) {
+    faults.push(`${name} takes ${places} in place, and the line writes ${placed}`);
+  }
   return faults;
 }
 
@@ -89,6 +115,24 @@ describe("what the documents name", () => {
     expect(faultsOf("route C0123 --nothing")).toEqual(["route has no --nothing"]);
     expect(faultsOf("route C0123 --as nobody")).toEqual(["--as of route takes no nobody"]);
     expect(faultsOf("nothing")).toEqual(["no command or query nothing"]);
+    expect(faultsOf("route C0123 C0456")).toEqual([
+      "route takes 1 in place, and the line writes 2",
+    ]);
+    expect(faultsOf("route <channel id> [--as <name>]... --json")).toEqual([]);
+  });
+
+  it("takes a Discord server's id in place, as the skill writes it, and by its flag still", () => {
+    // The console parses the words against the definition: 0.16 took the id by `--server` alone,
+    // and refused the line the skill and the Connection page's hints write.
+    const server = "300000000000000001";
+    for (const name of ["discord-server", "discord-choices"]) {
+      const args = operations.get(name)?.args ?? {};
+      expect(parseArgv(args, [server])).toMatchObject({ values: { server } });
+      expect(parseArgv(args, ["--server", server])).toMatchObject({ values: { server } });
+    }
+    expect(
+      parseArgv(operations.get("discord-server")?.args ?? {}, [server, "--accept"]),
+    ).toMatchObject({ values: { server, accept: true } });
   });
 
   it("leaves no command or query to the help alone", () => {

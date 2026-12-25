@@ -461,7 +461,11 @@ const idArg = (about: string) => arg.text({ about, optional: true, max: 20 });
 export const discordServer = defineCommand({
   about: "Accepts a Discord server, or says its roles, its entrance and its agents' channel.",
   args: {
-    server: arg.text({ about: "the server's id at Discord, as status lists them", max: 20 }),
+    server: arg.text({
+      about: "the server's id at Discord, as status lists them",
+      max: 20,
+      positional: true,
+    }),
     accept: arg.boolean({
       about: "accept the server, as an administrator of the console",
       optional: true,
