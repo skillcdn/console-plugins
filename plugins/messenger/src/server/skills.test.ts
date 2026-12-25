@@ -21,6 +21,7 @@ const documents = [...skills, "SKILLCDN.md", "README.md", ...pages];
 const THE_CONSOLES = new Set([
   "<command>",
   "capabilities",
+  "close-notice",
   "disable",
   "enable",
   "grant",

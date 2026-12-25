@@ -156,8 +156,16 @@ function namesForm(
     );
     return row;
   };
+  // The invite is nothing Discord lists to the bot: it is pasted, and the command asks Discord of it.
+  const invite = input("url", {
+    value: server.inviteUrl ?? "",
+    placeholder: d.invitePlaceholder,
+    maxLength: 100,
+  });
+  const inviteField = field(d.invite, invite, d.inviteHint);
   if (listed === undefined) {
-    return form(fields(waiting(d), waiting(d), waiting(d)), said);
+    invite.disabled = true;
+    return form(fields(waiting(d), waiting(d), waiting(d)), inviteField, said);
   }
   const notes: HTMLElement[] = [];
   let memberRole: Naming;
@@ -196,6 +204,7 @@ function namesForm(
   const node = form(
     ...notes,
     fields(memberRole.node, agentRole.node, entrance.node),
+    inviteField,
     actions(save, button(d.listAgain, again, "secondary")),
     said,
   );
@@ -208,6 +217,14 @@ function namesForm(
       ...changed("member-role", memberRole, server.memberRoleId),
       ...changed("agent-role", agentRole, server.agentRoleId),
       ...changed("entrance", entrance, server.entranceChannelId),
+      ...changed(
+        "invite",
+        {
+          node: invite,
+          value: () => (invite.value.trim().length === 0 ? NONE : invite.value.trim()),
+        },
+        server.inviteUrl,
+      ),
     });
   });
   return node;

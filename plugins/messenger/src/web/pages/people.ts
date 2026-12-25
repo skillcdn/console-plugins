@@ -1,11 +1,13 @@
 // The people page: each person and how they stand with Slack, matched to an account by email or
 // why not, with the way to match everyone again now; and under them whoever linked an account at
 // Discord, a person by a sign-in there and an agent account by its bot's mark, with how their
-// roles stand and the way to drop a link. The pictures come through the bridge.
+// roles stand and the way to drop a link, and whoever is asked to link and has not. The pictures
+// come through the bridge.
 import type { PluginFrame } from "@skillcdn/console/plugin/web";
 import type { DiscordPeopleReport, MatchState, PeopleReport } from "../../shared/contracts.js";
 import {
   badge,
+  beside,
   button,
   callout,
   DASH,
@@ -13,6 +15,7 @@ import {
   el,
   empty,
   errorBlock,
+  group,
   muted,
   page,
   pageHead,
@@ -25,6 +28,7 @@ import {
   statusLine,
   type Tone,
   table,
+  toolbar,
   twice,
   watch,
   who,
@@ -39,13 +43,40 @@ const TONES: Readonly<Record<MatchState, Tone>> = {
   not_checked: "neutral",
 };
 
-/** Who is linked at Discord: a row each, with the press that drops the link. */
+/**
+ * Who is asked to link at Discord and has not, by name, people before agent accounts: whom whoever
+ * keeps the messenger would otherwise find by holding the links against the console's people.
+ */
+function unlinkedPart(
+  frame: PluginFrame,
+  words: Words,
+  report: DiscordPeopleReport,
+): HTMLElement[] {
+  const w = words.people;
+  const d = w.discord;
+  if (report.unlinkedTotal === 0) {
+    return [];
+  }
+  const people = report.unlinked.map((one) =>
+    one.kind === "agent"
+      ? beside(who(frame, one.person), badge(d.kinds.agent, "accent"))
+      : who(frame, one.person),
+  );
+  return [
+    group(d.unlinked(String(report.unlinkedTotal)), toolbar(...people), muted(d.unlinkedHint)),
+    ...(report.unlinkedTotal > report.unlinked.length
+      ? [muted(w.more(String(report.unlinked.length), String(report.unlinkedTotal)))]
+      : []),
+  ];
+}
+
+/** Who is linked at Discord: a row each, with the press that drops the link; then who is not. */
 function discordPanel(frame: PluginFrame, words: Words, report: DiscordPeopleReport): HTMLElement {
   const w = words.people;
   const d = w.discord;
   const when = dateTimeIn(frame.context.language);
   if (report.total === 0) {
-    return panel(d.title, muted(d.nobody));
+    return panel(d.title, muted(d.nobody), ...unlinkedPart(frame, words, report));
   }
   // One line for every press of the panel, kept over the drawing that follows a command.
   const said = statusLine("discord-people");
@@ -75,6 +106,7 @@ function discordPanel(frame: PluginFrame, words: Words, report: DiscordPeopleRep
       ? [muted(w.more(String(report.people.length), String(report.total)))]
       : []),
     said,
+    ...unlinkedPart(frame, words, report),
   );
 }
 

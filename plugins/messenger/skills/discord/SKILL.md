@@ -27,10 +27,11 @@ Whoever holds the role `messenger` keeps this; a server is accepted by an admini
 | List an accepted server's roles and text channels by name, with their ids, and why one cannot be named (`refused`) | `console plugin messenger discord-choices <server id>` |
 | Name the role a linked person is given, and the one a linked agent account's bot is; `none` gives none | `console plugin messenger discord-server <server id> [--member-role <role id>] [--agent-role <role id>]` |
 | Name the text channel a bot proves itself in | `console plugin messenger discord-server <server id> --entrance <channel id>` |
+| Name the invite a member who is not in the server joins it by, one that never expires; `none` names none | `console plugin messenger discord-server <server id> --invite <https://discord.gg/code>` |
 | Make the channel the agent accounts alone see | `console plugin messenger discord-server <server id> --agents-channel` |
 | Disconnect a server: it waits again, the roles given there taken back | `console plugin messenger discord-server <server id> --disconnect` |
 | Take the bot out of a server that waits | `console plugin messenger discord-server <server id> --leave` |
-| See who is linked, and how their roles stand | `console plugin messenger discord-people [--limit <n>]` |
+| See who is linked and how their roles stand, and who is asked to link and has not (`unlinked`) | `console plugin messenger discord-people [--limit <n>]` |
 | Drop someone's link | `console plugin messenger discord-unlink --person <login>` |
 
 An id is Discord's own number, 17 to 20 digits: `discord-status` lists the servers' and `discord-choices` a server's roles and channels, so never ask a person to look one up.

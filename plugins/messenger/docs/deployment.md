@@ -7,13 +7,16 @@ Read it before you change the manifest's `console` range or `dataVersion`, and b
 
 The README says the console the manifest asks for, and why that one.
 A console of the 0.8 line answers a call on a plugin that waits for consent to its new version with a code of its own, `plugin.needs_consent`, which the messenger reads as HR being off.
-From 0.8.1 it refuses a call whose secret holds no value to use with `plugin.secret_unset`, by which the bot token kept from before it was kept per workspace is found and moved; a console of 0.8.0 says that in words the messenger no longer reads, so the manifest asks for 0.8.1.
+From 0.8.1 it refuses a call whose secret holds no value to use with `plugin.secret_unset`, by which the bot token kept from before it was kept per workspace is found and moved; a console of 0.8.0 says that in words the messenger no longer reads, so the manifest asked for 0.8.1.
+From 0.8.2 it shows on its front page the notices a manifest declares, tells of each once, and keeps a page to an optional capability; a console before refuses a manifest that names either, so the manifest asks for 0.8.2.
 No console before runs this version, so what one of them did otherwise is said nowhere here.
 
 ## An upgrade of the records
 
 An upgrade from data version 3 writes each member's choice in the shape of now, the kinds they turned off kept off, by the `migrate` role; a console that did not run it reads a record of before as it stands.
 An upgrade from a messenger before data version 3 makes the one connection of before the app and its workspace, the default; the bot token kept until then is moved under its workspace by the upgrade where the deployment gives the `migrate` role the sign-in configuration, else by the first call to Slack that needs it, or the hourly job.
+
+An upgrade from data version 5 writes on each Discord server that it names no invite yet; the hourly job does the same where the upgrade did not run.
 
 ## Measured on a real Slack workspace
 

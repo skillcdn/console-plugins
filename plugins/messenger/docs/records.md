@@ -1,11 +1,11 @@
 # Records, roles and capabilities
 
 A page of the messenger's design, which stands beside the rows of the [README](../README.md#the-design): the collections, what goes through each door the data leaves by, the roles, the capabilities, the board, the settings and the pages; Discord's are on [discord](discord.md#records-doors-and-settings).
-Read it before you change a collection, `dataVersion`, a role, a capability, a setting or a page of the manifest, or open a door wider; whom each door is open to is in the README's [Who reads what](../README.md#who-reads-what).
+Read it before you change a collection, `dataVersion`, a role, a capability, a setting, a page or a notice of the manifest, or open a door wider; whom each door is open to is in the README's [Who reads what](../README.md#who-reads-what).
 
 ## Collections
 
-Data version 5.
+Data version 6.
 The console's record routes answer them to an administrator, and a member's own choice and what waits for them to that member; whoever keeps the messenger reads the queries ([Who reads what](../README.md#who-reads-what)).
 
 - `apps`, one record: the app's id and client id, the language of the names the app shows, the app's name and its bot's as chosen, the icon chosen, the one Slack took last and why Slack did not take it, whether its manifest holds the shortcut and that manifest's digest, the installation links good now (state, until when, who asked), the last problem, when the configuration token was renewed.
@@ -121,6 +121,11 @@ Under Operations:
 
 - Connection (the steps that connect Slack, the workspaces with their default and the way to take each away, the projects told in another than the default where there are several, how the app stands, HR, a test; under them Discord's part), Routes, People and Activity, each for the role `messenger`.
 - My Slack notifications, for every member: which of what the console tells them reaches them in Slack, at once or daily and when, where they are told, and the way to the console's own settings of what they are told at all.
-- My Discord account, for every member: their account linked, and their role in each server.
+- My Discord account, for every member while `outbound:discord.com` is on (`capability`): their account linked, their role in each server, and the way into one they are not in.
 
 No page on a project, and no widget.
+
+## Notices
+
+Two, both for the role `member` and both kept to `outbound:discord.com`: `discord-account`, which leads a person to My Discord account, and `discord-bot`, which gives an agent account the command `discord-bot`.
+When each stands, and for whom it is over: [discord accounts](discord-accounts.md#ask-whoever-has-not-linked).

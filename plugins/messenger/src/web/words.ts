@@ -163,6 +163,9 @@ export interface Words {
       readonly agentRoleHint: string;
       readonly entrance: string;
       readonly entranceHint: string;
+      readonly invite: string;
+      readonly inviteHint: string;
+      readonly invitePlaceholder: string;
       readonly nameNone: string;
       readonly listing: string;
       readonly listAgain: string;
@@ -241,6 +244,8 @@ export interface Words {
       readonly rolesOf: (given: string, of: string) => string;
       readonly unlink: string;
       readonly unlinkSure: string;
+      readonly unlinked: (count: string) => string;
+      readonly unlinkedHint: string;
     };
   };
   readonly notifications: {
@@ -289,6 +294,8 @@ export interface Words {
     readonly noServers: string;
     readonly standing: Readonly<Record<"given" | "waiting" | "blocked" | "none", string>>;
     readonly standingHint: Readonly<Record<"waiting" | "blocked" | "none", string>>;
+    readonly join: (server: string) => string;
+    readonly joinHint: string;
     readonly agentsChannel: string;
     readonly retry: string;
     readonly disconnect: string;
@@ -525,6 +532,10 @@ const EN: Words = {
       agentRoleHint: "Given to each agent account's bot, and opens the agents' channel.",
       entrance: "Entrance channel",
       entranceHint: "Where an agent account's bot proves it is the account's own.",
+      invite: "Invite link",
+      inviteHint:
+        "Shown on My Discord account to a member who is not in the server yet. One that never expires; left empty, no way in is shown.",
+      invitePlaceholder: "https://discord.gg/…",
       nameNone: "None",
       listing: "Reading from Discord…",
       listAgain: "Read the list again",
@@ -636,6 +647,9 @@ const EN: Words = {
       rolesOf: (given, of) => `${given} of ${of} given`,
       unlink: "Drop the link",
       unlinkSure: "Press again to drop it",
+      unlinked: (count) => `Not linked yet · ${count}`,
+      unlinkedHint:
+        "The console's front page asks each of them to link, and tells them of it once. A person signs in at Discord themselves; nobody links for them.",
     },
   },
   notifications: {
@@ -727,6 +741,8 @@ const EN: Words = {
         "The bot may not give it in this server yet. It follows once whoever keeps the messenger has mended that.",
       none: "This server names no role for a linked account.",
     },
+    join: (server) => `Join ${server}`,
+    joinHint: "Not in the server yet? Join it with the account you link:",
     agentsChannel: "Agents' channel",
     retry: "Try my roles again",
     disconnect: "Disconnect",
@@ -1009,6 +1025,10 @@ const KO: Words = {
       agentRoleHint: "에이전트 계정의 봇에게 주며, 에이전트 전용 채널을 엽니다.",
       entrance: "입장 채널",
       entranceHint: "에이전트 계정의 봇이 그 계정의 봇임을 확인받는 곳입니다.",
+      invite: "초대 링크",
+      inviteHint:
+        "아직 서버에 없는 구성원에게 내 Discord 계정 페이지에서 보여 줍니다. 만료되지 않는 초대여야 하고, 비워 두면 들어오는 길을 보여 주지 않습니다.",
+      invitePlaceholder: "https://discord.gg/…",
       nameNone: "지정 안 함",
       listing: "Discord에서 읽는 중…",
       listAgain: "목록 다시 읽기",
@@ -1119,6 +1139,9 @@ const KO: Words = {
       rolesOf: (given, of) => `${of}개 중 ${given}개 부여`,
       unlink: "연결 끊기",
       unlinkSure: "한 번 더 누르면 끊습니다",
+      unlinked: (count) => `아직 연결하지 않음 · ${count}명`,
+      unlinkedHint:
+        "콘솔 첫 화면이 각자에게 연결하라고 안내하고, 알림을 한 번 보냅니다. 사람은 Discord에 직접 로그인해야 하며, 대신 연결해 줄 수 없습니다.",
     },
   },
   notifications: {
@@ -1209,6 +1232,8 @@ const KO: Words = {
       blocked: "봇이 아직 이 서버에서 역할을 줄 수 없습니다. 메신저 담당이 고치면 역할을 받습니다.",
       none: "이 서버에는 연결된 계정에 줄 역할이 지정되어 있지 않습니다.",
     },
+    join: (server) => `${server} 들어가기`,
+    joinHint: "아직 서버에 없나요? 연결할 계정으로 들어오세요.",
     agentsChannel: "에이전트 전용 채널",
     retry: "역할 다시 받기",
     disconnect: "연결 끊기",

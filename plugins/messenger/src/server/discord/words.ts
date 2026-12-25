@@ -46,6 +46,11 @@ export interface DiscordWords {
     readonly noProof: string;
     readonly notMarked: (mark: string) => string;
     readonly notABot: (id: string) => string;
+    readonly botAsked: string;
+    readonly invalidInvite: string;
+    readonly unknownInvite: string;
+    readonly inviteElsewhere: string;
+    readonly inviteExpires: string;
   };
   /** What is wrong with the application or in a server, by its code; the detail is Discord's word. */
   readonly problem: Readonly<Record<AppProblem | ServerProblem, (detail: string) => string>>;
@@ -62,6 +67,7 @@ export interface DiscordWords {
     readonly linked: (name: string) => string;
     readonly standing: (server: string, role: RoleStanding) => string;
     readonly agentsChannel: (id: string) => string;
+    readonly joinAt: (url: string) => string;
     readonly linkAt: (url: string) => string;
     readonly unlinked: (name: string) => string;
     readonly rolesKept: (servers: string) => string;
@@ -144,6 +150,14 @@ const EN: DiscordWords = {
     notMarked: (mark) =>
       `The bot has not left ${mark} on the message yet: leave it with the bot's own token, then confirm again.`,
     notABot: (id) => `${id} is no bot at Discord.`,
+    botAsked:
+      "Say which bot at Discord is this account's own: discord-bot --bot <the bot's user id>, then leave the mark it asks for and run discord-bot --confirm. An account with no bot at Discord closes the notice: console plugin messenger close-notice discord-bot.",
+    invalidInvite:
+      "That is no invite link of Discord's: give one as Discord writes it, https://discord.gg/<code>, or none.",
+    unknownInvite: "Discord knows no such invite: it was deleted, or it has ended.",
+    inviteElsewhere: "That invite leads into another server.",
+    inviteExpires:
+      "That invite ends: make one that never expires (Invite people, Edit invite link, Expire after: Never), since every member is shown it for as long as it is kept.",
   },
   problem: {
     role_order: () =>
@@ -180,6 +194,7 @@ const EN: DiscordWords = {
           : role === "blocked"
             ? `${server}: the bot could not give the role; it follows once whoever keeps the server has mended that.`
             : `${server}: names no role.`,
+    joinAt: (url) => `Not in the server yet? Join it here: ${url}`,
     agentsChannel: (id) => `The agents' channel is discord:${id}.`,
     linkAt: (url) =>
       `Open this address in the browser you are signed in to the console with, within ten minutes, and approve at Discord:\n${url}`,
@@ -292,6 +307,14 @@ const KO: DiscordWords = {
     notMarked: (mark) =>
       `봇이 아직 메시지에 ${mark} 표시를 남기지 않았습니다. 봇 자신의 토큰으로 남긴 뒤 다시 확인하세요.`,
     notABot: (id) => `${asSubject(id)} Discord의 봇이 아닙니다.`,
+    botAsked:
+      "이 계정의 Discord 봇을 알려 주세요. discord-bot --bot <봇의 사용자 ID>를 실행하고, 안내하는 표시를 남긴 뒤 discord-bot --confirm을 실행합니다. Discord 봇이 없는 계정은 안내를 닫으세요: console plugin messenger close-notice discord-bot.",
+    invalidInvite:
+      "Discord 초대 링크가 아닙니다. Discord가 적는 그대로 https://discord.gg/<코드>를 주거나 none을 주세요.",
+    unknownInvite: "Discord에 없는 초대입니다. 삭제되었거나 만료되었습니다.",
+    inviteElsewhere: "다른 서버로 들어가는 초대입니다.",
+    inviteExpires:
+      "만료되는 초대입니다. 만료되지 않는 초대를 만들어 주세요(초대하기 › 초대 링크 편집 › 만료 기간: 만료 없음). 지정해 둔 동안 모든 구성원에게 보이기 때문입니다.",
   },
   problem: {
     role_order: () =>
@@ -330,6 +353,7 @@ const KO: DiscordWords = {
           : role === "blocked"
             ? `${server}: 봇이 역할을 주지 못했습니다. 서버 담당이 고치면 받습니다.`
             : `${server}: 지정된 역할이 없습니다.`,
+    joinAt: (url) => `아직 서버에 없다면 여기로 들어오세요: ${url}`,
     agentsChannel: (id) => `에이전트 전용 채널은 discord:${id}입니다.`,
     linkAt: (url) =>
       `콘솔에 로그인한 브라우저에서 10분 안에 이 주소를 열고 Discord에서 승인하세요.\n${url}`,

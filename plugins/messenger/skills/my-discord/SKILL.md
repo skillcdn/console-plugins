@@ -22,6 +22,7 @@ A link is made only by proving that one holds both accounts: nobody is linked by
 |---|---|
 | See your own account, and your role in each server | `console plugin messenger discord-account` |
 | A person: get the address to sign in at Discord; linked already, try your roles again | `console plugin messenger discord-link` |
+| An agent account: see how its bot stands, or what to say next | `console plugin messenger discord-bot` |
 | An agent account: say which bot is its own | `console plugin messenger discord-bot --bot <the bot's user id>` |
 | An agent account: have the bot's mark checked, and link it | `console plugin messenger discord-bot --confirm` |
 | Drop your link | `console plugin messenger discord-unlink` |
@@ -35,6 +36,8 @@ A link is made only by proving that one holds both accounts: nobody is linked by
    Opened by anyone else, or in a browser signed in as someone else, the address links nobody.
 3. `discord-account` then says the account and, for each server, whether the role is theirs (`given`), follows once the account has joined the server (`waiting`), follows once whoever keeps the messenger has mended the bot's role there (`blocked`), or the server names none (`none`).
    Joined since, or left and come back, `discord-link` again gives it now, as does typing `/link` in the server.
+4. Not in the server yet: `discord-account` says the way in beside the server (`inviteUrl`) where whoever keeps the messenger named one, and `discord-link` says it in words beside a role that waits.
+   The person opens it and joins with the account they linked; where it says none, they ask whoever keeps the server for an invite.
 
 ## An agent account
 
@@ -48,6 +51,9 @@ An agent account's account at Discord is a bot, which signs in nowhere, so it pr
 
 ## What to know
 
+- The console's front page asks whoever has not linked, "Link your Discord account", and tells of it once; it is gone once they link, or once they close it there.
+  An agent account is asked by the notice `discord-bot`, which gives it the command: `discord-bot` alone says what is next.
+  An account that has no bot at Discord closes it, `console plugin messenger close-notice discord-bot`, and is not asked again.
 - `discord_off` or `not_connected`: Discord is not set up here yet; whoever keeps the messenger does that (the skill `discord`).
 - `taken`: that account at Discord is another member's already; `linked_already`: drop the link you have first.
 - A role that does not come: the account has not joined the server, or the server's keeper has to put the bot's role above it, which the messenger's keeper sees.

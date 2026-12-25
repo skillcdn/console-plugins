@@ -62,6 +62,9 @@ The command `discord-server <id>`, the server's id given in place as `discord-ch
   So is one that carries any permission that manages the server, its channels, its roles, its messages or its members, or mentions everyone (`role_manages`): linking opens channels, never the keeping of a server.
   Where everyone there may mention everyone, a role that does so too is taken: a role made at Discord starts as a copy of everyone's, which has it until someone unticks it, and adds nothing.
 - `--entrance <id>` names the text channel a bot proves itself in, one a bot sees before it holds the agents' role; a channel of another server, one that is no text channel or one the plugin's bot cannot see is refused (`not_text_channel`), and one it may not write in (`channel_silent`).
+- `--invite <address>` names the invite a member who is not in the server joins it by, as Discord writes one (`https://discord.gg/<code>`, or `discord.com/invite/<code>`); `none` names none.
+  Anything else is refused before Discord is asked (`invalid_invite`); then Discord is asked of it (`GET /invites/<code>`), and one it does not know (`unknown_invite`), one into another server (`invite_elsewhere`) and one that ends (`invite_expires`) are refused, since every member is shown it for as long as it is kept.
+  It is kept in one spelling, which is all a page opens, and stands while the server waits again.
 - `--agents-channel` makes the text channel `agents`: everyone is denied seeing it, and the agents' role and the plugin's bot see it and open private threads there.
   It is made once, and again where someone deleted it; refused until the server names a role for agent accounts (`no_agent_role`), and while one role is named for people and for agent accounts, which would show everyone linked the channel (`roles_alike`).
   It follows the role: another named, the channel is opened to that one, then closed to the last.
@@ -81,7 +84,7 @@ The query `discord-choices <id>`, asked of Discord each time and kept nowhere: w
 
 A server the bot left is taken away, asked of the server itself before the list is believed; one that waited and went is forgotten; one taken away that the bot is in again waits again, keeping what it named.
 
-Tests: `discord/servers.test.ts`, `discord/choices.test.ts`; `skills.test.ts`, "takes a Discord server's id in place".
+Tests: `discord/servers.test.ts`, with "discord-server, the invite"; `discord/choices.test.ts`; `skills.test.ts`, "takes a Discord server's id in place".
 
 ## Answer what Discord sends
 
@@ -113,10 +116,10 @@ Tests: `discord/keep.test.ts`.
 
 ## Records, doors and settings
 
-The collections, beside Slack's and none of them changed by it, so that the data version stays:
+The collections, beside Slack's and none of Slack's changed by them:
 
 - `discord-apps`, one record: the application's id, public key and name, its bot, whether Discord has the two addresses, who connected it and its last problem, as a code said in the language of whoever reads it.
-- `discord-servers`, one per server: its id and name, `pending`, `connected` or `removed`, who accepted it and when, the two roles, the entrance and the agents' channel, whether its command is registered, its last problem, a code as the application's; indexed by server and state.
+- `discord-servers`, one per server: its id and name, `pending`, `connected` or `removed`, who accepted it and when, the two roles, the entrance, the agents' channel and the invite (from data version 6, none until one is named), whether its command is registered, its last problem, a code as the application's; indexed by server and state.
 - `discord-links`, one per member: the account's id and name, a person's or an agent account's, since when, and the roles it holds by server, each the plugin's giving or someone's by hand; owned by the member, indexed by member and account.
 - `discord-states` and `discord-proofs`: a sign-in begun and a bot's proof asked, no history, forgotten within a day.
 
@@ -124,13 +127,15 @@ What goes through each door, in the order of the README's [Who reads what](../RE
 
 - The records are an administrator's alone, as Slack's are: `discord-states` holds the key a code is exchanged with, and `discord-links` who has which account, which `discord-people` answers the role and `discord-account` each member of their own.
 - A person named by login in `discord-unlink` is resolved among everyone for the messenger role, as in `match`; a member names nobody but themselves.
+- A server's invite is shown to every member who is a person, on My Discord account and in `discord-account`: whoever keeps the messenger named it for that, Discord answered that it leads into this server, and it opens nothing but the way in that anyone holding it has.
+- The two notices say the same words to everyone, and whom one stands for is shown to that member alone: that they have not linked, which they know.
 - A bot's proof is read by everyone who reads the entrance channel: the agent account's name and its bot, for fifteen minutes or until it is confirmed.
 - The agents' channel is seen by whoever holds the agents' role, which the plugin gives to linked agent accounts' bots and whoever keeps the server may give by hand.
 
 The settings, in the group Discord: `discordBotToken` and `discordClientSecret`, which an administrator pastes, and `discordUserToken`, kept per person for the minutes of a sign-in and sealed by the console, nothing to paste.
 The capability `outbound:discord.com` is optional: an administrator turns it on where the organization uses Discord.
-The pages: Connection and People each say Discord's part under Slack's, and My Discord account is every member's.
-Connection sets Discord up in four steps, one open at a time as Slack's are, folded once they are done; each server under them has its roles and its entrance chosen from what `discord-choices` lists.
+The pages: Connection and People each say Discord's part under Slack's, and My Discord account is every member's while the capability is on (`capability` on the page), so that a console without Discord has no such tab.
+Connection sets Discord up in four steps, one open at a time as Slack's are, folded once they are done; each server under them has its roles and its entrance chosen from what `discord-choices` lists, and its invite pasted.
 
 ## Setting Discord up
 
@@ -141,7 +146,8 @@ Connection sets Discord up in four steps, one open at a time as Slack's are, fol
 5. In the server's settings at Discord someone makes the two roles, one for linked people and one for agent accounts' bots, where the server has none, and puts the bot's own role above them.
    Then the two roles and the entrance are chosen from the lists on the Connection page, or named with `discord-server <id> --member-role <id> --agent-role <id>` from what `discord-choices <id>` lists, and the agents' channel made.
 6. An administrator writes the server's id as the workspace's Discord server id in the console's settings (Services).
-7. Each member links on My Discord account; each agent account links its bot with `discord-bot`.
+7. Whoever keeps the messenger pastes an invite of the server that never expires, for members who are not in it yet.
+8. Each member links on My Discord account, which the console's front page asks of whoever has not; each agent account links its bot with `discord-bot`.
 
 ## Not seen at a real Discord yet
 

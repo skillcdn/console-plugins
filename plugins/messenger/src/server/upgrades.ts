@@ -14,6 +14,7 @@ import {
   threads,
   waiting,
 } from "./collections.js";
+import { discordServers } from "./discord/records.js";
 import { offOf } from "./notices.js";
 
 /** The secret the bot's token is kept in, by workspace from data version 3. */
@@ -234,6 +235,18 @@ export async function toVersion5(ctx: PluginContext): Promise<void> {
   }
 }
 
+/**
+ * Data version 6: a Discord server keeps the invite a member joins it by, none until whoever keeps
+ * the messenger names one. A server already so is left as it is.
+ */
+export async function toVersion6(ctx: PluginContext): Promise<void> {
+  for (const record of await everyRecord(ctx, discordServers.name)) {
+    if (record.data.inviteUrl === undefined) {
+      await ctx.records(discordServers.name).update(record.id, { inviteUrl: null });
+    }
+  }
+}
+
 export const upgrades: UpgradeDefinition[] = [
   {
     to: 2,
@@ -260,5 +273,11 @@ export const upgrades: UpgradeDefinition[] = [
     about:
       "A leave request's direct message to whom its conversation does not hold keeps the language it asked in, which it is closed in.",
     run: toVersion5,
+  },
+  {
+    to: 6,
+    about:
+      "A Discord server keeps the invite link a member joins it by: none until whoever keeps the messenger names one.",
+    run: toVersion6,
   },
 ];

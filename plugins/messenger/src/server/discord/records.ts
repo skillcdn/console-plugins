@@ -71,6 +71,15 @@ export const discordServers = defineCollection("discord-servers", {
     entranceChannelId: snowflake.nullable(),
     /** The channel the plugin made for the agent accounts alone. */
     agentsChannelId: snowflake.nullable(),
+    /**
+     * The invite a member who is not in the server joins it by, as whoever keeps the messenger
+     * named it and Discord answered for it: one of this server's that never ends. Every member is
+     * shown it, so it is no secret of the server's.
+     */
+    inviteUrl: z
+      .string()
+      .regex(/^https:\/\/discord\.gg\/[A-Za-z0-9-]{2,64}$/)
+      .nullable(),
     /** When the server's command was last registered. */
     commandsAt: instant.nullable(),
     problem: z.enum(SERVER_PROBLEMS).nullable(),

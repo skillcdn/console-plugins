@@ -33,6 +33,7 @@ import {
   rolesOfGuild,
   TEXT_CHANNEL,
 } from "./guild.js";
+import { keepLinkNotices } from "./notices.js";
 import { type DiscordServerData, discordServers, SERVERS_AT_MOST, snowflake } from "./records.js";
 import { hasRoleProblem, rolesPass } from "./roles.js";
 import {
@@ -98,6 +99,7 @@ function blankServer(guildId: string, name: string | null, now: string): Discord
     agentRoleId: null,
     entranceChannelId: null,
     agentsChannelId: null,
+    inviteUrl: null,
     commandsAt: null,
     problem: null,
     problemDetail: null,
@@ -388,12 +390,70 @@ export async function serverView(
     agentRoleId: data.agentRoleId,
     entranceChannelId: data.entranceChannelId,
     agentsChannelId: data.agentsChannelId,
+    inviteUrl: data.inviteUrl,
     problem:
       data.problem === null
         ? null
         : discordWords(ctx.language).problem[data.problem](data.problemDetail ?? ""),
     problemAt: data.problemAt,
   };
+}
+
+/** An invite as Discord answers one: the server it leads into, and when it ends where it does. */
+const inviteFound = z.object({
+  guild: z.object({ id: snowflake }).optional(),
+  expires_at: z.string().max(40).nullish(),
+});
+/** An invite's address as Discord writes one, with its scheme or without: the code is what is kept. */
+const INVITE = /^(?:https:\/\/)?(?:discord\.gg|discord\.com\/invite)\/([A-Za-z0-9-]{2,64})\/?$/;
+const UNKNOWN_INVITE = 10006;
+
+/**
+ * The invite a flag names, as the address a member opens, or `none` to name none any more:
+ * refused where it is no invite of Discord's, leads into another server, or ends, since every
+ * member is shown it for as long as it is kept.
+ */
+async function inviteOrNone(
+  ctx: PluginContext,
+  guildId: string,
+  value: string | undefined,
+): Promise<string | null | undefined> {
+  if (value === undefined) {
+    return undefined;
+  }
+  const words = discordWords(ctx.language).refused;
+  const word = value.trim();
+  if (word.toLowerCase() === "none") {
+    return null;
+  }
+  const code = INVITE.exec(word)?.[1];
+  if (code === undefined) {
+    throw new PluginError("invalid_invite", words.invalidInvite);
+  }
+  let found: z.infer<typeof inviteFound> | null = null;
+  try {
+    const parsed = inviteFound.safeParse(
+      await discord(ctx, "GET", `/invites/${code}`, { query: { with_expiration: "true" } }),
+    );
+    found = parsed.success ? parsed.data : null;
+  } catch (error) {
+    if (
+      !(error instanceof DiscordError) ||
+      (error.code !== UNKNOWN_INVITE && error.status !== 404)
+    ) {
+      throw error;
+    }
+  }
+  if (found === null || found.guild === undefined) {
+    throw new PluginError("unknown_invite", words.unknownInvite);
+  }
+  if (found.guild.id !== guildId) {
+    throw new PluginError("invite_elsewhere", words.inviteElsewhere);
+  }
+  if (typeof found.expires_at === "string") {
+    throw new PluginError("invite_expires", words.inviteExpires);
+  }
+  return `https://discord.gg/${code}`;
 }
 
 /** The id a flag names, or `none` to name none any more; refused where it is neither. */
@@ -480,6 +540,11 @@ export const discordServer = defineCommand({
       "the id of the role a linked agent account's bot is given; none to give none",
     ),
     entrance: idArg("the id of the text channel a bot proves itself in; none to name none"),
+    invite: arg.text({
+      about: "the invite link a member joins the server by, one that never expires; none for none",
+      optional: true,
+      max: 100,
+    }),
     "agents-channel": arg.boolean({
       about: "make the channel the agent accounts alone see",
       optional: true,
@@ -508,7 +573,11 @@ export const discordServer = defineCommand({
         if (server === null || server.data.state === "removed") {
           throw new PluginError("unknown_server", words.refused.unknownServer(guildId));
         }
-        return args.disconnect === true ? await disconnected(ctx, server) : await left(ctx, server);
+        const gone =
+          args.disconnect === true ? await disconnected(ctx, server) : await left(ctx, server);
+        // The last server that waits again leaves nobody anything to link for.
+        await keepLinkNotices(ctx);
+        return gone;
       }
 
       // Everything asked is held against who asks and against Discord before any of it is written.
@@ -520,7 +589,11 @@ export const discordServer = defineCommand({
       if (!accepting && (server === null || server.data.state === "removed")) {
         throw new PluginError("unknown_server", words.refused.unknownServer(guildId));
       }
-      const changes = memberRole !== undefined || agentRole !== undefined || entrance !== undefined;
+      const changes =
+        memberRole !== undefined ||
+        agentRole !== undefined ||
+        entrance !== undefined ||
+        args.invite !== undefined;
       const makes = args["agents-channel"] === true;
       if (!accepting && (changes || makes) && server?.data.state !== "connected") {
         throw new PluginError(
@@ -546,6 +619,7 @@ export const discordServer = defineCommand({
         throw new PluginError("unknown_server", words.refused.unknownServer(guildId));
       }
       await requireNameable(ctx, guildId, app.data.botUserId, { memberRole, agentRole, entrance });
+      const invite = await inviteOrNone(ctx, guildId, args.invite);
 
       if (guild !== null) {
         const now = ctx.now().toISOString();
@@ -586,6 +660,7 @@ export const discordServer = defineCommand({
           ...(memberRole === undefined ? {} : { memberRoleId: memberRole }),
           ...(agentRole === undefined ? {} : { agentRoleId: agentRole }),
           ...(entrance === undefined ? {} : { entranceChannelId: entrance }),
+          ...(invite === undefined ? {} : { inviteUrl: invite }),
           // Another role answers what was wrong with the last; what is wrong with it is said anew.
           ...(hasRoleProblem(server) && (memberRole !== undefined || agentRole !== undefined)
             ? { problem: null, problemDetail: null, problemAt: null }
@@ -611,6 +686,10 @@ export const discordServer = defineCommand({
         }
         // The pass may have found what is wrong with the role named: the answer says it.
         server = (await serverOfGuild(ctx, guildId)) ?? server;
+      }
+      // A server accepted, or given a place for agent accounts, is what a link is asked for.
+      if (accepting || changes || makes) {
+        await keepLinkNotices(ctx);
       }
       const view = await serverView(ctx, server);
       if (said.length === 0) {

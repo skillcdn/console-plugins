@@ -25,6 +25,7 @@ import {
   refusalOfDiscord,
   requireDiscord,
 } from "./api.js";
+import { keepLinkNotices } from "./notices.js";
 import { discordApps, snowflake } from "./records.js";
 import { installUrlOf, refreshServers, serverView } from "./servers.js";
 import {
@@ -233,6 +234,8 @@ export const discordConnect = defineCommand({
     try {
       const app = await setEndpoint(ctx, await keepApp(ctx, callerPerson(ctx)?.id ?? null));
       await refreshServers(ctx);
+      // The client secret may have been set since, which is what a person's sign-in waits for.
+      await keepLinkNotices(ctx);
       const report = await discordStatusOf(ctx);
       return {
         text: [discordWords(ctx.language).said.connected(app.data.name), report.text].join("\n"),

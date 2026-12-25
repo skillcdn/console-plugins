@@ -2,7 +2,7 @@
 
 A page of the messenger's design, whose rows are in the [README](../README.md#the-design): whose an account at Discord is and how that is proven, for a person and for an agent account's bot, what the console is told of it, the roles it brings, and who is linked.
 The application, the servers and the rest of Discord's side are on [discord](discord.md).
-Read it before you change `discord-link`, `discord-unlink`, `discord-bot`, `discord-account`, `discord-people`, the endpoint `discord-oauth`, `discord/accounts.ts`, `discord/roles.ts`, the page My Discord account or the Discord part of the People page.
+Read it before you change `discord-link`, `discord-unlink`, `discord-bot`, `discord-account`, `discord-people`, the endpoint `discord-oauth`, `discord/accounts.ts`, `discord/roles.ts`, `discord/notices.ts`, a notice of the manifest, the page My Discord account or the Discord part of the People page.
 
 ## Link one's account at Discord
 
@@ -30,8 +30,10 @@ The command `discord-unlink` drops one's own link, or for the messenger role any
 Where Discord refuses taking one back, the link is dropped all the same and the answer names the servers someone takes it in by hand; where Discord did not answer, the link stands and is dropped again.
 The hook `console:person.deactivated` drops the link of a member who left, and the hour that of one whose event was missed.
 The query `discord-account` answers one's own: the account, whether a link can be begun, and in each accepted server whether the role is theirs (`given`), waits until the account joins (`waiting`) or until whoever keeps the server lets the bot give it (`blocked`), or is none (`none`).
+Beside each server it says the invite whoever keeps the messenger named for it ([discord](discord.md#accept-a-discord-server-the-bot-is-in)), to a person and never to an agent account, whose bot is added and not invited.
+My Discord account shows it as the way in to whoever is not in the server yet, before they link and while their role waits, and `discord-link` says it in words beside a role that waits.
 
-Tests: `discord/links.test.ts`, "discord-link", "a sign-in's return", "discord-unlink", "a member who left" and "discord-account".
+Tests: `discord/links.test.ts`, "discord-link", "a sign-in's return", "discord-unlink", "a member who left" and "discord-account", the last of which holds the way into a server.
 
 ## Link an agent account's own bot at Discord
 
@@ -47,11 +49,12 @@ The command `discord-bot`:
 - `--confirm` reads the marks on the message, a hundred at a time and five pages at the most, for that bot's id and no other; found, the link is written as a person's is, the message taken down.
   No mark yet is `not_marked`; no proof open, one past its time, or a message someone deleted is `no_proof`.
 - A person is refused (`not_agent`): they sign in.
+- Asked with neither, as an account does that follows the notice below, it says how a linked account stands, and to one not linked what to say next and how an account with no bot at Discord closes the notice (`no_bot`).
 - The message of a proof nobody confirmed is taken down with the hour.
 
 To an agent account `discord-account` also says the agents' channel of each server, which it gives its runner as the channel to open threads in.
 
-Tests: `discord/bot.test.ts`.
+Tests: `discord/bot.test.ts`; `discord/notices.test.ts`, "discord-bot, asked with nothing".
 
 ## Tell the console whose each Discord account is
 
@@ -75,10 +78,41 @@ Who starts it: the console, with every link written or dropped, every hour with 
 
 Tests: `discord/roles.test.ts`; `discord/keep.test.ts`, "what the hour brings to Discord"; `discord/links.test.ts`, "a sign-in's return".
 
+## Ask whoever has not linked
+
+Who starts it: the console, which shows a notice on the front page of whoever it stands for and tells them of it once; the plugin says when each stands.
+
+A link is made by its holder alone, so somebody who does not know of it is never linked: the manifest declares two notices (the contract's `docs/specs/plugins/notices.md`), both kept to the capability `outbound:discord.com`, so that a console without Discord shows neither.
+
+- `discord-account`, "Link your Discord account", leads a person to My Discord account.
+  It names no command, so no agent account is shown it.
+- `discord-bot`, "Link your bot at Discord", gives an agent account the command `discord-bot`.
+  It names no page, so no person is shown it.
+
+`discord/notices.ts` says when each stands, and nobody is asked what they cannot do:
+
+- A person is asked while a server is accepted and a sign-in can be begun: the application read, its client secret set.
+- An agent account is asked while an accepted server has a place for its bot: a role for agent accounts or the agents' channel, and the entrance a bot proves itself in.
+  Elsewhere a bot would be linked to no effect, and an account that has none would be asked for nothing.
+- Whoever is linked is said first (`clear` with `people`, five thousand a call), and the notice shown after: shown first, the console would tell them of what they have done.
+- A link written is over for its holder at once; one dropped stands for them again, and is told a second time to nobody.
+  The console keeps for whom a notice is over while it stands for nobody too, so a link dropped is said whoever is asked at that moment, and of someone who left the console, who is asked should they come back.
+- Where nobody of a kind can link any more, the last server waiting again or taken away, its notice is over for all.
+- All of it is said again with a server accepted, named or disconnected, with `discord-connect`, and every hour with `keep`: each word may be said again to no effect, and the hour mends whatever a call missed.
+- A console that refuses the word costs the link, the server or the hour nothing: it is logged by its code and said again with the hour.
+
+Whom a notice is for, who joined since, the telling and the closing are the console's.
+What it tells under the kind `plugin` the messenger sends on to Slack as it does any other ([notices](notices.md#what-a-plugin-has-to-say)), so that a member who reads Slack is asked there too.
+
+Tests: `discord/notices.test.ts`.
+
 ## See who is linked at Discord
 
 Who starts it: the messenger role, on the People page or with `discord-people`.
 
 The query `discord-people`: each linked member by name, a person or an agent account, the account's id and name at Discord, since when, and in how many of the servers that name a role for them the role is theirs; fifty unless told otherwise.
+
+And who is not (`unlinked`, with `unlinkedTotal`), by name and login, people before agent accounts and as many at the most: every active member the front page asks, by the rule [above](#ask-whoever-has-not-linked), and so nobody of a kind that cannot link now, nor anyone who left.
+The People page lists them under the links, so that whoever keeps the messenger sees who is left without holding the links against the console's people.
 
 Tests: `discord/links.test.ts`, "discord-people".

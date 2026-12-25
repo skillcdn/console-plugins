@@ -443,6 +443,8 @@ export interface DiscordServerView {
   readonly agentRoleId: string | null;
   readonly entranceChannelId: string | null;
   readonly agentsChannelId: string | null;
+  /** The invite a member who is not in the server joins it by; null where none is named. */
+  readonly inviteUrl: string | null;
   readonly problem: string | null;
   readonly problemAt: string | null;
 }
@@ -508,14 +510,16 @@ export interface DiscordAccountView {
   /**
    * The servers an administrator accepted: `given` where the role the server names for such an
    * account is theirs, `waiting` until the account joins the server, `blocked` where the bot may
-   * not give it, `none` where the server names none; and the agents' channel, said to an agent
-   * account alone.
+   * not give it, `none` where the server names none; the agents' channel, said to an agent
+   * account alone; and the invite a person who is not in the server joins it by, where whoever
+   * keeps the messenger named one, said to a person alone, since a bot is added and not invited.
    */
   readonly servers: readonly {
     readonly guildId: string;
     readonly name: string | null;
     readonly role: "given" | "waiting" | "blocked" | "none";
     readonly agentsChannelId: string | null;
+    readonly inviteUrl: string | null;
   }[];
 }
 
@@ -531,4 +535,14 @@ export interface DiscordPeopleReport {
     readonly roles: { readonly given: number; readonly of: number };
   }[];
   readonly total: number;
+  /**
+   * Who is asked to link and has not, people first: every active person while a sign-in can be
+   * begun for an accepted server, every active agent account while an accepted server has a place
+   * for one, and nobody of a kind that cannot link now.
+   */
+  readonly unlinked: readonly {
+    readonly person: PersonBrief;
+    readonly kind: "person" | "agent";
+  }[];
+  readonly unlinkedTotal: number;
 }

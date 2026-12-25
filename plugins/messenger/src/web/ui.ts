@@ -56,10 +56,12 @@ export function button(
 }
 
 /**
- * The one address of Discord's a page opens: the sign-in that links an account and the page that
- * adds the bot both begin so, and nothing else a command or a query answered is opened.
+ * The address of Discord's a page opens: the sign-in that links an account and the page that adds
+ * the bot both begin so, and nothing else a command or a query answered is opened but an invite.
  */
 export const DISCORD_AUTHORIZE = "https://discord.com/oauth2/authorize?";
+/** And the other: an invite into a server, as whoever keeps the messenger named it and the command kept it. */
+export const DISCORD_INVITE = "https://discord.gg/";
 
 /** A press that asks once more before it acts: the first press says what the second does. */
 export function twice(

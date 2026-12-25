@@ -13,6 +13,7 @@ import {
   callout,
   clear,
   DISCORD_AUTHORIZE,
+  DISCORD_INVITE,
   dateTimeIn,
   el,
   empty,
@@ -57,6 +58,29 @@ function begunOf(data: unknown): Begun | null {
     : null;
 }
 
+type Server = DiscordAccountView["servers"][number];
+
+/** The press that opens a server's invite, where whoever keeps the messenger named one. */
+function joinPress(at: Page, server: Server): HTMLButtonElement | null {
+  const url = server.inviteUrl;
+  if (url === null || !url.startsWith(DISCORD_INVITE)) {
+    return null;
+  }
+  // Opened from the press itself, as a frame's links must be.
+  return button(
+    at.words.discord.join(server.name ?? server.guildId),
+    () => at.frame.open(url),
+    "secondary",
+    true,
+  );
+}
+
+/** The ways into the servers, for someone who is in none of them yet: nothing where none is named. */
+function joinPart(at: Page, servers: readonly Server[]): HTMLElement[] {
+  const presses = servers.flatMap((server) => joinPress(at, server) ?? []);
+  return presses.length === 0 ? [] : [muted(at.words.discord.joinHint), toolbar(...presses)];
+}
+
 interface Page {
   readonly frame: PluginFrame;
   readonly words: Words;
@@ -67,7 +91,7 @@ interface Page {
 }
 
 /** The pane a person links from: what linking does, and the press that begins it, then opens it. */
-function linkPanel(at: Page): HTMLElement {
+function linkPanel(at: Page, servers: readonly Server[]): HTMLElement {
   const { frame, words } = at;
   const w = words.discord;
   const when = dateTimeIn(frame.context.language);
@@ -82,6 +106,7 @@ function linkPanel(at: Page): HTMLElement {
       muted(w.linkHint),
       toolbar(button(w.approve, () => frame.open(url), "primary")),
       muted(w.approveHint(when(begun.until))),
+      ...joinPart(at, servers),
     );
   }
   const connect = button(
@@ -110,7 +135,14 @@ function linkPanel(at: Page): HTMLElement {
     },
     "primary",
   );
-  return panel(w.link, muted(w.linkWhy), muted(w.linkHint), toolbar(connect), said);
+  return panel(
+    w.link,
+    muted(w.linkWhy),
+    muted(w.linkHint),
+    toolbar(connect),
+    said,
+    ...joinPart(at, servers),
+  );
 }
 
 /** How an agent account links its bot: the two commands its agent runs, as text. */
@@ -134,7 +166,7 @@ function build(at: Page, view: DiscordAccountView): HTMLElement[] {
     if (!view.ready) {
       parts.push(callout(w.notReady.title, w.notReady.body));
     } else {
-      parts.push(view.agentAccount ? agentPanel(words) : linkPanel(at));
+      parts.push(view.agentAccount ? agentPanel(words) : linkPanel(at, view.servers));
     }
     return parts;
   }
@@ -175,6 +207,11 @@ function build(at: Page, view: DiscordAccountView): HTMLElement[] {
               const value = beside(badge(w.standing[server.role], TONES[server.role]));
               if (server.role !== "given") {
                 value.append(el("span", "sc-fine", w.standingHint[server.role]));
+              }
+              // Waiting is for an account that is not in the server: the way in stands beside it.
+              const join = server.role === "waiting" ? joinPress(at, server) : null;
+              if (join !== null) {
+                value.append(join);
               }
               if (server.agentsChannelId !== null) {
                 value.append(

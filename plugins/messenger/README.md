@@ -30,12 +30,13 @@ A row's last cell names the page of [`docs/`](docs/) and the section that says t
 | Tell the console whose each Slack account is, where an administrator turned `people:accounts` on | the console, with every matching, every hour, and when a workspace is taken away | `accounts.ts`, with `ctx.console.accounts.put` | [accounts](docs/accounts.md#tell-the-console-whose-each-slack-account-is) |
 | See who is matched, and why the others are not | the messenger role | the query `people` | [accounts](docs/accounts.md#see-who-is-matched) |
 | Connect Discord: the organization's application, read by its bot's token | the messenger role, on the Connection page or with `discord-connect` | the command `discord-connect`, the query `discord-status` | [discord](docs/discord.md#connect-discord) |
-| Accept a Discord server the bot is in; say its roles, its entrance and its agents' channel | an administrator of the console accepts; the messenger role says the rest | the command `discord-server`, the query `discord-choices` | [discord](docs/discord.md#accept-a-discord-server-the-bot-is-in) |
+| Accept a Discord server the bot is in; say its roles, its entrance, its invite and its agents' channel | an administrator of the console accepts; the messenger role says the rest | the command `discord-server`, the query `discord-choices` | [discord](docs/discord.md#accept-a-discord-server-the-bot-is-in) |
 | Link one's account at Discord, or drop the link | every member, on My Discord account or through their agent; the messenger role drops anyone's | the commands `discord-link` and `discord-unlink`, the endpoint `discord-oauth`, the query `discord-account` | [discord accounts](docs/discord-accounts.md#link-ones-account-at-discord) |
 | Link an agent account's own bot at Discord | an agent account, as itself | the command `discord-bot` | [discord accounts](docs/discord-accounts.md#link-an-agent-accounts-own-bot-at-discord) |
 | Tell the console whose each Discord account is, and give each the role its server names | the console, with every link, every hour with `keep`, and when a member leaves | `discord/accounts.ts` with `ctx.console.accounts.put`, `discord/roles.ts` | [discord accounts](docs/discord-accounts.md#tell-the-console-whose-each-discord-account-is) |
 | Answer what Discord sends: its check of the address, and `/link` | Discord; anyone in a server the bot is in | the endpoint `discord` | [discord](docs/discord.md#answer-what-discord-sends) |
-| See who is linked at Discord | the messenger role | the query `discord-people` | [discord accounts](docs/discord-accounts.md#see-who-is-linked-at-discord) |
+| Ask whoever has not linked an account at Discord, on the console's front page | the console shows it and tells of it once; the plugin says when it stands, with every link, every server accepted, named or taken away, `discord-connect`, and every hour with `keep` | the manifest's notices `discord-account` and `discord-bot`, `discord/notices.ts` with `ctx.console.notices` | [discord accounts](docs/discord-accounts.md#ask-whoever-has-not-linked) |
+| See who is linked at Discord, and who is asked to and has not | the messenger role | the query `discord-people` | [discord accounts](docs/discord-accounts.md#see-who-is-linked-at-discord) |
 | Say which kinds go to which channel, in which language, under whose name | the messenger role, on the Routes page | the commands `route` and `unroute`, the queries `routes` and `channels` | [routes and leave](docs/routes-and-leave.md#say-which-kinds-go-to-which-channel) |
 | Request leave from Slack | a matched person, with the shortcut | the endpoint `slack` | [routes and leave](docs/routes-and-leave.md#request-leave-from-slack) |
 | Cancel one's leave from Slack | a matched person, with the same shortcut | the endpoint `slack` | [routes and leave](docs/routes-and-leave.md#cancel-ones-leave-from-slack) |
@@ -94,6 +95,8 @@ What goes through each door, and why, is with [the records](docs/records.md#what
 | The events | nobody |
 | A direct message | whom the console told of the event |
 | A request's conversation in Slack | the person, and whoever its line asks |
+| A Discord server's invite | every member who is a person, as the role `messenger` named it |
+| The notices `discord-account` and `discord-bot` | each member of themselves alone, and they say nothing of anyone |
 | A bot's proof in a Discord server's entrance channel | everyone who reads that channel |
 | The agents' channel of a Discord server | whoever holds the server's role for agent accounts |
 | A channel of a route | everyone in the channel, as the role `messenger` chose it, never one shared with another organization in Slack |
@@ -144,6 +147,6 @@ Read the skill first: the package ships it (`skills/messenger/SKILL.md`), and th
 - A public address over https (`PUBLIC_URL`) that Slack can reach: Slack posts the presses to the endpoint `slack` and sends the installer back to `slack-oauth` under it.
 - Outbound https to `slack.com` and `hooks.slack.com`, to `files.slack.com` where pictures are sent, and to `discord.com` where Discord is on, which posts to the endpoint `discord` and sends a person back to `discord-oauth` at the same public address.
 - `AUTH_SECRET`, which the console seals the secret settings with.
-- Console 0.8.1 or later, before 0.9.0, as the manifest's `console` says: the first that refuses a call whose secret holds no value by a code of its own, which the messenger reads.
+- Console 0.8.2 or later, before 0.9.0, as the manifest's `console` says: the first that shows a plugin's notices on its front page and keeps a page to a capability, both of which the manifest declares and a console before refuses.
 
 What a console of the line answers beside, what an upgrade of the records does, what was measured on a real Slack workspace since the first release and what is not measured yet: [deployment](docs/deployment.md); what was not seen at a real Discord: [discord](docs/discord.md#not-seen-at-a-real-discord-yet).

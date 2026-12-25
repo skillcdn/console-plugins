@@ -590,11 +590,43 @@ describe("discord-account", () => {
       ready: true,
       account: null,
       servers: [
-        { guildId: GUILD, name: "Acme", role: "waiting", agentsChannelId: null },
-        { guildId: OTHER_GUILD, name: "Other", role: "none", agentsChannelId: null },
+        { guildId: GUILD, name: "Acme", role: "waiting", agentsChannelId: null, inviteUrl: null },
+        {
+          guildId: OTHER_GUILD,
+          name: "Other",
+          role: "none",
+          agentsChannelId: null,
+          inviteUrl: null,
+        },
       ],
     });
     expect(discord.calls).toHaveLength(0);
+  });
+
+  it("says the way into a server to a person who is not in it, and to no agent account", async () => {
+    const INVITE = "https://discord.gg/acme";
+    // Nobody here has joined the server yet, as Discord answers of an account it has no member for.
+    const { ctx } = setup({
+      discord: fakeDiscord({ "GET /guilds/:id/members/:id": () => discordRefusal(404, 10007) }),
+    });
+    await discordServerOf(ctx, { inviteUrl: INVITE });
+    // Not linked yet: the way in stands beside the server a role waits in.
+    expect((await read(ctx)).servers).toMatchObject([{ role: "waiting", inviteUrl: INVITE }]);
+    await discordLinked(ctx, MINSU, DISCORD_MINSU);
+    expect((await read(ctx)).servers).toMatchObject([{ role: "waiting", inviteUrl: INVITE }]);
+    // Their agent reads it in words, with the address to open.
+    const again = await discordLink.run(ctx, {});
+    expect(again.text).toContain(`아직 서버에 없다면 여기로 들어오세요: ${INVITE}`);
+    // Once the role is theirs they are in the server, and the words lead nowhere.
+    const joined = setup();
+    await discordServerOf(joined.ctx, { inviteUrl: INVITE });
+    await discordLinked(joined.ctx, MINSU, DISCORD_MINSU);
+    expect((await discordLink.run(joined.ctx, {})).text).not.toContain(INVITE);
+    // A bot is added to a server and joins by no invite.
+    await discordLinked(ctx, NURI, DISCORD_AGENT_BOT, { kind: "agent" });
+    const agent = await read(ctx.as(AGENT_NURI));
+    expect(agent.servers).toMatchObject([{ inviteUrl: null }]);
+    expect(JSON.stringify(agent)).not.toContain("discord.gg");
   });
 
   it("says one's own account and one's role in each server, and nobody else's", async () => {
@@ -611,7 +643,7 @@ describe("discord-account", () => {
       linkedAt: NOW.toISOString(),
     });
     expect(view.servers).toEqual([
-      { guildId: GUILD, name: "Acme", role: "given", agentsChannelId: null },
+      { guildId: GUILD, name: "Acme", role: "given", agentsChannelId: null, inviteUrl: null },
     ]);
     expect(JSON.stringify(view)).not.toContain("600000000000000009");
     // Another member reads their own, which is nothing.
@@ -680,6 +712,44 @@ describe("discord-people", () => {
     expect(discord.calls).toHaveLength(0);
     const one = (await discordPeople.run(ctx, { limit: 1 })) as DiscordPeopleReport;
     expect(one).toMatchObject({ total: 2, people: [{ person: { id: MINSU.id } }] });
+  });
+
+  it("lists who is asked to link and has not, people first, and nobody who left", async () => {
+    const gone = { ...NOMAIL, status: "deactivated" as const };
+    const { ctx } = setup({ caller: KEEPER, people: [MINSU, BOSS, HANA, gone, NURI] });
+    await discordServerOf(ctx);
+    await discordLinked(ctx, MINSU, DISCORD_MINSU);
+    const report = (await discordPeople.run(ctx, {})) as DiscordPeopleReport;
+    // What it says of each is their name and their login, as the linked are said, and no more.
+    expect(report.unlinked).toEqual([
+      { person: brief(BOSS), kind: "person" },
+      { person: brief(HANA), kind: "person" },
+      { person: brief(NURI), kind: "agent" },
+    ]);
+    expect(report.unlinkedTotal).toBe(3);
+    // The same bound as the linked: what is left out is counted.
+    const one = (await discordPeople.run(ctx, { limit: 1 })) as DiscordPeopleReport;
+    expect(one).toMatchObject({ unlinked: [{ person: { id: BOSS.id } }], unlinkedTotal: 3 });
+  });
+
+  it("lists as not linked only whom the front page asks: nobody of a kind that cannot link", async () => {
+    // No server names anything for agent accounts: none of them is asked, and none is listed.
+    const people = setup({ caller: KEEPER });
+    await discordServerOf(people.ctx, { agentRoleId: null });
+    const report = (await discordPeople.run(people.ctx, {})) as DiscordPeopleReport;
+    expect(report.unlinked.map((one) => one.kind)).toEqual([
+      "person",
+      "person",
+      "person",
+      "person",
+    ]);
+    // No server accepted: nobody can link, and nobody is behind.
+    const waiting = setup({ caller: KEEPER });
+    await discordServerOf(waiting.ctx, { state: "pending" });
+    expect(await discordPeople.run(waiting.ctx, {})).toMatchObject({
+      unlinked: [],
+      unlinkedTotal: 0,
+    });
   });
 
   it("is the keeper's alone", async () => {

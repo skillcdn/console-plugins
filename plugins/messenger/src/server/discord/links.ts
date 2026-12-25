@@ -18,7 +18,11 @@ import {
   type PluginRecord,
   z,
 } from "@skillcdn/console/plugin";
-import type { DiscordAccountView, DiscordPeopleReport } from "../../shared/contracts.js";
+import type {
+  DiscordAccountView,
+  DiscordPeopleReport,
+  PersonBrief,
+} from "../../shared/contracts.js";
 import { callerPerson, MEMBER, ROLE, requireRole } from "../access.js";
 import { serverWords } from "../words.js";
 import { sayLink } from "./accounts.js";
@@ -36,6 +40,7 @@ import {
   UNKNOWN_USER,
 } from "./api.js";
 import { discordEndpoints } from "./app.js";
+import { askedOf, sayLinked, sayUnlinked } from "./notices.js";
 import {
   type DiscordLinkData,
   type DiscordProofData,
@@ -166,6 +171,7 @@ export async function writeLink(
     throw new PluginError("taken", words.taken);
   }
   await sayLink(ctx, personId, account.userId);
+  await sayLinked(ctx, { personId, kind: link.data.kind });
   try {
     return (await bringRoles(ctx, link, await serversOf(ctx))).link;
   } catch (error) {
@@ -178,13 +184,15 @@ export async function writeLink(
 }
 
 /**
- * Drops a link: its roles taken back, the console told, the record put away. Answers the servers
- * where Discord refused taking the role back.
+ * Drops a link: its roles taken back, the console told, the record put away, and its holder one of
+ * those who are asked to link again. Answers the servers where Discord refused taking the role
+ * back.
  */
 export async function dropLink(ctx: PluginContext, link: DiscordLinkRecord): Promise<string[]> {
   const left = await takeRoles(ctx, link);
   await sayLink(ctx, link.data.personId, null);
   await ctx.records(discordLinks).archive(link.id);
+  await sayUnlinked(ctx, link.data);
   return left;
 }
 
@@ -204,6 +212,7 @@ function standings(
           ? "none"
           : "waiting",
     agentsChannelId: agent ? server.data.agentsChannelId : null,
+    inviteUrl: agent ? null : server.data.inviteUrl,
   }));
 }
 
@@ -232,6 +241,9 @@ function linkedText(ctx: PluginContext, view: DiscordAccountView): string {
   const lines = [words.linked(view.account?.name ?? "")];
   for (const server of view.servers) {
     lines.push(words.standing(server.name ?? server.guildId, server.role));
+    if (server.role === "waiting" && server.inviteUrl !== null) {
+      lines.push(words.joinAt(server.inviteUrl));
+    }
     if (server.agentsChannelId !== null) {
       lines.push(words.agentsChannel(server.agentsChannelId));
     }
@@ -515,7 +527,16 @@ export const discordBot = defineCommand({
         const view = await accountView(ctx, person.id, link);
         return { text: linkedText(ctx, view), data: { linked: true, ...view } };
       }
-      const botId = (args.bot ?? "").trim();
+      if (args.bot === undefined) {
+        // Asked with nothing, as the notice that leads here is seen to: how it stands, or what
+        // the account is to say next.
+        if (own !== null) {
+          const view = await accountView(ctx, person.id, own);
+          return { text: linkedText(ctx, view), data: { linked: true, ...view } };
+        }
+        throw new PluginError("no_bot", words.refused.botAsked);
+      }
+      const botId = args.bot.trim();
       if (!isSnowflake(botId)) {
         throw new PluginError("invalid_id", words.refused.invalidId(botId));
       }
@@ -598,10 +619,10 @@ export const discordAccount = defineQuery({
 });
 
 export const discordPeople = defineQuery({
-  about: "Who is linked to an account at Discord, and how their roles stand.",
+  about: "Who is linked to an account at Discord and how their roles stand, and who is not.",
   args: {
     limit: arg.number({
-      about: "how many to list; fifty unless said",
+      about: "how many to list of each; fifty unless said",
       optional: true,
       integer: true,
       min: 1,
@@ -634,10 +655,28 @@ export const discordPeople = defineQuery({
         },
       ];
     });
-    rows.sort((a, b) =>
-      (a.person.name ?? a.person.login).localeCompare(b.person.name ?? b.person.login),
-    );
-    return { people: rows.slice(0, args.limit ?? 50), total: rows.length };
+    const byName = (a: { readonly person: PersonBrief }, b: { readonly person: PersonBrief }) =>
+      (a.person.name ?? a.person.login).localeCompare(b.person.name ?? b.person.login);
+    rows.sort(byName);
+    // Who is asked to link and has not: nobody of a kind that cannot link now, so that the list
+    // is of those the front page asks and of nobody it does not.
+    const asked = await askedOf(ctx);
+    const linked = new Set(links.map((link) => link.data.personId));
+    const unlinked = [...everyone.values()]
+      .filter((one) => one.status === "active" && !linked.has(one.id))
+      .map((one) => ({
+        person: { id: one.id, login: one.login, name: one.name ?? null },
+        kind: one.kind === "agent" ? ("agent" as const) : ("person" as const),
+      }))
+      .filter((row) => asked[row.kind])
+      .sort((a, b) => (a.kind === b.kind ? byName(a, b) : a.kind === "person" ? -1 : 1));
+    const limit = args.limit ?? 50;
+    return {
+      people: rows.slice(0, limit),
+      total: rows.length,
+      unlinked: unlinked.slice(0, limit),
+      unlinkedTotal: unlinked.length,
+    };
   },
 });
 

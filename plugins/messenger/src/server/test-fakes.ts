@@ -6,6 +6,7 @@
 // from; and a Discord that answers the same way, with a request signed as Discord signs one, by a
 // key made for the tests. Every value here is invented.
 import { createHmac, generateKeyPairSync, type KeyObject, sign } from "node:crypto";
+import { readFileSync } from "node:fs";
 import type {
   PluginCaller,
   PluginContext,
@@ -808,6 +809,23 @@ export interface Setup {
   readonly answered: { decisionId: string; answer: unknown; for: string }[];
   /** What the console keeps of whose an account is, as the plugin said it, and each call made. */
   readonly accounts: FakeAccounts;
+  /** The notices as the plugin showed and cleared them, and each call made. */
+  readonly notices: FakeNotices;
+}
+
+/**
+ * The console's `notices`, in memory, for a notice that is for everyone: shown or not, and who it
+ * is over for by name. Cleared for everyone, it keeps who that was, as the console does: a plugin
+ * that does not say whose link was dropped meanwhile is caught leaving them out once it is shown
+ * again.
+ */
+export interface FakeNotices {
+  /** Each call as words: `show discord-account`, `clear discord-account <id>,<id>`. */
+  readonly calls: string[];
+  /** A code the console refuses every call with while it is set. */
+  refuse: string | null;
+  /** Whether a notice stands for a member. */
+  standsFor(notice: string, personId: string): boolean;
 }
 
 /** The console's `accounts`, in memory: what was said, and what the plugin asked of it. */
@@ -817,6 +835,14 @@ export interface FakeAccounts {
   /** A code the console refuses the next `put` of an account with, once. */
   refuse: { account: string; code: string } | null;
 }
+
+/** The notices the manifest declares, by key: the console refuses any other, as the tests' does. */
+const NOTICES_DECLARED: readonly string[] =
+  (
+    JSON.parse(readFileSync(new URL("../../console-plugin.json", import.meta.url), "utf8")) as {
+      readonly notices?: readonly { readonly key: string }[];
+    }
+  ).notices?.map((one) => one.key) ?? [];
 
 /** What a test asks of the console around the plugin; the usual for the rest. */
 export interface SetupOptions {
@@ -884,6 +910,46 @@ export function setup(options: SetupOptions = {}): Setup {
   const hr = options.hr ?? fakeHr();
   const answered: Setup["answered"] = [];
   const accounts: FakeAccounts = { kept: [], calls: [], refuse: null };
+  const standing = new Map<string, { shown: boolean; over: Set<string> }>();
+  const standingOf = (notice: string) => {
+    const found = standing.get(notice) ?? { shown: false, over: new Set<string>() };
+    standing.set(notice, found);
+    return found;
+  };
+  const notices: FakeNotices = {
+    calls: [],
+    refuse: null,
+    standsFor: (notice, personId) =>
+      standingOf(notice).shown && !standingOf(notice).over.has(personId),
+  };
+  const noticed = (
+    word: "show" | "clear",
+    notice: string,
+    whose: { readonly people?: readonly string[] | undefined } = {},
+  ): void => {
+    if (notices.refuse !== null) {
+      throw new PluginRefusal(notices.refuse, "refused");
+    }
+    if (!NOTICES_DECLARED.includes(notice)) {
+      throw new PluginRefusal("plugin.invalid_args", `${notice} is no notice of the manifest`);
+    }
+    const named = whose.people;
+    notices.calls.push(`${word} ${notice}${named === undefined ? "" : ` ${named.join(",")}`}`);
+    const found = standingOf(notice);
+    if (named !== undefined) {
+      for (const id of named) {
+        if (word === "show") {
+          found.over.delete(id);
+        } else {
+          found.over.add(id);
+        }
+      }
+    } else if (word === "show") {
+      found.shown = true;
+    } else {
+      found.shown = false;
+    }
+  };
   const allowed = (): void => {
     // As the console does: without the capability, the call is refused.
     if (!(options.capabilities ?? []).includes("people:accounts")) {
@@ -994,6 +1060,16 @@ export function setup(options: SetupOptions = {}): Setup {
           return true;
         },
       },
+      notices: {
+        list: async () => NOTICES_DECLARED.map((key) => ({ key, shown: standingOf(key).shown })),
+        show: async (notice, shown) => {
+          noticed("show", notice, shown);
+          return { gaveWay: 0 };
+        },
+        clear: async (notice, whose) => {
+          noticed("clear", notice, whose);
+        },
+      },
       ...(options.settings === undefined
         ? {}
         : { notifications: { settings: options.settings as never } }),
@@ -1034,7 +1110,7 @@ export function setup(options: SetupOptions = {}): Setup {
     endpoints: ["slack", "slack-oauth", "discord", "discord-oauth"],
     now: options.now ?? (() => NOW),
   });
-  return { ctx, slack, discord, hr, answered, accounts };
+  return { ctx, slack, discord, hr, answered, accounts, notices };
 }
 
 /** A request from Discord as it arrives at the endpoint: JSON, signed with the application's key. */
@@ -1114,6 +1190,7 @@ export async function discordServerOf(
     agentRoleId: AGENT_ROLE,
     entranceChannelId: ENTRANCE,
     agentsChannelId: null,
+    inviteUrl: null,
     commandsAt: NOW.toISOString(),
     problem: null,
     problemDetail: null,

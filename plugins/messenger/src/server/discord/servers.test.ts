@@ -3,9 +3,10 @@
 // linked person is given and the one an agent account's bot is, never a role that manages
 // anything, the channel a bot proves itself in, and the one channel the plugin makes, which the
 // agent accounts alone see; and the records follow the servers the bot is in, as Discord lists them.
+import { defineCollection, z } from "@skillcdn/console/plugin";
 import { describe, expect, it } from "vitest";
 import type { DiscordServerView } from "../../shared/contracts.js";
-import { discordServer } from "../index.js";
+import { discordServer, discordServers, toVersion6 } from "../index.js";
 import {
   ADMIN_ROLE,
   AGENT_ROLE,
@@ -33,6 +34,7 @@ import {
   KEEPER_KO,
   live,
   MANAGED_ROLE,
+  MEMBER_MINSU,
   MEMBER_ROLE,
   MINSU,
   NEWS_CHANNEL,
@@ -45,6 +47,7 @@ import {
   type SetupOptions,
   VOICE_CHANNEL,
 } from "../test-fakes.js";
+import { keepDiscord } from "./keep.js";
 import { refreshServers } from "./servers.js";
 
 const PEOPLE = [MINSU, BOSS, HANA, NOMAIL, NURI];
@@ -448,6 +451,130 @@ describe("discord-server, the entrance", () => {
       ).rejects.toMatchObject({ code: "invalid_id" });
     }
     expect(discord.calls).toHaveLength(0);
+  });
+});
+
+describe("discord-server, the invite", () => {
+  const INVITE = "GET /invites/acme";
+  /** An invite as Discord answers one: into the tests' server and never ending, unless said. */
+  const invites = (answer: Record<string, unknown> = {}) =>
+    fakeDiscord({
+      [INVITE]: () => ({
+        body: { code: "acme", guild: { id: GUILD }, expires_at: null, ...answer },
+      }),
+    });
+
+  it.each([
+    ["as Discord writes it", "https://discord.gg/acme"],
+    ["by its longer address", "https://discord.com/invite/acme"],
+    ["without its scheme, and a stroke after it", "discord.gg/acme/"],
+  ])("keeps an invite of the server that never ends, given %s", async (_what, given) => {
+    const discord = invites();
+    const { ctx } = setup({ caller: KEEPER, discord });
+    await discordServerOf(ctx);
+    const result = await discordServer.run(ctx, { server: GUILD, invite: given });
+    // One spelling is kept, whatever was typed: what a page opens begins as Discord's own.
+    expect(serverOf(ctx)).toMatchObject({ inviteUrl: "https://discord.gg/acme" });
+    expect((result.data as { server: DiscordServerView }).server.inviteUrl).toBe(
+      "https://discord.gg/acme",
+    );
+    expect(discord.of(INVITE)).toHaveLength(1);
+    await discordServer.run(ctx, { server: GUILD, invite: "none" });
+    expect(serverOf(ctx)).toMatchObject({ inviteUrl: null });
+  });
+
+  it.each([
+    ["an address that is not Discord's", "https://discord.gg.example.test/acme"],
+    ["an address of another scheme", "javascript:alert(1)//discord.gg/acme"],
+    ["an invite with a path after it", "https://discord.gg/acme/../../users/@me"],
+    ["an invite with a query", "https://discord.gg/acme?with_counts=true"],
+    ["words", "ask in #general"],
+  ])("refuses %s before Discord is asked of it", async (_what, given) => {
+    const discord = invites();
+    const { ctx } = setup({ caller: KEEPER, discord });
+    await discordServerOf(ctx);
+    await expect(discordServer.run(ctx, { server: GUILD, invite: given })).rejects.toMatchObject({
+      code: "invalid_invite",
+    });
+    expect(discord.calls).toHaveLength(0);
+    expect(serverOf(ctx)).toMatchObject({ inviteUrl: null });
+  });
+
+  it.each([
+    ["one Discord does not know", () => discordRefusal(404, 10006), "unknown_invite"],
+    [
+      "one that names no server, a group's say",
+      () => ({ body: { code: "acme" } }),
+      "unknown_invite",
+    ],
+    [
+      "one into another server",
+      () => ({ body: { guild: { id: OTHER_GUILD }, expires_at: null } }),
+      "invite_elsewhere",
+    ],
+    [
+      "one that ends",
+      () => ({ body: { guild: { id: GUILD }, expires_at: "2027-01-02T00:00:00+00:00" } }),
+      "invite_expires",
+    ],
+  ])("refuses %s, and writes nothing else the command asked", async (_what, answer, code) => {
+    const { ctx } = setup({ caller: KEEPER, discord: fakeDiscord({ [INVITE]: answer }) });
+    await discordServerOf(ctx, { entranceChannelId: null });
+    await expect(
+      discordServer.run(ctx, {
+        server: GUILD,
+        invite: "https://discord.gg/acme",
+        entrance: ENTRANCE,
+      }),
+    ).rejects.toMatchObject({ code });
+    expect(serverOf(ctx)).toMatchObject({ inviteUrl: null, entranceChannelId: null });
+  });
+
+  it("is named of an accepted server alone, and by whoever keeps the messenger alone", async () => {
+    const { ctx } = setup({ caller: KEEPER, discord: invites() });
+    await discordServerOf(ctx, WAITING);
+    await expect(
+      discordServer.run(ctx, { server: GUILD, invite: "https://discord.gg/acme" }),
+    ).rejects.toMatchObject({ code: "not_accepted" });
+    const member = setup({ caller: MEMBER_MINSU, discord: invites() });
+    await discordServerOf(member.ctx);
+    await expect(
+      discordServer.run(member.ctx, { server: GUILD, invite: "https://discord.gg/acme" }),
+    ).rejects.toMatchObject({ code: "forbidden" });
+    expect(serverOf(member.ctx)).toMatchObject({ inviteUrl: null });
+  });
+
+  it("stands while the server waits again, as what else it named does", async () => {
+    const { ctx } = setup({ discord: invites() });
+    await discordServerOf(ctx, { inviteUrl: "https://discord.gg/acme" });
+    await discordServer.run(ctx, { server: GUILD, disconnect: true });
+    expect(serverOf(ctx)).toMatchObject({ state: "pending", inviteUrl: "https://discord.gg/acme" });
+  });
+});
+
+describe("a server of before data version 6", () => {
+  const loose = defineCollection("discord-servers", { schema: z.looseObject({}) });
+
+  it("is brought to the shape of now by the upgrade, once: no invite named, and one named kept", async () => {
+    const { ctx } = setup();
+    const { inviteUrl: _none, ...before } = (await discordServerOf(ctx)).data;
+    await ctx.records(discordServers).archive(live(ctx, "discord-servers")[0]?.id ?? "");
+    const old = await ctx.records(loose).create({ ...before, guildId: OTHER_GUILD });
+    const kept = await discordServerOf(ctx, { inviteUrl: "https://discord.gg/acme" });
+    const after = (id: string) => live(ctx, "discord-servers").find((one) => one.id === id)?.data;
+    for (let run = 0; run < 2; run += 1) {
+      await toVersion6(ctx);
+      expect(after(old.id)).toEqual({ ...before, guildId: OTHER_GUILD, inviteUrl: null });
+      expect(after(kept.id)).toMatchObject({ inviteUrl: "https://discord.gg/acme" });
+    }
+    // The hour runs it too, for a console that did not: Discord off, nothing else is asked.
+    const off = plain({ people: PEOPLE });
+    const loosely = await off.ctx.records(loose).create({ ...before });
+    await keepDiscord(off.ctx);
+    expect(
+      live(off.ctx, "discord-servers").find((one) => one.id === loosely.id)?.data,
+    ).toMatchObject({ inviteUrl: null });
+    expect(off.discord.calls).toHaveLength(0);
   });
 });
 

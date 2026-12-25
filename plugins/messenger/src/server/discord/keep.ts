@@ -3,14 +3,16 @@
 // has them now; the servers the bot is in brought to the records, a new one waiting and one it
 // left taken away; the link of a member who left dropped, should its event have been missed; the
 // roles a link is owed tried again, within a bound; a bot's proof nobody confirmed taken down;
-// what the console keeps of each server's accounts brought to the links; and a person's token that
-// a sign-in left behind, should one ever be, forgotten.
+// what the console keeps of each server's accounts brought to the links; a person's token that a
+// sign-in left behind, should one ever be, forgotten; and who is asked to link said again.
 import { type PluginContext, PluginError } from "@skillcdn/console/plugin";
 import { isUnanswered, isUnset } from "../slack/api.js";
+import { toVersion6 } from "../upgrades.js";
 import { sayAccountsOfServer } from "./accounts.js";
 import { codeOf, DiscordError, discordOn, isTokenGone, USER_TOKEN } from "./api.js";
 import { keepApp } from "./app.js";
 import { clearStaleProofs, dropLinksOfGone } from "./links.js";
+import { keepLinkNotices } from "./notices.js";
 import { rolesPass } from "./roles.js";
 import { refreshServers } from "./servers.js";
 import { discordAppOf, everyLink, noteDiscordProblem, serversOf } from "./store.js";
@@ -31,6 +33,8 @@ async function sweepTokens(ctx: PluginContext): Promise<void> {
 }
 
 export async function keepDiscord(ctx: PluginContext): Promise<void> {
+  // The servers brought to their shape where the upgrade did not run, as the connection's are.
+  await toVersion6(ctx);
   if (!discordOn(ctx)) {
     return;
   }
@@ -65,4 +69,7 @@ export async function keepDiscord(ctx: PluginContext): Promise<void> {
     await sayAccountsOfServer(ctx, server, links);
   }
   await sweepTokens(ctx).catch(() => undefined);
+  // Who is asked to link is said again, for a server that went with the hour, a secret set since
+  // and whatever a call missed.
+  await keepLinkNotices(ctx);
 }
