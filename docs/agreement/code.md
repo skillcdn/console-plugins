@@ -44,6 +44,7 @@ Read before you write code or a test, or add a dependency, in any plugin; the `A
 - A new case is proved by breaking the line it guards, seeing that case fail for that reason, and putting the line back.
   A test taken away names, in its commit, the test that still guards what it tried.
 - `src/check.test.ts`, from the template and left as it is, builds the package and runs `console-plugin check` on it: what a console, or a store, would refuse the plugin for.
+  It then reads the notices the build wrote, which name the console and say of no package that it came with no license text.
 - A console on this machine ([docs/guide/local-console.md](../../docs/guide/local-console.md)) is how the pages and the whole are tried by a person; what could not be tried there is reported as not run, never as done.
   CI makes no live calls.
 
@@ -53,7 +54,7 @@ Read before you write code or a test, or add a dependency, in any plugin; the `A
   Add with `pnpm add -D --filter @skillcdn/console-plugin-<key> <dep>`; a tool shared by every plugin goes in the `catalog` of `pnpm-workspace.yaml` and is taken as `catalog:`.
 - Justify every new dependency in the commit message: why it is needed, maintenance health, install scripts, license.
   Permissive licenses only (MIT, Apache-2.0, BSD, ISC) for anything a bundle pulls in, since it ships into an image: `pnpm check:licenses` builds each plugin's bundles with a metafile and holds every package in them to it, `@skillcdn/console` among them, which is under the Apache License 2.0 from 0.8.0 on.
-  A bundle passes those packages on, so the package carries their license texts and notices, written as it is packed into `THIRD-PARTY-NOTICES.txt` ([ADR-0032](../adr/repository.md)); a bundled package with no license text at its root fails the check.
+  A bundle passes those packages on, so the package carries their license texts and notices: the build writes them into `dist/THIRD-PARTY-NOTICES.txt` with the console's `writeNotices`, from the metafile of every bundle it builds ([ADR-0032](../adr/repository.md)); a bundled package with no license text at its root fails the check.
   The development tools stay on the machine that builds and are not held to either.
 - Releases younger than three days are not installable (`minimumReleaseAge`); the `@skillcdn/*` packages are excluded as a pattern.
   Bypass otherwise only for a security fix, and say so in the commit message.

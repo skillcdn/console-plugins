@@ -4,9 +4,9 @@
 // ships: the development tools (TypeScript, Vitest, esbuild, Biome, Turborepo, the changesets, the
 // skillcdn command) stay on the machine that builds. This reads the packages each plugin's
 // bundles hold (scripts/bundled-packages.mjs) and holds each to a permissive license, no copyleft
-// and nothing source-available, and to carrying the text of its license, which the package passes
-// on as it is packed (docs/agreement/code.md, Dependencies; ADR-0032). Part of `pnpm check`; no
-// network.
+// and nothing source-available, and to carrying the text of its license, which the plugin's build
+// writes into dist/THIRD-PARTY-NOTICES.txt for the package to pass on (docs/agreement/code.md,
+// Dependencies; ADR-0032). Part of `pnpm check`; no network.
 import { existsSync, readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import process from "node:process";

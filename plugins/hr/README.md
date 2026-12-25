@@ -117,7 +117,7 @@ Read it before you write a plugin that reads this one.
 | `src/web/rich-text.ts`, `src/web/editor/schema.ts`, `src/web/editor/typing.ts`, `src/web/pages/announcement-editor.ts` | An announcement read, what the editor can hold, what typing Markdown at the start of a line does, and the editor with its toolbar, loaded when it is opened |
 | `src/web/index.ts`, `words.ts`, `ui.ts`, `pages/`, `index.css` | The web bundle: the seven pages and the four widgets, in the person's language, speaking to the console through the bridge alone |
 | `skills/hr/`, `skills/hr-administration/`, `skills/hr-announcements/`, `SKILLCDN.md` | The skills an agent reads: leave and announcements for the person it works for; keeping leave, for HR; writing announcements, for HR |
-| `build.mjs` | The build: the server module, the web bundle with the editor split off, and its stylesheet into `dist/` |
+| `build.mjs` | The build: the server module, the web bundle with the editor split off, and its stylesheet into `dist/`, and beside them whose code they hold, with its licenses (`THIRD-PARTY-NOTICES.txt`) |
 | `docs/` | The pages of the design, a page a subject: `requests.md`, `balances.md`, `people.md`, `kinds-and-holidays.md`, `announcements.md`, `records.md`, `roles-and-capabilities.md`, `contract.md`, `pages.md` |
 
 ## Make it yours

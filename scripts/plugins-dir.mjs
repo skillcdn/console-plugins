@@ -1,8 +1,9 @@
 // Writes a plugins directory for a console on this machine, so that the plugins here are looked
 // at as a deployment's console shows them (docs/guide/local-console.md): `.plugins-dir/` with a
 // package.json that names every plugin and `node_modules/<name>/` holding what each ships, the
-// files its `files` list names with its package.json, README, the license and the notices of
-// what its bundles hold, as the image holds them once `npm ci` has installed them (the console's deploy/README.md, "Plugins in the image").
+// files its `files` list names with its package.json, README and the license, as the image holds
+// them once `npm ci` has installed them (the console's deploy/README.md, "Plugins in the image").
+// The notices of what its bundles hold come with `dist/`, where the build wrote them (ADR-0032).
 // Nothing is linked and nothing runs: the directory is a copy, made again after a rebuild. Run
 // after `pnpm build`, which `pnpm plugins-dir` does first. Prints the variable to set.
 import {
@@ -16,7 +17,6 @@ import {
 } from "node:fs";
 import { join, resolve } from "node:path";
 import process from "node:process";
-import { bundledPackages, NOTICES, noticesOf } from "./bundled-packages.mjs";
 
 const root = resolve(import.meta.dirname, "..");
 const target = join(root, ".plugins-dir");
@@ -76,8 +76,6 @@ for (const plugin of plugins) {
     cpSync(from, join(into, shipped), { recursive: true, dereference: true });
   }
   cpSync(join(root, "LICENSE.md"), join(into, "LICENSE.md"));
-  // Written as packing writes it (scripts/pack-files.mjs), where a checkout holds none.
-  writeFileSync(join(into, NOTICES), noticesOf(await bundledPackages(plugin.dir)));
 }
 
 if (missing.length > 0) {

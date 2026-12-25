@@ -21,8 +21,7 @@
     "dist",
     "skills",
     "SKILLCDN.md",
-    "console-plugin.json",
-    "THIRD-PARTY-NOTICES.txt"
+    "console-plugin.json"
   ],
   "scripts": {
     "build": "node build.mjs",

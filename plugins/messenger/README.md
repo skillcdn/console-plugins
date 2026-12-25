@@ -99,7 +99,7 @@ What goes through each door, and why, is with [the records](docs/records.md#what
 | `src/server/test-fakes.ts` | For the tests alone: a Slack, an HR and a console around the plugin |
 | `src/web/index.ts`, `words.ts`, `ui.ts`, `pages/`, `index.css` | The web bundle: the six pages, in the person's language, speaking to the console through the bridge alone |
 | `skills/messenger/`, `skills/my-notifications/`, `SKILLCDN.md` | The skills an agent reads: keeping the messenger, and choosing what reaches its person in Slack |
-| `build.mjs` | The build: the server module, the web bundle and its stylesheet into `dist/` |
+| `build.mjs` | The build: the server module, the web bundle and its stylesheet into `dist/`, and beside them whose code they hold, with its licenses (`THIRD-PARTY-NOTICES.txt`) |
 
 ## Enabling it
 

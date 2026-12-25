@@ -31,9 +31,8 @@ tmp/
 # Logs
 *.log
 
-# What is put next to a plugin while it is packed (scripts/pack-files.mjs), and the tarball
+# What is copied next to a plugin while it is packed (scripts/pack-files.mjs), and the tarball
 plugins/*/LICENSE.md
-plugins/*/THIRD-PARTY-NOTICES.txt
 *.tgz
 
 # The binding of a checkout to a project of a console: it may name the organization's console,

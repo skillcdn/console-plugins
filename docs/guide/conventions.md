@@ -200,7 +200,7 @@ What goes through each door, and why, is a third cell of the row or, where the d
 - Every argument and schema has its hostile inputs: too long, too deep, malformed, what an agent could send on purpose.
 - Every door is tried as someone who may not read what is behind it ("Who reads what"), and what is answered to who may is held by its keys, so that a field added later is a decision.
 - `src/server/readers.test.ts` is `plugins/hello`'s and stays so, until two that differ make it worth sharing.
-- `src/check.test.ts` is the template's and stays so: the package built and read as a console reads it.
+- `src/check.test.ts` is the template's and stays so: the package built and read as a console reads it, and the notices of what its bundles hold as the build wrote them.
   `plugins/hr/src/server/skills.test.ts` holds every command line a skill names to the definitions; a plugin with commands of its own takes a copy, until two make it worth sharing.
 - No network, no database, nothing of a console running in a test; a console of this machine is for a person's eyes ([local-console.md](local-console.md)).
 

@@ -19,10 +19,10 @@ plugins/<key>/
   SKILLCDN.md, skills/       the skills an agent works it by, in the SkillCDN Format, with their translations
   src/server/index.ts        the server module: definePlugin(...) is its default export, the definitions exported by name for the tests
   src/server/index.test.ts   one test per row of the design, what it does and what it refuses; a large plugin keeps them beside the code they try, and one test-fakes.ts for the stand-ins
-  src/check.test.ts          the package as a console reads it: built, then console-plugin check
+  src/check.test.ts          the package as a console reads it: built, then console-plugin check, and the notices the build wrote
   src/web/                   the web bundle: index.ts beginning with connect(), words.ts, index.css with pl-<key>- classes
   migrations/                SQL migrations, with storage:sql only
-  build.mjs, tsconfig.json   the build into dist/ with esbuild; the compiler options extending the repository's base
+  build.mjs, tsconfig.json   the build into dist/ with esbuild, the notices of what the bundles hold beside them; the compiler options extending the repository's base
   CHANGELOG.md               written by the release workflow from the changesets, once the plugin is published
 ```
 
@@ -42,7 +42,8 @@ When two plugins need the same code (a calendar of working days, a format of mon
 A plugin is published to the registry as `@skillcdn/console-plugin-<key>` by the release workflow, from its changesets, through the registry's trusted publishing with a provenance attestation ([guide/releasing.md](guide/releasing.md)).
 A deployment names the version in the list of its own plugins, builds its image with it and rolls the image out as a release of its own, and an administrator enables the plugin ([deploy/README.md of the console, "Plugins in the image"](https://github.com/skillcdn/console/blob/main/deploy/README.md#plugins-in-the-image)).
 Not from a git tag: a tag of this repository would carry every plugin and nothing built, and the registry's `github:` form installs a repository, not a directory of one.
-The package carries what runs, its skills, the repository's license and `THIRD-PARTY-NOTICES.txt`, the license texts of the packages its bundles hold, both put beside it as it is packed (`scripts/pack-files.mjs`, [ADR-0032](adr/repository.md)).
+The package carries what runs, its skills and the repository's license, copied beside it as it is packed (`scripts/pack-files.mjs`).
+Beside the bundles, in `dist/THIRD-PARTY-NOTICES.txt`, it carries the license texts and notices of the packages they hold, which its build writes with the console's `writeNotices` ([ADR-0032](adr/repository.md)).
 The example `hello` is private and never published.
 
 ## How a plugin is run while it is written

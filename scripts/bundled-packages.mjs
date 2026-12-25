@@ -2,8 +2,8 @@
 // its bundles: the server module and the web bundle are built with everything they import bundled
 // in, so the packages that matter are those a bundle pulls in, found by building each bundle in
 // memory with a metafile, as the plugin's build.mjs builds it. scripts/check-licenses.mjs holds
-// each to a permissive license, and scripts/pack-files.mjs writes their license texts into the
-// package (ADR-0032). No network.
+// each to a permissive license and to carrying its text; the text itself is written into the
+// package by the plugin's build, with the console's writeNotices (ADR-0032). No network.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, resolve, sep } from "node:path";
 import { build } from "esbuild";
@@ -73,38 +73,4 @@ export async function bundledPackages(pluginDir) {
     });
   }
   return [...packages.values()].sort((a, b) => a.name.localeCompare(b.name));
-}
-
-/** The file a package carries of what its bundles hold; every plugin's `files` names it. */
-export const NOTICES = "THIRD-PARTY-NOTICES.txt";
-
-const RULE = "=".repeat(78);
-
-/**
- * The file a package carries of what its bundles hold: every package by name, version and
- * license, each followed by the license text and the notice it came with. Fails for a package
- * that carries no text, since a copy passed on without its license is what this file is against.
- */
-export function noticesOf(packages) {
-  const missing = packages.filter((found) => found.texts.length === 0);
-  if (missing.length > 0) {
-    throw new Error(
-      `no license text at the root of ${missing.map((found) => `${found.name}@${found.version}`).join(", ")}: a bundle passes the package on, and its license goes with it`,
-    );
-  }
-  const head = [
-    "Third-party notices",
-    "",
-    "The bundles of this package, under dist/, hold code of the packages below. Each is under",
-    "its own license, whose text follows its name, with the notice it came with where it has one.",
-    "The package itself is under the license its package.json names, in LICENSE.md.",
-  ];
-  const body = packages.flatMap((found) => [
-    "",
-    RULE,
-    `${found.name} ${found.version} (${found.license})`,
-    RULE,
-    ...found.texts.flatMap(({ name, text }) => ["", `--- ${name} ---`, "", text.trimEnd()]),
-  ]);
-  return `${[...head, ...body].join("\n")}\n`;
 }

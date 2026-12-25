@@ -8,8 +8,8 @@
 //      repository speaks (en and ko);
 //   3. the package is @skillcdn/console-plugin-<key>, MIT, ESM, with no runtime dependencies
 //      (everything it imports is bundled), the shared tools taken from the catalog, `files` that
-//      ship what runs, the notices of what its bundles hold and the pages its README names, the
-//      scripts every plugin has, and its repository directory;
+//      ship what runs, `dist/` with the notices of what its bundles hold among it, and the pages
+//      its README names, the scripts every plugin has, and its repository directory;
 //   4. the skills' manifest and every skill carry a Korean translation, and name this plugin's
 //      commands and the console's own, never another's;
 //   5. the stylesheet's classes carry the plugin's prefix, pl-<key>-, and it writes no colour of
@@ -37,7 +37,7 @@ const root = path.resolve(import.meta.dirname, "..");
 /** The languages every word for people is written in (ADR-0004). */
 const LANGUAGES = ["en", "ko"];
 const SCOPE = "@skillcdn/console-plugin-";
-const SHIPPED = ["dist", "skills", "SKILLCDN.md", "console-plugin.json", "THIRD-PARTY-NOTICES.txt"];
+const SHIPPED = ["dist", "skills", "SKILLCDN.md", "console-plugin.json"];
 const SCRIPTS = ["build", "typecheck", "test", "check", "clean", "prepack", "postpack"];
 /** Where a page of a plugin's design is said to be growing long, and where it fails, in bytes. */
 const PAGE_WARN_BYTES = 16 * 1024;
@@ -333,7 +333,7 @@ for (const key of plugins) {
       if (!Array.isArray(pkg.files) || !pkg.files.includes(shipped)) {
         fail(
           file,
-          `leaves ${shipped} out of files; the package ships what runs, and the licenses of what its bundles hold`,
+          `leaves ${shipped} out of files; the package ships what runs, and in dist/ the licenses of what its bundles hold`,
         );
       }
     }

@@ -26,7 +26,7 @@ Every push to `main` is public, and a published plugin's change is a release onc
 3. **Adapt it to this repository.**
    The template is written for a repository of its own; `plugins/hello` is the template adapted, and the differences are these, each in its file:
    - `package.json`: `private: true` until the first version is published, in place of `publishConfig` (which comes back then), and the version `0.0.0` in place of the template's 0.1.0, so that the first `minor` changeset lands the plugin on 0.1.0 ([ADR-0006](../adr/repository.md));
-     `description` says what the plugin is; `keywords`; every devDependency the catalog names as `"catalog:"`; the scripts `prepack` and `postpack` (`node ../../scripts/pack-files.mjs copy` and `remove`), which ship the license and the license texts of what the bundles hold, and `THIRD-PARTY-NOTICES.txt` in `files` ([ADR-0032](../adr/repository.md)).
+     `description` says what the plugin is; `keywords`; every devDependency the catalog names as `"catalog:"`; the scripts `prepack` and `postpack` (`node ../../scripts/pack-files.mjs copy` and `remove`), which ship the license.
    - `tsconfig.json`: `"extends": "../../tsconfig.base.json"`, keeping `lib` with the DOM, `types`, `noEmit` and `include`.
    - `console-plugin.json`: every `ko` translated.
    - `SKILLCDN.md`: `translations.ko` translated; `metadata.author`.
@@ -35,7 +35,8 @@ Every push to `main` is public, and a published plugin's change is a release onc
    - `README.md`: written from the design ([conventions.md](conventions.md), "A plugin's README"), its section "Who reads what" with it.
    - `AGENTS.md`: what working on it asks, as `plugins/hello/AGENTS.md` has it ([conventions.md](conventions.md), "A plugin's AGENTS.md"): the commands from the repository's root with its key, and its gotchas as they are learned; `scripts/check-plugins.mjs` fails a plugin without one.
    - `src/server/readers.test.ts`: copied from `plugins/hello`, unchanged; it holds that section to the code.
-   - `.gitignore`, `build.mjs` and `src/check.test.ts` stay as the template wrote them.
+   - `.gitignore`, `build.mjs` and `src/check.test.ts` stay as the template wrote them: the build writes `dist/THIRD-PARTY-NOTICES.txt`, the license texts of what the bundles hold, with the console's `writeNotices`, and the test reads it ([ADR-0032](../adr/repository.md)).
+     A build added to `build.mjs`, as `plugins/hr` splits its web bundle, takes `metafile: true` and `absWorkingDir: root` like the others, and its metafile goes to `writeNotices` with theirs.
 4. **List it.**
    A row in the table of the root `README.md`, linking `plugins/<key>/`, and its entry in [docs/roadmap.md](../roadmap.md), moved from Next to In progress, and into What exists once it is published; the two checks of `scripts/check-plugins.mjs` that read them fail otherwise.
 5. **Check the shape before the first line of logic.**

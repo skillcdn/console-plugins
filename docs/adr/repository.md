@@ -26,10 +26,11 @@ Spec: [repository.md](../repository.md), "One repository, one package per plugin
 
 ## ADR-0032: A published plugin carries the license texts and notices of what its bundles hold
 
-A plugin's package holds `THIRD-PARTY-NOTICES.txt`: for every package its two bundles carry code of, the name, the version, the license and the license and notice files that package ships, the console's among them.
-It is written when the package is packed and when the plugins are gathered for a local console, from what the build put into the bundles, and it is never committed; the license check refuses a bundled package that ships no license text, and the plugin check a package that leaves the file out.
+A plugin's package holds `dist/THIRD-PARTY-NOTICES.txt`: for every package its bundles carry code of, the name, the version, the license and the license and notice files that package ships, the console's among them.
+The plugin's build writes it beside the bundles with the console's `writeNotices`, from what the bundler says it put into them, as the console's template does; it ships with `dist/` and is never committed.
+The license check refuses a bundled package that ships no license text, and the test of the built package, the template's, a build whose file is missing or names such a package.
 Why: a package has no `dependencies`, so what it bundles reaches a deployment with nothing that says whose it is, and the licenses of what is bundled ask that their text, and for Apache-2.0 the notices, go with every copy; the console is Apache-2.0 from 0.8.0 ([the console's ADR-0003](https://github.com/skillcdn/console/blob/main/docs/adr/repository.md)) and every bundle holds code of it.
-Rejected: a link to each package's repository, which is no copy of the text and moves; the legal comments a bundler keeps, which hold what a source file happens to say and no notice file; the file committed, stale at the first change of a dependency.
+Rejected: a link to each package's repository, which is no copy of the text and moves; the legal comments a bundler keeps, which hold what a source file happens to say and no notice file; the file committed, stale at the first change of a dependency; a script of this repository writing it as the package is packed, a second writer beside the one the template's build calls.
 Spec: [repository.md](../repository.md), "How a plugin ships"; [code.md](../agreement/code.md), "Dependencies"; `scripts/bundled-packages.mjs`.
 
 ## ADR-0007, ADR-0012: A new plugin is published once at 0.0.0 by an agent, and its first version is the workflow's
