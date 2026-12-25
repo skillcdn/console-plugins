@@ -1,3 +1,4 @@
+import { argsProblem } from "@skillcdn/console/plugin";
 import { describe, expect, it } from "vitest";
 import type {
   BalanceReport,
@@ -20,18 +21,21 @@ import {
 import {
   ALICE,
   annualCancelling,
+  answered,
   approvedBy,
   BOB,
   board,
   caller,
   everyone,
   HR,
+  idIn,
   korea,
   MANAGER,
   NOVEMBER,
   personOf,
   restPerson,
   stored,
+  viewAs,
 } from "../test-fakes.js";
 
 describe("balances and visibility", () => {
@@ -155,6 +159,62 @@ describe("requests, calendar and the overview", () => {
     expect(asHr[0]?.request.reason).toBe("A clinic");
     const own = (await requestsQuery.run(ctx.as(ALICE), {})) as RequestView[];
     expect(own[0]?.request.reason).toBe("A clinic");
+  });
+
+  it("shows the note given with an answer to the person, their manager and HR, and keeps it from whoever only the balances were opened to", async () => {
+    const theBoard = board();
+    const ctx = await korea(theBoard, { "balance-visibility": "everyone" });
+    const made = await request.run(ctx.as(ALICE), { from: "2026-11-10" });
+    theBoard.answer(made.waiting ?? "", "reject", MANAGER, "The release is that week.");
+    await answered(ctx, made.waiting ?? "");
+    const asked = { person: personOf(ALICE) };
+    for (const who of [ALICE, MANAGER, HR]) {
+      const [listed] = (await requestsQuery.run(ctx.as(who), asked)) as RequestView[];
+      expect(listed?.request).toMatchObject({
+        state: "rejected",
+        note: "The release is that week.",
+      });
+      expect((await viewAs(ctx, who, idIn(made))).request.note).toBe("The release is that week.");
+    }
+    const [seen] = (await requestsQuery.run(ctx.as(BOB), asked)) as RequestView[];
+    expect(seen?.request).toMatchObject({ state: "rejected", note: null });
+    expect((await viewAs(ctx, BOB, idIn(made))).request.note).toBeNull();
+  });
+
+  it("lists twenty requests unless told how many, those that begin latest first", async () => {
+    const ctx = await korea(board());
+    // Twenty-one working days from Monday 2026-11-09, the morning of each asked for.
+    const days: string[] = [];
+    for (let day = new Date("2026-11-09T00:00:00Z"); days.length < 21; ) {
+      if (day.getUTCDay() !== 0 && day.getUTCDay() !== 6) {
+        days.push(day.toISOString().slice(0, 10));
+      }
+      day = new Date(day.getTime() + 86_400_000);
+    }
+    for (const from of days) {
+      await request.run(ctx.as(ALICE), { from, part: "am" });
+    }
+    const listed = async (args: Record<string, unknown>) =>
+      ((await requestsQuery.run(ctx.as(ALICE), args)) as RequestView[]).map(
+        (view) => view.request.from,
+      );
+    const latestFirst = days.toReversed();
+    expect(await listed({})).toEqual(latestFirst.slice(0, 20));
+    expect(await listed({ limit: 21 })).toEqual(latestFirst);
+    expect(await listed({ limit: 1 })).toEqual(latestFirst.slice(0, 1));
+  });
+
+  // The query lists as many as it is told to: the most is the bound it declares for --limit,
+  // which the console holds a call to before the query runs.
+  it.each([
+    ["one is taken", 1, true],
+    ["two hundred is taken", 200, true],
+    ["two hundred and one is refused", 201, false],
+    ["none is refused", 0, false],
+    ["half a request is refused", 1.5, false],
+    ["a word is refused", "many", false],
+  ])("declares a --limit from one to two hundred: %s", (_what, limit, taken) => {
+    expect(argsProblem(requestsQuery.args, { limit }) === undefined).toBe(taken);
   });
 
   it("says whether colleagues may read the kind, as HR set it for the calendar", async () => {

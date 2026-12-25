@@ -685,6 +685,39 @@ describe("recording leave for someone else", () => {
     ).resolves.toBeTruthy();
   });
 
+  it("lets the approver of an exception for late requests write a late one, and refuses them one in time with nothing of the person said", async () => {
+    const ctx = await korea(board(), {
+      rules: JSON.stringify([
+        {
+          name: "Late",
+          kinds: [],
+          daysAtLeast: null,
+          lateOnly: true,
+          steps: [{ sources: [], people: [personOf(BOB).id], mode: "any" }],
+        },
+      ]),
+    });
+    await offboard.run(ctx, { person: personOf(ALICE), on: "2026-11-30" });
+    // It is 2026-11-06: leave of today is in time, and so is leave past ALICE's last day, which
+    // is refused before that day is said, by the request or by its preview.
+    for (const from of ["2026-11-06", "2026-12-01"]) {
+      const asked = { person: personOf(ALICE), from };
+      const refused = request.run(ctx.as(BOB), asked);
+      await expect(refused).rejects.toMatchObject({ code: "not_their_manager" });
+      const said = await refused.catch((error: Error) => error.message);
+      expect(((await preview.run(ctx.as(BOB), asked)) as RequestPreview).refusal).toBe(said);
+    }
+    expect(ctx.all("requests")).toHaveLength(0);
+    // Leave of the day before is late: the exception holds, and BOB's writing is its approval.
+    await request.run(ctx.as(BOB), { person: personOf(ALICE), from: "2026-11-05" });
+    expect(stored(ctx)).toMatchObject({
+      late: true,
+      rule: "Late",
+      state: "approved",
+      decidedBy: personOf(BOB).id,
+    });
+  });
+
   it("shows a manager writing for someone the balance only where the configuration shows it them", async () => {
     const ctx = await korea(board(), { "balance-visibility": "self" });
     const hidden = (await preview.run(ctx.as(MANAGER), {

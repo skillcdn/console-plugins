@@ -33,6 +33,7 @@ import {
   type Board,
   board,
   CONSOLE,
+  caller,
   chain,
   consoleEvent,
   contextWith,
@@ -286,6 +287,66 @@ describe("the line of a request", () => {
     expect(stored(ctx, 0).steps).toHaveLength(1);
     expect(stored(ctx, 1)).toMatchObject({ rule: "Long leave" });
     expect(stored(ctx, 1).steps).toHaveLength(2);
+  });
+
+  it("sends a late request to whoever an exception for late requests names, and one in time down the default line", async () => {
+    const theBoard = board();
+    const ctx = await korea(theBoard, {
+      rules: lineWith([
+        {
+          name: "Late",
+          kinds: [],
+          daysAtLeast: null,
+          lateOnly: true,
+          steps: [{ sources: ["hr"], people: [], mode: "any" }],
+        },
+      ]),
+    });
+    // It is 2026-11-06, and annual leave keeps no notice: leave of the day before is late, and
+    // leave of the day itself in time.
+    const late = await request.run(ctx.as(ALICE), { from: "2026-11-05" });
+    const inTime = await request.run(ctx.as(ALICE), { from: "2026-11-06" });
+    expect(stored(ctx, 0)).toMatchObject({ late: true, rule: "Late" });
+    expect(deciderOf(theBoard, late.waiting)).toBe(personOf(HR).id);
+    expect(stored(ctx, 1)).toMatchObject({ late: false, rule: null });
+    expect(deciderOf(theBoard, inTime.waiting)).toBe(personOf(MANAGER).id);
+    theBoard.answer(late.waiting ?? "", "approve", HR);
+    await answered(ctx, late.waiting ?? "");
+    expect(stored(ctx, 0)).toMatchObject({ state: "approved", decidedBy: personOf(HR).id });
+  });
+
+  it("travels a line of five steps, the most a line has, each asked in turn and the days taken at the end alone", async () => {
+    const theBoard = board();
+    const fifth = caller("00000000-0000-7000-8000-000000000006", "dana", ["member"]);
+    const ctx = await korea(
+      theBoard,
+      {
+        line: lineWith([
+          { sources: ["manager"], people: [], mode: "any" },
+          { sources: ["hr"], people: [], mode: "any" },
+          { sources: ["admin"], people: [], mode: "any" },
+          { sources: [], people: [personOf(BOB).id], mode: "any" },
+          { sources: [], people: [personOf(fifth).id], mode: "any" },
+        ]),
+      },
+      [...withAdmin(), restPerson(fifth)],
+    );
+    const made = await request.run(ctx.as(ALICE), { from: "2026-11-10" });
+    expect(theBoard.decisions.get(made.waiting ?? "")?.question).toContain("approval 1/5");
+    const line = [MANAGER, HR, ADMIN, BOB, fifth];
+    const asked: (string | undefined)[] = [];
+    for (const who of line) {
+      const decisionId = stored(ctx).decisionId ?? "";
+      asked.push(deciderOf(theBoard, decisionId));
+      expect(linesOf(ctx, "use")).toHaveLength(0);
+      theBoard.answer(decisionId, "approve", who);
+      await answered(ctx, decisionId);
+    }
+    expect(asked).toEqual(line.map((who) => personOf(who).id));
+    expect(theBoard.decisions.size).toBe(5);
+    expect(stored(ctx)).toMatchObject({ state: "approved", decidedBy: personOf(fifth).id });
+    expect(stored(ctx).steps.map((step) => step.approvedBy.length)).toEqual([1, 1, 1, 1, 1]);
+    expect(linesOf(ctx, "use")).toHaveLength(1);
   });
 
   it("goes on up where the console refuses the one asked, and the job asks HR to mend it", async () => {
@@ -629,6 +690,31 @@ describe("the decision answered", () => {
       note: "Only the first two days",
     });
   });
+
+  it("returns the request with the note the decider gave under their own words", async () => {
+    theBoard.answer(decisionId, "own", MANAGER, "The release is on the twelfth.");
+    await answered(ctx, decisionId);
+    expect(stored(ctx)).toMatchObject({
+      state: "returned",
+      decidedBy: personOf(MANAGER).id,
+      note: "Only the first two days\nThe release is on the twelfth.",
+    });
+    expect((await annualOf(ctx, ALICE)).available).toBe(15);
+  });
+
+  // The console takes a note of 2,000 characters with an answer.
+  it.each([
+    ["an approval", "approve", "approved"],
+    ["a rejection", "reject", "rejected"],
+  ] as const)(
+    "keeps whole a note of 2,000 characters given with %s",
+    async (_what, option, state) => {
+      const note = "n".repeat(2000);
+      theBoard.answer(decisionId, option, MANAGER, note);
+      await answered(ctx, decisionId);
+      expect(stored(ctx)).toMatchObject({ state, note });
+    },
+  );
 
   it("ignores a decision it knows nothing of", async () => {
     await answered(ctx, "00000000-0000-7000-8000-00000000dead");

@@ -238,6 +238,28 @@ describe("the daily job", () => {
       expect(theBoard.tasks).toHaveLength(tasks);
     },
   );
+
+  // Hired long ago: the days granted 2026-01-01 expire 2026-12-31, and the reminder of 61 days
+  // before is due 2026-10-31.
+  it.each([
+    ["2026-10-30", 0],
+    ["2026-10-31", 1],
+    ["2026-11-06", 1],
+    ["2026-11-07", 0],
+  ])(
+    "reminds HR of days about to expire from the day a reminder is due through the sixth after it: on %s, %i",
+    async (today, tasks) => {
+      const theBoard = board();
+      const ctx = contextWith(theBoard, everyone(), { now: clockAt(today).now });
+      await setup.run(ctx, { country: "kr", basis: "fiscal" });
+      await policy.run(ctx, { key: "kr-fiscal-year", reminders: [61] });
+      await enroll.run(ctx, { person: personOf(ALICE), leave: "on", "hired-on": "2020-01-10" });
+      await runDaily(ctx.as(CONSOLE));
+      expect(theBoard.tasks.filter((task) => task.title.includes("2026-12-31"))).toHaveLength(
+        tasks,
+      );
+    },
+  );
 });
 
 // The board dates every answer 2026-11-06T01:00:00.000Z, an hour after NOW: the job leaves an

@@ -91,6 +91,44 @@ describe("cancel", () => {
     expect((await annualOf(ctx, ALICE)).available).toBe(13);
   });
 
+  it.each([
+    [
+      "allowed with a note, the note",
+      "approve",
+      "Next week, then.",
+      "cancelled",
+      "Next week, then.",
+    ],
+    ["refused with a note, the note", "reject", "Not that day.", "approved", "Not that day."],
+    [
+      "refused with none, the words of the refusal",
+      "reject",
+      undefined,
+      "approved",
+      "Keep the leave as approved",
+    ],
+    [
+      "answered in the decider's own words, those words",
+      "own",
+      undefined,
+      "approved",
+      "Only the first two days",
+    ],
+  ] as const)(
+    "writes on the request what its cancellation was answered with: %s",
+    async (_what, option, given, state, note) => {
+      const theBoard = board();
+      const ctx = await korea(theBoard);
+      await annualCancelling(ctx, { cancel: "decision" });
+      const id = await approvedBy(ctx, theBoard, "2026-11-10");
+      const asked = await cancel.run(ctx.as(ALICE), { id, reason: "plans changed" });
+      expect(stored(ctx)).toMatchObject({ state: "cancelling", note: "plans changed" });
+      theBoard.answer(asked.waiting ?? "", option, MANAGER, given);
+      await answered(ctx, asked.waiting ?? "");
+      expect(stored(ctx)).toMatchObject({ state, note });
+    },
+  );
+
   it("waits for whoever approved the leave, and finds its way to their list", async () => {
     const theBoard = board();
     const ctx = await korea(theBoard);

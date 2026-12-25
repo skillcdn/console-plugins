@@ -18,6 +18,7 @@ import {
   policy,
   presetsQuery,
   preview,
+  runDaily,
   setup,
   type,
   typesQuery,
@@ -27,6 +28,8 @@ import {
   BOB,
   board,
   byCalendarYear,
+  CONSOLE,
+  clockAt,
   contextWith,
   everyone,
   KO_ALICE,
@@ -68,6 +71,35 @@ describe("setup", () => {
     const sick = ctx.all("types").find((record) => record.data.key === "sick");
     expect(sick?.data).toMatchObject({ balance: "own", allowance: 5 });
   });
+
+  // The command takes no preset: every country and basis it takes has one, so none is unknown.
+  it.each([
+    ["Korea", { country: "kr" }, "kr-statutory", "anniversary"],
+    [
+      "Korea by the anniversary",
+      { country: "kr", basis: "anniversary" },
+      "kr-statutory",
+      "anniversary",
+    ],
+    ["Korea by the fiscal year", { country: "kr", basis: "fiscal" }, "kr-fiscal-year", "fixed"],
+    ["the US", { country: "us" }, "us-accrual", "fixed"],
+    ["the US by the fiscal year", { country: "us", basis: "fiscal" }, "us-accrual", "fixed"],
+    [
+      "the US by the anniversary",
+      { country: "us", basis: "anniversary" },
+      "us-frontloaded",
+      "anniversary",
+    ],
+  ] as const)(
+    "takes for %s the preset of the country and the basis",
+    async (_what, args, key, basis) => {
+      const ctx = contextWith(board());
+      await setup.run(ctx, args);
+      expect(ctx.all("policies").map((record) => record.data)).toEqual([
+        expect.objectContaining({ key, preset: key, basis, isDefault: true }),
+      ]);
+    },
+  );
 
   it("is HR's alone", async () => {
     const ctx = contextWith(board());
@@ -152,6 +184,76 @@ describe("the configuration", () => {
       }),
     ).rejects.toMatchObject({ code: "unknown_type" });
   });
+
+  it("takes a line of five steps and an exception of five, and refuses a sixth of either", async () => {
+    const ctx = await korea(board());
+    const stepsOf = (count: number) =>
+      Array.from({ length: count }, () => ({ sources: ["hr"], people: [], mode: "any" }));
+    const exceptionOf = (count: number) =>
+      lineWith([
+        { name: "Long leave", kinds: [], daysAtLeast: 5, lateOnly: false, steps: stepsOf(count) },
+      ]);
+    await configure.run(ctx, { line: lineWith(stepsOf(5)), rules: exceptionOf(5) });
+    const kept = ((await configQuery.run(ctx, {})) as ConfigReport).config;
+    expect(kept.line).toHaveLength(5);
+    expect(kept.rules.map((rule) => rule.steps.length)).toEqual([5]);
+    await expect(configure.run(ctx, { line: lineWith(stepsOf(6)) })).rejects.toMatchObject({
+      code: "config",
+    });
+    await expect(configure.run(ctx, { rules: exceptionOf(6) })).rejects.toMatchObject({
+      code: "config",
+    });
+    expect(((await configQuery.run(ctx, {})) as ConfigReport).config).toEqual(kept);
+  });
+
+  it("names the calendar the daily job and generate-holidays write from, and none stops both", async () => {
+    const clock = clockAt("2026-11-06");
+    const ctx = contextWith(board(), everyone(), { now: clock.now });
+    const written = () =>
+      [
+        ...new Set(
+          ctx.all("holidays").map((record) => `${record.data.source} ${record.data.year}`),
+        ),
+      ].sort();
+    await configure.run(ctx, { "holiday-calendar": "us" });
+    expect(((await configQuery.run(ctx, {})) as ConfigReport).config.holidayCalendar).toBe("us");
+    // Late in a year the job writes that year's and the next; the command, the year it is given.
+    await runDaily(ctx.as(CONSOLE));
+    await generateHolidays.run(ctx, { year: 2028 });
+    expect(written()).toEqual(["us 2026", "us 2027", "us 2028"]);
+    await configure.run(ctx, { "holiday-calendar": "none" });
+    await expect(generateHolidays.run(ctx, { year: 2029 })).rejects.toMatchObject({
+      code: "no_calendar",
+    });
+    // Two years on, the year ahead is nobody's to write.
+    clock.set("2028-11-06");
+    expect((await runDaily(ctx.as(CONSOLE))).holidays).toBe(0);
+    expect(written()).toEqual(["us 2026", "us 2027", "us 2028"]);
+  });
+
+  it.each([
+    ["a country it has no calendar of", "fr"],
+    ["one it has, in capitals", "KR"],
+    ["no word", ""],
+    ["a word past any length", "x".repeat(30_000)],
+    ["a list of them", ["kr", "us"]],
+    ["a number", 1],
+  ])(
+    "refuses for the holiday calendar %s, and keeps the one that stood",
+    async (_what, calendar) => {
+      const ctx = await korea(board());
+      const before = JSON.stringify(ctx.all("config"));
+      const said = ctx.emitted.length;
+      await expect(
+        configure.run(ctx, { "holiday-calendar": calendar as never }),
+      ).rejects.toMatchObject({
+        code: "plugin.invalid_args",
+        message: expect.stringContaining("holidayCalendar"),
+      });
+      expect(JSON.stringify(ctx.all("config"))).toBe(before);
+      expect(ctx.emitted).toHaveLength(said);
+    },
+  );
 
   it("is HR's alone", async () => {
     const ctx = await korea(board());
