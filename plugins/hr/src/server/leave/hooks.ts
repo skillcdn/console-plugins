@@ -338,11 +338,13 @@ export async function settleAnswer(
     }
     if (answer.verdict === "approve") {
       await reverseUse(ctx, found, by);
+      // Allowed with nothing said, the request keeps what it was asked with: the reason of a
+      // cancellation is why the leave is gone, as it is where one closes at once.
       await ctx
         .records(requests)
         .update(
           found.id,
-          { state: "cancelled", cancelledAt: stamp(clock), note },
+          { state: "cancelled", cancelledAt: stamp(clock), ...(note === null ? {} : { note }) },
           { baseVersion: found.version },
         );
       await emit(ctx, "leave-cancelled", { requestId: found.id });

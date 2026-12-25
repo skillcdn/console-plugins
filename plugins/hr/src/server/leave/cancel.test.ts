@@ -99,6 +99,13 @@ describe("cancel", () => {
       "cancelled",
       "Next week, then.",
     ],
+    [
+      "allowed with none, the reason it was asked with",
+      "approve",
+      undefined,
+      "cancelled",
+      "plans changed",
+    ],
     ["refused with a note, the note", "reject", "Not that day.", "approved", "Not that day."],
     [
       "refused with none, the words of the refusal",

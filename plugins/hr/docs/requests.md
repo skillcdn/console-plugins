@@ -107,6 +107,7 @@ The command `cancel`:
   - after the deadline, through the first day, by a decision or by HR;
   - once the first day has gone by, by HR alone, since days were used;
 - a decision is the request's second (`cancelling`), whether the leave was approved by someone or as it was written;
+  allowed with a note, the request keeps the note, and allowed with none, the reason it was asked with, as one that closes at once does;
 - a `reverse` line gives the days back, once, after the request is closed;
   a call that fails between the two leaves the request cancelled with its days still taken, and `cancel` asked again, by its person or by HR, writes the line, says `leave-cancelled` and answers as a cancellation does;
   with the days back already, or none taken, it is refused `closed`, and a call that fails after the line and before the event leaves `leave-cancelled` unsaid, since asking again could say it twice;
@@ -114,7 +115,8 @@ The command `cancel`:
 
 Tests: each path, by the deadline, after it and from the day after the first; `upTo` by the leave's days; another's request refused; the decision reaches those the leave's first step asked; leave nobody had to approve goes to the manager;
 the person's own answer allowing it keeps the leave; HR cancels anyone's at once, and their own by its kind's rule as anyone does, what the rule leaves to HR being another HR's or an administrator's (`own_record`); an administrator cancels their own at once;
-cancels in full where the request's write or the ledger's failed and it is asked again, finished by nobody who may not cancel it; gives the days back once, said once, where two ask at once or one asks again while the first is still writing; says a waiting request's cancellation, which gives nothing back; writes what its cancellation was answered with, a decider's own words over their note;
+cancels in full where the request's write or the ledger's failed and it is asked again, finished by nobody who may not cancel it; gives the days back once, said once, where two ask at once or one asks again while the first is still writing; says a waiting request's cancellation, which gives nothing back;
+writes what its cancellation was answered with, a decider's own words over their note, and keeps its reason where it is allowed with nothing said;
 cancels in full by a decision where the ledger's write or the request's failed and the answer is delivered again.
 
 ## Read the requests
