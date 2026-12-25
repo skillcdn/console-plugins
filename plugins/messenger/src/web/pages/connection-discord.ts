@@ -181,6 +181,9 @@ function namesForm(
     entrance = fromList(d, channelOptions, server.entranceChannelId, d.channelGone);
     if (!givesRoles) {
       notes.push(callout(d.givesNoRoles.title, d.givesNoRoles.body, "warning"));
+    } else if (roles.every((role) => role.refused !== null)) {
+      // A new server has none but everyone's: without a word the two choices are only empty.
+      notes.push(callout(d.noRoleToName.title, d.noRoleToName.body));
     }
   } else {
     // Discord could not list them: an id still names one, and the command checks it.

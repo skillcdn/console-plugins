@@ -117,7 +117,7 @@ const EN: DiscordWords = {
     roleManaged:
       "That role belongs to an app or a service of Discord's: it is given to nobody else.",
     roleManages:
-      "That role manages the server, its channels, its roles or its members: the plugin gives a role that only opens channels.",
+      "That role manages the server, its channels, its roles or its members, or mentions everyone: the plugin gives a role that only opens channels.",
     roleAbove:
       "That role does not stand below the bot's own: in the server's settings, put the bot's role above it, then name it again.",
     rolesAlike:
@@ -265,7 +265,7 @@ const KO: DiscordWords = {
     unknownRole: (id) => `서버에 역할 ${asSubject(id)} 없습니다.`,
     roleManaged: "앱이나 Discord 서비스의 역할이라 다른 계정에 줄 수 없습니다.",
     roleManages:
-      "서버, 채널, 역할, 멤버를 관리하는 권한이 있는 역할입니다. 플러그인은 채널을 여는 역할만 줍니다.",
+      "서버, 채널, 역할, 멤버를 관리하거나 모두를 멘션하는 권한이 있는 역할입니다. 플러그인은 채널을 여는 역할만 줍니다.",
     roleAbove:
       "봇의 역할보다 아래에 있지 않은 역할입니다. 서버 설정에서 봇의 역할을 그 위로 올린 뒤 다시 지정하세요.",
     rolesAlike:

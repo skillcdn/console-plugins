@@ -60,6 +60,7 @@ The command `discord-server <id>`:
 - `--member-role <id>` and `--agent-role <id>` name the role a linked person is given and the one a linked agent account's bot is; `none` names none, and the role given is taken back.
   A role is refused where it is everyone's (`role_everyone`), an app's own (`role_managed`), none of the server's (`unknown_role`), or not below the bot's own, which Discord would refuse the bot (`role_above`).
   So is one that carries any permission that manages the server, its channels, its roles, its messages or its members, or mentions everyone (`role_manages`): linking opens channels, never the keeping of a server.
+  Where everyone there may mention everyone, a role that does so too is taken: a role made at Discord starts as a copy of everyone's, which has it until someone unticks it, and adds nothing.
 - `--entrance <id>` names the text channel a bot proves itself in, one a bot sees before it holds the agents' role; a channel of another server, one that is no text channel or one the plugin's bot cannot see is refused (`not_text_channel`), and one it may not write in (`channel_silent`).
 - `--agents-channel` makes the text channel `agents`: everyone is denied seeing it, and the agents' role and the plugin's bot see it and open private threads there.
   It is made once, and again where someone deleted it; refused until the server names a role for agent accounts (`no_agent_role`), and while one role is named for people and for agent accounts, which would show everyone linked the channel (`roles_alike`).
@@ -72,7 +73,7 @@ The query `discord-choices <id>`, asked of Discord each time and kept nowhere: w
 
 - Its roles, highest first, and its text channels under their categories, as Discord shows them; one that cannot be named says why by the rules the command refuses with, so that a choice offered is one it takes.
 - Everyone's role, those apps hold, a channel the bot does not see and the agents' channel are left out; the agents' channel is said by name beside them, or as none where it is gone.
-- Whether the bot may give roles there at all.
+- Whether the bot may give roles there at all; where it may and none can be named, as in a new server, the page says to make one at Discord.
 - Refused as the command is: `not_connected`, `unknown_server`, `not_accepted`, and Discord's own refusal handed on.
   The Connection page then takes the ids as they are typed, which the command checks all the same.
 
@@ -137,7 +138,7 @@ Connection sets Discord up in four steps, one open at a time as Slack's are, fol
 2. An administrator of the console turns `outbound:discord.com` on, and `people:accounts` where agent accounts are to be told who wrote, and pastes the two secrets on the plugin's settings page or with `console plugin messenger secret discordBotToken` and `console plugin messenger secret discordClientSecret`, typed unseen, never through an agent.
 3. Whoever holds `messenger` runs `discord-connect`, then follows `discord-status`: the address to add to the redirects on the application's OAuth2 page, and the Interactions Endpoint URL where Discord did not take it from the plugin.
 4. Someone who manages the Discord server opens the link `discord-status` gives and adds the bot; an administrator of the console accepts the server.
-5. In the server's settings the bot's own role is put above the roles it is to give; then the two roles and the entrance are chosen from the lists on the Connection page, or named with `discord-server <id> --member-role <id> --agent-role <id>` from what `discord-choices <id>` lists, and the agents' channel made.
+5. In the server's settings at Discord someone makes the two roles, one for linked people and one for agent accounts' bots, where the server has none, and puts the bot's own role above them; then the two roles and the entrance are chosen from the lists on the Connection page, or named with `discord-server <id> --member-role <id> --agent-role <id>` from what `discord-choices <id>` lists, and the agents' channel made.
 6. An administrator writes the server's id as the workspace's Discord server id in the console's settings (Services).
 7. Each member links on My Discord account; each agent account links its bot with `discord-bot`.
 

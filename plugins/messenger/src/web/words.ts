@@ -172,6 +172,7 @@ export interface Words {
       readonly channelSilent: string;
       readonly channelGone: string;
       readonly givesNoRoles: Note;
+      readonly noRoleToName: Note;
       readonly save: string;
       readonly agentsChannel: string;
       readonly agentsChannelHint: string;
@@ -528,13 +529,20 @@ const EN: Words = {
       listing: "Reading from Discord…",
       listAgain: "Read the list again",
       notListed: "The roles and channels could not be listed; name them by their ids",
-      roleRefused: { manages: "manages the server", above: "not below the bot's role" },
+      roleRefused: {
+        manages: "manages the server or mentions everyone",
+        above: "not below the bot's role",
+      },
       roleGone: "gone at Discord",
       channelSilent: "the bot may not write there",
       channelGone: "not seen by the bot any more",
       givesNoRoles: {
         title: "The bot may not give roles in this server",
         body: "In the server's settings at Discord, allow the bot's role to manage roles, or add the bot again.",
+      },
+      noRoleToName: {
+        title: "This server has no role to name yet",
+        body: "In the server's settings at Discord, under Roles, make one that opens channels for linked people and another for agent accounts' bots, both below the bot's role. Then read the list again.",
       },
       save: "Save",
       agentsChannel: "Agents' channel",
@@ -998,13 +1006,20 @@ const KO: Words = {
       listing: "Discord에서 읽는 중…",
       listAgain: "목록 다시 읽기",
       notListed: "역할과 채널 목록을 읽지 못했습니다. ID로 지정할 수 있습니다",
-      roleRefused: { manages: "서버를 관리하는 역할", above: "봇의 역할보다 아래가 아님" },
+      roleRefused: {
+        manages: "서버 관리나 모두 멘션 권한이 있음",
+        above: "봇의 역할보다 아래가 아님",
+      },
       roleGone: "Discord에서 없어짐",
       channelSilent: "봇이 글을 쓸 수 없음",
       channelGone: "봇에게 더 이상 보이지 않음",
       givesNoRoles: {
         title: "이 서버에서는 봇이 역할을 줄 수 없습니다",
         body: "Discord의 서버 설정에서 봇의 역할에 역할 관리 권한을 주거나, 봇을 다시 넣으세요.",
+      },
+      noRoleToName: {
+        title: "이 서버에는 지정할 역할이 아직 없습니다",
+        body: "Discord의 서버 설정 › 역할에서 채널을 여는 역할을 연결된 사람용과 에이전트 봇용으로 하나씩 만들고, 봇의 역할보다 아래에 두세요. 그다음 목록을 다시 읽으세요.",
       },
       save: "저장",
       agentsChannel: "에이전트 전용 채널",

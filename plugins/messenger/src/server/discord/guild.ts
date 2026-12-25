@@ -53,7 +53,10 @@ export const BOT_PERMISSIONS =
   BIT.createPrivateThreads |
   BIT.sendMessagesInThreads;
 
-/** What a role the plugin gives may not carry: anything that manages the server or its people. */
+/**
+ * What a role the plugin gives may not carry: anything that manages the server or its people, or
+ * that mentions everyone, where not everyone there may.
+ */
 const MANAGES =
   BIT.kickMembers |
   BIT.banMembers |
@@ -158,6 +161,8 @@ export interface BotInGuild {
   readonly guildId: string;
   readonly holds: ReadonlySet<string>;
   readonly may: bigint;
+  /** What everyone's role lets each member do there. */
+  readonly everyone: bigint;
   readonly top: { readonly id: string; readonly position: number };
 }
 
@@ -178,6 +183,7 @@ export function botInGuild(
     guildId,
     holds,
     may: own.reduce((sum, one) => sum | BigInt(one.permissions), 0n),
+    everyone: BigInt(roles.find((one) => one.id === guildId)?.permissions ?? "0"),
     top,
   };
 }
@@ -191,6 +197,9 @@ export const givesRoles = (bot: BotInGuild): boolean =>
 /**
  * Why the plugin does not give a role: everyone's, an app's own, one that manages the server or
  * its people, or one that does not stand below the bot's own, which Discord refuses it; else none.
+ * A role made at Discord starts as a copy of everyone's, which mentions everyone until someone
+ * unticks it: there it adds nothing, and is no reason. What manages is one all the same, since it
+ * would stay with whoever linked once it is taken from everyone.
  */
 export function roleRefused(
   one: GuildRole,
@@ -203,7 +212,8 @@ export function roleRefused(
   if (one.managed === true) {
     return "managed";
   }
-  if ((BigInt(one.permissions) & MANAGES) !== 0n) {
+  const copied = (bot?.everyone ?? 0n) & BIT.mentionEveryone;
+  if ((BigInt(one.permissions) & MANAGES & ~copied) !== 0n) {
     return "manages";
   }
   const above = bot !== null && (one.id === bot.top.id || (one.position ?? 0) > bot.top.position);

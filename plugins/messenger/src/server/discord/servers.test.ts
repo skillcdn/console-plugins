@@ -58,10 +58,14 @@ const ROLE_GIVEN = "PUT /guilds/:id/members/:id/roles/:id";
 const ROLE_TAKEN = "DELETE /guilds/:id/members/:id/roles/:id";
 
 /** A role as Discord lists one, with the permissions a test gives it. */
-const rolesWith = (permissions: bigint | string, more: Record<string, unknown> = {}) => ({
+const rolesWith = (
+  permissions: bigint | string,
+  more: Record<string, unknown> = {},
+  everyone = 1n << 10n,
+) => ({
   "GET /guilds/:id/roles": () => ({
     body: [
-      { id: GUILD, name: "@everyone", permissions: "1024" },
+      { id: GUILD, name: "@everyone", permissions: String(everyone) },
       { id: MEMBER_ROLE, name: "member", permissions: String(permissions), ...more },
     ],
   }),
@@ -287,6 +291,26 @@ describe("discord-server, the roles", () => {
   ])("refuses a role that may %s, whatever else it may", async (_what, bit) => {
     const view = 1n << 10n;
     const { ctx } = setup({ discord: fakeDiscord(rolesWith(view | (1n << bit))) });
+    await discordServerOf(ctx, NO_ROLES);
+    await expect(
+      discordServer.run(ctx, { server: GUILD, "member-role": MEMBER_ROLE }),
+    ).rejects.toMatchObject({ code: "role_manages" });
+    expect(serverOf(ctx)).toMatchObject({ memberRoleId: null });
+  });
+
+  it("takes a role that mentions everyone where everyone may, as one made at Discord does", async () => {
+    // A new role starts as a copy of everyone's, which mentions everyone until someone unticks it.
+    const copied = (1n << 10n) | (1n << 11n) | (1n << 17n);
+    const { ctx } = setup({ discord: fakeDiscord(rolesWith(copied, {}, copied)) });
+    await discordServerOf(ctx, NO_ROLES);
+    await discordServer.run(ctx, { server: GUILD, "member-role": MEMBER_ROLE });
+    expect(serverOf(ctx)).toMatchObject({ memberRoleId: MEMBER_ROLE });
+  });
+
+  it("refuses a role that manages the server where everyone does too", async () => {
+    // Taken from everyone one day, it would still be with whoever linked.
+    const manages = (1n << 10n) | (1n << 28n);
+    const { ctx } = setup({ discord: fakeDiscord(rolesWith(manages, {}, manages)) });
     await discordServerOf(ctx, NO_ROLES);
     await expect(
       discordServer.run(ctx, { server: GUILD, "member-role": MEMBER_ROLE }),

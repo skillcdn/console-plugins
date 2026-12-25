@@ -56,7 +56,7 @@ An id is Discord's own number, 17 to 20 digits: `discord-status` lists the serve
 6. **The roles.**
    In the server's settings at Discord, someone puts the bot's own role above the roles it is to give.
    Read `discord-choices <id>`, say the roles and channels by name, and ask which linked people and agent accounts are to have; then `discord-server <id> --member-role <id> --agent-role <id>` names them, and `--entrance <id>` the channel.
-   A role is refused where it is everyone's, an app's own, manages anything or stands above the bot's (`role_everyone`, `role_managed`, `role_manages`, `role_above`): where none fits, someone makes one at Discord that only opens channels, below the bot's.
+   A role is refused where it is everyone's, an app's own, manages anything or stands above the bot's (`role_everyone`, `role_managed`, `role_manages`, `role_above`): where none fits, as in a new server, which has none but everyone's, someone makes one at Discord that only opens channels, below the bot's.
    `--agents-channel` then makes the channel `agents`, which the agents' role alone sees; people and agent accounts need a role each (`roles_alike`).
 7. **The workspace's server.**
    An administrator writes the server's id as the workspace's Discord server id in the console's settings, under Services: the console asks who wrote under that id, so it has to equal an accepted server's.
