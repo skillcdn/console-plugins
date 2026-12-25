@@ -206,7 +206,7 @@ export interface ServerWords {
   readonly expiryTaskBody: (
     on: string,
     rows: readonly { who: string; days: string }[],
-    daysBefore: number,
+    daysLeft: number,
   ) => string;
   readonly manualTaskTitle: (period: string) => string;
   readonly manualTaskBody: (period: string, rows: readonly string[]) => string;
@@ -563,8 +563,8 @@ const ENGLISH: ServerWords = {
       `The first-year monthly days come from the policy ${policy}. Where the organization gives none, turn them off with policy ${policy} --monthly off, then recount ${login} takes back what was written.`,
   },
   expiryTaskTitle: (on) => `Leave expiring on ${on}: remind the people`,
-  expiryTaskBody: (on, rows, daysBefore) =>
-    `Days of leave that expire on ${on} (${daysBefore} days from now) and are not used yet. Tell each person, in writing where the law asks for it, and plan the days.\n\n${rows.map((row) => `- ${row.who}: ${row.days}`).join("\n")}`,
+  expiryTaskBody: (on, rows, daysLeft) =>
+    `Days of leave that expire on ${on} (${daysLeft === 0 ? "today" : daysLeft === 1 ? "1 day from now" : `${daysLeft} days from now`}) and are not used yet. Tell each person, in writing where the law asks for it, and plan the days.\n\n${rows.map((row) => `- ${row.who}: ${row.days}`).join("\n")}`,
   manualTaskTitle: (period) => `Leave period from ${period}: grant this period's days by hand`,
   manualTaskBody: (period, rows) =>
     `The policy gives nothing by itself. Credit each person's days for the period starting ${period} with \`console plugin hr adjust <login> --type annual --days <n> --note <why>\`; a credit expires as the policy's credits do.\n\n${rows.map((row) => `- ${row}`).join("\n")}`,
@@ -939,8 +939,8 @@ const KOREAN: ServerWords = {
       `첫해 월차는 규정 ${policy}에서 나왔습니다. 회사가 주지 않는다면 policy ${policy} --monthly off로 끄고, ${asWay(`recount ${login}`)} 이미 쓴 줄을 되돌리세요.`,
   },
   expiryTaskTitle: (on) => `${on} 소멸 예정 연차: 사용 촉진 안내`,
-  expiryTaskBody: (on, rows, daysBefore) =>
-    `${on}에 소멸하는(${daysBefore}일 뒤) 미사용 휴가입니다. 법이 요구하는 경우 서면으로 각자에게 알리고 사용 시기를 정하세요.\n\n${rows.map((row) => `- ${row.who}: ${row.days}`).join("\n")}`,
+  expiryTaskBody: (on, rows, daysLeft) =>
+    `${on}에 소멸하는(${daysLeft === 0 ? "오늘" : `${daysLeft}일 뒤`}) 미사용 휴가입니다. 법이 요구하는 경우 서면으로 각자에게 알리고 사용 시기를 정하세요.\n\n${rows.map((row) => `- ${row.who}: ${row.days}`).join("\n")}`,
   manualTaskTitle: (period) => `${period} 시작 기간: 이번 기간의 연차를 직접 부여`,
   manualTaskBody: (period, rows) =>
     `규정이 자동으로 주는 일수가 없습니다. ${period}에 시작하는 기간의 일수를 \`console plugin hr adjust <login> --type annual --days <n> --note <사유>\`로 각자에게 넣으세요. 만료는 규정을 따릅니다.\n\n${rows.map((row) => `- ${row}`).join("\n")}`,

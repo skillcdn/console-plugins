@@ -104,10 +104,12 @@ The days due, the expiries, the carry-overs; leave off for leavers; reminders.
 Who starts it: the console, daily at 03:00 in the workspace's time zone; HR by hand.
 
 The job `daily` and the command `accrue`, idempotent by refs and marks; tasks on the board project for days about to expire, a period to grant by hand, a leaver to settle; the catch-up for a deactivation the hooks missed.
+A reminder is written from the day it is due through the sixth after it, for a run that was missed, and says how many days are left as it is written.
 The job alone, before it writes what is due, finishes the requests an answer or a call left half done: [an answer the hook did not hear, and approved leave that took no days](requests.md#approve-or-reject).
 A task the board refuses, its project archived or the console not answering, whether the job or a hook asked for it, waits as a record of `chores`: the job writes it at the start of its next run, once, and asks the board again each day until it takes it, for the thirty days a chore is kept.
 
-Tests: writes what is due and nothing twice; turns off a person deactivated in the console and asks HR to settle, unless the hook did; reminds once; asks for a manual period; writes next year's holidays; goes on where the board refuses a task, and writes a leaver's once the board takes it, whether the job or the hook found that they left;
+Tests: writes what is due and nothing twice; turns off a person deactivated in the console and asks HR to settle, unless the hook did; reminds once, from the day a reminder is due through the sixth after, with the days left as it is written;
+asks for a manual period; writes next year's holidays; goes on where the board refuses a task, and writes a leaver's once the board takes it, whether the job or the hook found that they left;
 settles an answer the hook never heard, to the end of the line, to its next step and for a cancellation, each once though run twice; leaves an answer to the hook for an hour, to the millisecond; changes nothing where the decision still waits or the console does not show it;
 goes on where the console does not answer a decision's read or the store refuses a write, of the request or of the days, finishes the other requests and that one at the next run, nothing said twice;
 takes the days of approved leave that took none, by a decision in its decider's name and as it was written in its writer's, not within the hour, six days after its last day and not seven.

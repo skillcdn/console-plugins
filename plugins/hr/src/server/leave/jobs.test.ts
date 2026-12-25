@@ -260,6 +260,26 @@ describe("the daily job", () => {
       );
     },
   );
+
+  // The same days, expiring 2026-12-31, their reminder of 61 days before due 2026-10-31.
+  it.each([
+    ["on the day it is due", 61, "2026-10-31", "(61 days from now)"],
+    ["six days after it was due", 61, "2026-11-06", "(55 days from now)"],
+    ["the day before they expire", 1, "2026-12-30", "(1 day from now)"],
+    ["on the day they expire, a reminder of three days late", 3, "2026-12-31", "(today)"],
+  ])(
+    "says in a reminder how many days are left as it is written: %s",
+    async (_when, before, today, left) => {
+      const theBoard = board();
+      const ctx = contextWith(theBoard, everyone(), { now: clockAt(today).now });
+      await setup.run(ctx, { country: "kr", basis: "fiscal" });
+      await policy.run(ctx, { key: "kr-fiscal-year", reminders: [before] });
+      await enroll.run(ctx, { person: personOf(ALICE), leave: "on", "hired-on": "2020-01-10" });
+      await runDaily(ctx.as(CONSOLE));
+      const [reminder] = theBoard.tasks.filter((task) => task.title.includes("2026-12-31"));
+      expect(reminder?.body).toContain(left);
+    },
+  );
 });
 
 // The board dates every answer 2026-11-06T01:00:00.000Z, an hour after NOW: the job leaves an

@@ -132,7 +132,9 @@ export async function runDaily(ctx: PluginContext): Promise<DailyOutcome> {
     await task(
       `reminder:${key}`,
       words.expiryTaskTitle(reminder.on),
-      words.expiryTaskBody(reminder.on, reminder.rows, reminder.daysBefore),
+      // How long is left as the task is written, which is less than the reminder's own days
+      // where a run was missed.
+      words.expiryTaskBody(reminder.on, reminder.rows, daysBetween(clock.today, reminder.on)),
     );
   }
   for (const [periodStart, rows] of manual) {
