@@ -1,5 +1,49 @@
 # @skillcdn/console-plugin-messenger
 
+## 0.16.0
+
+### Minor Changes
+
+- [`c40545d`](https://github.com/skillcdn/console-plugins/commit/c40545db5ce3edab2283f262004c5701b7955f5e) Thanks [@samo-lucid](https://github.com/samo-lucid)! - Breaking: built for console 0.8.1 or later, which the manifest's `console` now says (`>=0.8.1 <0.9.0`).
+  
+  - A bot token kept from before it was kept per workspace is found by the code a console of 0.8.1 refuses a call with where its secret holds no value (`plugin.secret_unset`), and moved under its workspace as before. A console of 0.8.0 said the same in words, which this version no longer reads: install it on a console of 0.8.1.
+  - An agent account's face on the plugin's pages is the soft square the console's own pages show, where it was round.
+  
+  Nothing to change on installing it, on a console of 0.8.1.
+
+- [`c0ded76`](https://github.com/skillcdn/console-plugins/commit/c0ded76511985b3941328d69ac9ddcaee04ce53b) Thanks [@samo-lucid](https://github.com/samo-lucid)! - Discord, beside Slack: the messenger links each member to their account at Discord and each agent account to its bot, tells the console whose each account is, and gives each the role its server names. What the messenger sends, a member's notices, decisions and leave, still goes to Slack alone.
+  
+  - Off until an administrator turns on the new optional capability `outbound:discord.com`; with it off nothing of Discord is asked, and only a new page, My Discord account, says that Discord is not set up.
+  - The organization makes one application at Discord's developer portal, with a bot that is not public, and an administrator pastes two secrets, `discordBotToken` and `discordClientSecret`. `discord-connect` reads the rest by the bot's token, and `discord-status` says what is left, a step at a time, with the two addresses to paste at Discord's page.
+  - A server the bot is added to waits until an administrator of the console accepts it (`discord-server <id> --accept`), as a Slack workspace does. Whoever holds `messenger` then chooses, from the server's own roles and channels listed by name (the Connection page, or `discord-choices`), the role a linked person is given and the one an agent account's bot is (`--member-role`, `--agent-role`; a role that manages anything, or that stands above the bot's, is refused), the channel a bot proves itself in (`--entrance`), and makes the channel the agent accounts alone see (`--agents-channel`). `--disconnect` lets a server wait again, and `--leave` takes the bot out of it.
+  - A person links on My Discord account or with `discord-link`, by signing in at Discord from the console; an agent account links its bot with `discord-bot`, by the bot's own mark on a message. Nobody is linked by a name or an address, and nobody links another. `discord-unlink` drops a link, `discord-account` says one's own, `discord-people` lists who is linked, and `/link` in a server says where to link and gives the role. A role someone held before linking is theirs, and is never taken back.
+  - With `people:accounts` on, each link is said to the console under every accepted server, so that an agent account's wake from Discord says which member wrote: write the accepted server's id as the workspace's Discord server id in the console's settings.
+  
+  To use it, the deployment lets the console reach `discord.com`, and Discord reaches the console at its public https address. The steps are in the package's `docs/discord.md`, "Setting Discord up", and the skills `discord` and `my-discord`. Not seen at a real Discord server yet: that page lists what is left to see. No record of Slack's changes shape.
+
+- [`60e0de4`](https://github.com/skillcdn/console-plugins/commit/60e0de4720c8e189943c8419fcc6c1e204b66ce4) Thanks [@samo-lucid](https://github.com/samo-lucid)! - A message about a comment, a verdict given with words or a run that ended with closing words shows the pictures that came with those words, where it only named them (`[Picture: name]`).
+  
+  - Where an administrator turned on `outbound:files.slack.com` and the workspace's installation gives `files:write`, as for a decision's pictures, each picture is in the message itself: in place of the line of the words that is that picture alone, else under the words. Ten at most are shown.
+  - A comment's pictures are those among its files, and a verdict's words are a comment; a run's are the files it handed in that its closing words place. Each is sent as the preview the console draws, a PNG or a JPEG of 1600 pixels on its longer side at most: a GIF, a WebP and any other the console draws no preview of stay named, and nothing of them is sent.
+  - Where Slack will not show them in the message, the message goes as before and the pictures follow it, as a decision's do.
+  - A task's description and the day's message name their pictures as before.
+  - Fixed: a picture of a decision whose line was where a long body is cut was shown nowhere. It is shown under the body.
+  
+  To get them, turn on `outbound:files.slack.com`, let the deployment reach `files.slack.com`, and install the app again in each workspace whose row on the Connection page asks for it (`files:write`). An install that shows a decision's pictures has all three already and has nothing to change. With the capability off every message reads as before, and no record changes shape.
+
+### Patch Changes
+
+- [`4025329`](https://github.com/skillcdn/console-plugins/commit/4025329f9e381ea96e5e28d412801ccf7355e499) Thanks [@samo-lucid](https://github.com/samo-lucid)! - A picture whose file's name holds a space is read as a picture in a message, where its line was said as the text written.
+  
+  - The console's page places a pasted picture after what is written as `![](name)`, and in angle brackets where the name holds a space, a parenthesis, `&`, `<`, `>` or a backslash: `![](<my shot.png>)`. A message read only the first form, and said the second as it was written.
+  - Now both read alike, in a decision's body and in the words of a comment, a verdict or a run: the picture is shown in place of its line where pictures are shown, and said by its name otherwise. A name that holds `#` or `?` is matched to its file too.
+  
+  Nothing to change on installing it.
+
+- [`a7baa38`](https://github.com/skillcdn/console-plugins/commit/a7baa3808a3bab9d0161d7958f1e87bb71822c1e) Thanks [@samo-lucid](https://github.com/samo-lucid)! - The message `test` sends says that it is a test, where it said the messenger was connected, and the skill says when to send one: when a workspace is first connected or when a person asks. A check after the console or a plugin was updated is `status` and `activity`, which send nothing, so that an update no longer tells people in Slack that the messenger is connected.
+
+- [`37cd790`](https://github.com/skillcdn/console-plugins/commit/37cd79043af0f4f85329961b0f91f9accf2c688c) Thanks [@samo-lucid](https://github.com/samo-lucid)! - The license texts and notices of the code the bundles hold now stand in `dist/THIRD-PARTY-NOTICES.txt` of the package, beside the bundles, where they stood in `THIRD-PARTY-NOTICES.txt` at its root. The plugin's build writes the file, with `writeNotices` of console 0.8.1, as a plugin begun from the console's template does; it names the same packages, each with its license text and its notice, the console's among them. Nothing changes in what the plugin does or in the consoles it runs on, and there is nothing to change on installing it.
+
 ## 0.15.1
 
 ### Patch Changes
