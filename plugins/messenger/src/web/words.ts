@@ -152,6 +152,7 @@ export interface Words {
       readonly servers: string;
       readonly readServers: string;
       readonly connected: string;
+      readonly ofWorkspace: string;
       readonly acceptHint: string;
       readonly acceptedBy: string;
       readonly accounts: string;
@@ -515,6 +516,7 @@ const EN: Words = {
       servers: "Discord servers",
       readServers: "Read the servers again",
       connected: "Connected",
+      ofWorkspace: "The agents' server",
       acceptHint:
         "A server the bot was added to waits until an administrator of the console accepts it, since an account linked there then stands for its member to an agent account. Accept only a server you know, and take the bot out of any other.",
       acceptedBy: "Accepted by",
@@ -1008,6 +1010,7 @@ const KO: Words = {
       servers: "Discord 서버",
       readServers: "서버 다시 읽기",
       connected: "연결됨",
+      ofWorkspace: "에이전트 서버",
       acceptHint:
         "봇이 들어간 서버는 콘솔 관리자가 수락할 때까지 대기합니다. 수락하면 그 서버에서 연결된 계정이 에이전트 계정에게 그 구성원으로 통하기 때문입니다. 아는 서버만 수락하고, 나머지에서는 봇을 내보내세요.",
       acceptedBy: "수락한 사람",

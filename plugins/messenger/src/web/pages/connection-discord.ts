@@ -277,6 +277,8 @@ function serverBlock(
       el("span", "sc-name", server.name ?? guildId),
       el("span", "mono", guildId),
       badge(pending ? w.waiting : d.connected, pending ? "warning" : "success"),
+      // The one the workspace names for its agents, in the console's settings.
+      ...(server.ofWorkspace ? [badge(d.ofWorkspace, "accent")] : []),
     ),
   );
   block.append(head);
@@ -494,8 +496,11 @@ export function discordPanels(
   const app = status.app;
   const parts: HTMLElement[] = [
     muted(d.lead),
-    // What is left to set up, the line `discord-status` says to an agent too.
-    callout(status.next === "ready" ? w.ready : w.next, status.text),
+    // What is left to set up, the line `discord-status` says to an agent too. Set up, with the
+    // agents sent to a server that is not accepted here, something is wrong still.
+    status.next === "ready" && status.agentsServer.state === "elsewhere"
+      ? callout(w.next, status.text, "warning")
+      : callout(status.next === "ready" ? w.ready : w.next, status.text),
   ];
   if (app !== null && app.problem !== null) {
     parts.push(callout(w.problem, `${app.problem} (${when(app.problemAt)})`, "warning"));

@@ -371,6 +371,96 @@ describe("discord-status", () => {
     expect(discord.calls).toHaveLength(0);
   });
 
+  describe("where the workspace sends its agents", () => {
+    const named = (...ids: string[]): SetupOptions["services"] =>
+      ids.map((server) => ({ role: "messenger", service: { kind: "discord", server } }));
+    const read = async (services: SetupOptions["services"]) =>
+      status({ caller: KEEPER_ADMIN, services }, async (ctx) => {
+        await discordServerOf(ctx);
+        await discordServerOf(ctx, {
+          guildId: OTHER_GUILD,
+          name: "Waiting",
+          state: "pending",
+          acceptedBy: null,
+        });
+      });
+
+    it("says the accepted server the workspace names, and marks that one alone", async () => {
+      const { report } = await read(named(GUILD));
+      expect(report.next).toBe("ready");
+      expect(report.agentsServer).toEqual({ state: "accepted", elsewhere: [] });
+      expect(report.servers.map((server) => [server.guildId, server.ofWorkspace])).toEqual([
+        [GUILD, true],
+        [OTHER_GUILD, false],
+      ]);
+      expect(report.text).toBe(
+        "Discord is set up. The workspace sends its agent accounts to Acme.",
+      );
+    });
+
+    it("says the id to write where the workspace names no Discord server", async () => {
+      // Another messenger, and Discord named as something else than a messenger, are none.
+      const { report } = await read([
+        { role: "messenger", service: { kind: "slack", server: GUILD } },
+        { role: "identity", service: { kind: "discord", server: GUILD } },
+      ]);
+      expect(report.next).toBe("ready");
+      expect(report.agentsServer).toEqual({ state: "none", elsewhere: [] });
+      expect(report.servers.every((server) => !server.ofWorkspace)).toBe(true);
+      // The id to write is the accepted server's, and never one that waits.
+      expect(report.text).toContain(`(${GUILD})`);
+      expect(report.text).not.toContain(OTHER_GUILD);
+    });
+
+    it("says so where the workspace names a server that is not accepted here", async () => {
+      const unknown = "300000000000000009";
+      const { report } = await read(named(OTHER_GUILD, unknown));
+      expect(report.next).toBe("ready");
+      expect(report.agentsServer).toEqual({
+        state: "elsewhere",
+        elsewhere: [OTHER_GUILD, unknown],
+      });
+      // A server that waits is marked as the workspace's, so that whoever accepts it sees why.
+      expect(report.servers.map((server) => server.ofWorkspace)).toEqual([false, true]);
+      expect(report.text).toContain(`(${OTHER_GUILD}, ${unknown})`);
+      expect(report.text).not.toContain("Discord is set up");
+      expect(report.text).toContain(`(${GUILD})`);
+    });
+
+    it("is accepted where one of several it names is, and names the rest", async () => {
+      const { report } = await read(named(OTHER_GUILD, GUILD, OTHER_GUILD));
+      expect(report.agentsServer).toEqual({ state: "accepted", elsewhere: [OTHER_GUILD] });
+    });
+
+    it("reads twenty of the servers the workspace names, and no more", async () => {
+      const many = Array.from(
+        { length: 25 },
+        (_, at) => `7000000000000000${String(at).padStart(2, "0")}`,
+      );
+      const { report } = await read(named(...many));
+      expect(report.agentsServer.elsewhere).toEqual(many.slice(0, 20));
+    });
+
+    it("takes what is no id of Discord's for no server, and says it back to nobody", async () => {
+      const hostile = '<img src=x onerror="1">';
+      const { report } = await read([
+        ...(named(hostile, "9".repeat(5000), "") ?? []),
+        { role: "messenger", service: { kind: "discord" } },
+      ]);
+      expect(report.agentsServer).toEqual({ state: "none", elsewhere: [] });
+      expect(JSON.stringify(report)).not.toContain("onerror");
+      expect(JSON.stringify(report)).not.toContain("9".repeat(21));
+    });
+
+    it("says it in the caller's language", async () => {
+      const { ctx } = await read(named(GUILD));
+      const ko = (await discordStatus.run(ctx.as(KEEPER_KO), {})) as DiscordStatus;
+      expect(ko.text).toBe(
+        "Discord 설정이 끝났습니다. 워크스페이스가 에이전트 계정을 보내는 서버: Acme.",
+      );
+    });
+  });
+
   it("says a server's accounts wait for an administrator, where whoever accepted it is none", async () => {
     const { report } = await status({ people: [MINSU, JIHYE, HANA] }, async (ctx) => {
       await discordServerOf(ctx);

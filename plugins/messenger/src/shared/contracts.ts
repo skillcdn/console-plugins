@@ -445,6 +445,8 @@ export interface DiscordServerView {
   readonly agentsChannelId: string | null;
   /** The invite a member who is not in the server joins it by; null where none is named. */
   readonly inviteUrl: string | null;
+  /** Whether the workspace names this server for its agents, in the console's settings (Services). */
+  readonly ofWorkspace: boolean;
   readonly problem: string | null;
   readonly problemAt: string | null;
 }
@@ -494,6 +496,15 @@ export interface DiscordStatus {
   readonly servers: readonly DiscordServerView[];
   /** How many people and how many agent accounts are linked. */
   readonly linked: { readonly people: number; readonly agents: number };
+  /**
+   * Where the workspace sends its agents at Discord, by the server ids its settings name
+   * (Services): `accepted` where one of them is an accepted server here, `elsewhere` where it names
+   * only servers that are not, each by its id, and `none` where it names no Discord server.
+   */
+  readonly agentsServer: {
+    readonly state: "accepted" | "elsewhere" | "none";
+    readonly elsewhere: readonly string[];
+  };
 }
 
 /** A member's own account at Discord, as their page and their agent read it. */

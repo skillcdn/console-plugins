@@ -363,11 +363,30 @@ async function openAgentsChannelTo(
 }
 
 /** A server as the status and the page say it. */
+/** The Discord servers the workspace names at most, as far as they are read. */
+const NAMED_AT_MOST = 20;
+
+/**
+ * The Discord servers the workspace names for its agents in the console's settings (Services), by
+ * id: where an agent account's bot is sent, and under which the console asks who wrote. What an
+ * administrator wrote there that is no id of Discord's is no server, and is said back to nobody.
+ */
+export async function serversOfWorkspace(ctx: PluginContext): Promise<readonly string[]> {
+  const { services } = await ctx.console.workspace();
+  const ids = services
+    .filter(({ role, service }) => role === "messenger" && service.kind === "discord")
+    .map(({ service }) => service.server ?? "")
+    .filter((id) => snowflake.safeParse(id).success);
+  return [...new Set(ids)].slice(0, NAMED_AT_MOST);
+}
+
 export async function serverView(
   ctx: PluginContext,
   server: DiscordServerRecord,
+  named?: readonly string[],
 ): Promise<DiscordServerView> {
   const { data } = server;
+  const ofWorkspace = (named ?? (await serversOfWorkspace(ctx))).includes(data.guildId);
   let acceptedBy: DiscordServerView["acceptedBy"] = null;
   let answered = false;
   try {
@@ -391,6 +410,7 @@ export async function serverView(
     entranceChannelId: data.entranceChannelId,
     agentsChannelId: data.agentsChannelId,
     inviteUrl: data.inviteUrl,
+    ofWorkspace,
     problem:
       data.problem === null
         ? null

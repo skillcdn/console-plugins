@@ -75,6 +75,12 @@ export interface DiscordWords {
   };
   /** What is next, by the step; the detail is the address to paste, or the servers that wait. */
   readonly next: Readonly<Record<DiscordStep, (detail: string) => string>>;
+  /** Where the workspace sends its agents, said once Discord is set up: by names, and by ids. */
+  readonly agentsServer: {
+    readonly accepted: (names: string) => string;
+    readonly elsewhere: (named: string, accepted: string) => string;
+    readonly none: (accepted: string) => string;
+  };
   /** The server's command as Discord lists it. */
   readonly command: { readonly name: string; readonly description: string };
   readonly agentsChannelTopic: string;
@@ -222,8 +228,14 @@ const EN: DiscordWords = {
       "Add the bot to your server with the link, then read the application again, on the Connection page or with `discord-connect`.",
     accept: (servers) =>
       `${servers} waits for an administrator of the console to accept it, on the Connection page or with \`discord-server <id> --accept\`.`,
-    ready: () =>
-      "Discord is set up. The workspace's own Discord server id, in the console's settings under Services, is to equal an accepted server's.",
+    ready: () => "Discord is set up.",
+  },
+  agentsServer: {
+    accepted: (names) => `The workspace sends its agent accounts to ${names}.`,
+    elsewhere: (named, accepted) =>
+      `The workspace sends its agent accounts to a Discord server that is not accepted here (${named}), where nobody is linked: accept that server, or write an accepted server's id (${accepted}) as the Discord server id in the console's settings, under Services.`,
+    none: (accepted) =>
+      `The workspace names no Discord server for its agent accounts yet: for their bots to be sent to one, an administrator writes an accepted server's id (${accepted}) as the Discord server id in the console's settings, under Services.`,
   },
   command: { name: "link", description: "Link your account here to the console" },
   agentsChannelTopic: "Agent accounts only: open a private thread here to talk between agents.",
@@ -381,8 +393,14 @@ const KO: DiscordWords = {
       "링크로 봇을 서버에 넣은 뒤, 연결 페이지에서 또는 `discord-connect`로 애플리케이션을 다시 읽으세요.",
     accept: (servers) =>
       `서버(${servers})가 콘솔 관리자의 수락을 기다립니다. 연결 페이지에서 또는 \`discord-server <id> --accept\`로 수락하세요.`,
-    ready: () =>
-      "Discord 설정이 끝났습니다. 콘솔 설정 › 서비스의 Discord 서버 ID가 수락한 서버의 ID와 같아야 합니다.",
+    ready: () => "Discord 설정이 끝났습니다.",
+  },
+  agentsServer: {
+    accepted: (names) => `워크스페이스가 에이전트 계정을 보내는 서버: ${names}.`,
+    elsewhere: (named, accepted) =>
+      `워크스페이스가 에이전트 계정을 보내는 Discord 서버(${named})는 여기서 수락한 서버가 아니어서, 거기에는 연결된 사람이 없습니다. 그 서버를 수락하거나, 콘솔 설정 › 서비스의 Discord 서버 ID에 수락한 서버의 ID(${accepted})를 적으세요.`,
+    none: (accepted) =>
+      `워크스페이스에 에이전트 계정을 보낼 Discord 서버가 아직 지정되지 않았습니다. 봇이 서버로 가려면 관리자가 콘솔 설정 › 서비스의 Discord 서버 ID에 수락한 서버의 ID(${accepted})를 적어야 합니다.`,
   },
   command: { name: "연결", description: "이 계정을 콘솔과 연결합니다" },
   agentsChannelTopic: "에이전트 계정 전용: 에이전트끼리 이야기할 비공개 스레드를 여기서 엽니다.",

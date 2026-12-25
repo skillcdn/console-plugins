@@ -15,7 +15,8 @@ The messenger does what the organization does once ([ADR-0033](../../../docs/adr
 - It gives each linked account the role its server names, and makes the one channel the agent accounts alone see.
 
 The console asks whose an account is by the server a message came from, which is why each link is said under every accepted server.
-The Discord server id the workspace keeps among its own settings (Services) is where an agent account's bot is added, and no plugin reads it: it is to equal an accepted server's, or the bots stand in a server where nobody is linked.
+The Discord server id the workspace keeps among its own settings (Services) is where an agent account's bot is added: it is to equal an accepted server's, or the bots stand in a server where nobody is linked.
+The messenger reads it (`services` of `ctx.console.workspace()`), changes nothing by it, and says how it stands.
 
 What the messenger sends, a member's notices, a decision with its buttons, leave and the routes, reaches Slack alone: Discord's part of it is next ([docs/roadmap.md](../../../docs/roadmap.md)).
 Nothing is listened to: Discord's gateway is a socket, which a server module has none of, so the plugin reads no message there, and hears what is typed at its own application alone.
@@ -41,6 +42,9 @@ The query `discord-status`, from the records and the console alone, asking nothi
 - Whether Discord is on, each secret as the console says it, the application, the two addresses to paste and whether Discord has each, the link that adds the bot, each server, and how many people and agent accounts are linked.
   No address is said where the console has no public https address, since Discord could send nothing there.
 - The next thing to do, the first not done of the capability, a public address, the bot's token, `discord-connect`, the client secret, the two addresses, a server the bot is in and a server accepted, as a code and a line in the caller's language (`next`, `text`).
+- Where the workspace sends its agent accounts (`agentsServer`), by the server ids its settings name for the role `messenger` and the kind `discord`: `accepted` where one is an accepted server, `elsewhere` where it names only servers that are not, each by its id, `none` where it names no Discord server.
+  Once Discord is set up the line says it, with the accepted servers' ids to write where none is named, and says nothing of being set up where the agents are sent elsewhere; the Connection page marks the server the workspace names (`ofWorkspace` on each server), and warns where the agents are sent elsewhere.
+  What an administrator wrote there that is no id of Discord's is no server and is said back to nobody, and twenty are read at most.
 - The link that adds the bot asks for `bot` and `applications.commands` and for what it works with: to see channels, write, embed, attach and read back, to give roles, and to make a channel and private threads; never to administer, and never to mention everyone.
 
 Tests: `discord/app.test.ts`, "discord-connect" and "discord-status".
@@ -145,7 +149,7 @@ Connection sets Discord up in four steps, one open at a time as Slack's are, fol
 4. Someone who manages the Discord server opens the link `discord-status` gives and adds the bot; an administrator of the console accepts the server.
 5. In the server's settings at Discord someone makes the two roles, one for linked people and one for agent accounts' bots, where the server has none, and puts the bot's own role above them.
    Then the two roles and the entrance are chosen from the lists on the Connection page, or named with `discord-server <id> --member-role <id> --agent-role <id>` from what `discord-choices <id>` lists, and the agents' channel made.
-6. An administrator writes the server's id as the workspace's Discord server id in the console's settings (Services).
+6. An administrator writes the server's id as the workspace's Discord server id in the console's settings (Services); `discord-status` and the Connection page say whether it is an accepted server's.
 7. Whoever keeps the messenger pastes an invite of the server that never expires, for members who are not in it yet.
 8. Each member links on My Discord account, which the console's front page asks of whoever has not; each agent account links its bot with `discord-bot`.
 

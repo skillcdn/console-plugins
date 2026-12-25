@@ -61,6 +61,7 @@ An id is Discord's own number, 17 to 20 digits: `discord-status` lists the serve
    `--agents-channel` then makes the channel `agents`, which the agents' role alone sees; people and agent accounts need a role each (`roles_alike`).
 7. **The workspace's server.**
    An administrator writes the server's id as the workspace's Discord server id in the console's settings, under Services: the console asks who wrote under that id, so it has to equal an accepted server's.
+   `discord-status` says how it stands (`agentsServer.state`): `accepted`, `none` with the id to write, or `elsewhere` with the ids the workspace names that are not accepted here, which is said to an administrator at once.
 8. **The people.**
    Each member links their own account, on the page My Discord account or through their agent, and each agent account its bot: the skill `my-discord` says how.
    Nobody is linked by a name or an address, and nobody links another.

@@ -27,7 +27,7 @@ import {
 } from "./api.js";
 import { keepLinkNotices } from "./notices.js";
 import { discordApps, snowflake } from "./records.js";
-import { installUrlOf, refreshServers, serverView } from "./servers.js";
+import { installUrlOf, refreshServers, serversOfWorkspace, serverView } from "./servers.js";
 import {
   type DiscordAppRecord,
   discordAppOf,
@@ -174,11 +174,26 @@ export async function discordStatusOf(ctx: PluginContext): Promise<DiscordStatus
   const address = addressState((await ctx.console.workspace()).url);
   const kept = (await serversOf(ctx)).filter((server) => server.data.state !== "removed");
   const order = (state: string): number => (state === "connected" ? 0 : 1);
+  const named = await serversOfWorkspace(ctx);
   const servers = await Promise.all(
     [...kept]
       .sort((a, b) => order(a.data.state) - order(b.data.state))
-      .map((server) => serverView(ctx, server)),
+      .map((server) => serverView(ctx, server, named)),
   );
+  // Where the workspace sends its agents: to a server accepted here, or to one where nobody is
+  // linked and nothing is said to the console of who wrote.
+  const accepted = servers.filter((server) => server.state === "connected");
+  const elsewhere = named.filter((id) => !accepted.some((server) => server.guildId === id));
+  const agentsServer: DiscordStatus["agentsServer"] = {
+    state: accepted.some((server) => server.ofWorkspace)
+      ? "accepted"
+      : named.length > 0
+        ? "elsewhere"
+        : "none",
+    elsewhere,
+  };
+  const called = (those: readonly { name: string | null; guildId: string }[]): string =>
+    those.map((server) => server.name ?? server.guildId).join(", ");
   const links = await everyLink(ctx);
   const waiting = servers.filter((server) => server.state === "pending");
   const next: DiscordStep = !on
@@ -200,16 +215,29 @@ export async function discordStatusOf(ctx: PluginContext): Promise<DiscordStatus
                   : waiting.length === servers.length
                     ? "accept"
                     : "ready";
+  const text = words.next[next](
+    next === "endpoint"
+      ? (urls.interactions ?? "")
+      : next === "redirect"
+        ? (urls.redirect ?? "")
+        : called(waiting),
+  );
+  // Set up, what is left to say is where the agents are sent: the ids to write are the accepted.
+  // Sent to a server that is not accepted here, nothing says that it is set up.
+  const sent = {
+    accepted: () => words.agentsServer.accepted(called(accepted.filter((one) => one.ofWorkspace))),
+    elsewhere: () =>
+      words.agentsServer.elsewhere(
+        agentsServer.elsewhere.join(", "),
+        accepted.map((server) => server.guildId).join(", "),
+      ),
+    none: () => words.agentsServer.none(accepted.map((server) => server.guildId).join(", ")),
+  }[agentsServer.state];
   return {
     on,
     next,
-    text: words.next[next](
-      next === "endpoint"
-        ? (urls.interactions ?? "")
-        : next === "redirect"
-          ? (urls.redirect ?? "")
-          : waiting.map((server) => server.name ?? server.guildId).join(", "),
-    ),
+    text:
+      next !== "ready" ? text : agentsServer.state === "elsewhere" ? sent() : `${text} ${sent()}`,
     secrets: { discordBotToken: botToken, discordClientSecret: clientSecret },
     app: app === null ? null : appView(ctx, app),
     // An address Discord cannot reach is not one to paste at its page.
@@ -221,6 +249,7 @@ export async function discordStatusOf(ctx: PluginContext): Promise<DiscordStatus
       people: links.filter((link) => link.data.kind === "person").length,
       agents: links.filter((link) => link.data.kind === "agent").length,
     },
+    agentsServer,
   };
 }
 
