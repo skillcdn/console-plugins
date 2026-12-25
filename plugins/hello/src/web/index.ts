@@ -35,6 +35,17 @@ async function latestGreetings(frame: PluginFrame, limit: number): Promise<reado
   return (await frame.query("latest", { limit })) as readonly Shown[];
 }
 
+/**
+ * Reads again when someone else was greeted, by a person or an agent: the command `greet` emits
+ * `greeted`, and a plugin's own events reach every frame of it. The other kinds, `records` and
+ * `command`, come from a board project, which this plugin has none of.
+ */
+function onGreeted(frame: PluginFrame, refresh: () => Promise<void>): void {
+  frame.onEvent(["plugin"], () => {
+    void refresh();
+  });
+}
+
 function greetingItem(record: Shown, words: Words): HTMLLIElement {
   const item = element("li", "sc-task-row");
   item.append(
@@ -85,9 +96,7 @@ async function renderPage(root: HTMLElement, frame: PluginFrame, words: Words): 
         button.disabled = false;
       });
   });
-  frame.onEvent(["records", "command"], () => {
-    void refresh();
-  });
+  onGreeted(frame, refresh);
   frame.setTitle(words.title);
   await refresh();
 }
@@ -103,9 +112,7 @@ async function renderWidget(root: HTMLElement, frame: PluginFrame, words: Words)
         : element("p", "", record.data.text),
     );
   };
-  frame.onEvent(["records"], () => {
-    void refresh();
-  });
+  onGreeted(frame, refresh);
   await refresh();
 }
 

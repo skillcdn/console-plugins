@@ -12,9 +12,9 @@ The table a plugin is read against: a row per thing the feature does, who starts
 
 | Row | Who starts it | What it is | Test |
 |---|---|---|---|
-| Greet someone, with the greeting setting's word unless words are given | an agent, for a person; or a person on the page | the command `greet`, writing a record of `greetings`, the person's own by their id, and emitting `greeted` with its id | `greet` keeps the record of the person who greeted and says so; keeps what the console greets with no owner; refuses a name over 80 characters |
+| Greet someone, with the greeting setting's word unless words are given | an agent, for a person; or a person on the page | the command `greet`, writing a record of `greetings`, the person's own by their id, and emitting `greeted` with its id | `greet` keeps the record of the person who greeted and says so; keeps what the console greets with no owner; refuses nobody, a name over 80 characters, no words and words over 200, and leaves neither a record nor an event of any |
 | Read the latest greetings | an agent; the page and the widget | the query `latest`, newest first, ten unless said, fifty at most, each with its greeter's name read by their id (`people.get`), "someone" for one the caller may not see, "the console" for its own | `latest` answers the newest first, as many as asked; names a greeter as they are called now, and what it cannot read a name for in words of its own |
-| See the greetings and greet from the console | a person with the role `greeter` | the page `greetings` at the workspace, and the widget `latest` on the front page | the package as a console reads it: `console-plugin check` passes |
+| See the greetings and greet from the console | a person with the role `greeter` | the page `greetings` at the workspace, and the widget `latest` on the front page, each reading again when `greeted` comes | the package as a console reads it: `console-plugin check` passes |
 | Know how to greet through the plugin | an agent | the skill `hello` | `console-plugin check` reads the skills as SkillCDN does |
 
 Records: `greetings` (`to`, `text`, `personId`, and `by` where an older template kept a name; indexed by `to` and `personId`; searched by `text`; owned by `personId`, the greeter's id, none for what the console greets itself; read by `greeter`).
