@@ -164,3 +164,5 @@ Left to see:
 - Whether the marks on a message list a bot's own mark the moment it is left.
 - How Discord orders two roles of one position, where the bot's is one of them, and how its refusal reads there.
 - How `/link` and its answer read in Discord, in each language.
+- The two notices on a real console: that each stands for whoever has not linked and for nobody else, that the console tells of it once, and that it is over for someone the moment they link.
+- What Discord answers of an invite (`GET /invites/<code>`), one that never expires and one that does, as the plugin reads it.
