@@ -419,6 +419,17 @@ function requestLines(
   };
 }
 
+/** A step as it was asked: the thread as it stands, and how many it asks were not asked in Slack. */
+interface Asked {
+  readonly thread: ThreadRecord;
+  /** Those with an account in Slack beyond the ten a step asks directly: the console asks them. */
+  readonly passed: number;
+}
+
+/** A delivery's note with how many a step passed over after it, where it passed any over. */
+const withPassed = (note: string, passed: number): string =>
+  passed > 0 ? `${note}:${passed}` : note;
+
 /**
  * Asks a step's decision of those it is addressed to: in the thread, and directly where needed.
  * The step is kept once it is asked in the thread, and each direct message as it is sent, so that
@@ -429,11 +440,11 @@ async function askStep(
   thread: ThreadRecord,
   kind: StepData["kind"],
   decisionId: string | null,
-): Promise<ThreadRecord> {
+): Promise<Asked> {
   const { ctx, view } = telling;
   const kept = thread.data.steps.find((step) => step.decisionId === decisionId);
   if (decisionId === null || kept?.closed === true) {
-    return thread;
+    return { thread, passed: 0 };
   }
   const asked = view.asked;
   const first = asked[0];
@@ -449,7 +460,8 @@ async function askStep(
     const account = accountIn(telling.links, person.id, teamId);
     return account !== undefined && thread.data.members.includes(account.data.memberId);
   });
-  const direct = inSlack.filter((person) => !inConversation.includes(person)).slice(0, DMS_AT_MOST);
+  const beside = inSlack.filter((person) => !inConversation.includes(person));
+  const direct = beside.slice(0, DMS_AT_MOST);
   // Those in the conversation are mentioned, which tells them; where none is, everyone asked is
   // said, mentioned where they have an account in its workspace and asked directly besides.
   const whom = inConversation.length > 0 ? inConversation : asked;
@@ -551,7 +563,7 @@ async function askStep(
       steps: standing.data.steps.map((one) => (one.decisionId === decisionId ? reached : one)),
     });
   }
-  return standing;
+  return { thread: standing, passed: beside.length - direct.length };
 }
 
 /**
@@ -780,9 +792,13 @@ async function tell(telling: Telling, event: LeaveEvent): Promise<string> {
   const request = view.request;
   switch (event) {
     case "leave-requested": {
-      let thread = await ensureThread(telling);
-      thread = await askStep(telling, thread, "approval", request.decisionId);
-      return thread.data.channelId === null ? "nobody" : "thread";
+      const asked = await askStep(
+        telling,
+        await ensureThread(telling),
+        "approval",
+        request.decisionId,
+      );
+      return asked.thread.data.channelId === null ? "nobody" : withPassed("thread", asked.passed);
     }
     case "leave-advanced": {
       let thread = await ensureThread(telling);
@@ -798,8 +814,8 @@ async function tell(telling: Telling, event: LeaveEvent): Promise<string> {
           ),
         request.decisionId,
       );
-      await askStep(telling, thread, "approval", request.decisionId);
-      return "next_step";
+      const asked = await askStep(telling, thread, "approval", request.decisionId);
+      return withPassed("next_step", asked.passed);
     }
     case "leave-approved": {
       const found = await threadOf(ctx, view.id);
@@ -873,8 +889,8 @@ async function tell(telling: Telling, event: LeaveEvent): Promise<string> {
         thread,
         plainly(serverWords(thread.data.language).thread.cancelling),
       );
-      await askStep(telling, thread, "cancellation", request.cancelDecisionId);
-      return "cancel_asked";
+      const asked = await askStep(telling, thread, "cancellation", request.cancelDecisionId);
+      return withPassed("cancel_asked", asked.passed);
     }
     case "leave-cancelled": {
       const thread = await threadOf(ctx, view.id);

@@ -322,6 +322,21 @@ export interface Words {
   };
 }
 
+/**
+ * What a delivery's note says after a step asked, where more people decide it than Slack is asked
+ * for: how many the step passed over, whom the console asks all the same. Nothing where none.
+ */
+const passedOver = {
+  en: (passed: string): string =>
+    passed === ""
+      ? ""
+      : passed === "1"
+        ? " 1 more who decides was not asked in Slack: the console asks them."
+        : ` ${passed} more who decide were not asked in Slack: the console asks them.`,
+  ko: (passed: string): string =>
+    passed === "" ? "" : ` 결재자 ${passed}명은 Slack에서 묻지 않았고, 콘솔에서 묻습니다.`,
+};
+
 const EN: Words = {
   failed: "Something went wrong.",
   yes: "Yes",
@@ -795,14 +810,14 @@ const EN: Words = {
     notes: {
       told: (count) => (count === "1" ? "Sent on to 1 person." : `Sent on to ${count} people.`),
       unreached: () => "Nobody the console told of it takes it in Slack.",
-      thread: () => "The conversation is begun and the step asked.",
+      thread: (passed) => `The conversation is begun and the step asked.${passedOver.en(passed)}`,
       nobody: () => "Nobody of this request is in Slack.",
-      next_step: () => "The step is closed and the next asked.",
+      next_step: (passed) => `The step is closed and the next asked.${passedOver.en(passed)}`,
       approved: (posts) => `Said in the thread; ${posts} channel posts.`,
       approved_partly: (channels) => `Said in the thread; not posted to ${channels}.`,
       rejected: () => "The rejection is said in the thread.",
       returned: () => "The request sent back is said in the thread.",
-      cancel_asked: () => "The cancellation is asked in the thread.",
+      cancel_asked: (passed) => `The cancellation is asked in the thread.${passedOver.en(passed)}`,
       cancelled: (places) => `Struck through in ${places} places.`,
       cancelled_partly: (channels) => `Struck through; not in ${channels}.`,
       kept: () => "The leave kept is said in the thread.",
@@ -1287,14 +1302,14 @@ const KO: Words = {
     notes: {
       told: (count) => `${count}명에게 전달했습니다.`,
       unreached: () => "콘솔이 알린 사람 가운데 Slack으로 받는 사람이 없습니다.",
-      thread: () => "대화를 열고 결재를 요청했습니다.",
+      thread: (passed) => `대화를 열고 결재를 요청했습니다.${passedOver.ko(passed)}`,
       nobody: () => "이 신청에 관련된 사람이 Slack에 없습니다.",
-      next_step: () => "결재 단계를 닫고 다음 단계를 요청했습니다.",
+      next_step: (passed) => `결재 단계를 닫고 다음 단계를 요청했습니다.${passedOver.ko(passed)}`,
       approved: (posts) => `스레드에 알리고 채널에 ${posts}건 올렸습니다.`,
       approved_partly: (channels) => `스레드에 알렸지만 ${channels}에는 올리지 못했습니다.`,
       rejected: () => "반려를 스레드에 알렸습니다.",
       returned: () => "보완 요청을 스레드에 알렸습니다.",
-      cancel_asked: () => "취소 결재를 스레드에서 요청했습니다.",
+      cancel_asked: (passed) => `취소 결재를 스레드에서 요청했습니다.${passedOver.ko(passed)}`,
       cancelled: (places) => `${places}곳에 취소선을 그었습니다.`,
       cancelled_partly: (channels) => `취소선을 그었지만 ${channels}에는 긋지 못했습니다.`,
       kept: () => "휴가 유지를 스레드에 알렸습니다.",

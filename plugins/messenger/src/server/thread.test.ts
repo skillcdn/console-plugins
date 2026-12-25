@@ -794,13 +794,15 @@ describe("how many a request asks in Slack", () => {
     }));
 
   it.each([
-    [7, 8, 0],
-    [8, 8, 1],
-    [17, 8, 10],
-    [18, 8, 10],
+    [7, 8, 0, "thread"],
+    [8, 8, 1, "thread"],
+    [17, 8, 10, "thread"],
+    // Those beyond are asked by the console alone, and the delivery's line says how many.
+    [18, 8, 10, "thread:1"],
+    [30, 8, 10, "thread:13"],
   ])(
-    "holds the person and %i who decide in a conversation of %i, and asks %i of them directly",
-    async (many, members, direct) => {
+    "holds the person and %i who decide in a conversation of %i, and asks %i of them directly: %s",
+    async (many, members, direct, note) => {
       const people = deciders(many);
       const line = [{ deciders: people.map(brief), mode: "any", approvedBy: [], state: "waiting" }];
       const { ctx, hook, slack } = await ready(
@@ -819,8 +821,33 @@ describe("how many a request asks in Slack", () => {
       expect(asked).toHaveLength(direct);
       // Nobody is asked twice, in the conversation and directly.
       expect(new Set([...(conversation ?? []), ...asked.flat()]).size).toBe(members + direct);
+      expect(ctx.all("deliveries").at(-1)?.data).toMatchObject({ outcome: "sent", note });
     },
   );
+
+  it("says how many the next step and a cancellation passed over, and counts nobody who is not in Slack", async () => {
+    const people = deciders(20);
+    const line = [{ deciders: people.map(brief), mode: "any", approvedBy: [], state: "waiting" }];
+    // Two of them have no account in Slack: the thread names those, and they are not counted.
+    const views = { [REQUEST]: view({ asked: people.map(brief), line }) };
+    const { ctx, hook } = await ready(views, { people: [MINSU, JIHYE, ...people] });
+    for (const [at, person] of people.slice(0, 18).entries()) {
+      await linked(ctx, person, `U0DECIDER${at}`);
+    }
+    await onLeaveEvent(hook, event("leave-requested"));
+    expect(ctx.all("deliveries").at(-1)?.data.note).toBe("thread:1");
+    views[REQUEST] = view({ asked: people.map(brief), line, decisionId: SECOND });
+    await onLeaveEvent(hook, event("leave-advanced"));
+    expect(ctx.all("deliveries").at(-1)?.data.note).toBe("next_step:1");
+    views[REQUEST] = view({
+      state: "approved",
+      asked: people.map(brief),
+      line,
+      cancelDecisionId: CANCEL,
+    });
+    await onLeaveEvent(hook, event("leave-cancelling"));
+    expect(ctx.all("deliveries").at(-1)?.data.note).toBe("cancel_asked:1");
+  });
 });
 
 describe("what Slack, HR or the console refuses", () => {

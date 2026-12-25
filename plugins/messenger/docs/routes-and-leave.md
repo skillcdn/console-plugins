@@ -73,13 +73,14 @@ The hooks `plugin:hr:leave-requested` and the seven after it, in one workspace: 
 
 - A group conversation of the person and whoever the line asks (eight at most, an agent account never among them nor asked directly, since the console wakes it itself and it presses no button) with an account there, the request its first message in the person's name and picture, each step a message threaded under it with the buttons,
   those it asks outside the conversation asked directly, in the thread's workspace or else in one they have an account in, in their language, whose leave it is, its kind, its days and its reason above the buttons, and closed in that language with the request kept above how it ended, since no conversation says it there.
+  A step asks ten directly at most: whoever it asks beyond them is asked by the console alone, and the delivery's line says how many (`thread:<n>`, `next_step:<n>`, `cancel_asked:<n>`), which the Activity page reads out.
 - Every answer, from the board or from Slack, closes its step and is said in the thread.
 - A step closed as approved, rejected or sent back with no name where HR names nobody, and a cancellation rejected said so.
 - Whoever a message of it names (who asks, who recorded it for them, who is asked, who approved, rejected or sent it back) mentioned where they have an account in the workspace it is in, which tells them in the conversation and nobody in a direct message, else named, and a notification saying the name ([ADR-0024](../../../docs/adr/messenger-messages.md)).
   An agent account is mentioned only in a direct message of a member's own work ([notices](notices.md#how-a-message-reads)); in a request's conversation and in a channel it is named, not mentioned, since the console wakes it itself and a mention could wake it again in Slack.
 - The cancellation of leave approved as it was written, which had no conversation, opens one of the person and whoever decides it.
 
-Tests: `thread.test.ts`, "a request", "the steps", "the end of a request".
+Tests: `thread.test.ts`, "a request", "the steps", "the end of a request", "how many a request asks in Slack"; `ui.test.ts`, "a delivery's note of a step asked".
 
 ## Tell the channels of approved leave
 

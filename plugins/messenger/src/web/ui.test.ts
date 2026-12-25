@@ -31,6 +31,30 @@ describe("an instant as the pages write it", () => {
   });
 });
 
+describe("a delivery's note of a step asked", () => {
+  it.each([
+    ["thread", "The conversation is begun and the step asked."],
+    ["next_step", "The step is closed and the next asked."],
+    ["cancel_asked", "The cancellation is asked in the thread."],
+  ] as const)(
+    "says how many who decide the step passed over, and nothing of none: %s",
+    (code, said) => {
+      const note = wordsFor("en").activity.notes[code];
+      expect(note("")).toBe(said);
+      expect(note("1")).toBe(
+        `${said} 1 more who decides was not asked in Slack: the console asks them.`,
+      );
+      expect(note("13")).toBe(
+        `${said} 13 more who decide were not asked in Slack: the console asks them.`,
+      );
+      expect(wordsFor("ko").activity.notes[code]("")).not.toContain("결재자");
+      expect(wordsFor("ko").activity.notes[code]("13")).toContain(
+        "결재자 13명은 Slack에서 묻지 않았고, 콘솔에서 묻습니다.",
+      );
+    },
+  );
+});
+
 describe("a face that is a picture", () => {
   it.each([
     ["person", "sc-avatar sc-avatar-sm avatar"],
