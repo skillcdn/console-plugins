@@ -446,6 +446,32 @@ export interface DiscordServerView {
   readonly problemAt: string | null;
 }
 
+/**
+ * What a server lists of its roles and its text channels now, for whoever names one: each by name,
+ * as Discord orders them, with why it cannot be named where it cannot. Everyone's role, the roles
+ * apps hold and a channel the bot does not see are left out.
+ */
+export interface DiscordChoices {
+  readonly guildId: string;
+  /** Whether the bot may give a role there at all. */
+  readonly givesRoles: boolean;
+  /** `manages`: it manages the server or its people; `above`: it does not stand below the bot's own. */
+  readonly roles: readonly {
+    readonly id: string;
+    readonly name: string;
+    readonly refused: "manages" | "above" | null;
+  }[];
+  /** `silent`: the bot sees the channel and may not write in it. */
+  readonly channels: readonly {
+    readonly id: string;
+    readonly name: string;
+    readonly category: string | null;
+    readonly refused: "silent" | null;
+  }[];
+  /** The agents' channel as it stands; none where none was made, or someone deleted it. */
+  readonly agentsChannel: { readonly id: string; readonly name: string } | null;
+}
+
 export type DiscordSecretName = "discordBotToken" | "discordClientSecret";
 
 /** How Discord stands, for whoever keeps the messenger. */
@@ -480,13 +506,14 @@ export interface DiscordAccountView {
   } | null;
   /**
    * The servers an administrator accepted: `given` where the role the server names for such an
-   * account is theirs, `waiting` until the account joins the server, `none` where it names none;
-   * and the agents' channel, said to an agent account alone.
+   * account is theirs, `waiting` until the account joins the server, `blocked` where the bot may
+   * not give it, `none` where the server names none; and the agents' channel, said to an agent
+   * account alone.
    */
   readonly servers: readonly {
     readonly guildId: string;
     readonly name: string | null;
-    readonly role: "given" | "waiting" | "none";
+    readonly role: "given" | "waiting" | "blocked" | "none";
     readonly agentsChannelId: string | null;
   }[];
 }

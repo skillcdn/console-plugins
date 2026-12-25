@@ -72,7 +72,7 @@ Spec: [messenger's discord.md](../../plugins/messenger/docs/discord.md), "Connec
 
 A member's account at Discord is linked only by a sign-in at Discord begun on the console as themselves, whose state is that person's and is taken back from nobody else; an agent account's bot only by its own mark on a message the plugin wrote for that attempt.
 A person's token is sealed by the console, used once to ask whose it is, then revoked and forgotten, and one account is one member's.
-A role the plugin gives opens channels and manages nothing, and the plugin takes back only what it gave.
+A role the plugin gives opens channels and manages nothing, and the plugin takes back only what it gave: a role held before it gives one is someone's own giving.
 Why: an agent account takes a supervisor's word at a messenger as an instruction (ADR-0021), so whoever can make an account theirs instructs it; a bot reads no member's address at Discord, and a name there is whatever its holder types.
 Rejected: matching by the address a sign-in answers, which its holder wrote and a wider scope than who they are; a link begun in Discord with `/link`, whose address would link whoever is led to open it to the sender's account;
 a code typed in a channel, which needs the plugin to read messages; a command by which whoever keeps the messenger links an account by hand, making any account a supervisor's (ADR-0021); a role taken as it is named, by which linking would hand out the keeping of a server.

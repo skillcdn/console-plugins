@@ -12,6 +12,7 @@ import { activity } from "./activity.js";
 import { collections } from "./collections.js";
 import { connect, disconnect, install, status, test, workspace } from "./connection.js";
 import { discordConnect, discordStatus } from "./discord/app.js";
+import { discordChoices } from "./discord/choices.js";
 import { discordEndpoint } from "./discord/interactions.js";
 import {
   discordAccount,
@@ -58,6 +59,7 @@ export {
   workspace,
 } from "./connection.js";
 export { discordConnect, discordStatus, keepApp } from "./discord/app.js";
+export { discordChoices } from "./discord/choices.js";
 export { discordEndpoint } from "./discord/interactions.js";
 export { keepDiscord } from "./discord/keep.js";
 export {
@@ -128,6 +130,7 @@ export default definePlugin({
     notices,
     "project-notices": projectNotices,
     "discord-status": discordStatus,
+    "discord-choices": discordChoices,
     "discord-account": discordAccount,
     "discord-people": discordPeople,
   },

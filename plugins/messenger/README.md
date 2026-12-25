@@ -29,7 +29,7 @@ A row's last cell names the page of [`docs/`](docs/) and the section that says t
 | Tell the console whose each Slack account is, where an administrator turned `people:accounts` on | the console, with every matching, every hour, and when a workspace is taken away | `accounts.ts`, with `ctx.console.accounts.put` | [accounts](docs/accounts.md#tell-the-console-whose-each-slack-account-is) |
 | See who is matched, and why the others are not | the messenger role | the query `people` | [accounts](docs/accounts.md#see-who-is-matched) |
 | Connect Discord: the organization's application, read by its bot's token | the messenger role, on the Connection page or with `discord-connect` | the command `discord-connect`, the query `discord-status` | [discord](docs/discord.md#connect-discord) |
-| Accept a Discord server the bot is in; say its roles, its entrance and its agents' channel | an administrator of the console accepts; the messenger role says the rest | the command `discord-server` | [discord](docs/discord.md#accept-a-discord-server-the-bot-is-in) |
+| Accept a Discord server the bot is in; say its roles, its entrance and its agents' channel | an administrator of the console accepts; the messenger role says the rest | the command `discord-server`, the query `discord-choices` | [discord](docs/discord.md#accept-a-discord-server-the-bot-is-in) |
 | Link one's account at Discord, or drop the link | every member, on My Discord account or through their agent; the messenger role drops anyone's | the commands `discord-link` and `discord-unlink`, the endpoint `discord-oauth`, the query `discord-account` | [discord accounts](docs/discord-accounts.md#link-ones-account-at-discord) |
 | Link an agent account's own bot at Discord | an agent account, as itself | the command `discord-bot` | [discord accounts](docs/discord-accounts.md#link-an-agent-accounts-own-bot-at-discord) |
 | Tell the console whose each Discord account is, and give each the role its server names | the console, with every link, every hour with `keep`, and when a member leaves | `discord/accounts.ts` with `ctx.console.accounts.put`, `discord/roles.ts` | [discord accounts](docs/discord-accounts.md#tell-the-console-whose-each-discord-account-is) |
@@ -87,7 +87,7 @@ What goes through each door, and why, is with [the records](docs/records.md#what
 | Words given to `connect` | kept: `app-name`, `bot-name`, `icon` |
 | A person named by login | `messenger`: anyone of the workspace, in `match` and `discord-unlink` |
 | The query `activity` | `messenger` |
-| The queries `status`, `people`, `routes`, `channels`, `discord-status`, `discord-people` | `messenger` |
+| The queries `status`, `people`, `routes`, `channels`, `discord-status`, `discord-choices`, `discord-people` | `messenger` |
 | The queries `notices`, `project-notices`, `discord-account` | `member` |
 | The events | nobody |
 | A direct message | whom the console told of the event |

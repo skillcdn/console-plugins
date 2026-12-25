@@ -72,7 +72,12 @@ async function onLink(ctx: PluginContext, pressed: Interaction): Promise<Endpoin
   if (here === undefined) {
     return reply(words.linked);
   }
-  const { link: after } = await bringRoles(ctx, link, servers);
+  // This server's alone, read again: Discord waits three seconds for the answer, and whoever types
+  // it may have left the server and come back since the role was given.
+  const { link: after } = await bringRoles(ctx, link, servers, {
+    afresh: true,
+    guildId: here.data.guildId,
+  });
   return reply(words.standing(standingOf(after, here)));
 }
 

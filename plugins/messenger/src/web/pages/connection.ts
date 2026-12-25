@@ -42,45 +42,16 @@ import {
   sequenced,
   settingsRow,
   statusLine,
+  step,
   table,
   toolbar,
   twice,
   watch,
 } from "../ui.js";
 import type { Words } from "../words.js";
-import { discordFailed, discordPanels } from "./connection-discord.js";
+import { discordFailed, discordPanels, serverLists } from "./connection-discord.js";
 
 const SETTINGS = "/settings/plugins/messenger";
-
-/** Where a step stands: done, to do now, or waiting for the steps above it. */
-type StepState = "done" | "todo" | "blocked";
-
-/**
- * A step of getting connected. A step waiting for the ones above folds to its title and a line
- * saying so, so that what can be done now is what the page shows open.
- */
-function step(
-  state: StepState,
-  title: string,
-  words: Words,
-  ...body: HTMLElement[]
-): HTMLLIElement {
-  const item = el("li", `step step-${state}`);
-  const head = el("div", "step-head");
-  head.append(el("span", "step-title", title));
-  if (state !== "blocked") {
-    head.append(
-      badge(
-        state === "done" ? words.connection.done : words.connection.todo,
-        state === "done" ? "success" : "accent",
-      ),
-    );
-  }
-  const content = el("div", "step-body");
-  content.append(...(state === "blocked" ? [muted(words.connection.blocked)] : body));
-  item.append(head, content);
-  return item;
-}
 
 /** Fields one under another, set apart more than a label is from its control. */
 function fields(...children: HTMLElement[]): HTMLDivElement {
@@ -605,11 +576,13 @@ export async function renderConnection(
 ): Promise<void> {
   const node = page();
   root.replaceChildren(node);
+  // What Discord lists of each server, asked once and kept over the drawings of this page.
+  const lists = serverLists(frame);
   const draw = sequenced(async (fresh) => {
     let status: StatusReport;
     // Discord's status is asked beside Slack's, and its refusal costs Slack's part nothing.
     const asked = frame.query("discord-status").then(
-      (answer) => discordPanels(frame, words, answer as DiscordStatus),
+      (answer) => discordPanels(frame, words, answer as DiscordStatus, lists),
       (error: unknown) => [discordFailed(words, error)],
     );
     try {

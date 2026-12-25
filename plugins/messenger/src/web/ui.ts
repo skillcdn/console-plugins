@@ -19,6 +19,8 @@ export interface Option<K extends string = string> {
   readonly hint?: string;
   /** Why it cannot be chosen here, where it cannot: shown as off, what was chosen of it kept. */
   readonly locked?: string | undefined;
+  /** What it stands under in a list, where the list has parts. */
+  readonly group?: string | undefined;
 }
 
 /** An element with its classes: the console's `sc-*` as they are, every other prefixed. */
@@ -110,13 +112,31 @@ export function input(
   return node;
 }
 
+/** A choice as the browser lists it; one that cannot be chosen says why beside its name. */
+function optionNode(option: Option): HTMLOptionElement {
+  const node = document.createElement("option");
+  node.value = option.value;
+  node.disabled = option.locked !== undefined;
+  node.textContent =
+    option.locked === undefined ? option.label : `${option.label} (${option.locked})`;
+  return node;
+}
+
 export function select(options: readonly Option[], value?: string): HTMLSelectElement {
   const node = el("select", "sc-input control");
+  let group: HTMLOptGroupElement | undefined;
   for (const option of options) {
-    const item = document.createElement("option");
-    item.value = option.value;
-    item.textContent = option.label;
-    node.append(item);
+    const item = optionNode(option);
+    if (option.group === undefined) {
+      node.append(item);
+      continue;
+    }
+    if (group?.label !== option.group) {
+      group = document.createElement("optgroup");
+      group.label = option.group;
+      node.append(group);
+    }
+    group.append(item);
   }
   if (value !== undefined) {
     node.value = value;
@@ -680,6 +700,43 @@ export function sequenced(load: (fresh: () => boolean) => Promise<void>): () => 
     const mine = current;
     await load(() => mine === current);
   };
+}
+
+/** Things side by side in a fact's value, wrapping where there is no room. */
+export function beside(...children: (string | Node)[]): HTMLSpanElement {
+  const node = el("span", "discord-value");
+  node.append(...children);
+  return node;
+}
+
+/** Where a step stands: done, to do now, or waiting for the steps above it. */
+export type StepState = "done" | "todo" | "blocked";
+
+/**
+ * A step of getting connected. A step waiting for the ones above folds to its title and a line
+ * saying so, so that what can be done now is what the page shows open.
+ */
+export function step(
+  state: StepState,
+  title: string,
+  words: Words,
+  ...body: HTMLElement[]
+): HTMLLIElement {
+  const item = el("li", `step step-${state}`);
+  const head = el("div", "step-head");
+  head.append(el("span", "step-title", title));
+  if (state !== "blocked") {
+    head.append(
+      badge(
+        state === "done" ? words.connection.done : words.connection.todo,
+        state === "done" ? "success" : "accent",
+      ),
+    );
+  }
+  const content = el("div", "step-body");
+  content.append(...(state === "blocked" ? [muted(words.connection.blocked)] : body));
+  item.append(head, content);
+  return item;
 }
 
 /** The page's root: padded, as the console's frame of a page wants it. */

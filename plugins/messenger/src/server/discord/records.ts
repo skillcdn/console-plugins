@@ -19,6 +19,17 @@ const instant = z.string().min(1).max(40);
 /** The most servers kept, waiting or accepted: what the bot is in past it is not listed. */
 export const SERVERS_AT_MOST = 20;
 
+/**
+ * What may be wrong with the application, and in a server: kept as a code with Discord's own word
+ * beside it, and said in the language of whoever reads it (words.ts), since it is written by
+ * whoever ran into it, the hour among them, and read by someone else.
+ */
+export const APP_PROBLEMS = ["endpoint", "no_token", "token_refused", "failed"] as const;
+export const SERVER_PROBLEMS = ["role_order", "role_gone", "role_refused", "commands"] as const;
+export type AppProblem = (typeof APP_PROBLEMS)[number];
+export type ServerProblem = (typeof SERVER_PROBLEMS)[number];
+const problemDetail = z.string().max(100).nullable();
+
 export const discordApps = defineCollection("discord-apps", {
   schema: z.object({
     applicationId: snowflake,
@@ -34,7 +45,8 @@ export const discordApps = defineCollection("discord-apps", {
     redirectSet: z.boolean(),
     checkedAt: instant,
     connectedBy: id.nullable(),
-    problem: z.string().max(500).nullable(),
+    problem: z.enum(APP_PROBLEMS).nullable(),
+    problemDetail,
     problemAt: instant.nullable(),
   }),
   indexes: ["applicationId"],
@@ -45,9 +57,9 @@ export const discordServers = defineCollection("discord-servers", {
     guildId: snowflake,
     name: z.string().max(200).nullable(),
     /**
-     * `pending` once the bot is seen in it, until an administrator of the console accepts it;
-     * `connected`; or `removed` once the bot left it or someone disconnected it. Nothing is said to
-     * the console of a server that is not connected, and no role is given there.
+     * `pending` once the bot is seen in it, until an administrator of the console accepts it, and
+     * again once someone disconnected it; `connected`; or `removed` once the bot is in it no more.
+     * Nothing is said to the console of a server that is not connected, and no role is given there.
      */
     state: z.enum(["pending", "connected", "removed"]),
     acceptedBy: id.nullable(),
@@ -61,15 +73,23 @@ export const discordServers = defineCollection("discord-servers", {
     agentsChannelId: snowflake.nullable(),
     /** When the server's command was last registered. */
     commandsAt: instant.nullable(),
-    problem: z.string().max(500).nullable(),
+    problem: z.enum(SERVER_PROBLEMS).nullable(),
+    problemDetail,
     problemAt: instant.nullable(),
     seenAt: instant,
   }),
   indexes: ["guildId", "state"],
 });
 
-/** A role the plugin gave an account in a server: what it takes back, and no other. */
-const given = z.object({ guildId: snowflake, roleId: snowflake });
+/**
+ * A role an account holds in a server for its link: given by the plugin, which takes it back, or
+ * held already when the plugin came to give it, someone's own giving, which it never takes.
+ */
+const given = z.object({
+  guildId: snowflake,
+  roleId: snowflake,
+  byHand: z.literal(true).optional(),
+});
 
 export const discordLinks = defineCollection("discord-links", {
   schema: z.object({

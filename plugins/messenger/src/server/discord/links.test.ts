@@ -480,7 +480,7 @@ describe("discord-unlink", () => {
     ]);
     expect(accounts.kept).toEqual([]);
     expect(live(ctx, "discord-links")).toHaveLength(0);
-    expect(result.data).toEqual({ person: MINSU.id, linked: false });
+    expect(result.data).toEqual({ person: MINSU.id, linked: false, rolesKept: [] });
   });
 
   it("drops anyone's for whoever keeps the messenger, and nobody else's for a member", async () => {
@@ -490,7 +490,7 @@ describe("discord-unlink", () => {
     ).rejects.toMatchObject({ code: "forbidden" });
     expect(live(ctx, "discord-links")).toHaveLength(1);
     const result = await discordUnlink.run(ctx.as(KEEPER), { person: brief(MINSU) });
-    expect(result.data).toEqual({ person: MINSU.id, linked: false });
+    expect(result.data).toEqual({ person: MINSU.id, linked: false, rolesKept: [] });
     expect(live(ctx, "discord-links")).toHaveLength(0);
   });
 
@@ -507,9 +507,12 @@ describe("discord-unlink", () => {
       },
     });
     const { ctx, accounts } = await linkedIn({ discord });
-    await discordUnlink.run(ctx, {});
+    const result = await discordUnlink.run(ctx, {});
     expect(live(ctx, "discord-links")).toHaveLength(0);
     expect(accounts.kept).toEqual([]);
+    // The role stays at Discord, which whoever asked is told, by the server's name.
+    expect(result.data).toMatchObject({ rolesKept: [GUILD] });
+    expect(result.text).toMatch(/\nAcme에서는 .* 직접 거두세요/u);
     expect(ctx.logged.map((line) => line.message)).toContain(
       "a role was not taken back at Discord",
     );

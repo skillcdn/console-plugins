@@ -100,7 +100,7 @@ export async function keepApp(ctx: PluginContext, by: string | null): Promise<Di
   if (before === null) {
     return ctx
       .records(discordApps)
-      .create({ ...data, connectedBy: by, problem: null, problemAt: null });
+      .create({ ...data, connectedBy: by, problem: null, problemDetail: null, problemAt: null });
   }
   if (before.data.applicationId !== data.applicationId) {
     for (const server of await serversOf(ctx)) {
@@ -116,6 +116,7 @@ export async function keepApp(ctx: PluginContext, by: string | null): Promise<Di
     ...data,
     ...(by === null ? {} : { connectedBy: by }),
     problem: null,
+    problemDetail: null,
     problemAt: null,
   });
 }
@@ -136,12 +137,12 @@ async function setEndpoint(ctx: PluginContext, app: DiscordAppRecord): Promise<D
       throw error;
     }
     // Discord did not take the address, which it tries first: the status says to paste it.
-    await noteDiscordProblem(ctx, app, discordWords(ctx.language).problem.endpoint(error.word));
+    await noteDiscordProblem(ctx, app, "endpoint", error.word);
     return app;
   }
 }
 
-function appView(app: DiscordAppRecord): DiscordAppView {
+function appView(ctx: PluginContext, app: DiscordAppRecord): DiscordAppView {
   const { data } = app;
   return {
     applicationId: data.applicationId,
@@ -151,7 +152,10 @@ function appView(app: DiscordAppRecord): DiscordAppView {
     endpointSet: data.endpointSet,
     redirectSet: data.redirectSet,
     checkedAt: data.checkedAt,
-    problem: data.problem,
+    problem:
+      data.problem === null
+        ? null
+        : discordWords(ctx.language).problem[data.problem](data.problemDetail ?? ""),
     problemAt: data.problemAt,
   };
 }
@@ -206,7 +210,7 @@ export async function discordStatusOf(ctx: PluginContext): Promise<DiscordStatus
           : waiting.map((server) => server.name ?? server.guildId).join(", "),
     ),
     secrets: { discordBotToken: botToken, discordClientSecret: clientSecret },
-    app: app === null ? null : appView(app),
+    app: app === null ? null : appView(ctx, app),
     // An address Discord cannot reach is not one to paste at its page.
     interactionsUrl: address === "ok" ? urls.interactions : null,
     redirectUrl: address === "ok" ? urls.redirect : null,

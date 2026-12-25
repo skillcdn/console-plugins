@@ -133,6 +133,9 @@ describe("discord-connect", () => {
     expect(report.app).toMatchObject({ endpointSet: false });
     expect(report.app?.problem).toContain("50035");
     expect(report.servers).toHaveLength(1);
+    // What is wrong is said in the language of whoever reads it, not of whoever ran into it.
+    const read = (await discordStatus.run(ctx.as(KEEPER_KO), {})) as DiscordStatus;
+    expect(read.app?.problem).toMatch(/받지 않았습니다\(50035\)/u);
   });
 
   it("reads it again without a second record, and takes the last problem off", async () => {
@@ -141,7 +144,7 @@ describe("discord-connect", () => {
     const [before] = live(ctx, "discord-apps");
     await ctx
       .records(discordApps)
-      .update(before?.id ?? "", { problem: "something", problemAt: "2026-11-01T00:00:00.000Z" });
+      .update(before?.id ?? "", { problem: "failed", problemAt: "2026-11-01T00:00:00.000Z" });
     await discordConnect.run(ctx.as(KEEPER_KO), {});
     const apps = live(ctx, "discord-apps");
     expect(apps).toHaveLength(1);

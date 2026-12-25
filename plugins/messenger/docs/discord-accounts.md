@@ -14,7 +14,7 @@ The command `discord-link`:
 
 - Answers an address at Discord (`/oauth2/authorize`) that asks who one is and no more (`identify`), with a state that is random, theirs alone, good once and for ten minutes, and a proof key (PKCE, S256).
   The state's digest and the key are kept in `discord-states`, one sign-in begun at a time.
-- Linked already, it tries the roles again, for someone who joined a server since.
+- Linked already, it reads the roles again and gives what is missing, for someone who joined a server since, or left one and came back.
 - Refused for an agent account (`agent_account`), and until the application is read and its client secret set (`not_connected`).
 
 The endpoint `discord-oauth`, a person's (`auth: "person"`), which the browser comes back to signed in to the console:
@@ -27,8 +27,9 @@ The endpoint `discord-oauth`, a person's (`auth: "person"`), which the browser c
 - The link is kept in `discord-links` with the account's id and the name it goes by, said to the console and given its roles, and the browser goes on to My Discord account.
 
 The command `discord-unlink` drops one's own link, or for the messenger role anyone's by login: the roles the plugin gave are taken back, the console told, the record put away.
-The hook `console:person.deactivated` drops the link of a member who left.
-The query `discord-account` answers one's own: the account, whether a link can be begun, and in each accepted server whether the role is theirs, waits until the account joins, or is none.
+Where Discord refuses taking one back, the link is dropped all the same and the answer names the servers someone takes it in by hand; where Discord did not answer, the link stands and is dropped again.
+The hook `console:person.deactivated` drops the link of a member who left, and the hour that of one whose event was missed.
+The query `discord-account` answers one's own: the account, whether a link can be begun, and in each accepted server whether the role is theirs (`given`), waits until the account joins (`waiting`) or until whoever keeps the server lets the bot give it (`blocked`), or is none (`none`).
 
 Tests: `discord/links.test.ts`, "discord-link", "a sign-in's return", "discord-unlink", "a member who left" and "discord-account".
 
@@ -46,6 +47,7 @@ The command `discord-bot`:
 - `--confirm` reads the marks on the message, a hundred at a time and five pages at the most, for that bot's id and no other; found, the link is written as a person's is, the message taken down.
   No mark yet is `not_marked`; no proof open, one past its time, or a message someone deleted is `no_proof`.
 - A person is refused (`not_agent`): they sign in.
+- The message of a proof nobody confirmed is taken down with the hour.
 
 To an agent account `discord-account` also says the agents' channel of each server, which it gives its runner as the channel to open threads in.
 
@@ -66,9 +68,10 @@ Who starts it: the console, with every link written or dropped, every hour with 
 `discord/roles.ts`, the roles:
 
 - In each accepted server a link is given the role the server names for its kind, when it is written, when its holder asks again (`discord-link`, `/link`), and every hour.
-- Each role given is kept on the link by its server, and only those are taken back: a role someone gave by hand is never touched.
-- An account that has not joined a server waits, and is tried again every hour, the longest untried first, forty calls an hour at the most.
-- Where the bot may not give a role, its own standing below it or lacking Manage Roles, the server says so on the Connection page until the role is given.
+- What the account holds is read before a role is given (two calls): one it holds already was someone's giving by hand, is kept on the link as that (`byHand`), and is never taken back; only what the plugin gave is.
+- Asked again by its holder, what is kept as given is read afresh, since Discord says nothing of who leaves a server and comes back without their roles; `/link` brings the server it was typed in alone, in the seconds Discord gives an answer.
+- An account that has not joined a server waits, and is tried again every hour, the longest untried first, forty calls an hour at the most; one link is always begun, and where Discord asks to wait the rest is the next hour's, with what was given kept.
+- Where the bot may not give a role, its own standing below it or lacking Manage Roles, or where the role is gone, the server says so on the Connection page until the role is given, another is named or nobody waits for it.
 
 Tests: `discord/roles.test.ts`; `discord/keep.test.ts`, "what the hour brings to Discord"; `discord/links.test.ts`, "a sign-in's return".
 

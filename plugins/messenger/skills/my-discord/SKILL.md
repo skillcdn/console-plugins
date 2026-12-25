@@ -33,8 +33,8 @@ A link is made only by proving that one holds both accounts: nobody is linked by
    An agent cannot do this step for them: say the address and wait; the page My Discord account does the same with a button.
 2. The browser comes back to the console, and the account is linked.
    Opened by anyone else, or in a browser signed in as someone else, the address links nobody.
-3. `discord-account` then says the account and, for each server, whether the role is theirs (`given`), follows once the account has joined the server (`waiting`), or the server names none (`none`).
-   Joined since, `discord-link` again gives it now, as does typing `/link` in the server.
+3. `discord-account` then says the account and, for each server, whether the role is theirs (`given`), follows once the account has joined the server (`waiting`), follows once whoever keeps the messenger has mended the bot's role there (`blocked`), or the server names none (`none`).
+   Joined since, or left and come back, `discord-link` again gives it now, as does typing `/link` in the server.
 
 ## An agent account
 
@@ -51,7 +51,7 @@ An agent account's account at Discord is a bot, which signs in nowhere, so it pr
 - `discord_off` or `not_connected`: Discord is not set up here yet; whoever keeps the messenger does that (the skill `discord`).
 - `taken`: that account at Discord is another member's already; `linked_already`: drop the link you have first.
 - A role that does not come: the account has not joined the server, or the server's keeper has to put the bot's role above it, which the messenger's keeper sees.
-- Dropping the link takes back the role the messenger gave, and no other.
+- Dropping the link takes back the role the messenger gave, and no other: one held before the link stays, and one Discord would not let go of is named by its server (`rolesKept`), for someone who manages it to take.
 
 ## Rules
 

@@ -558,6 +558,16 @@ export const AGENT_ROLE = "500000000000000002";
 /** A role that manages the server, and one an app holds: neither is one the plugin gives. */
 export const ADMIN_ROLE = "500000000000000003";
 export const MANAGED_ROLE = "500000000000000004";
+/** The role the plugin's bot holds, and one that stands above it. */
+export const BOT_ROLE = "500000000000000005";
+export const HIGH_ROLE = "500000000000000006";
+/** A category of the server and the channels beside the entrance: one unseen, one read alone, a voice one. */
+export const CATEGORY = "400000000000000003";
+export const SECRET_CHANNEL = "400000000000000004";
+export const NEWS_CHANNEL = "400000000000000005";
+export const VOICE_CHANNEL = "400000000000000006";
+/** What the plugin's bot is let in with: to see and write, to make channels and to give roles. */
+const BOT_MAY = String((1n << 10n) | (1n << 11n) | (1n << 4n) | (1n << 28n));
 /** Minsu's account at Discord, and the bot of the tests' agent account. */
 export const DISCORD_MINSU = "600000000000000001";
 export const DISCORD_AGENT_BOT = "600000000000000002";
@@ -620,11 +630,31 @@ export function fakeDiscord(
 ) {
   const calls: DiscordCall[] = [];
   let counter = 0;
-  const role = (id: string, name: string, permissions: string, managed = false) => ({
+  // What each account holds in the server, as the roles given and taken leave it: by hand where a
+  // test put one there itself.
+  const held = new Map<string, Set<string>>();
+  const holding = (userId: string, guildId = GUILD): Set<string> => {
+    const at = `${guildId} ${userId}`;
+    const roles = held.get(at) ?? new Set<string>(userId === DISCORD_BOT ? [BOT_ROLE] : []);
+    held.set(at, roles);
+    return roles;
+  };
+  const role = (
+    id: string,
+    name: string,
+    permissions: string,
+    position: number,
+    managed = false,
+  ) => ({ id, name, permissions, position, managed });
+  const channel = (id: string, name: string, position: number, more: object = {}) => ({
     id,
+    type: 0,
     name,
-    permissions,
-    managed,
+    position,
+    parent_id: CATEGORY,
+    guild_id: GUILD,
+    permission_overwrites: [],
+    ...more,
   });
   const usual: Record<string, (call: DiscordCall) => DiscordReply> = {
     "GET /applications/@me": () => ({
@@ -645,14 +675,39 @@ export function fakeDiscord(
     }),
     "GET /guilds/:id/roles": (call) => ({
       body: [
-        role(call.ids[0] ?? GUILD, "@everyone", "1024"),
-        role(MEMBER_ROLE, "member", "1024"),
-        role(AGENT_ROLE, "agent", "1024"),
+        role(call.ids[0] ?? GUILD, "@everyone", "1024", 0),
+        role(MEMBER_ROLE, "member", "1024", 1),
+        role(AGENT_ROLE, "agent", "1024", 2),
         // Administrator, and a role an app holds.
-        role(ADMIN_ROLE, "admin", "8"),
-        role(MANAGED_ROLE, "some app", "1024", true),
+        role(ADMIN_ROLE, "admin", "8", 3),
+        role(MANAGED_ROLE, "some app", "1024", 4, true),
+        role(BOT_ROLE, "Console", BOT_MAY, 5, true),
+        role(HIGH_ROLE, "founders", "1024", 6),
       ],
     }),
+    "GET /guilds/:id/channels": (call) => {
+      const everyone = call.ids[0] ?? GUILD;
+      return {
+        body: [
+          { id: CATEGORY, type: 4, name: "Work", position: 0 },
+          channel(NEWS_CHANNEL, "news", 1, {
+            // Everyone reads it, and nobody writes there but whoever is let to.
+            permission_overwrites: [{ id: everyone, type: 0, allow: "0", deny: "2048" }],
+          }),
+          channel(SECRET_CHANNEL, "secret", 2, {
+            permission_overwrites: [{ id: everyone, type: 0, allow: "0", deny: "1024" }],
+          }),
+          channel(VOICE_CHANNEL, "standup", 3, { type: 2 }),
+          channel(ENTRANCE, "general", 0, { parent_id: null }),
+        ],
+      };
+    },
+    "GET /guilds/:id/members/:id": (call) => ({
+      body: { user: { id: call.ids[1] }, roles: [...holding(call.ids[1] ?? "", call.ids[0])] },
+    }),
+    "DELETE /users/@me/guilds/:id": () => ({ status: 204 }),
+    "PUT /channels/:id/permissions/:id": () => ({ status: 204 }),
+    "DELETE /channels/:id/permissions/:id": () => ({ status: 204 }),
     "PUT /applications/:id/guilds/:id/commands": () => ({ body: [] }),
     "PUT /guilds/:id/members/:id/roles/:id": () => ({ status: 204 }),
     "DELETE /guilds/:id/members/:id/roles/:id": () => ({ status: 204 }),
@@ -718,6 +773,12 @@ export function fakeDiscord(
     );
     const status = reply.status ?? 200;
     const answered = reply.headers ?? { "content-type": "application/json" };
+    const [guildId = "", userId = "", roleId = ""] = call.ids;
+    if (status < 300 && call.route === "PUT /guilds/:id/members/:id/roles/:id") {
+      holding(userId, guildId).add(roleId);
+    } else if (status < 300 && call.route === "DELETE /guilds/:id/members/:id/roles/:id") {
+      holding(userId, guildId).delete(roleId);
+    }
     if (status === 204) {
       return answer(status, answered, undefined);
     }
@@ -731,6 +792,8 @@ export function fakeDiscord(
     fetch,
     calls,
     of: (route: string) => calls.filter((call) => call.route === route),
+    /** The roles an account holds in the server, for a test to give one by hand or take it. */
+    holding,
   };
 }
 
@@ -1026,6 +1089,7 @@ export async function discordMade(ctx: TestContext): Promise<void> {
     checkedAt: NOW.toISOString(),
     connectedBy: JIHYE.id,
     problem: null,
+    problemDetail: null,
     problemAt: null,
   });
 }
@@ -1048,6 +1112,7 @@ export async function discordServerOf(
     agentsChannelId: null,
     commandsAt: NOW.toISOString(),
     problem: null,
+    problemDetail: null,
     problemAt: null,
     seenAt: NOW.toISOString(),
     ...server,

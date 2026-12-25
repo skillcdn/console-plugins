@@ -24,14 +24,16 @@ Whoever holds the role `messenger` keeps this; a server is accepted by an admini
 | See how Discord stands, each server, and the next thing to do (`next`, `text`) | `console plugin messenger discord-status` |
 | Read the application by its bot's token, and the servers its bot is in | `console plugin messenger discord-connect` |
 | Accept a server the bot is in (an administrator of the console alone) | `console plugin messenger discord-server <server id> --accept` |
+| List an accepted server's roles and text channels by name, with their ids, and why one cannot be named (`refused`) | `console plugin messenger discord-choices <server id>` |
 | Name the role a linked person is given, and the one a linked agent account's bot is; `none` gives none | `console plugin messenger discord-server <server id> [--member-role <role id>] [--agent-role <role id>]` |
 | Name the text channel a bot proves itself in | `console plugin messenger discord-server <server id> --entrance <channel id>` |
 | Make the channel the agent accounts alone see | `console plugin messenger discord-server <server id> --agents-channel` |
-| Take a server away | `console plugin messenger discord-server <server id> --disconnect` |
+| Disconnect a server: it waits again, the roles given there taken back | `console plugin messenger discord-server <server id> --disconnect` |
+| Take the bot out of a server that waits | `console plugin messenger discord-server <server id> --leave` |
 | See who is linked, and how their roles stand | `console plugin messenger discord-people [--limit <n>]` |
 | Drop someone's link | `console plugin messenger discord-unlink --person <login>` |
 
-An id is Discord's own number, 17 to 20 digits: with Developer Mode on in Discord's settings, "Copy ID" on a server, a role or a channel gives it.
+An id is Discord's own number, 17 to 20 digits: `discord-status` lists the servers' and `discord-choices` a server's roles and channels, so never ask a person to look one up.
 
 ## Setting Discord up, in order
 
@@ -53,8 +55,9 @@ An id is Discord's own number, 17 to 20 digits: with Developer Mode on in Discor
    After `discord-connect` the server is listed and waits; `discord-server <id> --accept` is run for an administrator of the console once they say the server is theirs, and anyone else is refused (`forbidden`): say which server waits, and ask an administrator.
 6. **The roles.**
    In the server's settings at Discord, someone puts the bot's own role above the roles it is to give.
-   `discord-server <id> --member-role <id> --agent-role <id>` names them; a role is refused where it is everyone's, an app's own, or manages anything (`role_everyone`, `role_managed`, `role_manages`): make a role that only opens channels.
-   `--agents-channel` then makes the channel `agents`, which the agents' role alone sees.
+   Read `discord-choices <id>`, say the roles and channels by name, and ask which linked people and agent accounts are to have; then `discord-server <id> --member-role <id> --agent-role <id>` names them, and `--entrance <id>` the channel.
+   A role is refused where it is everyone's, an app's own, manages anything or stands above the bot's (`role_everyone`, `role_managed`, `role_manages`, `role_above`): where none fits, someone makes one at Discord that only opens channels, below the bot's.
+   `--agents-channel` then makes the channel `agents`, which the agents' role alone sees; people and agent accounts need a role each (`roles_alike`).
 7. **The workspace's server.**
    An administrator writes the server's id as the workspace's Discord server id in the console's settings, under Services: the console asks who wrote under that id, so it has to equal an accepted server's.
 8. **The people.**
@@ -64,11 +67,12 @@ An id is Discord's own number, 17 to 20 digits: with Developer Mode on in Discor
 ## When something is not as expected
 
 - A linked person has no role: `discord-people` says how many of the servers' roles are theirs.
-  The role follows once their account has joined the server, within the hour or when they type `/link` there; where the server's row says the bot may not give the role, its role stands below it at Discord.
+  The role follows once their account has joined the server, within the hour or when they type `/link` there, as it does for someone who left the server and came back; where the server's row says the bot may not give the role, its role stands below it at Discord.
 - An agent does not know who wrote to it in Discord: `discord-status` says under each server's `accounts` whether the console is told (`told`), `people:accounts` is off (`off`), or whoever accepted the server administers the console no more (`administrator`), which an administrator mends with `--accept`.
   Then the writer has to be linked, and the workspace's Discord server id has to be that server's.
 - `discord-status` shows a problem on the application: the bot's token was reset or removed, and an administrator pastes the current one.
 - A server is gone from the list: the bot was removed from it at Discord, noticed within the hour; add it again with the link, and accept it again.
+- A server nobody knows waits: say its name to an administrator, and `--leave` it on their word; disconnected or left waiting, it stays listed.
 
 ## Rules
 

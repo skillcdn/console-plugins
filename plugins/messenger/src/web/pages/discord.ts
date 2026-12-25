@@ -8,6 +8,7 @@ import type { PluginFrame } from "@skillcdn/console/plugin/web";
 import type { DiscordAccountView } from "../../shared/contracts.js";
 import {
   badge,
+  beside,
   button,
   callout,
   clear,
@@ -42,15 +43,9 @@ interface Begun {
 const TONES: Readonly<Record<DiscordAccountView["servers"][number]["role"], Tone>> = {
   given: "success",
   waiting: "warning",
+  blocked: "warning",
   none: "neutral",
 };
-
-/** Things side by side in a fact's value, wrapping where there is no room. */
-function beside(...children: (string | Node)[]): HTMLSpanElement {
-  const node = el("span", "discord-value");
-  node.append(...children);
-  return node;
-}
 
 /** What a begun sign-in a command answered is, where it answered one. */
 function begunOf(data: unknown): Begun | null {

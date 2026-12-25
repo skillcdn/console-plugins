@@ -2,12 +2,14 @@
 // links. Each read is bounded, since a collection is read a page at a time.
 import type { PluginContext, PluginRecord } from "@skillcdn/console/plugin";
 import {
+  type AppProblem,
   type DiscordAppData,
   type DiscordLinkData,
   type DiscordServerData,
   discordApps,
   discordLinks,
   discordServers,
+  type ServerProblem,
 } from "./records.js";
 
 export type DiscordAppRecord = PluginRecord<DiscordAppData>;
@@ -24,18 +26,20 @@ export async function discordAppOf(ctx: PluginContext): Promise<DiscordAppRecord
   return (await ctx.records(discordApps).list({ limit: 1 })).items[0] ?? null;
 }
 
-/** Notes what is wrong with the application, or that nothing is. */
+/** Notes what is wrong with the application, with Discord's own word of it where it said one. */
 export async function noteDiscordProblem(
   ctx: PluginContext,
   app: DiscordAppRecord,
-  problem: string | null,
+  problem: AppProblem,
+  detail: string | null = null,
 ): Promise<void> {
-  if (app.data.problem === problem) {
+  if (app.data.problem === problem && app.data.problemDetail === detail) {
     return;
   }
   await ctx.records(discordApps).update(app.id, {
-    problem: problem === null ? null : problem.slice(0, 500),
-    problemAt: problem === null ? null : ctx.now().toISOString(),
+    problem,
+    problemDetail: detail === null ? null : detail.slice(0, 100),
+    problemAt: ctx.now().toISOString(),
   });
 }
 
@@ -75,13 +79,15 @@ export async function saveServer(
 export async function noteServerProblem(
   ctx: PluginContext,
   server: DiscordServerRecord,
-  problem: string | null,
+  problem: ServerProblem | null,
+  detail: string | null = null,
 ): Promise<DiscordServerRecord> {
-  if (server.data.problem === problem) {
+  if (server.data.problem === problem && server.data.problemDetail === detail) {
     return server;
   }
   return saveServer(ctx, server, {
-    problem: problem === null ? null : problem.slice(0, 500),
+    problem,
+    problemDetail: detail === null ? null : detail.slice(0, 100),
     problemAt: problem === null ? null : ctx.now().toISOString(),
   });
 }

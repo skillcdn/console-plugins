@@ -20,8 +20,10 @@
   border-bottom: 0;
 }
 
+/* What one says may hold an address, longer than a phone is wide. */
 .pl-messenger-page .pl-messenger-callout {
   margin-bottom: 0;
+  overflow-wrap: anywhere;
 }
 
 .pl-messenger-stack {

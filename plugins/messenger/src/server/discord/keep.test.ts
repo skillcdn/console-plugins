@@ -18,6 +18,7 @@ import {
   discordMade,
   discordRefusal,
   discordServerOf,
+  ENTRANCE,
   type FakePerson,
   fakeDiscord,
   GUILD,
@@ -43,6 +44,7 @@ const setup = (options: SetupOptions = {}) =>
     ...options,
   });
 const GIVE = "PUT /guilds/:id/members/:id/roles/:id";
+const HELD = "GET /guilds/:id/members/:id";
 const APPLICATION = "GET /applications/@me";
 const said = (personId: string, workspace: string, account: string) => ({
   personId,
@@ -183,34 +185,102 @@ describe("what the hour brings to Discord", () => {
     }
     await keepDiscord(ctx);
     expect(ROLE_CALLS_AN_HOUR).toBe(40);
-    expect(discord.of(GIVE)).toHaveLength(40);
+    // Each is read before it is given, and both count.
+    expect(discord.of(GIVE).length + discord.of(HELD).length).toBe(40);
+    await keepDiscord(ctx);
     await keepDiscord(ctx);
     expect(discord.of(GIVE)).toHaveLength(45);
+  });
+
+  it("drops the link of a member who is in the console no more, whose event was missed", async () => {
+    const people = [{ ...MINSU, status: "deactivated" as const }, BOSS, HANA];
+    const { ctx, discord, accounts } = setup({ people });
+    await discordServerOf(ctx);
+    await discordLinked(ctx, MINSU, DISCORD_MINSU, {
+      given: [{ guildId: GUILD, roleId: MEMBER_ROLE }],
+    });
+    await discordLinked(ctx, HANA, "600000000000000009");
+    // Someone the console does not say anything of is left as they are.
+    await discordLinked(ctx, someone(1), "600000000000000010");
+    accounts.kept.push(said(MINSU.id, GUILD, DISCORD_MINSU));
+    await keepDiscord(ctx);
+    expect(live(ctx, "discord-links").map((link) => link.data.personId)).toEqual([
+      HANA.id,
+      someone(1).id,
+    ]);
+    expect(discord.of("DELETE /guilds/:id/members/:id/roles/:id").map((call) => call.ids)).toEqual([
+      [GUILD, DISCORD_MINSU, MEMBER_ROLE],
+    ]);
+    expect(accounts.kept.map((one) => one.personId)).not.toContain(MINSU.id);
+  });
+
+  it("takes down the message of a proof nobody confirmed in its time, and no other", async () => {
+    const { ctx, discord } = setup();
+    await discordServerOf(ctx);
+    const proof = (messageId: string, minutes: number) => ({
+      personId: NURI.id,
+      botId: DISCORD_AGENT_BOT,
+      guildId: GUILD,
+      channelId: ENTRANCE,
+      messageId,
+      until: new Date(NOW.getTime() + minutes * 60_000).toISOString(),
+    });
+    await ctx.records("discord-proofs").create(proof("700000000000000001", -1));
+    await ctx.records("discord-proofs").create(proof("700000000000000002", 5));
+    await keepDiscord(ctx);
+    expect(discord.of("DELETE /channels/:id/messages/:id").map((call) => call.ids)).toEqual([
+      [ENTRANCE, "700000000000000001"],
+    ]);
+    expect(live(ctx, "discord-proofs").map((one) => one.data.messageId)).toEqual([
+      "700000000000000002",
+    ]);
+  });
+
+  it("registers a server's command that was not registered as it was accepted", async () => {
+    const { ctx, discord } = setup();
+    await discordServerOf(ctx, {
+      commandsAt: null,
+      problem: "commands",
+      problemDetail: "50001",
+      problemAt: NOW.toISOString(),
+    });
+    await keepDiscord(ctx);
+    expect(discord.of("PUT /applications/:id/guilds/:id/commands")).toHaveLength(1);
+    expect(live(ctx, "discord-servers")[0]?.data).toMatchObject({
+      commandsAt: NOW.toISOString(),
+      problem: null,
+      problemAt: null,
+    });
+    await keepDiscord(ctx);
+    expect(discord.of("PUT /applications/:id/guilds/:id/commands")).toHaveLength(1);
   });
 
   it.each([
     [
       "Discord takes the token no longer",
       (): DiscordReply => discordRefusal(401, 0),
-      "does not take",
+      { problem: "token_refused", problemDetail: null },
     ],
-    ["Discord fails", (): DiscordReply => discordRefusal(500, 0), "(0)"],
+    [
+      "Discord fails",
+      (): DiscordReply => discordRefusal(500, 0),
+      { problem: "failed", problemDetail: "0" },
+    ],
     [
       "no token is set",
       (): DiscordReply => {
         throw new PluginRefusal("plugin.secret_unset", "discordBotToken holds no value to use");
       },
-      "No bot token",
+      { problem: "no_token", problemDetail: null },
     ],
   ])(
     "says on the status that %s, and still brings the accounts to the links",
-    async (_what, reply, word) => {
+    async (_what, reply, problem) => {
       const { ctx, accounts } = setup({ discord: fakeDiscord({ [APPLICATION]: reply }) });
       await discordServerOf(ctx);
       await discordLinked(ctx, MINSU, DISCORD_MINSU);
       await keepDiscord(ctx);
-      expect(appOf(ctx)?.problem).toContain(word);
-      expect(appOf(ctx)?.problemAt).toBe(NOW.toISOString());
+      expect(appOf(ctx)).toMatchObject({ ...problem, problemAt: NOW.toISOString() });
       expect(accounts.kept).toEqual([said(MINSU.id, GUILD, DISCORD_MINSU)]);
     },
   );

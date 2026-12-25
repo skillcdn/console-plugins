@@ -4,15 +4,37 @@
 // who wrote to it. Whoever keeps the messenger says the rest of an accepted server: the role a
 // linked person is given and the one an agent account's bot is, the channel a bot proves itself
 // in, and the one channel the plugin makes, for the agent accounts alone. A role is taken only
-// where it manages nothing, so that linking opens channels and never the keeping of a server.
+// where it manages nothing (guild.ts), so that linking opens channels and never the keeping of a
+// server; and what is asked is held against Discord before any of it is written.
 import { arg, defineCommand, type PluginContext, PluginError, z } from "@skillcdn/console/plugin";
 import type { DiscordServerView } from "../../shared/contracts.js";
 import { administers, callerPerson, ROLE, requireRole } from "../access.js";
 import { saysAccounts } from "../accounts.js";
 import { answeredForServer, sayAccountsOfServer } from "./accounts.js";
-import { discord, isGone, isSnowflake, refusalOfDiscord, requireDiscord, route } from "./api.js";
+import {
+  codeOf,
+  DiscordError,
+  discord,
+  isGone,
+  isSnowflake,
+  refusalOfDiscord,
+  requireDiscord,
+  route,
+} from "./api.js";
+import {
+  agentsChannelPermissions,
+  agentsMay,
+  BOT_PERMISSIONS,
+  botInGuild,
+  channelRefused,
+  channelsOfGuild,
+  roleRefused,
+  rolesHeld,
+  rolesOfGuild,
+  TEXT_CHANNEL,
+} from "./guild.js";
 import { type DiscordServerData, discordServers, SERVERS_AT_MOST, snowflake } from "./records.js";
-import { rolesPass } from "./roles.js";
+import { hasRoleProblem, rolesPass } from "./roles.js";
 import {
   type DiscordAppRecord,
   type DiscordServerRecord,
@@ -27,72 +49,6 @@ import { discordWords } from "./words.js";
 /** The role calls one command makes at most; what is left is the hourly pass's. */
 export const ROLE_CALLS_A_COMMAND = 20;
 
-/** Discord's permissions, by their bits. */
-const BIT = {
-  kickMembers: 1n << 1n,
-  banMembers: 1n << 2n,
-  administrator: 1n << 3n,
-  manageChannels: 1n << 4n,
-  manageGuild: 1n << 5n,
-  viewAuditLog: 1n << 7n,
-  viewChannel: 1n << 10n,
-  sendMessages: 1n << 11n,
-  manageMessages: 1n << 13n,
-  embedLinks: 1n << 14n,
-  attachFiles: 1n << 15n,
-  readMessageHistory: 1n << 16n,
-  mentionEveryone: 1n << 17n,
-  manageNicknames: 1n << 27n,
-  manageRoles: 1n << 28n,
-  manageWebhooks: 1n << 29n,
-  manageExpressions: 1n << 30n,
-  manageEvents: 1n << 33n,
-  manageThreads: 1n << 34n,
-  createPrivateThreads: 1n << 36n,
-  sendMessagesInThreads: 1n << 38n,
-  moderateMembers: 1n << 40n,
-} as const;
-
-/**
- * What the bot asks of a server when it is added: to see channels, write, embed, attach and read
- * back, to give a role and to make the agents' channel, with what it allows there. It asks to
- * mention nobody at large and to administer nothing.
- */
-export const BOT_PERMISSIONS =
-  BIT.viewChannel |
-  BIT.sendMessages |
-  BIT.embedLinks |
-  BIT.attachFiles |
-  BIT.readMessageHistory |
-  BIT.manageChannels |
-  BIT.manageRoles |
-  BIT.createPrivateThreads |
-  BIT.sendMessagesInThreads;
-
-/** What a role the plugin gives may not carry: anything that manages the server or its people. */
-const MANAGES =
-  BIT.kickMembers |
-  BIT.banMembers |
-  BIT.administrator |
-  BIT.manageChannels |
-  BIT.manageGuild |
-  BIT.viewAuditLog |
-  BIT.manageMessages |
-  BIT.mentionEveryone |
-  BIT.manageNicknames |
-  BIT.manageRoles |
-  BIT.manageWebhooks |
-  BIT.manageExpressions |
-  BIT.manageEvents |
-  BIT.manageThreads |
-  BIT.moderateMembers;
-
-/** What the agents' role may do in the agents' channel: read it and open private threads there. */
-const AGENTS_MAY =
-  BIT.viewChannel | BIT.sendMessagesInThreads | BIT.createPrivateThreads | BIT.readMessageHistory;
-
-/** A text channel of a server, as Discord numbers the kinds. */
-const TEXT_CHANNEL = 0;
 /** The name the agents' channel is made under; whoever keeps the server renames it there. */
 const AGENTS_CHANNEL = "agents";
 
@@ -102,28 +58,15 @@ const guildWhole = z.object({
   name: z.string().optional(),
   system_channel_id: z.string().nullish(),
 });
-const roleOf = z.object({
-  id: snowflake,
-  name: z.string().optional(),
-  permissions: z.string().regex(/^\d{1,40}$/),
-  managed: z.boolean().optional(),
-});
-const channelOf = z.object({
-  id: snowflake,
-  type: z.number().int(),
-  guild_id: z.string().optional(),
-});
-
 const nameOf = (name: string | undefined): string | null =>
   name === undefined || name.trim().length === 0 ? null : name.trim().slice(0, 200);
 
-/** The link that adds the bot to a server, to one named where one is. */
-export function installUrlOf(applicationId: string, guildId: string | null = null): string {
+/** The link that adds the bot to a server, which whoever opens it chooses. */
+export function installUrlOf(applicationId: string): string {
   const query = new URLSearchParams({
     client_id: applicationId,
     scope: "bot applications.commands",
     permissions: BOT_PERMISSIONS.toString(),
-    ...(guildId === null ? {} : { guild_id: guildId, disable_guild_select: "true" }),
   });
   return `https://discord.com/oauth2/authorize?${query.toString()}`;
 }
@@ -157,15 +100,27 @@ function blankServer(guildId: string, name: string | null, now: string): Discord
     agentsChannelId: null,
     commandsAt: null,
     problem: null,
+    problemDetail: null,
     problemAt: null,
     seenAt: now,
   };
 }
 
+/** What a server that waits again is: nobody's answer for it, and nothing wrong said of it. */
+const WAITING = {
+  state: "pending",
+  acceptedBy: null,
+  acceptedAt: null,
+  problem: null,
+  problemDetail: null,
+  problemAt: null,
+} as const;
+
 /**
  * Reads the servers the bot is in and brings the records to them: one seen for the first time
  * waits, one that came back after it went waits again, and one the bot is no longer in, asked of
- * by itself before it is believed, is taken away, with everything said of its accounts.
+ * by itself before it is believed, is taken away, with everything said of its accounts. An accepted
+ * one whose command was not registered has it registered now.
  */
 export async function refreshServers(ctx: PluginContext): Promise<void> {
   const listed = z
@@ -180,25 +135,21 @@ export async function refreshServers(ctx: PluginContext): Promise<void> {
     }
   }
   const now = ctx.now().toISOString();
-  const words = discordWords(ctx.language).problem;
+  const app = await discordAppOf(ctx);
   const kept = await serversOf(ctx);
   for (const server of kept) {
     const { guildId, state } = server.data;
     if (seen.has(guildId)) {
       const name = seen.get(guildId) ?? server.data.name;
       if (state === "removed") {
-        // Back in a server it had left, or one someone disconnected: it waits to be accepted again.
-        await saveServer(ctx, server, {
-          state: "pending",
-          name,
-          seenAt: now,
-          acceptedBy: null,
-          acceptedAt: null,
-          problem: null,
-          problemAt: null,
-        });
-      } else if (name !== server.data.name) {
-        await saveServer(ctx, server, { name, seenAt: now });
+        // Back in a server it had left: it waits to be accepted again.
+        await saveServer(ctx, server, { ...WAITING, name, seenAt: now });
+        continue;
+      }
+      const after =
+        name === server.data.name ? server : await saveServer(ctx, server, { name, seenAt: now });
+      if (state === "connected" && after.data.commandsAt === null && app !== null) {
+        await withCommands(ctx, app, after);
       }
       continue;
     }
@@ -210,10 +161,8 @@ export async function refreshServers(ctx: PluginContext): Promise<void> {
       continue;
     }
     const gone = await saveServer(ctx, server, {
+      ...WAITING,
       state: "removed",
-      acceptedBy: null,
-      problem: words.left,
-      problemAt: now,
     });
     await sayAccountsOfServer(ctx, gone);
   }
@@ -256,48 +205,88 @@ async function registerCommands(
   );
 }
 
-/** Refuses a role the plugin is not to give: none of the server's, everyone's, an app's own, or one that manages. */
-async function checkedRole(ctx: PluginContext, guildId: string, roleId: string): Promise<void> {
-  const words = discordWords(ctx.language).refused;
-  if (roleId === guildId) {
-    throw new PluginError("role_everyone", words.roleEveryone);
+/** Registers a server's command and says so on it; where Discord refuses, that is said instead. */
+async function withCommands(
+  ctx: PluginContext,
+  app: DiscordAppRecord,
+  server: DiscordServerRecord,
+): Promise<DiscordServerRecord> {
+  try {
+    await registerCommands(ctx, app, server.data.guildId);
+  } catch (error) {
+    if (!(error instanceof DiscordError)) {
+      // Discord asked to wait, or never answered: the hour registers it.
+      ctx.log.warn("a server's command was not registered", { code: codeOf(error) });
+      return server;
+    }
+    // A word on its roles, which somebody waits for, stands over this one.
+    return hasRoleProblem(server) ? server : noteServerProblem(ctx, server, "commands", error.word);
   }
-  const roles = z
-    .array(z.unknown())
-    .max(1000)
-    .parse(await discord(ctx, "GET", route`/guilds/${guildId}/roles`));
-  const found = roles
-    .map((raw) => roleOf.safeParse(raw))
-    .find((parsed) => parsed.success && parsed.data.id === roleId);
-  if (found === undefined || !found.success) {
-    throw new PluginError("unknown_role", words.unknownRole(roleId));
-  }
-  if (found.data.managed === true) {
-    throw new PluginError("role_managed", words.roleManaged);
-  }
-  if ((BigInt(found.data.permissions) & MANAGES) !== 0n) {
-    throw new PluginError("role_manages", words.roleManages);
-  }
+  const registered = await saveServer(ctx, server, { commandsAt: ctx.now().toISOString() });
+  return registered.data.problem === "commands"
+    ? noteServerProblem(ctx, registered, null)
+    : registered;
 }
 
-/** Refuses a channel that is not a text channel of the server. */
-async function checkedTextChannel(
+/** What someone names of a server: what is said of each, `null` where none is named any more. */
+interface Named {
+  readonly memberRole: string | null | undefined;
+  readonly agentRole: string | null | undefined;
+  readonly entrance: string | null | undefined;
+}
+
+/**
+ * Holds what is named against the server as Discord has it, before any of it is written: a role
+ * the plugin does not give, and a channel that is no text channel the bot sees and writes in, are
+ * refused in words that say why.
+ */
+async function requireNameable(
   ctx: PluginContext,
   guildId: string,
-  channelId: string,
+  botUserId: string | null,
+  named: Named,
 ): Promise<void> {
   const words = discordWords(ctx.language).refused;
-  let found: z.infer<typeof channelOf> | null = null;
-  try {
-    const parsed = channelOf.safeParse(await discord(ctx, "GET", route`/channels/${channelId}`));
-    found = parsed.success ? parsed.data : null;
-  } catch (error) {
-    if (!isGone(error)) {
-      throw error;
+  const asked = [named.memberRole, named.agentRole].filter((one) => typeof one === "string");
+  if (asked.length === 0 && typeof named.entrance !== "string") {
+    return;
+  }
+  // Everyone's role has the server's own id: known without asking.
+  if (asked.includes(guildId)) {
+    throw new PluginError("role_everyone", words.roleEveryone);
+  }
+  if (botUserId === null) {
+    throw new PluginError("not_connected", words.notConnected);
+  }
+  const [roles, holds] = await Promise.all([
+    rolesOfGuild(ctx, guildId),
+    rolesHeld(ctx, guildId, botUserId),
+  ]);
+  const bot = botInGuild(guildId, botUserId, holds ?? new Set(), roles);
+  for (const roleId of asked) {
+    const found = roles.find((one) => one.id === roleId);
+    if (found === undefined) {
+      throw new PluginError("unknown_role", words.unknownRole(roleId));
+    }
+    switch (roleRefused(found, bot, guildId)) {
+      case "managed":
+        throw new PluginError("role_managed", words.roleManaged);
+      case "manages":
+        throw new PluginError("role_manages", words.roleManages);
+      case "above":
+        throw new PluginError("role_above", words.roleAbove);
+      default:
     }
   }
-  if (found === null || found.guild_id !== guildId || found.type !== TEXT_CHANNEL) {
-    throw new PluginError("not_text_channel", words.notTextChannel(channelId));
+  if (typeof named.entrance === "string") {
+    const found = (await channelsOfGuild(ctx, guildId)).find((one) => one.id === named.entrance);
+    const refused = found === undefined ? "unseen" : channelRefused(found, bot);
+    if (refused === "unseen") {
+      throw new PluginError("not_text_channel", words.notTextChannel(named.entrance));
+    }
+    if (refused === "silent") {
+      throw new PluginError("channel_silent", words.channelSilent);
+    }
   }
 }
 
@@ -329,21 +318,13 @@ async function makeAgentsChannel(
     throw new PluginError("not_connected", words.refused.notConnected);
   }
   const guildId = server.data.guildId;
-  const made = channelOf.safeParse(
+  const made = z.object({ id: snowflake }).safeParse(
     await discord(ctx, "POST", route`/guilds/${guildId}/channels`, {
       json: {
         name: AGENTS_CHANNEL,
         type: TEXT_CHANNEL,
         topic: words.agentsChannelTopic,
-        permission_overwrites: [
-          { id: guildId, type: 0, deny: BIT.viewChannel.toString() },
-          { id: agentRoleId, type: 0, allow: AGENTS_MAY.toString() },
-          {
-            id: app.data.botUserId,
-            type: 1,
-            allow: (AGENTS_MAY | BIT.sendMessages).toString(),
-          },
-        ],
+        permission_overwrites: agentsChannelPermissions(guildId, agentRoleId, app.data.botUserId),
       },
     }),
   );
@@ -351,6 +332,32 @@ async function makeAgentsChannel(
     throw new PluginError("discord", words.refused.discordSaid("no_channel"));
   }
   return made.data.id;
+}
+
+/**
+ * Opens the agents' channel to the role the server now names for agent accounts, before the role
+ * they had is closed out of it, so that the channel follows the role; one that is gone is passed
+ * over, and made again when it is asked for.
+ */
+async function openAgentsChannelTo(
+  ctx: PluginContext,
+  channelId: string,
+  roles: { readonly from: string | null; readonly to: string | null },
+): Promise<void> {
+  try {
+    if (roles.to !== null) {
+      await discord(ctx, "PUT", route`/channels/${channelId}/permissions/${roles.to}`, {
+        json: agentsMay,
+      });
+    }
+    if (roles.from !== null) {
+      await discord(ctx, "DELETE", route`/channels/${channelId}/permissions/${roles.from}`);
+    }
+  } catch (error) {
+    if (!isGone(error)) {
+      throw error;
+    }
+  }
 }
 
 /** A server as the status and the page say it. */
@@ -381,7 +388,10 @@ export async function serverView(
     agentRoleId: data.agentRoleId,
     entranceChannelId: data.entranceChannelId,
     agentsChannelId: data.agentsChannelId,
-    problem: data.problem,
+    problem:
+      data.problem === null
+        ? null
+        : discordWords(ctx.language).problem[data.problem](data.problemDetail ?? ""),
     problemAt: data.problemAt,
   };
 }
@@ -401,6 +411,51 @@ function idOrNone(ctx: PluginContext, value: string | undefined): string | null 
   return word;
 }
 
+/**
+ * Lets an accepted server wait again: nothing is said of its accounts any more, and the roles
+ * given there are taken back. The bot is still in it, as in any other that waits.
+ */
+async function disconnected(ctx: PluginContext, server: DiscordServerRecord) {
+  const words = discordWords(ctx.language);
+  const { guildId, state } = server.data;
+  const name = server.data.name ?? guildId;
+  if (state !== "connected") {
+    throw new PluginError("not_accepted", words.refused.waitsAlready(name));
+  }
+  await sayAccountsOfServer(ctx, await saveServer(ctx, server, WAITING));
+  const pass = await rolesPass(ctx, ROLE_CALLS_A_COMMAND);
+  return {
+    text: [
+      words.said.disconnected(name),
+      ...(pass.left > 0 ? [words.said.rolesLeft(String(pass.left))] : []),
+    ].join("\n"),
+    data: { server: guildId, state: "pending" },
+  };
+}
+
+/**
+ * Takes the bot out of a server that waits, which would otherwise be listed again every hour; of
+ * one that is connected it is refused, so that the roles given there are taken back while the bot
+ * can.
+ */
+async function left(ctx: PluginContext, server: DiscordServerRecord) {
+  const words = discordWords(ctx.language);
+  const { guildId, state } = server.data;
+  const name = server.data.name ?? guildId;
+  if (state === "connected") {
+    throw new PluginError("still_connected", words.refused.stillConnected(name));
+  }
+  try {
+    await discord(ctx, "DELETE", route`/users/@me/guilds/${guildId}`);
+  } catch (error) {
+    if (!isGone(error)) {
+      throw error;
+    }
+  }
+  await ctx.records(discordServers).archive(server.id);
+  return { text: words.said.left(name), data: { server: guildId, state: "left" } };
+}
+
 const idArg = (about: string) => arg.text({ about, optional: true, max: 20 });
 
 export const discordServer = defineCommand({
@@ -411,7 +466,11 @@ export const discordServer = defineCommand({
       about: "accept the server, as an administrator of the console",
       optional: true,
     }),
-    disconnect: arg.boolean({ about: "take the server away", optional: true }),
+    disconnect: arg.boolean({
+      about: "let the server wait again, its roles taken back",
+      optional: true,
+    }),
+    leave: arg.boolean({ about: "take the bot out of a server that waits", optional: true }),
     "member-role": idArg("the id of the role a linked person is given; none to give none"),
     "agent-role": idArg(
       "the id of the role a linked agent account's bot is given; none to give none",
@@ -441,30 +500,50 @@ export const discordServer = defineCommand({
     const said: string[] = [];
     try {
       let server = await serverOfGuild(ctx, guildId);
-      if (args.disconnect === true) {
+      if (args.disconnect === true || args.leave === true) {
         if (server === null || server.data.state === "removed") {
           throw new PluginError("unknown_server", words.refused.unknownServer(guildId));
         }
-        const gone = await saveServer(ctx, server, { state: "removed", acceptedBy: null });
-        await sayAccountsOfServer(ctx, gone);
-        const { left } = await rolesPass(ctx, ROLE_CALLS_A_COMMAND);
-        return {
-          text: [
-            words.said.disconnected(gone.data.name ?? guildId),
-            ...(left > 0 ? [words.said.rolesLeft(String(left))] : []),
-          ].join("\n"),
-          data: { server: guildId, state: "removed" },
-        };
+        return args.disconnect === true ? await disconnected(ctx, server) : await left(ctx, server);
       }
-      if (args.accept === true) {
+
+      // Everything asked is held against who asks and against Discord before any of it is written.
+      const accepting = args.accept === true;
+      if (accepting && !administers(ctx)) {
         // Accepting is what makes a server's accounts trusted: an administrator's alone.
-        if (!administers(ctx)) {
-          throw new PluginError("forbidden", words.refused.acceptAdmin);
-        }
-        const guild = await guildOf(ctx, guildId);
-        if (guild === null) {
-          throw new PluginError("unknown_server", words.refused.unknownServer(guildId));
-        }
+        throw new PluginError("forbidden", words.refused.acceptAdmin);
+      }
+      if (!accepting && (server === null || server.data.state === "removed")) {
+        throw new PluginError("unknown_server", words.refused.unknownServer(guildId));
+      }
+      const changes = memberRole !== undefined || agentRole !== undefined || entrance !== undefined;
+      const makes = args["agents-channel"] === true;
+      if (!accepting && (changes || makes) && server?.data.state !== "connected") {
+        throw new PluginError(
+          "not_accepted",
+          words.refused.notAccepted(server?.data.name ?? guildId),
+        );
+      }
+      const memberAfter = memberRole === undefined ? server?.data.memberRoleId : memberRole;
+      const agentAfter = agentRole === undefined ? server?.data.agentRoleId : agentRole;
+      if (makes && typeof agentAfter !== "string") {
+        throw new PluginError("no_agent_role", words.refused.noAgentRole);
+      }
+      if (
+        (makes || typeof server?.data.agentsChannelId === "string") &&
+        typeof agentAfter === "string" &&
+        agentAfter === memberAfter
+      ) {
+        // One role for both would show everyone linked the channel the agent accounts alone see.
+        throw new PluginError("roles_alike", words.refused.rolesAlike);
+      }
+      const guild = accepting ? await guildOf(ctx, guildId) : null;
+      if (accepting && guild === null) {
+        throw new PluginError("unknown_server", words.refused.unknownServer(guildId));
+      }
+      await requireNameable(ctx, guildId, app.data.botUserId, { memberRole, agentRole, entrance });
+
+      if (guild !== null) {
         const now = ctx.now().toISOString();
         const name = nameOf(guild.name);
         const system = isSnowflake(guild.system_channel_id) ? guild.system_channel_id : null;
@@ -482,53 +561,36 @@ export const discordServer = defineCommand({
           acceptedAt: now,
           seenAt: now,
           entranceChannelId: server.data.entranceChannelId ?? system,
+          commandsAt: null,
           problem: null,
+          problemDetail: null,
           problemAt: null,
         });
-        try {
-          await registerCommands(ctx, app, guildId);
-          server = await saveServer(ctx, server, { commandsAt: now });
-        } catch (error) {
-          if (error instanceof PluginError) {
-            throw error;
-          }
-          server = await noteServerProblem(ctx, server, words.problem.commands);
-        }
+        server = await withCommands(ctx, app, server);
         await sayAccountsOfServer(ctx, server);
         said.push(words.said.accepted(name ?? guildId));
       }
-      if (server === null || server.data.state === "removed") {
+      if (server === null) {
         throw new PluginError("unknown_server", words.refused.unknownServer(guildId));
       }
-      const changes = memberRole !== undefined || agentRole !== undefined || entrance !== undefined;
-      if ((changes || args["agents-channel"] === true) && server.data.state !== "connected") {
-        throw new PluginError(
-          "not_accepted",
-          words.refused.notAccepted(server.data.name ?? guildId),
-        );
-      }
-      if (typeof memberRole === "string") {
-        await checkedRole(ctx, guildId, memberRole);
-      }
-      if (typeof agentRole === "string") {
-        await checkedRole(ctx, guildId, agentRole);
-      }
-      if (typeof entrance === "string") {
-        await checkedTextChannel(ctx, guildId, entrance);
-      }
       if (changes) {
+        const { agentsChannelId, agentRoleId } = server.data;
+        if (agentsChannelId !== null && agentRole !== undefined && agentRole !== agentRoleId) {
+          await openAgentsChannelTo(ctx, agentsChannelId, { from: agentRoleId, to: agentRole });
+        }
         server = await saveServer(ctx, server, {
           ...(memberRole === undefined ? {} : { memberRoleId: memberRole }),
           ...(agentRole === undefined ? {} : { agentRoleId: agentRole }),
           ...(entrance === undefined ? {} : { entranceChannelId: entrance }),
+          // Another role answers what was wrong with the last; what is wrong with it is said anew.
+          ...(hasRoleProblem(server) && (memberRole !== undefined || agentRole !== undefined)
+            ? { problem: null, problemDetail: null, problemAt: null }
+            : {}),
         });
         said.push(words.said.serverSaved(server.data.name ?? guildId));
       }
-      if (args["agents-channel"] === true) {
-        const role = server.data.agentRoleId;
-        if (role === null) {
-          throw new PluginError("no_agent_role", words.refused.noAgentRole);
-        }
+      const role = server.data.agentRoleId;
+      if (makes && role !== null) {
         const kept = server.data.agentsChannelId;
         if (kept !== null && (await channelStands(ctx, kept))) {
           said.push(words.said.agentsChannelStands(kept));
@@ -538,11 +600,13 @@ export const discordServer = defineCommand({
           said.push(words.said.agentsChannelMade(made));
         }
       }
-      if (args.accept === true || memberRole !== undefined || agentRole !== undefined) {
+      if (accepting || memberRole !== undefined || agentRole !== undefined) {
         const { left } = await rolesPass(ctx, ROLE_CALLS_A_COMMAND);
         if (left > 0) {
           said.push(words.said.rolesLeft(String(left)));
         }
+        // The pass may have found what is wrong with the role named: the answer says it.
+        server = (await serverOfGuild(ctx, guildId)) ?? server;
       }
       const view = await serverView(ctx, server);
       if (said.length === 0) {

@@ -1,18 +1,19 @@
 // What the hour brings to the Discord side, with the job `keep`: the application read again, so
 // that the status says where it sends what is pressed and where a sign-in comes back as Discord
 // has them now; the servers the bot is in brought to the records, a new one waiting and one it
-// left taken away; what the console keeps of each server's accounts brought to the links; the
-// roles a link is owed tried again, within a bound; and a person's token that a sign-in left
-// behind, should one ever be, forgotten.
+// left taken away; the link of a member who left dropped, should its event have been missed; the
+// roles a link is owed tried again, within a bound; a bot's proof nobody confirmed taken down;
+// what the console keeps of each server's accounts brought to the links; and a person's token that
+// a sign-in left behind, should one ever be, forgotten.
 import { type PluginContext, PluginError } from "@skillcdn/console/plugin";
 import { isUnanswered, isUnset } from "../slack/api.js";
 import { sayAccountsOfServer } from "./accounts.js";
 import { codeOf, DiscordError, discordOn, isTokenGone, USER_TOKEN } from "./api.js";
 import { keepApp } from "./app.js";
+import { clearStaleProofs, dropLinksOfGone } from "./links.js";
 import { rolesPass } from "./roles.js";
 import { refreshServers } from "./servers.js";
 import { discordAppOf, everyLink, noteDiscordProblem, serversOf } from "./store.js";
-import { discordWords } from "./words.js";
 
 /** The role calls the hourly pass makes at most, within what the console lets a plugin ask a minute. */
 export const ROLE_CALLS_AN_HOUR = 40;
@@ -37,11 +38,12 @@ export async function keepDiscord(ctx: PluginContext): Promise<void> {
   if (app === null) {
     return;
   }
-  const words = discordWords(ctx.language).problem;
   try {
     await keepApp(ctx, null);
     await refreshServers(ctx);
+    await dropLinksOfGone(ctx);
     await rolesPass(ctx, ROLE_CALLS_AN_HOUR);
+    await clearStaleProofs(ctx);
   } catch (error) {
     const code = error instanceof DiscordError ? error.word : codeOf(error);
     ctx.log.warn("the hourly check of Discord did not complete", { code });
@@ -49,15 +51,11 @@ export async function keepDiscord(ctx: PluginContext): Promise<void> {
     // next hour's, and no word of Discord's.
     const waits = error instanceof PluginError && error.code === "rate_limited";
     if (!isUnanswered(error) && !waits) {
-      await noteDiscordProblem(
-        ctx,
-        app,
-        isUnset(error)
-          ? words.noToken
-          : isTokenGone(error)
-            ? words.tokenRefused
-            : words.failed(code ?? "failed"),
-      );
+      await (isUnset(error)
+        ? noteDiscordProblem(ctx, app, "no_token")
+        : isTokenGone(error)
+          ? noteDiscordProblem(ctx, app, "token_refused")
+          : noteDiscordProblem(ctx, app, "failed", code));
     }
   }
   // What the console keeps is brought to the links whatever Discord answered: said within the hour

@@ -5,8 +5,8 @@
 // A Korean sentence that carries a name takes its particle from the console's helpers.
 import { asObject, asSubject } from "@skillcdn/console/plugin";
 import type { DiscordStep } from "../../shared/contracts.js";
-
-type Standing = "given" | "waiting" | "none";
+import type { AppProblem, ServerProblem } from "./records.js";
+import type { RoleStanding } from "./roles.js";
 
 export interface DiscordWords {
   readonly refused: {
@@ -29,8 +29,13 @@ export interface DiscordWords {
     readonly unknownRole: (id: string) => string;
     readonly roleManaged: string;
     readonly roleManages: string;
+    readonly roleAbove: string;
+    readonly rolesAlike: string;
     readonly notTextChannel: (id: string) => string;
+    readonly channelSilent: string;
     readonly noAgentRole: string;
+    readonly waitsAlready: (name: string) => string;
+    readonly stillConnected: (name: string) => string;
     readonly personOnly: string;
     readonly taken: string;
     readonly linkedAlready: (name: string) => string;
@@ -42,31 +47,24 @@ export interface DiscordWords {
     readonly notMarked: (mark: string) => string;
     readonly notABot: (id: string) => string;
   };
-  readonly problem: {
-    readonly roleOrder: string;
-    readonly roleGone: string;
-    readonly roleRefused: (code: string) => string;
-    readonly left: string;
-    readonly commands: string;
-    readonly endpoint: (code: string) => string;
-    readonly noToken: string;
-    readonly tokenRefused: string;
-    readonly failed: (code: string) => string;
-  };
+  /** What is wrong with the application or in a server, by its code; the detail is Discord's word. */
+  readonly problem: Readonly<Record<AppProblem | ServerProblem, (detail: string) => string>>;
   readonly said: {
     readonly connected: (name: string) => string;
     readonly accepted: (name: string) => string;
     readonly disconnected: (name: string) => string;
+    readonly left: (name: string) => string;
     readonly serverSaved: (name: string) => string;
     readonly serverStands: (name: string, state: "pending" | "connected") => string;
     readonly rolesLeft: (count: string) => string;
     readonly agentsChannelMade: (id: string) => string;
     readonly agentsChannelStands: (id: string) => string;
     readonly linked: (name: string) => string;
-    readonly standing: (server: string, role: Standing) => string;
+    readonly standing: (server: string, role: RoleStanding) => string;
     readonly agentsChannel: (id: string) => string;
     readonly linkAt: (url: string) => string;
     readonly unlinked: (name: string) => string;
+    readonly rolesKept: (servers: string) => string;
     readonly proofAsked: (mark: string, reaction: string) => string;
   };
   /** What is next, by the step; the detail is the address to paste, or the servers that wait. */
@@ -86,7 +84,7 @@ export interface DiscordWords {
     readonly unknown: string;
     readonly notLinked: (page: string | null) => string;
     readonly linked: string;
-    readonly standing: (role: Standing) => string;
+    readonly standing: (role: RoleStanding) => string;
   };
 }
 
@@ -120,9 +118,19 @@ const EN: DiscordWords = {
       "That role belongs to an app or a service of Discord's: it is given to nobody else.",
     roleManages:
       "That role manages the server, its channels, its roles or its members: the plugin gives a role that only opens channels.",
-    notTextChannel: (id) => `${id} is no text channel of that server.`,
+    roleAbove:
+      "That role does not stand below the bot's own: in the server's settings, put the bot's role above it, then name it again.",
+    rolesAlike:
+      "Linked people and agent accounts' bots need a role each: with one for both, everyone linked would see the agents' channel.",
+    notTextChannel: (id) => `${id} is no text channel of that server the bot can see.`,
+    channelSilent:
+      "The bot may not write in that channel: allow it to there at Discord, or name another.",
     noAgentRole:
       "The server names no role for agent accounts yet: say one with --agent-role first.",
+    waitsAlready: (name) =>
+      `${name} is not accepted, so there is nothing to disconnect: --leave takes the bot out of it.`,
+    stillConnected: (name) =>
+      `${name} is connected: disconnect it first, so that the roles given there are taken back.`,
     personOnly: "A member does this, as themselves or through their agent.",
     taken: "That account at Discord is linked to another member already.",
     linkedAlready: (name) =>
@@ -138,24 +146,24 @@ const EN: DiscordWords = {
     notABot: (id) => `${id} is no bot at Discord.`,
   },
   problem: {
-    roleOrder:
+    role_order: () =>
       "The bot may not give the role: in the server's settings its own role has to stand above the roles it gives, with Manage Roles.",
-    roleGone: "A role this server names is gone at Discord: say another.",
-    roleRefused: (code) => `Discord refused giving the role (${code}).`,
-    left: "The bot is no longer in this server.",
-    commands:
-      "The server's /link command was not registered: add the bot again with the link, which asks for commands too.",
+    role_gone: () => "A role this server names is gone at Discord: name another.",
+    role_refused: (code) => `Discord refused giving the role (${code}).`,
+    commands: (code) =>
+      `The server's /link command was not registered (${code}): add the bot again with the link, which asks for commands too. It is tried again within the hour.`,
     endpoint: (code) =>
       `Discord did not take the address it sends what is pressed to (${code}): paste it at the application's page.`,
-    noToken: "No bot token is set.",
-    tokenRefused: "Discord does not take the bot token any more.",
+    no_token: () => "No bot token is set.",
+    token_refused: () => "Discord does not take the bot token any more.",
     failed: (code) => `The hourly check did not complete (${code}).`,
   },
   said: {
     connected: (name) => `Read the application ${name} at Discord.`,
     accepted: (name) => `Accepted ${name}.`,
     disconnected: (name) =>
-      `Took ${name} away: nothing is said of its accounts any more, and the roles given there are taken back.`,
+      `Disconnected ${name}: nothing is said of its accounts any more, and the roles given there are taken back. The bot is still in it, and it waits to be accepted; --leave takes the bot out.`,
+    left: (name) => `Took the bot out of ${name}.`,
     serverSaved: (name) => `Saved for ${name}.`,
     serverStands: (name, state) =>
       state === "connected" ? `${name} is connected.` : `${name} waits to be accepted.`,
@@ -169,11 +177,15 @@ const EN: DiscordWords = {
         ? `${server}: the role is yours.`
         : role === "waiting"
           ? `${server}: the role follows once the account has joined the server (run this again then).`
-          : `${server}: names no role.`,
+          : role === "blocked"
+            ? `${server}: the bot could not give the role; it follows once whoever keeps the server has mended that.`
+            : `${server}: names no role.`,
     agentsChannel: (id) => `The agents' channel is discord:${id}.`,
     linkAt: (url) =>
       `Open this address in the browser you are signed in to the console with, within ten minutes, and approve at Discord:\n${url}`,
     unlinked: (name) => `Dropped the link to ${name}.`,
+    rolesKept: (servers) =>
+      `Discord refused taking its role back in ${servers}: someone who manages the server takes it there.`,
     proofAsked: (mark, reaction) =>
       `A message waits for the bot in the server's entrance channel. Leave ${mark} on it with the bot's own token (${reaction}), within fifteen minutes, then run discord-bot --confirm.`,
   },
@@ -218,9 +230,9 @@ const EN: DiscordWords = {
     standing: (role) =>
       role === "given"
         ? "Your account here is linked to the console, and this server's role is yours."
-        : role === "waiting"
-          ? "Your account here is linked to the console, but this server's role could not be given yet: whoever keeps the server looks at the bot's role."
-          : "Your account here is linked to the console. This server names no role for it.",
+        : role === "none"
+          ? "Your account here is linked to the console. This server names no role for it."
+          : "Your account here is linked to the console, but this server's role could not be given yet: whoever keeps the server looks at the bot's role.",
   },
 };
 
@@ -254,8 +266,18 @@ const KO: DiscordWords = {
     roleManaged: "앱이나 Discord 서비스의 역할이라 다른 계정에 줄 수 없습니다.",
     roleManages:
       "서버, 채널, 역할, 멤버를 관리하는 권한이 있는 역할입니다. 플러그인은 채널을 여는 역할만 줍니다.",
-    notTextChannel: (id) => `${asSubject(id)} 그 서버의 텍스트 채널이 아닙니다.`,
+    roleAbove:
+      "봇의 역할보다 아래에 있지 않은 역할입니다. 서버 설정에서 봇의 역할을 그 위로 올린 뒤 다시 지정하세요.",
+    rolesAlike:
+      "연결된 사람의 역할과 에이전트 계정 봇의 역할은 서로 달라야 합니다. 같으면 연결된 사람 모두가 에이전트 전용 채널을 보게 됩니다.",
+    notTextChannel: (id) => `${asSubject(id)} 그 서버에서 봇이 볼 수 있는 텍스트 채널이 아닙니다.`,
+    channelSilent:
+      "봇이 글을 쓸 수 없는 채널입니다. Discord에서 봇에게 권한을 주거나 다른 채널을 지정하세요.",
     noAgentRole: "이 서버에 에이전트 계정용 역할이 아직 없습니다. 먼저 --agent-role로 지정하세요.",
+    waitsAlready: (name) =>
+      `${asSubject(name)} 아직 수락되지 않아 연결 해제할 것이 없습니다. 봇을 내보내려면 --leave를 쓰세요.`,
+    stillConnected: (name) =>
+      `${asSubject(name)} 연결되어 있습니다. 거기서 준 역할을 거둘 수 있도록 먼저 연결을 해제하세요.`,
     personOnly: "구성원이 직접 하거나 자기 에이전트를 통해 합니다.",
     taken: "그 Discord 계정은 이미 다른 구성원과 연결되어 있습니다.",
     linkedAlready: (name) =>
@@ -272,24 +294,24 @@ const KO: DiscordWords = {
     notABot: (id) => `${asSubject(id)} Discord의 봇이 아닙니다.`,
   },
   problem: {
-    roleOrder:
+    role_order: () =>
       "봇이 역할을 줄 수 없습니다. 서버 설정에서 봇의 역할이 주려는 역할보다 위에 있어야 하고, 역할 관리 권한이 있어야 합니다.",
-    roleGone: "이 서버에 지정한 역할이 Discord에서 없어졌습니다. 다른 역할을 지정하세요.",
-    roleRefused: (code) => `Discord가 역할 부여를 거절했습니다(${code}).`,
-    left: "봇이 이 서버에 더 이상 없습니다.",
-    commands:
-      "서버의 /link 명령을 등록하지 못했습니다. 명령 권한도 함께 요청하는 링크로 봇을 다시 넣으세요.",
+    role_gone: () => "이 서버에 지정한 역할이 Discord에서 없어졌습니다. 다른 역할을 지정하세요.",
+    role_refused: (code) => `Discord가 역할 부여를 거절했습니다(${code}).`,
+    commands: (code) =>
+      `서버의 /link 명령을 등록하지 못했습니다(${code}). 명령 권한도 함께 요청하는 링크로 봇을 다시 넣으세요. 한 시간 안에 다시 시도합니다.`,
     endpoint: (code) =>
       `Discord가 상호작용을 보낼 주소를 받지 않았습니다(${code}). 애플리케이션 페이지에 직접 붙여 넣으세요.`,
-    noToken: "봇 토큰이 없습니다.",
-    tokenRefused: "Discord가 봇 토큰을 더 이상 받지 않습니다.",
+    no_token: () => "봇 토큰이 없습니다.",
+    token_refused: () => "Discord가 봇 토큰을 더 이상 받지 않습니다.",
     failed: (code) => `매시간 점검을 마치지 못했습니다(${code}).`,
   },
   said: {
     connected: (name) => `Discord에서 애플리케이션 ${asObject(name)} 읽었습니다.`,
     accepted: (name) => `${asObject(name)} 수락했습니다.`,
     disconnected: (name) =>
-      `${asObject(name)} 연결 해제했습니다. 이제 이 서버의 계정을 콘솔에 알리지 않고, 거기서 준 역할은 거둡니다.`,
+      `${asObject(name)} 연결 해제했습니다. 이제 이 서버의 계정을 콘솔에 알리지 않고, 거기서 준 역할은 거둡니다. 봇은 아직 서버에 있고 서버는 다시 수락을 기다립니다. 봇을 내보내려면 --leave를 쓰세요.`,
+    left: (name) => `${name}에서 봇을 내보냈습니다.`,
     serverSaved: (name) => `${name}의 설정을 저장했습니다.`,
     serverStands: (name, state) =>
       state === "connected"
@@ -305,11 +327,15 @@ const KO: DiscordWords = {
         ? `${server}: 역할을 받았습니다.`
         : role === "waiting"
           ? `${server}: 계정이 서버에 들어온 뒤에 역할을 받습니다(그때 이 명령을 다시 실행하세요).`
-          : `${server}: 지정된 역할이 없습니다.`,
+          : role === "blocked"
+            ? `${server}: 봇이 역할을 주지 못했습니다. 서버 담당이 고치면 받습니다.`
+            : `${server}: 지정된 역할이 없습니다.`,
     agentsChannel: (id) => `에이전트 전용 채널은 discord:${id}입니다.`,
     linkAt: (url) =>
       `콘솔에 로그인한 브라우저에서 10분 안에 이 주소를 열고 Discord에서 승인하세요.\n${url}`,
     unlinked: (name) => `${name} 계정과의 연결을 끊었습니다.`,
+    rolesKept: (servers) =>
+      `${servers}에서는 Discord가 역할을 거두지 못하게 했습니다. 서버 관리자가 Discord에서 직접 거두세요.`,
     proofAsked: (mark, reaction) =>
       `서버의 입장 채널에 봇을 기다리는 메시지를 남겼습니다. 15분 안에 봇 자신의 토큰으로 ${mark} 표시를 남긴 뒤(${reaction}) discord-bot --confirm을 실행하세요.`,
   },
@@ -354,9 +380,9 @@ const KO: DiscordWords = {
     standing: (role) =>
       role === "given"
         ? "이 계정은 콘솔과 연결되어 있고, 이 서버의 역할을 받았습니다."
-        : role === "waiting"
-          ? "이 계정은 콘솔과 연결되어 있지만 이 서버의 역할을 아직 주지 못했습니다. 서버 담당이 봇의 역할을 확인해야 합니다."
-          : "이 계정은 콘솔과 연결되어 있습니다. 이 서버에는 지정된 역할이 없습니다.",
+        : role === "none"
+          ? "이 계정은 콘솔과 연결되어 있습니다. 이 서버에는 지정된 역할이 없습니다."
+          : "이 계정은 콘솔과 연결되어 있지만 이 서버의 역할을 아직 주지 못했습니다. 서버 담당이 봇의 역할을 확인해야 합니다.",
   },
 };
 

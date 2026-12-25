@@ -199,7 +199,18 @@ describe("/link", () => {
     await discordLinked(ctx, MINSU, DISCORD_MINSU);
     const answer = await sent(ctx, signedInteraction(link()));
     expect(saidTo(answer)).toContain("could not be given yet");
-    expect(live(ctx, "discord-servers")[0]?.data.problem).toContain("Manage Roles");
+    expect(live(ctx, "discord-servers")[0]?.data.problem).toBe("role_order");
+  });
+
+  it("gives the role again to who left the server and came back, and touches no other server", async () => {
+    const { ctx, discord } = setup();
+    await discordServerOf(ctx);
+    await discordServerOf(ctx, { guildId: OTHER_GUILD });
+    await discordLinked(ctx, MINSU, DISCORD_MINSU, {
+      given: [{ guildId: GUILD, roleId: MEMBER_ROLE }],
+    });
+    expect(saidTo(await sent(ctx, signedInteraction(link())))).toContain("role is yours");
+    expect(discord.of(ROLE_GIVEN).map((call) => call.ids[0])).toEqual([GUILD]);
   });
 
   it("says a server names no role, and that the account is linked, where there is none to give", async () => {

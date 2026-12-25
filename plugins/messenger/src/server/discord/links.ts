@@ -15,6 +15,7 @@ import {
   type PluginContext,
   PluginError,
   type PluginHookEvent,
+  type PluginRecord,
   z,
 } from "@skillcdn/console/plugin";
 import type { DiscordAccountView, DiscordPeopleReport } from "../../shared/contracts.js";
@@ -23,6 +24,7 @@ import { serverWords } from "../words.js";
 import { sayLink } from "./accounts.js";
 import {
   CLIENT_SECRET,
+  codeOf,
   DiscordError,
   discord,
   discordOn,
@@ -36,6 +38,7 @@ import {
 import { discordEndpoints } from "./app.js";
 import {
   type DiscordLinkData,
+  type DiscordProofData,
   discordLinks,
   discordProofs,
   discordStates,
@@ -62,6 +65,8 @@ export const PROOF_MARK = "✅";
 const PROOF_MARK_PATH = encodeURIComponent(PROOF_MARK);
 /** At most this many pages of a hundred marks are read of one message. */
 const MARK_PAGES_AT_MOST = 5;
+/** The proofs one hour looks at: each is one agent account's, and one at a time. */
+const STALE_PROOFS_AN_HOUR = 20;
 
 const user = z.object({
   id: snowflake,
@@ -161,14 +166,26 @@ export async function writeLink(
     throw new PluginError("taken", words.taken);
   }
   await sayLink(ctx, personId, account.userId);
-  return (await bringRoles(ctx, link, await serversOf(ctx))).link;
+  try {
+    return (await bringRoles(ctx, link, await serversOf(ctx))).link;
+  } catch (error) {
+    // The link is made whatever became of its roles: what was not given now, the hour gives.
+    ctx.log.warn("the roles of a new link were not given", {
+      code: error instanceof DiscordError ? error.word : codeOf(error),
+    });
+    return (await linkOfPerson(ctx, personId)) ?? link;
+  }
 }
 
-/** Drops a link: its roles taken back, the console told, the record put away. */
-export async function dropLink(ctx: PluginContext, link: DiscordLinkRecord): Promise<void> {
-  await takeRoles(ctx, link);
+/**
+ * Drops a link: its roles taken back, the console told, the record put away. Answers the servers
+ * where Discord refused taking the role back.
+ */
+export async function dropLink(ctx: PluginContext, link: DiscordLinkRecord): Promise<string[]> {
+  const left = await takeRoles(ctx, link);
   await sayLink(ctx, link.data.personId, null);
   await ctx.records(discordLinks).archive(link.id);
+  return left;
 }
 
 /** How a link stands in each accepted server, as its holder reads it. */
@@ -233,8 +250,11 @@ export const discordLink = defineCommand({
     try {
       const link = await linkOfPerson(ctx, person.id);
       if (link !== null) {
-        // Linked already: the roles are tried again now, for someone who joined a server since.
-        const { link: after } = await bringRoles(ctx, link, await serversOf(ctx));
+        // Linked already: what they hold is read again and given where it is missing, for someone
+        // who joined a server since, or left it and came back.
+        const { link: after } = await bringRoles(ctx, link, await serversOf(ctx), {
+          afresh: true,
+        });
         const view = await accountView(ctx, person.id, after);
         return { text: linkedText(ctx, view), data: { linked: true, ...view } };
       }
@@ -305,12 +325,22 @@ export const discordUnlink = defineCommand({
     if (link === null) {
       throw new PluginError("not_linked", words.refused.notLinked);
     }
+    let left: string[];
     try {
-      await dropLink(ctx, link);
+      left = await dropLink(ctx, link);
     } catch (error) {
       throw refusalOfDiscord(ctx, error);
     }
-    return { text: words.said.unlinked(link.data.name), data: { person: personId, linked: false } };
+    const names = (await serversOf(ctx))
+      .filter((server) => left.includes(server.data.guildId))
+      .map((server) => server.data.name ?? server.data.guildId);
+    return {
+      text: [
+        words.said.unlinked(link.data.name),
+        ...(names.length > 0 ? [words.said.rolesKept(names.join(", "))] : []),
+      ].join("\n"),
+      data: { person: personId, linked: false, rolesKept: left },
+    };
   },
 });
 
@@ -331,10 +361,12 @@ async function proofServer(
   return found as DiscordServerRecord & { readonly data: { readonly entranceChannelId: string } };
 }
 
-/** The proofs a member has open, the newest first; each put away, its message taken down. */
-async function clearProofs(ctx: PluginContext, personId: string): Promise<void> {
-  const open = await ctx.records(discordProofs).list({ where: { personId }, limit: 50 });
-  for (const proof of open.items) {
+/** Puts proofs away, each with its message taken down. */
+async function putAway(
+  ctx: PluginContext,
+  proofs: readonly PluginRecord<DiscordProofData>[],
+): Promise<void> {
+  for (const proof of proofs) {
     try {
       await discord(
         ctx,
@@ -347,6 +379,40 @@ async function clearProofs(ctx: PluginContext, personId: string): Promise<void> 
       }
     }
     await ctx.records(discordProofs).archive(proof.id);
+  }
+}
+
+/** The proofs a member has open. */
+async function clearProofs(ctx: PluginContext, personId: string): Promise<void> {
+  const open = await ctx.records(discordProofs).list({ where: { personId }, limit: 50 });
+  await putAway(ctx, open.items);
+}
+
+/** The proofs past their time, whose messages would stand in the entrance channel for good. */
+export async function clearStaleProofs(ctx: PluginContext): Promise<void> {
+  const now = ctx.now().toISOString();
+  const open = await ctx.records(discordProofs).list({ limit: STALE_PROOFS_AN_HOUR });
+  await putAway(
+    ctx,
+    open.items.filter((proof) => proof.data.until <= now),
+  );
+}
+
+/** Drops the links of members who are in the console no more, whose event was missed or refused. */
+export async function dropLinksOfGone(ctx: PluginContext): Promise<void> {
+  const active = new Set(
+    (await ctx.console.people.list())
+      .filter((person) => person.status === "active")
+      .map((person) => person.id),
+  );
+  for (const link of await everyLink(ctx)) {
+    // The list is bounded, so that whoever it leaves out is asked for by themselves.
+    if (
+      !active.has(link.data.personId) &&
+      (await ctx.console.people.get(link.data.personId))?.status === "deactivated"
+    ) {
+      await dropLink(ctx, link);
+    }
   }
 }
 
@@ -444,7 +510,8 @@ export const discordBot = defineCommand({
           { userId: proof.data.botId, name: accountName(marked) },
           "agent",
         );
-        await clearProofs(ctx, person.id);
+        // Linked by now: a message that could not be taken down is the hour's.
+        await clearProofs(ctx, person.id).catch(() => undefined);
         const view = await accountView(ctx, person.id, link);
         return { text: linkedText(ctx, view), data: { linked: true, ...view } };
       }
