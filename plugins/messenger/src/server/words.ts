@@ -458,7 +458,7 @@ const EN: ServerWords = {
     // Never "leave": Slack's own `/leave` leaves the channel, and the `/` menu lists the two together.
     shortcutName: "Time off",
     shortcutDescription: "Request or cancel time off, with your balance and upcoming days.",
-    test: "The console's messenger is connected. What the console's plugins have for people comes here.",
+    test: "A test message from the console's messenger. What the console's plugins have for people comes here.",
   },
   form: {
     title: "Time off",
@@ -833,7 +833,7 @@ const KO: ServerWords = {
     description: "콘솔의 플러그인이 전하는 것, 그리고 여기서 하는 답.",
     shortcutName: "휴가",
     shortcutDescription: "휴가를 신청하거나 취소합니다. 남은 휴가와 예정된 휴가도 봅니다.",
-    test: "콘솔의 메신저가 연결되었습니다. 콘솔 플러그인이 사람들에게 전할 것이 여기로 옵니다.",
+    test: "콘솔 메신저의 테스트 메시지입니다. 콘솔 플러그인이 사람들에게 전할 것이 여기로 옵니다.",
   },
   form: {
     title: "휴가",

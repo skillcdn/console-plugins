@@ -789,7 +789,7 @@ export const workspace = defineCommand({
 });
 
 export const test = defineCommand({
-  about: "Sends a test message: to a channel, or to you in a direct message.",
+  about: "Sends a test message, at a first connection or when asked: to a channel, or to you.",
   args: {
     channel: arg.text({
       about: "the channel's id in Slack (C0123ABCD); a direct message to you unless said",

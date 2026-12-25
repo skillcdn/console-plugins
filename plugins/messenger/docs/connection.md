@@ -73,7 +73,8 @@ Tests: "the default workspace and the projects told in each"; "an installation's
 
 Who starts it: the messenger role.
 
-The command `test`: a direct message to the caller in a workspace they have an account in, or a channel of the workspace named.
+The command `test`: a direct message to the caller in a workspace they have an account in, or a channel of the workspace named, which says that it is a test.
+It is sent when a workspace is first connected or when a person asks: a check after the console or a plugin was updated is `status` and `activity`, which send nothing, so that an update tells nobody in Slack that it happened.
 
 The command `disconnect`:
 

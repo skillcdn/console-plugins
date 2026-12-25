@@ -25,7 +25,7 @@ One app is installed in each Slack workspace that takes it, so that a console ho
 | Make the Slack app, or bring it up to date, and get a link that installs it | `console plugin messenger connect [--language en|ko] [--app-name <name>] [--bot-name <name>] [--icon <https address>]` |
 | Get a link that installs the app in a workspace, good once within a day | `console plugin messenger install` |
 | Accept a workspace that installed the app (an administrator of the console alone), make one the default, or say which projects are told there | `console plugin messenger workspace <workspace id> [--accept] [--default] [--add <project>]... [--remove <project>]...` |
-| Send a test message to yourself, or to a channel | `console plugin messenger test [--channel <id>] [--workspace <id>]` |
+| Send a test message to yourself, or to a channel: once when a workspace is first connected, or when a person asks | `console plugin messenger test [--channel <id>] [--workspace <id>]` |
 | Uninstall the app from one workspace; or from all and delete it, to start again | `console plugin messenger disconnect [--workspace <id>]` |
 | Match people to their Slack accounts by email now: everyone, or one person | `console plugin messenger match [--person <login>] [--workspace <id>]` |
 | See who is matched, and why the others are not | `console plugin messenger people [--state no_email|no_account|not_checked|matched] [--workspace <id>] [--limit <n>]` |
@@ -115,4 +115,6 @@ Each workspace's routes and accounts come back when the app is installed there a
   The reason stays in the thread of the person and whoever decides.
 - People decide: the plugin answers a decision only for the person who pressed its button in Slack, as theirs, and only one on their plate.
   An agent answers a decision only as its person tells it, with `console answer`.
-- `test` is the one message an agent sends; everything else the messenger sends follows from what happened on the console.
+- `test` is the one message an agent sends, and a person reads it: send it when a workspace is first connected or when a person asks, never to check on the messenger after the console or a plugin was updated.
+  That check is `status` and `activity`, which send nothing.
+  Everything else the messenger sends follows from what happened on the console.
