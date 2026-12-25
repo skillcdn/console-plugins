@@ -17,6 +17,8 @@ Each works only on a console where its plugin is installed and enabled: `console
 | "Post the year-end holidays", "pin it", "take it down" | `plugins/hr/skills/hr-announcements` | An announcement drafted, published, pinned, changed or removed. |
 | "Connect our Slack", "send approved leave to #people", "why does Jihye get no messages?" | `plugins/messenger/skills/messenger` | The Slack app made and installed, the routes of each plugin's events, people matched to their accounts, what was sent and why something was not. |
 | "Tell me in Slack when a task is given to me", "only once a day", "stop the Slack messages about comments" | `plugins/messenger/skills/my-notifications` | Which of what the console tells the person reaches them in Slack too, at once or once a day; and where the rest is chosen, the console's own notification settings. |
+| "Connect our Discord", "accept the Discord server", "give linked people a role there" | `plugins/messenger/skills/discord` | Discord's side of the messenger: its application read, the servers accepted, the roles a linked account is given, the agents' channel, who is linked. |
+| "Connect my Discord account", "why do I have no role in the Discord server?", an agent account linking its bot | `plugins/messenger/skills/my-discord` | A member's own account at Discord linked by a sign-in, an agent account's bot by its own mark, and how each stands in the servers. |
 
 A request for an area no plugin here takes over yet, customers or money, has no skill: say so, and that [the roadmap](roadmap.md) names it as planned.
 

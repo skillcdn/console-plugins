@@ -1,7 +1,7 @@
 # Connection
 
 A page of the messenger's design, whose rows are in the [README](../README.md#the-design): the Slack app, its installation in a workspace, the workspaces and the projects told in each, the status, a test, taking a workspace away, the hourly job that keeps them current, and what whoever keeps the messenger does to set Slack up.
-Read it before you change `connect`, `install`, `workspace`, `test`, `disconnect`, `status`, the endpoint `slack-oauth`, the job `keep` or the Connection page.
+Read it before you change `connect`, `install`, `workspace`, `test`, `disconnect`, `status`, the endpoint `slack-oauth`, the job `keep` or the Connection page; Discord's part of the page and of the job is on [discord](discord.md).
 
 ## Connect Slack
 
@@ -99,6 +99,7 @@ What goes wrong is said on the app or on the workspace, with its moment, for the
 A token Slack would not renew is said to have expired, for an administrator to paste a new one, and the word is taken back by the run that renews it, or by a `connect` Slack takes.
 A call the console ended before Slack answered (`plugin.timeout`, a call's ten seconds in all; `plugin.rate_limited`; `plugin.failed`) says nothing of Slack or of the token: it is logged with the console's code and done at the next run, and so is a renewal Slack asked to wait with.
 The day's matching and the manifest written when HR comes or goes say nothing of such a call either.
+Discord's part of the hour, where it is on, comes after Slack's: [discord](discord.md#what-the-hour-brings).
 
 Tests: "the hourly job and HR's lifecycle", which ends a renewal, the manifest's writing, a workspace's check and a matching as the console ends a call, and renews a token said to be gone; "the upgrade of the records".
 

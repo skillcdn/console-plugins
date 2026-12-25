@@ -1,11 +1,14 @@
 // The people page: each person and how they stand with Slack, matched to an account by email or
-// why not, with the way to match everyone again now. The pictures come through the bridge.
+// why not, with the way to match everyone again now; and under them whoever linked an account at
+// Discord, a person by a sign-in there and an agent account by its bot's mark, with how their
+// roles stand and the way to drop a link. The pictures come through the bridge.
 import type { PluginFrame } from "@skillcdn/console/plugin/web";
-import type { MatchState, PeopleReport } from "../../shared/contracts.js";
+import type { DiscordPeopleReport, MatchState, PeopleReport } from "../../shared/contracts.js";
 import {
   badge,
   button,
   callout,
+  DASH,
   dateTimeIn,
   el,
   empty,
@@ -13,6 +16,7 @@ import {
   muted,
   page,
   pageHead,
+  panel,
   panelWith,
   pills,
   row,
@@ -21,6 +25,7 @@ import {
   statusLine,
   type Tone,
   table,
+  twice,
   watch,
   who,
 } from "../ui.js";
@@ -34,6 +39,42 @@ const TONES: Readonly<Record<MatchState, Tone>> = {
   not_checked: "neutral",
 };
 
+/** Who is linked at Discord: a row each, with the press that drops the link. */
+function discordPanel(frame: PluginFrame, words: Words, report: DiscordPeopleReport): HTMLElement {
+  const w = words.people;
+  const d = w.discord;
+  const when = dateTimeIn(frame.context.language);
+  if (report.total === 0) {
+    return panel(d.title, muted(d.nobody));
+  }
+  // One line for every press of the panel, kept over the drawing that follows a command.
+  const said = statusLine("discord-people");
+  const rows = report.people.map((link) => {
+    const account = el("span", "accounts");
+    account.append(el("span", "", link.name), el("span", "mono", link.userId));
+    const unlink = twice(d.unlink, d.unlinkSure, (press) => {
+      void runCommand(frame, press, said, words, "discord-unlink", { person: link.person.login });
+    });
+    return row([
+      who(frame, link.person),
+      badge(d.kinds[link.kind], link.kind === "agent" ? "accent" : "neutral"),
+      account,
+      el("span", "when", when(link.linkedAt)),
+      link.roles.of === 0 ? DASH : d.rolesOf(String(link.roles.given), String(link.roles.of)),
+      unlink,
+    ]);
+  });
+  return panel(
+    d.title,
+    muted(d.lead),
+    table([w.person, d.kind, d.account, d.linkedAt, d.roles, ""], rows),
+    ...(report.total > report.people.length
+      ? [muted(w.more(String(report.people.length), String(report.total)))]
+      : []),
+    said,
+  );
+}
+
 export async function renderPeople(
   root: HTMLElement,
   frame: PluginFrame,
@@ -46,6 +87,11 @@ export async function renderPeople(
   let chosen: MatchState | "all" = "all";
   const draw = sequenced(async (fresh) => {
     let report: PeopleReport;
+    // Discord's links are asked beside Slack's, and their refusal costs Slack's part nothing.
+    const asked = frame.query("discord-people", { limit: 200 }).then(
+      (answer) => discordPanel(frame, words, answer as DiscordPeopleReport),
+      (error: unknown) => panel(words.people.discord.title, errorBlock(error, words)),
+    );
     try {
       report = (await frame.query("people", {
         ...(chosen === "all" ? {} : { state: chosen }),
@@ -55,6 +101,7 @@ export async function renderPeople(
       node.replaceChildren(errorBlock(error, words));
       return;
     }
+    const discord = await asked;
     if (!fresh()) {
       return;
     }
@@ -124,6 +171,7 @@ export async function renderPeople(
           ? [muted(w.more(String(report.people.length), String(report.total)))]
           : []),
       ),
+      discord,
     );
     node.replaceChildren(...parts);
   });

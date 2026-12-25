@@ -5,6 +5,7 @@
 import { connect, type PluginFrame } from "@skillcdn/console/plugin/web";
 import { renderActivity } from "./pages/activity.js";
 import { renderConnection } from "./pages/connection.js";
+import { renderDiscord } from "./pages/discord.js";
 import { renderNotifications } from "./pages/notifications.js";
 import { renderPeople } from "./pages/people.js";
 import { renderRoutes } from "./pages/routes.js";
@@ -21,6 +22,8 @@ async function render(root: HTMLElement, frame: PluginFrame, words: Words): Prom
       return renderActivity(root, frame, words);
     case "notifications":
       return renderNotifications(root, frame, words);
+    case "discord":
+      return renderDiscord(root, frame, words);
     default:
       return renderConnection(root, frame, words);
   }

@@ -9,6 +9,7 @@
 import type { JobDefinition, PluginContext } from "@skillcdn/console/plugin";
 import { sayAccountsOf, saysAccounts } from "./accounts.js";
 import { keepConnection } from "./connection.js";
+import { keepDiscord } from "./discord/keep.js";
 import { refusalCode } from "./integrations/hr/contract.js";
 import { matchEveryone } from "./matching.js";
 import { day, unheard } from "./notices.js";
@@ -37,7 +38,7 @@ async function matchWhenConnected(ctx: PluginContext, onlyFirst: boolean): Promi
 
 export const keep: JobDefinition = {
   about:
-    "Renews Slack's configuration token, keeps the app's manifest current and checks each workspace still has the app.",
+    "Keeps Slack's configuration token, the app's manifest and the workspaces current, and Discord's application, servers, accounts and roles.",
   every: "PT1H",
   async run(ctx) {
     await keepConnection(ctx);
@@ -50,6 +51,8 @@ export const keep: JobDefinition = {
         await sayAccountsOf(ctx, connection);
       }
     }
+    // Discord's side, where it is on: its application, its servers, its accounts and its roles.
+    await keepDiscord(ctx);
   },
 };
 

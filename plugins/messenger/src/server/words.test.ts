@@ -3,6 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { NOTES } from "../shared/contracts.js";
 import { wordsFor } from "../web/words.js";
+import { discordWords } from "./discord/words.js";
 import { LEAVE_EVENTS, OWN_WORK_EVENTS } from "./index.js";
 import { serverWords } from "./words.js";
 
@@ -58,6 +59,20 @@ describe("the particle after a name in Korean", () => {
     expect(pages.length).toBeGreaterThan(100);
     expect(server.filter((text) => BOTH_FORMS.test(text))).toEqual([]);
     expect(pages.filter((text) => BOTH_FORMS.test(text))).toEqual([]);
+    const discord = textsOf(discordWords("ko"));
+    expect(discord.length).toBeGreaterThan(60);
+    expect(discord.filter((text) => BOTH_FORMS.test(text))).toEqual([]);
+  });
+
+  it("takes the form of how the name ends, in what the Discord side says", () => {
+    const words = discordWords("ko");
+    expect(words.said.accepted("Acme")).toBe("Acme를 수락했습니다.");
+    expect(words.said.accepted("Acme Kitchen")).toBe("Acme Kitchen을 수락했습니다.");
+    expect(words.said.serverStands("Acme", "pending")).toBe("Acme가 수락을 기다리고 있습니다.");
+    expect(words.refused.notAccepted("개발팀")).toMatch(/^개발팀이 수락을 기다리고 있습니다\./u);
+    // What Discord's own pages show is said in English where no Korean is asked for.
+    expect(discordWords("fr").command.name).toBe("link");
+    expect(discordWords("ko-KR").command.name).toBe("연결");
   });
 
   it("takes the form of how the name ends", () => {

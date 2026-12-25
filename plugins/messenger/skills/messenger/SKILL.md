@@ -118,3 +118,4 @@ Each workspace's routes and accounts come back when the app is installed there a
 - `test` is the one message an agent sends, and a person reads it: send it when a workspace is first connected or when a person asks, never to check on the messenger after the console or a plugin was updated.
   That check is `status` and `activity`, which send nothing.
   Everything else the messenger sends follows from what happened on the console.
+- Discord's side, its application, its servers and who is linked there, is the skill `discord`.

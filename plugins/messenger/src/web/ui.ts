@@ -53,6 +53,35 @@ export function button(
   return node;
 }
 
+/**
+ * The one address of Discord's a page opens: the sign-in that links an account and the page that
+ * adds the bot both begin so, and nothing else a command or a query answered is opened.
+ */
+export const DISCORD_AUTHORIZE = "https://discord.com/oauth2/authorize?";
+
+/** A press that asks once more before it acts: the first press says what the second does. */
+export function twice(
+  label: string,
+  sure: string,
+  act: (press: HTMLButtonElement) => void,
+): HTMLButtonElement {
+  let armed = false;
+  const press = button(
+    label,
+    () => {
+      if (!armed) {
+        armed = true;
+        press.textContent = sure;
+        return;
+      }
+      act(press);
+    },
+    "danger",
+    true,
+  );
+  return press;
+}
+
 export function submitButton(label: string, kind: ButtonKind = "primary"): HTMLButtonElement {
   const node = el("button", `sc-button sc-button-${kind}`, label);
   node.type = "submit";
@@ -352,6 +381,24 @@ export function columns(
   const asideNode = el("aside", "aside");
   asideNode.append(...aside);
   node.append(mainNode, asideNode);
+  return node;
+}
+
+/**
+ * Facts as rows, the console's plain facts: each label in a column at the left and its value
+ * beside it, one over the other where the frame is narrow.
+ */
+export function factsBeside(
+  pairs: readonly (readonly [string, string | Node])[],
+): HTMLDListElement {
+  const node = el("dl", "sc-facts-plain");
+  for (const [label, value] of pairs) {
+    const item = document.createElement("div");
+    const detail = document.createElement("dd");
+    detail.append(value);
+    item.append(el("dt", "", label), detail);
+    node.append(item);
+  }
   return node;
 }
 

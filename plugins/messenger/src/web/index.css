@@ -328,6 +328,37 @@
   overflow-wrap: anywhere;
 }
 
+/* Discord: the servers one under another, each with room around it between the hairlines; and
+   what stands side by side in a fact's value, a name beside its id and its badge, wrapping on a
+   phone. */
+.pl-messenger-discord-servers {
+  display: grid;
+  min-width: 0;
+}
+
+.pl-messenger-discord-server {
+  display: grid;
+  gap: var(--sc-space-3);
+  min-width: 0;
+  padding: var(--sc-space-4) 0;
+}
+
+.pl-messenger-discord-server:first-child {
+  padding-top: 0;
+}
+
+.pl-messenger-discord-server:last-child {
+  padding-bottom: 0;
+}
+
+.pl-messenger-discord-value {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sc-space-1) var(--sc-space-2);
+  min-width: 0;
+}
+
 /* Choices: the console's toggle chips, the box itself out of sight. */
 
 .pl-messenger-option-card input {

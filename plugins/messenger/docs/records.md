@@ -1,6 +1,6 @@
 # Records, roles and capabilities
 
-A page of the messenger's design, which stands beside the rows of the [README](../README.md#the-design): the collections, what goes through each door the data leaves by, the roles, the capabilities, the board, the settings and the pages.
+A page of the messenger's design, which stands beside the rows of the [README](../README.md#the-design): the collections, what goes through each door the data leaves by, the roles, the capabilities, the board, the settings and the pages; Discord's are on [discord](discord.md#records-doors-and-settings).
 Read it before you change a collection, `dataVersion`, a role, a capability, a setting or a page of the manifest, or open a door wider; whom each door is open to is in the README's [Who reads what](../README.md#who-reads-what).
 
 ## Collections
@@ -66,8 +66,8 @@ What goes through each, and why, in the table's order:
 
 ## Roles
 
-- `messenger` (Messenger / 메신저 담당), granted by an administrator, who holds it as every role: the connection, the routes, the people and what was sent; a workspace that installed the app is accepted by an administrator alone ([ADR-0025](../../../docs/adr/messenger.md)).
-- `member` (Member / 구성원), the `defaultRole` every member holds: My Slack notifications, `notify`, `notices` and `project-notices`, each about the caller alone.
+- `messenger` (Messenger / 메신저 담당), granted by an administrator, who holds it as every role: the connections, the routes, the people and what was sent; a workspace that installed the app, and a Discord server the bot is in, is accepted by an administrator alone ([ADR-0025](../../../docs/adr/messenger.md)).
+- `member` (Member / 구성원), the `defaultRole` every member holds: My Slack notifications, `notify`, `notices` and `project-notices`, and My Discord account, `discord-link`, `discord-unlink`, `discord-bot` and `discord-account`, each about the caller alone.
 
 What people do in Slack reaches the console as theirs through the console's call for a person.
 
@@ -91,9 +91,11 @@ Each as the administrator reads it:
 | `outbound:slack.com` | Calls Slack's Web API with the tokens the console holds: makes and updates the app, renews its token, lists members and channels, opens conversations and forms, posts and edits messages. |
 | `outbound:hooks.slack.com` | Answers the person who pressed a button, through the address Slack gave that press. |
 | `outbound:files.slack.com`, optional | Shows the pictures put on a decision in the message that asks it, and those that came with a comment, a verdict or a run's closing words in the message that says them, to whom the console told of it, in their direct message, from a copy Slack keeps in the workspace and shares in no conversation. |
+| `outbound:discord.com`, optional | Calls Discord's API with the bot's token the console holds, for everything on [discord](discord.md), and asks Discord once whose a person's sign-in is. Off, nothing of Discord is asked. |
 | `people:accounts`, optional | Tells the console which Slack account is which member's, as the matching by work email found it, in the workspaces an administrator of the console accepted. An agent account's wake from Slack says by it which member wrote and whether one of its supervisors did, whose own word there it takes as an instruction: turn it on where the Slack workspace's addresses are held as surely as a sign-in to the console. Off, the messenger says nothing and works as before. |
 | `plugins:hr`, optional | Reads HR's kinds of leave, a person's balance and their own upcoming leave, and requests or cancels leave for the person who used the form; with HR's role `hr` granted to it (the manifest's `grants`), reads each request whole, its line and its reason, for its thread. |
 
+- `people:accounts` says an account at Discord too, as its proof wrote it ([discord accounts](discord-accounts.md#tell-the-console-whose-each-discord-account-is)).
 - `outbound:files.slack.com`: a decision's WebP, which a message cannot show, and a picture Slack would not show in it, come after it, where Slack keeps them as files of that conversation.
   Each workspace then installs the app again to give it `files:write`, which the Connection page says.
   Off, the message names them and the console shows them.
@@ -117,7 +119,8 @@ One app, and so one of each of the others, whatever the workspaces.
 
 Under Operations:
 
-- Connection (the steps that connect Slack, the workspaces with their default and the way to take each away, the projects told in another than the default where there are several, how the app stands, HR, a test), Routes, People and Activity, each for the role `messenger`.
+- Connection (the steps that connect Slack, the workspaces with their default and the way to take each away, the projects told in another than the default where there are several, how the app stands, HR, a test; under them Discord's part), Routes, People and Activity, each for the role `messenger`.
 - My Slack notifications, for every member: which of what the console tells them reaches them in Slack, at once or daily and when, where they are told, and the way to the console's own settings of what they are told at all.
+- My Discord account, for every member: their account linked, and their role in each server.
 
 No page on a project, and no widget.

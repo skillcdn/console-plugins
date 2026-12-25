@@ -1,0 +1,364 @@
+// The words of the Discord side, in English and Korean, beside the server's own (words.ts): what
+// a command answers and refuses with, in the caller's language; what the status says is next;
+// what a server's keeper reads of a problem; and what Discord shows, the proof asked of a bot in
+// the workspace's language and an answer to `/link` in the language Discord says its reader reads.
+// A Korean sentence that carries a name takes its particle from the console's helpers.
+import { asObject, asSubject } from "@skillcdn/console/plugin";
+import type { DiscordStep } from "../../shared/contracts.js";
+
+type Standing = "given" | "waiting" | "none";
+
+export interface DiscordWords {
+  readonly refused: {
+    readonly off: string;
+    readonly wait: (seconds: string) => string;
+    readonly noBotToken: string;
+    readonly botTokenRefused: string;
+    readonly forbidden: (code: string) => string;
+    readonly discordSaid: (code: string) => string;
+    readonly noAddress: string;
+    readonly unreachable: (url: string) => string;
+    readonly notConnected: string;
+    readonly notReady: string;
+    readonly invalidId: (word: string) => string;
+    readonly unknownServer: (id: string) => string;
+    readonly acceptAdmin: string;
+    readonly tooManyServers: string;
+    readonly notAccepted: (name: string) => string;
+    readonly roleEveryone: string;
+    readonly unknownRole: (id: string) => string;
+    readonly roleManaged: string;
+    readonly roleManages: string;
+    readonly notTextChannel: (id: string) => string;
+    readonly noAgentRole: string;
+    readonly personOnly: string;
+    readonly taken: string;
+    readonly linkedAlready: (name: string) => string;
+    readonly agentLinksBot: string;
+    readonly personSignsIn: string;
+    readonly notLinked: string;
+    readonly noEntrance: string;
+    readonly noProof: string;
+    readonly notMarked: (mark: string) => string;
+    readonly notABot: (id: string) => string;
+  };
+  readonly problem: {
+    readonly roleOrder: string;
+    readonly roleGone: string;
+    readonly roleRefused: (code: string) => string;
+    readonly left: string;
+    readonly commands: string;
+    readonly endpoint: (code: string) => string;
+    readonly noToken: string;
+    readonly tokenRefused: string;
+    readonly failed: (code: string) => string;
+  };
+  readonly said: {
+    readonly connected: (name: string) => string;
+    readonly accepted: (name: string) => string;
+    readonly disconnected: (name: string) => string;
+    readonly serverSaved: (name: string) => string;
+    readonly serverStands: (name: string, state: "pending" | "connected") => string;
+    readonly rolesLeft: (count: string) => string;
+    readonly agentsChannelMade: (id: string) => string;
+    readonly agentsChannelStands: (id: string) => string;
+    readonly linked: (name: string) => string;
+    readonly standing: (server: string, role: Standing) => string;
+    readonly agentsChannel: (id: string) => string;
+    readonly linkAt: (url: string) => string;
+    readonly unlinked: (name: string) => string;
+    readonly proofAsked: (mark: string, reaction: string) => string;
+  };
+  /** What is next, by the step; the detail is the address to paste, or the servers that wait. */
+  readonly next: Readonly<Record<DiscordStep, (detail: string) => string>>;
+  /** The server's command as Discord lists it. */
+  readonly command: { readonly name: string; readonly description: string };
+  readonly agentsChannelTopic: string;
+  /** The message a bot proves itself on. */
+  readonly proof: (account: string, botId: string, mark: string) => string;
+  readonly oauth: {
+    readonly stale: string;
+    readonly refused: (code: string) => string;
+  };
+  /** What `/link` answers whoever typed it. */
+  readonly press: {
+    readonly failed: string;
+    readonly unknown: string;
+    readonly notLinked: (page: string | null) => string;
+    readonly linked: string;
+    readonly standing: (role: Standing) => string;
+  };
+}
+
+const EN: DiscordWords = {
+  refused: {
+    off: "Discord is off for the messenger: an administrator turns outbound:discord.com on, on the console's settings page for this plugin.",
+    wait: (seconds) => `Discord asks to wait ${seconds} seconds: try again then.`,
+    noBotToken:
+      "No bot token is set: an administrator pastes the Discord application's bot token on the console's settings page for this plugin first.",
+    botTokenRefused:
+      "Discord does not take the bot token: an administrator pastes the application's current one on the console's settings page.",
+    forbidden: (code) =>
+      `Discord refused it (${code}): the bot lacks a permission there, or its role stands below what it was asked to touch.`,
+    discordSaid: (code) => `Discord refused it (${code}).`,
+    noAddress:
+      "This console has no public address (PUBLIC_URL), so Discord cannot reach it: the deployment sets one first.",
+    unreachable: (url) =>
+      `Discord cannot reach ${url}: it sends to a public address over https alone.`,
+    notConnected: "The Discord application is not read yet: run discord-connect first.",
+    notReady:
+      "Discord is not set up yet: whoever keeps the messenger finishes it first (discord-status says what is left).",
+    invalidId: (word) => `${word} is no id of Discord's: a number of 17 to 20 digits.`,
+    unknownServer: (id) =>
+      `The bot is in no server ${id}: add it with the link discord-status gives, then try again.`,
+    acceptAdmin: "Only an administrator of the console accepts a server.",
+    tooManyServers: "Twenty servers are kept already: disconnect one first.",
+    notAccepted: (name) => `${name} waits to be accepted: an administrator accepts it first.`,
+    roleEveryone: "That is the role everyone holds: name a role of its own.",
+    unknownRole: (id) => `The server has no role ${id}.`,
+    roleManaged:
+      "That role belongs to an app or a service of Discord's: it is given to nobody else.",
+    roleManages:
+      "That role manages the server, its channels, its roles or its members: the plugin gives a role that only opens channels.",
+    notTextChannel: (id) => `${id} is no text channel of that server.`,
+    noAgentRole:
+      "The server names no role for agent accounts yet: say one with --agent-role first.",
+    personOnly: "A member does this, as themselves or through their agent.",
+    taken: "That account at Discord is linked to another member already.",
+    linkedAlready: (name) =>
+      `You are linked to ${name} already: drop that link first (discord-unlink).`,
+    agentLinksBot: "An agent account links its bot: discord-bot, with the bot's user id.",
+    personSignsIn: "A person links by signing in at Discord: discord-link.",
+    notLinked: "No account at Discord is linked.",
+    noEntrance:
+      "No accepted server names an entrance channel: whoever keeps the messenger says one (discord-server --entrance).",
+    noProof: "No proof is open: begin again with discord-bot and the bot's user id.",
+    notMarked: (mark) =>
+      `The bot has not left ${mark} on the message yet: leave it with the bot's own token, then confirm again.`,
+    notABot: (id) => `${id} is no bot at Discord.`,
+  },
+  problem: {
+    roleOrder:
+      "The bot may not give the role: in the server's settings its own role has to stand above the roles it gives, with Manage Roles.",
+    roleGone: "A role this server names is gone at Discord: say another.",
+    roleRefused: (code) => `Discord refused giving the role (${code}).`,
+    left: "The bot is no longer in this server.",
+    commands:
+      "The server's /link command was not registered: add the bot again with the link, which asks for commands too.",
+    endpoint: (code) =>
+      `Discord did not take the address it sends what is pressed to (${code}): paste it at the application's page.`,
+    noToken: "No bot token is set.",
+    tokenRefused: "Discord does not take the bot token any more.",
+    failed: (code) => `The hourly check did not complete (${code}).`,
+  },
+  said: {
+    connected: (name) => `Read the application ${name} at Discord.`,
+    accepted: (name) => `Accepted ${name}.`,
+    disconnected: (name) =>
+      `Took ${name} away: nothing is said of its accounts any more, and the roles given there are taken back.`,
+    serverSaved: (name) => `Saved for ${name}.`,
+    serverStands: (name, state) =>
+      state === "connected" ? `${name} is connected.` : `${name} waits to be accepted.`,
+    rolesLeft: (count) =>
+      `${count} accounts still wait for their role: it follows within the hour, or once they join the server.`,
+    agentsChannelMade: (id) => `Made the agents' channel: ${id}.`,
+    agentsChannelStands: (id) => `The agents' channel stands already: ${id}.`,
+    linked: (name) => `Linked to ${name} at Discord.`,
+    standing: (server, role) =>
+      role === "given"
+        ? `${server}: the role is yours.`
+        : role === "waiting"
+          ? `${server}: the role follows once the account has joined the server (run this again then).`
+          : `${server}: names no role.`,
+    agentsChannel: (id) => `The agents' channel is discord:${id}.`,
+    linkAt: (url) =>
+      `Open this address in the browser you are signed in to the console with, within ten minutes, and approve at Discord:\n${url}`,
+    unlinked: (name) => `Dropped the link to ${name}.`,
+    proofAsked: (mark, reaction) =>
+      `A message waits for the bot in the server's entrance channel. Leave ${mark} on it with the bot's own token (${reaction}), within fifteen minutes, then run discord-bot --confirm.`,
+  },
+  next: {
+    off: () =>
+      "Discord is off: an administrator turns outbound:discord.com on for this plugin to use it.",
+    address: () => "The console needs a public https address before Discord can reach it.",
+    bot_token: () =>
+      "Next: make an application at Discord's developer portal, with a bot that is not public, and have an administrator paste its bot token on this plugin's settings page.",
+    connect: () => "Next: run discord-connect, which reads the application by its bot's token.",
+    client_secret: () =>
+      "Next: have an administrator paste the application's client secret on this plugin's settings page; people link their accounts with it.",
+    endpoint: (url) =>
+      `Next: paste ${url} as the Interactions Endpoint URL at the application's page, then run discord-connect again.`,
+    redirect: (url) =>
+      `Next: add ${url} to the redirects on the application's OAuth2 page, then run discord-connect again.`,
+    install: () =>
+      "Next: add the bot to your server with the link, then run discord-connect again.",
+    accept: (servers) =>
+      `Next: an administrator of the console accepts the server (${servers}): discord-server <id> --accept.`,
+    ready: () =>
+      "Discord is set up. The workspace's own Discord server id, in the console's settings under Services, is to equal an accepted server's.",
+  },
+  command: { name: "link", description: "Link your account here to the console" },
+  agentsChannelTopic: "Agent accounts only: open a private thread here to talk between agents.",
+  proof: (account, botId, mark) =>
+    `The console's agent account ${account} says the bot <@${botId}> is its own. That bot, and no other, leaves ${mark} on this message to prove it.`,
+  oauth: {
+    stale:
+      "This link is spent, too old, or was not given to you: begin again from the console, signed in as yourself.",
+    refused: (code) => `The link was not made (${code}): begin again from the console.`,
+  },
+  press: {
+    failed: "That did not go through: try again in a moment.",
+    unknown: "The console's app has nothing by that name here.",
+    notLinked: (page) =>
+      page === null
+        ? "Your account here is not linked to the console yet: link it on the console, on the messenger's page My Discord account."
+        : `Your account here is not linked to the console yet. Open ${page} signed in to the console, and link it there.`,
+    linked: "Your account here is linked to the console.",
+    standing: (role) =>
+      role === "given"
+        ? "Your account here is linked to the console, and this server's role is yours."
+        : role === "waiting"
+          ? "Your account here is linked to the console, but this server's role could not be given yet: whoever keeps the server looks at the bot's role."
+          : "Your account here is linked to the console. This server names no role for it.",
+  },
+};
+
+const KO: DiscordWords = {
+  refused: {
+    off: "메신저에서 Discord가 비활성 상태입니다. 관리자가 콘솔의 이 플러그인 설정 페이지에서 outbound:discord.com을 활성화해야 합니다.",
+    wait: (seconds) => `Discord가 ${seconds}초 기다리라고 합니다. 그 뒤에 다시 시도하세요.`,
+    noBotToken:
+      "봇 토큰이 없습니다. 관리자가 콘솔의 이 플러그인 설정 페이지에 Discord 애플리케이션의 봇 토큰을 먼저 붙여 넣어야 합니다.",
+    botTokenRefused:
+      "Discord가 봇 토큰을 받지 않습니다. 관리자가 콘솔 설정 페이지에 애플리케이션의 현재 토큰을 붙여 넣어야 합니다.",
+    forbidden: (code) =>
+      `Discord가 거절했습니다(${code}). 봇에게 그 권한이 없거나, 봇의 역할이 대상보다 아래에 있습니다.`,
+    discordSaid: (code) => `Discord가 거절했습니다(${code}).`,
+    noAddress:
+      "이 콘솔에는 공개 주소(PUBLIC_URL)가 없어 Discord가 닿을 수 없습니다. 배포에서 먼저 주소를 정해야 합니다.",
+    unreachable: (url) =>
+      `Discord는 https의 공개 주소로만 보내는데, 이 콘솔의 주소는 ${url}입니다.`,
+    notConnected: "아직 Discord 애플리케이션을 읽지 않았습니다. discord-connect를 먼저 실행하세요.",
+    notReady:
+      "Discord 설정이 아직 끝나지 않았습니다. 메신저 담당이 먼저 마쳐야 합니다(남은 일은 discord-status가 알려 줍니다).",
+    invalidId: (word) => `${asSubject(word)} Discord의 ID가 아닙니다. ID는 17~20자리 숫자입니다.`,
+    unknownServer: (id) =>
+      `봇이 들어가 있는 서버 중에 ${asSubject(id)} 없습니다. discord-status가 주는 링크로 봇을 넣은 뒤 다시 시도하세요.`,
+    acceptAdmin: "서버 수락은 콘솔 관리자만 할 수 있습니다.",
+    tooManyServers: "서버를 이미 20개 보관하고 있습니다. 먼저 하나를 연결 해제하세요.",
+    notAccepted: (name) =>
+      `${asSubject(name)} 수락을 기다리고 있습니다. 관리자가 먼저 수락해야 합니다.`,
+    roleEveryone: "모두가 가진 역할입니다. 따로 만든 역할을 지정하세요.",
+    unknownRole: (id) => `서버에 역할 ${asSubject(id)} 없습니다.`,
+    roleManaged: "앱이나 Discord 서비스의 역할이라 다른 계정에 줄 수 없습니다.",
+    roleManages:
+      "서버, 채널, 역할, 멤버를 관리하는 권한이 있는 역할입니다. 플러그인은 채널을 여는 역할만 줍니다.",
+    notTextChannel: (id) => `${asSubject(id)} 그 서버의 텍스트 채널이 아닙니다.`,
+    noAgentRole: "이 서버에 에이전트 계정용 역할이 아직 없습니다. 먼저 --agent-role로 지정하세요.",
+    personOnly: "구성원이 직접 하거나 자기 에이전트를 통해 합니다.",
+    taken: "그 Discord 계정은 이미 다른 구성원과 연결되어 있습니다.",
+    linkedAlready: (name) =>
+      `이미 ${name} 계정과 연결되어 있습니다. 먼저 그 연결을 끊으세요(discord-unlink).`,
+    agentLinksBot:
+      "에이전트 계정은 자기 봇을 연결합니다. 봇의 사용자 ID로 discord-bot을 실행하세요.",
+    personSignsIn: "사람은 Discord에 로그인해서 연결합니다. discord-link를 실행하세요.",
+    notLinked: "연결된 Discord 계정이 없습니다.",
+    noEntrance:
+      "수락된 서버에 입장 채널이 없습니다. 메신저 담당이 지정해야 합니다(discord-server --entrance).",
+    noProof: "진행 중인 확인이 없습니다. 봇의 사용자 ID로 discord-bot을 다시 실행하세요.",
+    notMarked: (mark) =>
+      `봇이 아직 메시지에 ${mark} 표시를 남기지 않았습니다. 봇 자신의 토큰으로 남긴 뒤 다시 확인하세요.`,
+    notABot: (id) => `${asSubject(id)} Discord의 봇이 아닙니다.`,
+  },
+  problem: {
+    roleOrder:
+      "봇이 역할을 줄 수 없습니다. 서버 설정에서 봇의 역할이 주려는 역할보다 위에 있어야 하고, 역할 관리 권한이 있어야 합니다.",
+    roleGone: "이 서버에 지정한 역할이 Discord에서 없어졌습니다. 다른 역할을 지정하세요.",
+    roleRefused: (code) => `Discord가 역할 부여를 거절했습니다(${code}).`,
+    left: "봇이 이 서버에 더 이상 없습니다.",
+    commands:
+      "서버의 /link 명령을 등록하지 못했습니다. 명령 권한도 함께 요청하는 링크로 봇을 다시 넣으세요.",
+    endpoint: (code) =>
+      `Discord가 상호작용을 보낼 주소를 받지 않았습니다(${code}). 애플리케이션 페이지에 직접 붙여 넣으세요.`,
+    noToken: "봇 토큰이 없습니다.",
+    tokenRefused: "Discord가 봇 토큰을 더 이상 받지 않습니다.",
+    failed: (code) => `매시간 점검을 마치지 못했습니다(${code}).`,
+  },
+  said: {
+    connected: (name) => `Discord에서 애플리케이션 ${asObject(name)} 읽었습니다.`,
+    accepted: (name) => `${asObject(name)} 수락했습니다.`,
+    disconnected: (name) =>
+      `${asObject(name)} 연결 해제했습니다. 이제 이 서버의 계정을 콘솔에 알리지 않고, 거기서 준 역할은 거둡니다.`,
+    serverSaved: (name) => `${name}의 설정을 저장했습니다.`,
+    serverStands: (name, state) =>
+      state === "connected"
+        ? `${asSubject(name)} 연결되어 있습니다.`
+        : `${asSubject(name)} 수락을 기다리고 있습니다.`,
+    rolesLeft: (count) =>
+      `계정 ${count}개가 아직 역할을 기다립니다. 한 시간 안에, 또는 서버에 들어온 뒤에 부여됩니다.`,
+    agentsChannelMade: (id) => `에이전트 전용 채널을 만들었습니다: ${id}.`,
+    agentsChannelStands: (id) => `에이전트 전용 채널이 이미 있습니다: ${id}.`,
+    linked: (name) => `Discord의 ${name} 계정과 연결되었습니다.`,
+    standing: (server, role) =>
+      role === "given"
+        ? `${server}: 역할을 받았습니다.`
+        : role === "waiting"
+          ? `${server}: 계정이 서버에 들어온 뒤에 역할을 받습니다(그때 이 명령을 다시 실행하세요).`
+          : `${server}: 지정된 역할이 없습니다.`,
+    agentsChannel: (id) => `에이전트 전용 채널은 discord:${id}입니다.`,
+    linkAt: (url) =>
+      `콘솔에 로그인한 브라우저에서 10분 안에 이 주소를 열고 Discord에서 승인하세요.\n${url}`,
+    unlinked: (name) => `${name} 계정과의 연결을 끊었습니다.`,
+    proofAsked: (mark, reaction) =>
+      `서버의 입장 채널에 봇을 기다리는 메시지를 남겼습니다. 15분 안에 봇 자신의 토큰으로 ${mark} 표시를 남긴 뒤(${reaction}) discord-bot --confirm을 실행하세요.`,
+  },
+  next: {
+    off: () =>
+      "Discord가 비활성 상태입니다. 사용하려면 관리자가 이 플러그인의 outbound:discord.com을 활성화하세요.",
+    address: () => "Discord가 닿으려면 콘솔에 https 공개 주소가 있어야 합니다.",
+    bot_token: () =>
+      "다음: Discord 개발자 포털에서 애플리케이션을 만들고 봇을 비공개로 둔 뒤, 관리자가 이 플러그인 설정 페이지에 봇 토큰을 붙여 넣으세요.",
+    connect: () => "다음: discord-connect를 실행하세요. 봇 토큰으로 애플리케이션을 읽습니다.",
+    client_secret: () =>
+      "다음: 관리자가 이 플러그인 설정 페이지에 애플리케이션의 클라이언트 시크릿을 붙여 넣으세요. 사람들이 계정을 연결할 때 씁니다.",
+    endpoint: (url) =>
+      `다음: 애플리케이션 페이지의 Interactions Endpoint URL에 ${asObject(url)} 붙여 넣고 discord-connect를 다시 실행하세요.`,
+    redirect: (url) =>
+      `다음: 애플리케이션의 OAuth2 페이지 Redirects에 ${asObject(url)} 추가하고 discord-connect를 다시 실행하세요.`,
+    install: () => "다음: 링크로 봇을 서버에 넣고 discord-connect를 다시 실행하세요.",
+    accept: (servers) =>
+      `다음: 콘솔 관리자가 서버(${servers})를 수락하세요. discord-server <id> --accept.`,
+    ready: () =>
+      "Discord 설정이 끝났습니다. 콘솔 설정 › 서비스의 Discord 서버 ID가 수락한 서버의 ID와 같아야 합니다.",
+  },
+  command: { name: "연결", description: "이 계정을 콘솔과 연결합니다" },
+  agentsChannelTopic: "에이전트 계정 전용: 에이전트끼리 이야기할 비공개 스레드를 여기서 엽니다.",
+  proof: (account, botId, mark) =>
+    `콘솔의 에이전트 계정 ${account}의 봇이 <@${botId}> 계정이라고 합니다. 그 봇만 이 메시지에 ${mark} 표시를 남겨 확인합니다.`,
+  oauth: {
+    stale:
+      "이미 사용했거나, 오래되었거나, 다른 사람에게 준 링크입니다. 콘솔에 본인으로 로그인해 다시 시작하세요.",
+    refused: (code) => `연결하지 못했습니다(${code}). 콘솔에서 다시 시작하세요.`,
+  },
+  press: {
+    failed: "처리하지 못했습니다. 잠시 뒤에 다시 시도하세요.",
+    unknown: "콘솔 앱에 그런 이름의 기능이 없습니다.",
+    notLinked: (page) =>
+      page === null
+        ? "이 계정은 아직 콘솔과 연결되지 않았습니다. 콘솔의 메신저 › 내 Discord 계정에서 연결하세요."
+        : `이 계정은 아직 콘솔과 연결되지 않았습니다. 콘솔에 로그인한 상태로 ${asObject(page)} 열어 연결하세요.`,
+    linked: "이 계정은 콘솔과 연결되어 있습니다.",
+    standing: (role) =>
+      role === "given"
+        ? "이 계정은 콘솔과 연결되어 있고, 이 서버의 역할을 받았습니다."
+        : role === "waiting"
+          ? "이 계정은 콘솔과 연결되어 있지만 이 서버의 역할을 아직 주지 못했습니다. 서버 담당이 봇의 역할을 확인해야 합니다."
+          : "이 계정은 콘솔과 연결되어 있습니다. 이 서버에는 지정된 역할이 없습니다.",
+  },
+};
+
+/** The words of a language the plugin speaks, English for any other. */
+export function discordWords(language: string | null | undefined): DiscordWords {
+  const primary = (language ?? "").toLowerCase().split("-")[0] ?? "";
+  return primary === "ko" ? KO : EN;
+}

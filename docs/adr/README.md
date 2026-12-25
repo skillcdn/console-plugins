@@ -7,7 +7,7 @@ A page says what holds today: an entry is edited when its decision changes, and 
 |---|---|
 | [repository.md](repository.md) | What the repository holds and the shape it proposes, how a plugin is packaged, named on the registry and published, how it is versioned and which consoles it declares, the two languages, what an agent is handed every session, and how the documents and these decisions are written. |
 | [plugins.md](plugins.md) | What every plugin here holds to beyond the console's contract: what it owes the plugins that read it, who reads what it holds, and what its pages may draw. |
-| [messenger.md](messenger.md) | How people are told outside the console: the one plugin every notification leaves through, what a request from a messenger may do, the Slack workspaces and who accepts one, whose an account is, and who is told of what. |
+| [messenger.md](messenger.md) | How people are told outside the console: the one plugin every notification leaves through, what a request from a messenger may do, the Slack workspaces and who accepts one, whose an account is, Discord beside Slack and how an account there is proven, and who is told of what. |
 | [messenger-messages.md](messenger-messages.md) | What a message of the messenger says and carries: in whose name it is posted, who is mentioned, a decision's answers, its pictures and how it is drawn again, and what a channel is told of leave. |
 
 Decisions about the contract of a plugin are made in the console's repository, and decisions about SkillCDN in the main repository, never here.

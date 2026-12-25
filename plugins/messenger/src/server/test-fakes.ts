@@ -3,8 +3,9 @@
 // sealed outcome and never a secret; an HR that answers as its contract says, for itself or for a
 // person; the console's people; and a context of the console around them, with a signed request
 // from Slack and an event of the console's as a test sends one, and the records most tests begin
-// from. Every value here is invented.
-import { createHmac } from "node:crypto";
+// from; and a Discord that answers the same way, with a request signed as Discord signs one, by a
+// key made for the tests. Every value here is invented.
+import { createHmac, generateKeyPairSync, type KeyObject, sign } from "node:crypto";
 import type {
   PluginCaller,
   PluginContext,
@@ -17,6 +18,12 @@ import type {
 import { isPreviewEdge, PluginRefusal } from "@skillcdn/console/plugin";
 import { createTestContext, type TestContext } from "@skillcdn/console/plugin/testing";
 import { collections, type RouteData, routes, type ThreadData, threads } from "./collections.js";
+import {
+  type DiscordLinkData,
+  type DiscordServerData,
+  discordLinks,
+  discordServers,
+} from "./discord/records.js";
 
 export const NOW = new Date("2026-11-09T01:00:00Z");
 export const PUBLIC_URL = "https://console.example.test";
@@ -539,9 +546,200 @@ export function fakeHr(
 
 export type FakeHr = ReturnType<typeof fakeHr>;
 
+/** The Discord of the tests: its application, its bot, a server with its channels and roles. */
+export const DISCORD_APP = "200000000000000001";
+export const DISCORD_BOT = "200000000000000002";
+export const GUILD = "300000000000000001";
+export const OTHER_GUILD = "300000000000000002";
+export const ENTRANCE = "400000000000000001";
+export const AGENTS_CHANNEL = "400000000000000002";
+export const MEMBER_ROLE = "500000000000000001";
+export const AGENT_ROLE = "500000000000000002";
+/** A role that manages the server, and one an app holds: neither is one the plugin gives. */
+export const ADMIN_ROLE = "500000000000000003";
+export const MANAGED_ROLE = "500000000000000004";
+/** Minsu's account at Discord, and the bot of the tests' agent account. */
+export const DISCORD_MINSU = "600000000000000001";
+export const DISCORD_AGENT_BOT = "600000000000000002";
+/** The capabilities with Discord on, and the console told of accounts. */
+export const DISCORD_ON = [
+  "people:read",
+  "people:read:all",
+  "people:read:email",
+  "jobs",
+  "endpoints",
+  "outbound:slack.com",
+  "outbound:discord.com",
+  "people:accounts",
+];
+
+const discordKeys = generateKeyPairSync("ed25519");
+/** The public key of the tests' application, in hex, as Discord says one. */
+export const DISCORD_PUBLIC_KEY = discordKeys.publicKey
+  .export({ format: "der", type: "spki" })
+  .subarray(-32)
+  .toString("hex");
+
+export interface DiscordCall {
+  /** The method and the route with every id as `:id`: `PUT /guilds/:id/members/:id/roles/:id`. */
+  readonly route: string;
+  readonly method: string;
+  readonly path: string;
+  /** The ids of the path, in order. */
+  readonly ids: readonly string[];
+  readonly query: Readonly<Record<string, string>>;
+  /** The body: JSON as it was sent, or a form's fields. */
+  readonly body: unknown;
+  readonly headers: Readonly<Record<string, string>>;
+  readonly secrets: readonly {
+    readonly name: string;
+    readonly key?: string | undefined;
+    readonly as: string;
+  }[];
+  readonly seal: Readonly<Record<string, unknown>> | undefined;
+  readonly withhold: readonly string[] | undefined;
+}
+
+/** What a fake route answers: a status with its body, 200 unless said; or Discord's refusal. */
+export interface DiscordReply {
+  readonly status?: number;
+  readonly body?: unknown;
+  readonly headers?: Readonly<Record<string, string>>;
+}
+
+/** Discord's refusal of a call, by its status and its own code. */
+export const discordRefusal = (status: number, code: number): DiscordReply => ({
+  status,
+  body: { code, message: "refused" },
+});
+
+/** A Discord for a test: the routes it gives, the usual answers for the rest, every call kept. */
+export function fakeDiscord(
+  given: Readonly<Record<string, (call: DiscordCall) => DiscordReply>> = {},
+  options: { readonly sealed?: Readonly<Record<string, SealOutcome>> } = {},
+) {
+  const calls: DiscordCall[] = [];
+  let counter = 0;
+  const role = (id: string, name: string, permissions: string, managed = false) => ({
+    id,
+    name,
+    permissions,
+    managed,
+  });
+  const usual: Record<string, (call: DiscordCall) => DiscordReply> = {
+    "GET /applications/@me": () => ({
+      body: {
+        id: DISCORD_APP,
+        name: "Console",
+        verify_key: DISCORD_PUBLIC_KEY,
+        bot_public: false,
+        bot: { id: DISCORD_BOT, username: "console", bot: true },
+        interactions_endpoint_url: null,
+        redirect_uris: [],
+      },
+    }),
+    "PATCH /applications/@me": () => ({ body: {} }),
+    "GET /users/@me/guilds": () => ({ body: [{ id: GUILD, name: "Acme" }] }),
+    "GET /guilds/:id": (call) => ({
+      body: { id: call.ids[0], name: "Acme", system_channel_id: ENTRANCE },
+    }),
+    "GET /guilds/:id/roles": (call) => ({
+      body: [
+        role(call.ids[0] ?? GUILD, "@everyone", "1024"),
+        role(MEMBER_ROLE, "member", "1024"),
+        role(AGENT_ROLE, "agent", "1024"),
+        // Administrator, and a role an app holds.
+        role(ADMIN_ROLE, "admin", "8"),
+        role(MANAGED_ROLE, "some app", "1024", true),
+      ],
+    }),
+    "PUT /applications/:id/guilds/:id/commands": () => ({ body: [] }),
+    "PUT /guilds/:id/members/:id/roles/:id": () => ({ status: 204 }),
+    "DELETE /guilds/:id/members/:id/roles/:id": () => ({ status: 204 }),
+    "GET /channels/:id": (call) => ({ body: { id: call.ids[0], type: 0, guild_id: GUILD } }),
+    "POST /guilds/:id/channels": (call) => ({
+      body: { id: AGENTS_CHANNEL, type: 0, guild_id: call.ids[0] },
+    }),
+    "POST /channels/:id/messages": () => {
+      counter += 1;
+      return { body: { id: `70000000000000000${counter}` } };
+    },
+    "DELETE /channels/:id/messages/:id": () => ({ status: 204 }),
+    "GET /channels/:id/messages/:id/reactions/%E2%9C%85": () => ({ body: [] }),
+    "GET /users/:id": (call) => ({ body: { id: call.ids[0], username: "nuri-bot", bot: true } }),
+    "POST /oauth2/token": () => ({
+      body: {
+        access_token: "test-person-token-value",
+        token_type: "Bearer",
+        expires_in: 604800,
+        refresh_token: "test-renewing-token-value",
+        scope: "identify",
+      },
+    }),
+    "GET /users/@me": () => ({
+      body: { id: DISCORD_MINSU, username: "minsu", global_name: "Minsu at Discord" },
+    }),
+    "POST /oauth2/token/revoke": () => ({ body: {} }),
+  };
+  const fetch = async (url: string, init?: PluginFetchInit): Promise<PluginFetchResponse> => {
+    const parsed = new URL(url);
+    const path = parsed.pathname.replace(/^\/api(\/v10)?/, "");
+    const method = init?.method ?? "GET";
+    const text =
+      typeof init?.body === "string"
+        ? init.body
+        : init?.body === undefined
+          ? ""
+          : new TextDecoder().decode(init.body);
+    const headers = Object.fromEntries(
+      Object.entries(init?.headers ?? {}).map(([name, value]) => [name.toLowerCase(), value]),
+    );
+    let body: unknown = null;
+    if (text.length > 0) {
+      body = (headers["content-type"] ?? "").includes("json")
+        ? (JSON.parse(text) as unknown)
+        : Object.fromEntries(new URLSearchParams(text));
+    }
+    const call: DiscordCall = {
+      route: `${method} ${path.replace(/\d{17,20}/g, ":id")}`,
+      method,
+      path,
+      ids: path.match(/\d{17,20}/g) ?? [],
+      query: Object.fromEntries(parsed.searchParams),
+      body,
+      headers,
+      secrets: [...(init?.secret === undefined ? [] : [init.secret]), ...(init?.secrets ?? [])],
+      seal: init?.seal,
+      withhold: init?.withhold,
+    };
+    calls.push(call);
+    const reply = (given[call.route] ?? usual[call.route] ?? ((): DiscordReply => ({ body: {} })))(
+      call,
+    );
+    const status = reply.status ?? 200;
+    const answered = reply.headers ?? { "content-type": "application/json" };
+    if (status === 204) {
+      return answer(status, answered, undefined);
+    }
+    if (init?.seal !== undefined && typeof reply.body === "object" && reply.body !== null) {
+      const done = sealed(reply.body, init.seal, options.sealed ?? {});
+      return answer(status, answered, done.body, done.outcomes);
+    }
+    return answer(status, answered, reply.body);
+  };
+  return {
+    fetch,
+    calls,
+    of: (route: string) => calls.filter((call) => call.route === route),
+  };
+}
+
+export type FakeDiscord = ReturnType<typeof fakeDiscord>;
+
 export interface Setup {
   readonly ctx: TestContext;
   readonly slack: FakeSlack;
+  readonly discord: FakeDiscord;
   readonly hr: FakeHr;
   readonly answered: { decisionId: string; answer: unknown; for: string }[];
   /** What the console keeps of whose an account is, as the plugin said it, and each call made. */
@@ -561,6 +759,7 @@ export interface SetupOptions {
   readonly caller?: PluginCaller;
   readonly people?: readonly FakePerson[];
   readonly slack?: FakeSlack;
+  readonly discord?: FakeDiscord;
   readonly hr?: FakeHr;
   readonly secrets?: Readonly<Record<string, string | Readonly<Record<string, string>>>>;
   readonly url?: string | null;
@@ -615,6 +814,7 @@ export interface SetupOptions {
 export function setup(options: SetupOptions = {}): Setup {
   const people = (options.people ?? [MINSU, JIHYE, HANA, NOMAIL]).map(restPerson);
   const slack = options.slack ?? fakeSlack();
+  const discord = options.discord ?? fakeDiscord();
   const hr = options.hr ?? fakeHr();
   const answered: Setup["answered"] = [];
   const accounts: FakeAccounts = { kept: [], calls: [], refuse: null };
@@ -750,20 +950,127 @@ export function setup(options: SetupOptions = {}): Setup {
         },
       },
     },
-    fetch: slack.fetch,
+    fetch: (url, init) =>
+      url.startsWith("https://discord.com/") ? discord.fetch(url, init) : slack.fetch(url, init),
     secrets: options.secrets ?? {
       slackConfigToken: "test-config-value",
       slackConfigRefreshToken: "test-refresh-value",
       slackClientSecret: "test-client-value",
       slackSigningSecret: SIGNING,
       slackBotToken: { [TEAM]: "test-bot-value" },
+      discordBotToken: "test-discord-bot-value",
+      discordClientSecret: "test-discord-client-value",
+      discordUserToken: {},
     },
     plugins: { hr: hr.plugin },
     ...(url === null ? {} : { publicUrl: url }),
-    endpoints: ["slack", "slack-oauth"],
+    endpoints: ["slack", "slack-oauth", "discord", "discord-oauth"],
     now: options.now ?? (() => NOW),
   });
-  return { ctx, slack, hr, answered, accounts };
+  return { ctx, slack, discord, hr, answered, accounts };
+}
+
+/** A request from Discord as it arrives at the endpoint: JSON, signed with the application's key. */
+export function signedInteraction(
+  payload: unknown,
+  options: { readonly key?: KeyObject; readonly at?: Date; readonly signature?: string } = {},
+) {
+  const body = JSON.stringify(payload);
+  const timestamp = String(Math.floor((options.at ?? NOW).getTime() / 1000));
+  const signature =
+    options.signature ??
+    sign(null, Buffer.from(`${timestamp}${body}`), options.key ?? discordKeys.privateKey).toString(
+      "hex",
+    );
+  return {
+    method: "POST",
+    path: "",
+    query: {},
+    headers: {
+      "content-type": "application/json",
+      "x-signature-ed25519": signature,
+      "x-signature-timestamp": timestamp,
+    },
+    body,
+  };
+}
+
+/** A key that is not the application's, for a request someone else signed. */
+export const strangerKey = (): KeyObject => generateKeyPairSync("ed25519").privateKey;
+
+/** An agent account of the console, whose own account at Discord is a bot. */
+export const NURI: FakePerson = {
+  id: "0199a000-0000-7000-8000-000000000005",
+  login: "nuri",
+  name: "Nuri",
+  email: null,
+  language: "ko",
+  kind: "agent",
+};
+/** Jihye as an administrator of the console, who alone accepts a server. */
+export const BOSS: FakePerson = { ...JIHYE, role: "admin" };
+
+/** The Discord application read, as `discord-connect` leaves it. */
+export async function discordMade(ctx: TestContext): Promise<void> {
+  if (ctx.all("discord-apps").length > 0) {
+    return;
+  }
+  await ctx.records("discord-apps").create({
+    applicationId: DISCORD_APP,
+    publicKey: DISCORD_PUBLIC_KEY,
+    name: "Console",
+    botUserId: DISCORD_BOT,
+    botPublic: false,
+    endpointSet: true,
+    redirectSet: true,
+    checkedAt: NOW.toISOString(),
+    connectedBy: JIHYE.id,
+    problem: null,
+    problemAt: null,
+  });
+}
+
+/** A server the bot is in, accepted by the tests' administrator and naming both roles unless said. */
+export async function discordServerOf(
+  ctx: TestContext,
+  server: Partial<DiscordServerData> = {},
+): Promise<PluginRecord<DiscordServerData>> {
+  await discordMade(ctx);
+  return ctx.records(discordServers).create({
+    guildId: GUILD,
+    name: "Acme",
+    state: "connected",
+    acceptedBy: JIHYE.id,
+    acceptedAt: NOW.toISOString(),
+    memberRoleId: MEMBER_ROLE,
+    agentRoleId: AGENT_ROLE,
+    entranceChannelId: ENTRANCE,
+    agentsChannelId: null,
+    commandsAt: NOW.toISOString(),
+    problem: null,
+    problemAt: null,
+    seenAt: NOW.toISOString(),
+    ...server,
+  });
+}
+
+/** A member linked to an account at Discord, as a sign-in or a bot's proof leaves them. */
+export function discordLinked(
+  ctx: TestContext,
+  person: FakePerson,
+  userId: string,
+  link: Partial<DiscordLinkData> = {},
+): Promise<PluginRecord<DiscordLinkData>> {
+  return ctx.records(discordLinks).create({
+    personId: person.id,
+    userId,
+    name: person.name ?? person.login,
+    kind: person.kind === "agent" ? "agent" : "person",
+    linkedAt: NOW.toISOString(),
+    given: [],
+    triedAt: null,
+    ...link,
+  });
 }
 
 /** A request from Slack as it arrives at the endpoint: a form with the payload, signed. */

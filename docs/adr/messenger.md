@@ -1,6 +1,6 @@
 # Decisions: the messenger
 
-How people are told outside the console: the one plugin every notification leaves through, what a request from a messenger may do, the Slack workspaces and who accepts one, whose an account is, and who is told of what.
+How people are told outside the console: the one plugin every notification leaves through, what a request from a messenger may do, the Slack workspaces and who accepts one, whose an account is, Discord beside Slack and how an account there is proven, and who is told of what.
 What a message says and carries is in [messenger-messages.md](messenger-messages.md), and what every plugin owes the plugins that read it in [plugins.md](plugins.md).
 How these pages are kept is in [README.md](README.md).
 
@@ -56,6 +56,27 @@ Why: an agent account takes a supervisor's own word at a messenger as an instruc
 Rejected: saying an account when someone presses a button in Slack, a second writer no surer than the link; a command that says one account by hand, by which whoever keeps the messenger makes any account a supervisor's; the links of a workspace that waits, which nobody has said is theirs;
 keeping that an administrator accepted a workspace once, which stands after they are let go.
 Spec: [messenger's accounts.md](../../plugins/messenger/docs/accounts.md), "Tell the console whose each Slack account is".
+
+## ADR-0033: Discord stands beside Slack, on an application made by hand and servers an administrator accepts
+
+The messenger reaches Discord through one application the organization makes at Discord's developer portal, whose bot token and client secret an administrator pastes; it reads the rest from Discord, and works only the servers an administrator of the console accepted (ADR-0016).
+Its records and its modules are its own beside Slack's, on an optional capability, and it listens to nothing: what is typed at its application comes to an endpoint, and everything else is asked.
+An agent account's own bot, its token and what it writes stay with the console and its runner.
+Why: Discord makes no application from a manifest and gives a server module no socket; an id there is a number, a server holds no token and an account is proven where Slack's is matched, so one shape for both would be the looser of the two.
+Rejected: one set of collections with a field for the messenger, which changes every record and reader of Slack's for a shape neither fits; a plugin of Discord's own, against the one plugin every notification leaves through (ADR-0008);
+the gateway held open from a job, a socket a module has none of; a bot of the plugin's speaking for the agent accounts, whose words would then be the plugin's and not each agent's own.
+Open: what the messenger sends at Discord, a member's notices, a decision with its buttons and the routes, and through which messenger someone linked in both is told.
+Spec: [messenger's discord.md](../../plugins/messenger/docs/discord.md), "Connect Discord" and "Accept a Discord server the bot is in".
+
+## ADR-0034: An account at Discord is linked by proving one holds it, never matched
+
+A member's account at Discord is linked only by a sign-in at Discord begun on the console as themselves, whose state is that person's and is taken back from nobody else; an agent account's bot only by its own mark on a message the plugin wrote for that attempt.
+A person's token is sealed by the console, used once to ask whose it is, then revoked and forgotten, and one account is one member's.
+A role the plugin gives opens channels and manages nothing, and the plugin takes back only what it gave.
+Why: an agent account takes a supervisor's word at a messenger as an instruction (ADR-0021), so whoever can make an account theirs instructs it; a bot reads no member's address at Discord, and a name there is whatever its holder types.
+Rejected: matching by the address a sign-in answers, which its holder wrote and a wider scope than who they are; a link begun in Discord with `/link`, whose address would link whoever is led to open it to the sender's account;
+a code typed in a channel, which needs the plugin to read messages; a command by which whoever keeps the messenger links an account by hand, making any account a supervisor's (ADR-0021); a role taken as it is named, by which linking would hand out the keeping of a server.
+Spec: [messenger's discord-accounts.md](../../plugins/messenger/docs/discord-accounts.md), "Link one's account at Discord" and "Link an agent account's own bot at Discord"; [discord.md](../../plugins/messenger/docs/discord.md), "Accept a Discord server the bot is in".
 
 ## ADR-0015, ADR-0017: The console decides who is told, and the messenger sends it on as each member chooses
 

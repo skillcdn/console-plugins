@@ -1,0 +1,121 @@
+// Reading and writing the records of the Discord side: the one application, the servers, the
+// links. Each read is bounded, since a collection is read a page at a time.
+import type { PluginContext, PluginRecord } from "@skillcdn/console/plugin";
+import {
+  type DiscordAppData,
+  type DiscordLinkData,
+  type DiscordServerData,
+  discordApps,
+  discordLinks,
+  discordServers,
+} from "./records.js";
+
+export type DiscordAppRecord = PluginRecord<DiscordAppData>;
+export type DiscordServerRecord = PluginRecord<DiscordServerData>;
+export type DiscordLinkRecord = PluginRecord<DiscordLinkData>;
+
+/** At most this many pages of two hundred links are read: ten thousand accounts. */
+const PAGES_AT_MOST = 50;
+/** The servers read at once: those waiting or accepted, and those that went, which stay kept. */
+const SERVERS_KEPT_AT_MOST = 200;
+
+/** The application, once `discord-connect` read it; none before. */
+export async function discordAppOf(ctx: PluginContext): Promise<DiscordAppRecord | null> {
+  return (await ctx.records(discordApps).list({ limit: 1 })).items[0] ?? null;
+}
+
+/** Notes what is wrong with the application, or that nothing is. */
+export async function noteDiscordProblem(
+  ctx: PluginContext,
+  app: DiscordAppRecord,
+  problem: string | null,
+): Promise<void> {
+  if (app.data.problem === problem) {
+    return;
+  }
+  await ctx.records(discordApps).update(app.id, {
+    problem: problem === null ? null : problem.slice(0, 500),
+    problemAt: problem === null ? null : ctx.now().toISOString(),
+  });
+}
+
+/** Every server kept, waiting, connected or gone. */
+export async function serversOf(ctx: PluginContext): Promise<DiscordServerRecord[]> {
+  return [...(await ctx.records(discordServers).list({ limit: SERVERS_KEPT_AT_MOST })).items];
+}
+
+/** The servers an administrator accepted, the first accepted first. */
+export async function connectedServers(ctx: PluginContext): Promise<DiscordServerRecord[]> {
+  const found = await ctx
+    .records(discordServers)
+    .list({ where: { state: "connected" }, limit: SERVERS_KEPT_AT_MOST });
+  return [...found.items].sort((a, b) =>
+    (a.data.acceptedAt ?? "").localeCompare(b.data.acceptedAt ?? ""),
+  );
+}
+
+export async function serverOfGuild(
+  ctx: PluginContext,
+  guildId: string,
+): Promise<DiscordServerRecord | null> {
+  return (
+    (await ctx.records(discordServers).list({ where: { guildId }, limit: 1 })).items[0] ?? null
+  );
+}
+
+export async function saveServer(
+  ctx: PluginContext,
+  server: DiscordServerRecord,
+  patch: Partial<DiscordServerData>,
+): Promise<DiscordServerRecord> {
+  return ctx.records(discordServers).update(server.id, patch);
+}
+
+/** Notes what is wrong in a server, or that nothing is; answers the server as it stands after. */
+export async function noteServerProblem(
+  ctx: PluginContext,
+  server: DiscordServerRecord,
+  problem: string | null,
+): Promise<DiscordServerRecord> {
+  if (server.data.problem === problem) {
+    return server;
+  }
+  return saveServer(ctx, server, {
+    problem: problem === null ? null : problem.slice(0, 500),
+    problemAt: problem === null ? null : ctx.now().toISOString(),
+  });
+}
+
+/** A person's link, live; none where they have none. */
+export async function linkOfPerson(
+  ctx: PluginContext,
+  personId: string,
+): Promise<DiscordLinkRecord | null> {
+  return (await ctx.records(discordLinks).list({ where: { personId }, limit: 1 })).items[0] ?? null;
+}
+
+/** The live links to an account at Discord: one, but where two were written at one moment. */
+export async function linksOfUser(
+  ctx: PluginContext,
+  userId: string,
+): Promise<DiscordLinkRecord[]> {
+  return [...(await ctx.records(discordLinks).list({ where: { userId }, limit: 10 })).items];
+}
+
+/** Every live link. */
+export async function everyLink(ctx: PluginContext): Promise<DiscordLinkRecord[]> {
+  const found: DiscordLinkRecord[] = [];
+  let after: string | undefined;
+  for (let page = 0; page < PAGES_AT_MOST; page += 1) {
+    const read = await ctx.records(discordLinks).list({
+      limit: 200,
+      ...(after === undefined ? {} : { after }),
+    });
+    found.push(...read.items);
+    after = read.after ?? undefined;
+    if (after === undefined) {
+      break;
+    }
+  }
+  return found;
+}

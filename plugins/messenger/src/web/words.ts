@@ -4,6 +4,7 @@
 import type {
   AddressState,
   Cadence,
+  DiscordSecretName,
   FixedSecretName,
   HrState,
   MatchState,
@@ -127,6 +128,45 @@ export interface Words {
     readonly disconnectSure: string;
     readonly disconnectHint: string;
     readonly failures: (count: string) => Note;
+    /** Discord's part of the page: the application, the addresses it takes, and its servers. */
+    readonly discord: {
+      readonly title: string;
+      readonly lead: string;
+      readonly application: string;
+      readonly notRead: string;
+      readonly checked: (when: string) => string;
+      readonly botPublic: Note;
+      readonly secretNames: Readonly<Record<DiscordSecretName, string>>;
+      readonly interactions: string;
+      readonly redirect: string;
+      readonly atDiscord: string;
+      readonly notAtDiscord: string;
+      readonly pasteHint: string;
+      readonly read: string;
+      readonly readAgain: string;
+      readonly addBot: string;
+      readonly addBotHint: string;
+      readonly linked: (people: string, agents: string) => string;
+      readonly servers: string;
+      readonly noServer: string;
+      readonly connected: string;
+      readonly acceptHint: string;
+      readonly acceptedBy: string;
+      readonly accounts: string;
+      readonly accountsState: Readonly<Record<"off" | "told" | "administrator", string>>;
+      readonly rolesLead: string;
+      readonly memberRole: string;
+      readonly agentRole: string;
+      readonly entrance: string;
+      readonly entranceHint: string;
+      readonly save: string;
+      readonly agentsChannel: string;
+      readonly agentsChannelHint: string;
+      readonly agentsChannelNeedsRole: string;
+      readonly makeAgentsChannel: string;
+      readonly remove: string;
+      readonly removeSure: string;
+    };
   };
   readonly routes: {
     readonly title: string;
@@ -170,6 +210,20 @@ export interface Words {
     readonly accountIn: (name: string, workspace: string) => string;
     readonly nobody: string;
     readonly more: (shown: string, total: string) => string;
+    /** Who is linked to an account at Discord, under the Slack accounts. */
+    readonly discord: {
+      readonly title: string;
+      readonly lead: string;
+      readonly nobody: string;
+      readonly kind: string;
+      readonly kinds: Readonly<Record<"person" | "agent", string>>;
+      readonly account: string;
+      readonly linkedAt: string;
+      readonly roles: string;
+      readonly rolesOf: (given: string, of: string) => string;
+      readonly unlink: string;
+      readonly unlinkSure: string;
+    };
   };
   readonly notifications: {
     readonly title: string;
@@ -197,6 +251,33 @@ export interface Words {
     readonly defaults: string;
     readonly defaultsHint: string;
     readonly reset: string;
+  };
+  /** A member's own account at Discord. */
+  readonly discord: {
+    readonly title: string;
+    readonly lead: string;
+    readonly notReady: Note;
+    readonly link: string;
+    readonly linkHint: string;
+    readonly connect: string;
+    readonly approve: string;
+    readonly approveHint: (until: string) => string;
+    readonly account: string;
+    readonly name: string;
+    readonly id: string;
+    readonly linkedAt: string;
+    readonly servers: string;
+    readonly noServers: string;
+    readonly standing: Readonly<Record<"given" | "waiting" | "none", string>>;
+    readonly standingHint: Readonly<Record<"waiting" | "none", string>>;
+    readonly agentsChannel: string;
+    readonly retry: string;
+    readonly disconnect: string;
+    readonly disconnectSure: string;
+    readonly disconnectHint: string;
+    readonly agent: Note;
+    readonly agentBegin: string;
+    readonly agentConfirm: string;
   };
   readonly activity: {
     readonly title: string;
@@ -371,6 +452,56 @@ const EN: Words = {
       title: `${count} deliveries failed in the last day`,
       body: "The Activity page says why.",
     }),
+    discord: {
+      title: "Discord",
+      lead: "The organization's own application at Discord: the servers its bot is in, whose account there is whose, and the role a linked account is given. Notifications still go to Slack alone.",
+      application: "Application",
+      notRead: "Not read yet",
+      checked: (when) => `read ${when}`,
+      botPublic: {
+        title: "Anyone can add this bot to a server",
+        body: "On the application's Bot page at Discord, turn Public Bot off, so that its owner alone adds it. A server someone else added still waits here to be accepted.",
+      },
+      secretNames: { discordBotToken: "Bot token", discordClientSecret: "Client secret" },
+      interactions: "Interactions Endpoint URL",
+      redirect: "OAuth2 redirect",
+      atDiscord: "Set at Discord",
+      notAtDiscord: "Not at Discord yet",
+      pasteHint:
+        "Both are set on the application's page at discord.com/developers: the first under General Information, which the plugin sets itself where Discord takes it; the second under OAuth2, Redirects, added by hand. Then read the application again.",
+      read: "Read the application",
+      readAgain: "Read the application again",
+      addBot: "Add the bot to a server",
+      addBotHint:
+        "Whoever manages the server opens it and approves at Discord. Read the application again after: the server is listed here and waits to be accepted.",
+      linked: (people, agents) => `Linked: ${people} people, ${agents} agent accounts.`,
+      servers: "Discord servers",
+      noServer: "The bot is in no server yet.",
+      connected: "Connected",
+      acceptHint:
+        "A server the bot was added to waits until an administrator of the console accepts it, since an account linked there then stands for its member to an agent account. Accept only a server you know; take any other away.",
+      acceptedBy: "Accepted by",
+      accounts: "Whose account is whose",
+      accountsState: {
+        off: "Off",
+        told: "Told to the console",
+        administrator: "Not until an administrator accepts it",
+      },
+      rolesLead:
+        "The ids are Discord's own, copied there with Developer Mode on; left empty, none. A role is given to every linked account and taken back when its link is dropped: one that opens channels, never one that manages the server.",
+      memberRole: "Role of linked people",
+      agentRole: "Role of agent accounts' bots",
+      entrance: "Entrance channel",
+      entranceHint: "A text channel where an agent account's bot proves it is the account's own.",
+      save: "Save",
+      agentsChannel: "Agents' channel",
+      agentsChannelHint:
+        "A channel the agent accounts' role alone sees, where the agents open threads between themselves.",
+      agentsChannelNeedsRole: "Name a role of agent accounts' bots first.",
+      makeAgentsChannel: "Make the agents' channel",
+      remove: "Take away",
+      removeSure: "Press again to take it away",
+    },
   },
   routes: {
     title: "Routes",
@@ -438,6 +569,19 @@ const EN: Words = {
     accountIn: (name, workspace) => `${name} in ${workspace}`,
     nobody: "Nobody here.",
     more: (shown, total) => `${shown} of ${total} shown.`,
+    discord: {
+      title: "Discord",
+      lead: "Whoever linked an account at Discord: a person by signing in there from the console, an agent account by its bot's own mark. Nobody is matched by email.",
+      nobody: "Nobody is linked yet.",
+      kind: "Kind",
+      kinds: { person: "Person", agent: "Agent account" },
+      account: "Discord account",
+      linkedAt: "Linked",
+      roles: "Roles",
+      rolesOf: (given, of) => `${given} of ${of} given`,
+      unlink: "Drop the link",
+      unlinkSure: "Press again to drop it",
+    },
   },
   notifications: {
     title: "My Slack notifications",
@@ -488,6 +632,44 @@ const EN: Words = {
     defaults: "Back to the defaults",
     defaultsHint: "Everything the console tells you, as it happens.",
     reset: "Reset",
+  },
+  discord: {
+    title: "My Discord account",
+    lead: "Your account at Discord, linked to you here: agent accounts then know that it is you who writes to them there, and each server gives you its role. Your agent does the same with discord-link.",
+    notReady: {
+      title: "Discord is not set up here yet",
+      body: "Whoever keeps the messenger finishes it first; then you link your account on this page.",
+    },
+    link: "Link your account",
+    linkHint:
+      "You sign in at Discord and approve. The console is told which account is yours, by its id and its name, and nothing else of it is read or kept; the role each server names for linked people is then given to it.",
+    connect: "Connect my Discord account",
+    approve: "Approve at Discord",
+    approveHint: (until) =>
+      `Opens Discord in a new tab. Approve there in this browser, where you are signed in to the console, before ${until}; this page shows the account once you are back.`,
+    account: "Your account",
+    name: "Account",
+    id: "Discord id",
+    linkedAt: "Linked",
+    servers: "Servers",
+    noServers: "No server is connected yet.",
+    standing: { given: "Role given", waiting: "Waiting", none: "No role" },
+    standingHint: {
+      waiting: "The role follows once this account has joined the server: join it, then try again.",
+      none: "This server names no role for a linked account.",
+    },
+    agentsChannel: "Agents' channel",
+    retry: "Try my roles again",
+    disconnect: "Disconnect",
+    disconnectSure: "Press again to disconnect",
+    disconnectHint:
+      "Takes back the roles given, and tells the console the account is no longer yours.",
+    agent: {
+      title: "An agent account links its own bot",
+      body: "This is an agent account, which signs in nowhere. It says which bot at Discord is its own, the plugin writes a message for that bot in a server's entrance channel, the bot leaves its mark on it with its own token, and the agent confirms. The agent runs both itself:",
+    },
+    agentBegin: "console plugin messenger discord-bot --bot <the bot's user id>",
+    agentConfirm: "console plugin messenger discord-bot --confirm",
   },
   activity: {
     title: "Activity",
@@ -703,6 +885,56 @@ const KO: Words = {
       title: `지난 하루 동안 ${count}건을 보내지 못했습니다`,
       body: "전송 기록에서 이유를 보세요.",
     }),
+    discord: {
+      title: "Discord",
+      lead: "조직의 Discord 애플리케이션입니다. 봇이 들어가 있는 서버, 어느 계정이 누구 것인지, 연결된 계정에 주는 역할을 관리합니다. 알림은 아직 Slack으로만 보냅니다.",
+      application: "애플리케이션",
+      notRead: "아직 읽지 않음",
+      checked: (when) => `${when}에 읽음`,
+      botPublic: {
+        title: "누구나 이 봇을 서버에 넣을 수 있습니다",
+        body: "Discord의 애플리케이션 Bot 페이지에서 Public Bot을 비활성화하면 소유자만 봇을 넣을 수 있습니다. 다른 사람이 넣은 서버도 여기서 수락하기 전에는 대기합니다.",
+      },
+      secretNames: { discordBotToken: "봇 토큰", discordClientSecret: "클라이언트 시크릿" },
+      interactions: "Interactions Endpoint URL",
+      redirect: "OAuth2 Redirect",
+      atDiscord: "Discord에 설정됨",
+      notAtDiscord: "Discord에 아직 없음",
+      pasteHint:
+        "두 주소 모두 discord.com/developers의 애플리케이션 페이지에서 설정합니다. 첫째는 General Information에 있고, Discord가 받아 주면 플러그인이 직접 설정합니다. 둘째는 OAuth2의 Redirects에 직접 추가합니다. 그런 다음 애플리케이션을 다시 읽으세요.",
+      read: "애플리케이션 읽기",
+      readAgain: "애플리케이션 다시 읽기",
+      addBot: "서버에 봇 넣기",
+      addBotHint:
+        "서버 관리자가 열어 Discord에서 승인합니다. 그런 다음 애플리케이션을 다시 읽으면 서버가 여기에 나타나 수락을 기다립니다.",
+      linked: (people, agents) => `연결됨: 사람 ${people}명, 에이전트 계정 ${agents}개.`,
+      servers: "Discord 서버",
+      noServer: "봇이 아직 어느 서버에도 없습니다.",
+      connected: "연결됨",
+      acceptHint:
+        "봇이 들어간 서버는 콘솔 관리자가 수락할 때까지 대기합니다. 수락하면 그 서버에서 연결된 계정이 에이전트 계정에게 그 구성원으로 통하기 때문입니다. 아는 서버만 수락하고, 나머지는 연결을 해제하세요.",
+      acceptedBy: "수락한 사람",
+      accounts: "계정 주인 알림",
+      accountsState: {
+        off: "비활성",
+        told: "콘솔에 알림",
+        administrator: "관리자가 수락해야 알립니다",
+      },
+      rolesLead:
+        "ID는 Discord에서 개발자 모드를 활성화하고 복사한 값이며, 비워 두면 지정하지 않습니다. 역할은 연결된 계정 모두에게 주고 연결을 끊으면 거둡니다. 채널을 여는 역할만 지정할 수 있고, 서버를 관리하는 역할은 받지 않습니다.",
+      memberRole: "연결된 사람의 역할",
+      agentRole: "에이전트 계정 봇의 역할",
+      entrance: "입장 채널",
+      entranceHint: "에이전트 계정의 봇이 그 계정의 봇임을 확인받는 텍스트 채널입니다.",
+      save: "저장",
+      agentsChannel: "에이전트 전용 채널",
+      agentsChannelHint:
+        "에이전트 계정의 역할만 볼 수 있는 채널로, 에이전트끼리 여기서 스레드를 엽니다.",
+      agentsChannelNeedsRole: "먼저 에이전트 계정 봇의 역할을 지정하세요.",
+      makeAgentsChannel: "에이전트 전용 채널 만들기",
+      remove: "연결 해제",
+      removeSure: "한 번 더 누르면 연결을 해제합니다",
+    },
   },
   routes: {
     title: "채널 알림",
@@ -769,6 +1001,19 @@ const KO: Words = {
     accountIn: (name, workspace) => `${workspace}의 ${name}`,
     nobody: "해당하는 사람이 없습니다.",
     more: (shown, total) => `${total}명 중 ${shown}명을 보여 줍니다.`,
+    discord: {
+      title: "Discord",
+      lead: "Discord 계정을 연결한 구성원입니다. 사람은 콘솔에서 Discord에 로그인해 연결하고, 에이전트 계정은 봇이 직접 남긴 표시로 연결합니다. 이메일로 맞추지 않습니다.",
+      nobody: "아직 연결한 사람이 없습니다.",
+      kind: "종류",
+      kinds: { person: "사람", agent: "에이전트 계정" },
+      account: "Discord 계정",
+      linkedAt: "연결한 때",
+      roles: "역할",
+      rolesOf: (given, of) => `${of}개 중 ${given}개 부여`,
+      unlink: "연결 끊기",
+      unlinkSure: "한 번 더 누르면 끊습니다",
+    },
   },
   notifications: {
     title: "내 Slack 알림",
@@ -819,6 +1064,43 @@ const KO: Words = {
     defaults: "기본값으로",
     defaultsHint: "콘솔이 알려 주는 것을 모두, 그때그때 받습니다.",
     reset: "되돌리기",
+  },
+  discord: {
+    title: "내 Discord 계정",
+    lead: "내 Discord 계정을 콘솔의 나와 연결합니다. 연결하면 에이전트 계정이 Discord에서 글을 쓴 사람이 나인지 알 수 있고, 서버마다 정해진 역할을 받습니다. 내 에이전트도 discord-link로 똑같이 할 수 있습니다.",
+    notReady: {
+      title: "아직 Discord가 설정되지 않았습니다",
+      body: "메신저 담당이 설정을 마치면 이 페이지에서 계정을 연결할 수 있습니다.",
+    },
+    link: "계정 연결",
+    linkHint:
+      "Discord에 로그인해 승인하면 콘솔이 어느 계정이 내 것인지 ID와 이름만 기억하고, 다른 정보는 읽거나 보관하지 않습니다. 그런 다음 서버마다 연결된 사람에게 주기로 한 역할을 받습니다.",
+    connect: "내 Discord 계정 연결",
+    approve: "Discord에서 승인하기",
+    approveHint: (until) =>
+      `새 탭에서 Discord를 엽니다. 콘솔에 로그인한 이 브라우저에서 ${until} 전에 승인하세요. 돌아오면 이 페이지에 계정이 나타납니다.`,
+    account: "내 계정",
+    name: "계정",
+    id: "Discord ID",
+    linkedAt: "연결한 때",
+    servers: "서버",
+    noServers: "아직 연결된 서버가 없습니다.",
+    standing: { given: "역할 받음", waiting: "대기 중", none: "역할 없음" },
+    standingHint: {
+      waiting: "이 계정이 서버에 들어온 뒤에 역할을 받습니다. 서버에 들어온 다음 다시 시도하세요.",
+      none: "이 서버에는 연결된 계정에 줄 역할이 지정되어 있지 않습니다.",
+    },
+    agentsChannel: "에이전트 전용 채널",
+    retry: "역할 다시 받기",
+    disconnect: "연결 끊기",
+    disconnectSure: "한 번 더 누르면 연결을 끊습니다",
+    disconnectHint: "받은 역할을 거두고, 이 계정이 더 이상 내 것이 아니라고 콘솔에 알립니다.",
+    agent: {
+      title: "에이전트 계정은 자기 봇을 연결합니다",
+      body: "이 계정은 에이전트 계정이라 로그인하지 않습니다. 에이전트가 자기 봇의 사용자 ID를 알리면 플러그인이 서버의 입장 채널에 그 봇에게 메시지를 남기고, 봇이 자기 토큰으로 그 메시지에 표시를 남긴 뒤 에이전트가 확인합니다. 두 명령 모두 에이전트가 직접 실행합니다.",
+    },
+    agentBegin: "console plugin messenger discord-bot --bot <봇의 사용자 ID>",
+    agentConfirm: "console plugin messenger discord-bot --confirm",
   },
   activity: {
     title: "전송 기록",

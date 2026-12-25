@@ -14,6 +14,7 @@
 import { defineCollection, z } from "@skillcdn/console/plugin";
 import { CADENCES, LANGUAGES, NOTICE_KINDS, ROUTE_AS, ROUTE_KINDS } from "../shared/contracts.js";
 import { MEMBER } from "./access.js";
+import { discordCollections } from "./discord/records.js";
 
 const id = z.string().min(1).max(64);
 const instant = z.string().min(1).max(40);
@@ -407,6 +408,7 @@ export const collections = [
   silences,
   limits,
   asked,
+  ...discordCollections,
 ];
 
 export type AppData = z.infer<typeof apps.schema>;

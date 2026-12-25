@@ -1,7 +1,7 @@
 # Messenger
 
 The plugin of the SkillCDN Console that tells people, where they already are, what the console's plugins have for them, and brings back what they do there ([ADR-0008](../../docs/adr/messenger.md)).
-Slack first, an adapter inside the plugin.
+Slack first, an adapter inside the plugin; Discord beside it where an organization turns it on, as yet for whose each account there is, told to the console and given the server's role, while what the messenger sends goes to Slack alone ([ADR-0033](../../docs/adr/messenger.md)).
 For HR: one shortcut in Slack, 휴가 (Time off), whose form requests leave and cancels the person's upcoming leave, and each request threaded with the person and whoever decides, approved or rejected with a button that answers the console's decision for whoever pressed it;
 approved leave told to the channels an organization chooses, in the person's name ([ADR-0009](../../docs/adr/messenger-messages.md)), struck through when it is cancelled.
 One app, installed in each Slack workspace that takes it, a console holding the projects of several teams each in a workspace of its own ([ADR-0014](../../docs/adr/messenger.md)).
@@ -28,6 +28,13 @@ A row's last cell names the page of [`docs/`](docs/) and the section that says t
 | Match people to their Slack accounts by email | the console, within the hour of a workspace's installation, then every day; the messenger role, with `match` | the job `match`, the command `match`, the hooks `console:person.email_changed`, `console:person.reactivated` and `console:person.deactivated` | [accounts](docs/accounts.md#match-people-to-their-slack-accounts-by-email) |
 | Tell the console whose each Slack account is, where an administrator turned `people:accounts` on | the console, with every matching, every hour, and when a workspace is taken away | `accounts.ts`, with `ctx.console.accounts.put` | [accounts](docs/accounts.md#tell-the-console-whose-each-slack-account-is) |
 | See who is matched, and why the others are not | the messenger role | the query `people` | [accounts](docs/accounts.md#see-who-is-matched) |
+| Connect Discord: the organization's application, read by its bot's token | the messenger role, on the Connection page or with `discord-connect` | the command `discord-connect`, the query `discord-status` | [discord](docs/discord.md#connect-discord) |
+| Accept a Discord server the bot is in; say its roles, its entrance and its agents' channel | an administrator of the console accepts; the messenger role says the rest | the command `discord-server` | [discord](docs/discord.md#accept-a-discord-server-the-bot-is-in) |
+| Link one's account at Discord, or drop the link | every member, on My Discord account or through their agent; the messenger role drops anyone's | the commands `discord-link` and `discord-unlink`, the endpoint `discord-oauth`, the query `discord-account` | [discord accounts](docs/discord-accounts.md#link-ones-account-at-discord) |
+| Link an agent account's own bot at Discord | an agent account, as itself | the command `discord-bot` | [discord accounts](docs/discord-accounts.md#link-an-agent-accounts-own-bot-at-discord) |
+| Tell the console whose each Discord account is, and give each the role its server names | the console, with every link, every hour with `keep`, and when a member leaves | `discord/accounts.ts` with `ctx.console.accounts.put`, `discord/roles.ts` | [discord accounts](docs/discord-accounts.md#tell-the-console-whose-each-discord-account-is) |
+| Answer what Discord sends: its check of the address, and `/link` | Discord; anyone in a server the bot is in | the endpoint `discord` | [discord](docs/discord.md#answer-what-discord-sends) |
+| See who is linked at Discord | the messenger role | the query `discord-people` | [discord accounts](docs/discord-accounts.md#see-who-is-linked-at-discord) |
 | Say which kinds go to which channel, in which language, under whose name | the messenger role, on the Routes page | the commands `route` and `unroute`, the queries `routes` and `channels` | [routes and leave](docs/routes-and-leave.md#say-which-kinds-go-to-which-channel) |
 | Request leave from Slack | a matched person, with the shortcut | the endpoint `slack` | [routes and leave](docs/routes-and-leave.md#request-leave-from-slack) |
 | Cancel one's leave from Slack | a matched person, with the same shortcut | the endpoint `slack` | [routes and leave](docs/routes-and-leave.md#cancel-ones-leave-from-slack) |
@@ -42,12 +49,12 @@ A row's last cell names the page of [`docs/`](docs/) and the section that says t
 | Choose what of it reaches one in Slack | every member (`defaultRole`), on My Slack notifications or through their agent | the command `notify`, the query `notices`, a message's button | [notices](docs/notices.md#choose-what-of-it-reaches-one-in-slack) |
 | See where a project is told | every member, through their agent | the query `project-notices` | [notices](docs/notices.md#see-where-a-project-is-told) |
 | See what was sent, passed over or failed, and why | the messenger role | the query `activity` | [delivery](docs/delivery.md#see-what-was-sent) |
-| An agent knows how | whoever holds the role, through their agent | the skill `messenger`, proven by `skills.test.ts` | [the skill](skills/messenger/SKILL.md) |
+| An agent knows how | whoever holds a role, through their agent | the skills `messenger`, `my-notifications`, `discord` and `my-discord`, proven by `skills.test.ts` | [the skills](skills/) |
 
 Beside the rows:
 
 - The collections, the roles, the board, the settings and the pages: [records](docs/records.md).
-- The capabilities ([records](docs/records.md#capabilities)): `people:read`, `people:read:all`, `people:read:email`, `people:act`, `projects:read`, `board:read`, `events:console`, `notifications:read`, `events:plugins`, `jobs`, `endpoints`, `outbound:slack.com`, `outbound:hooks.slack.com` and, optional, `outbound:files.slack.com`, `people:accounts` and `plugins:hr`.
+- The capabilities ([records](docs/records.md#capabilities)): `people:read`, `people:read:all`, `people:read:email`, `people:act`, `projects:read`, `board:read`, `events:console`, `notifications:read`, `events:plugins`, `jobs`, `endpoints`, `outbound:slack.com`, `outbound:hooks.slack.com` and, optional, `outbound:files.slack.com`, `outbound:discord.com`, `people:accounts` and `plugins:hr`.
 - HR, as the messenger reads it: [routes and leave](docs/routes-and-leave.md#hr-as-the-messenger-reads-it).
 - What every hook that sends holds to: [delivery](docs/delivery.md#a-delivery-is-at-least-once).
 
@@ -72,14 +79,21 @@ What goes through each door, and why, is with [the records](docs/records.md#what
 | Records of `silences` | an administrator alone |
 | Records of `limits` | an administrator alone |
 | Records of `asked` | an administrator alone |
+| Records of `discord-apps` | an administrator alone |
+| Records of `discord-servers` | an administrator alone |
+| Records of `discord-links` | an administrator alone |
+| Records of `discord-states` | an administrator alone |
+| Records of `discord-proofs` | an administrator alone |
 | Words given to `connect` | kept: `app-name`, `bot-name`, `icon` |
-| A person named by login | `messenger`: anyone of the workspace, in `match` |
+| A person named by login | `messenger`: anyone of the workspace, in `match` and `discord-unlink` |
 | The query `activity` | `messenger` |
-| The queries `status`, `people`, `routes`, `channels` | `messenger` |
-| The queries `notices`, `project-notices` | `member` |
+| The queries `status`, `people`, `routes`, `channels`, `discord-status`, `discord-people` | `messenger` |
+| The queries `notices`, `project-notices`, `discord-account` | `member` |
 | The events | nobody |
 | A direct message | whom the console told of the event |
 | A request's conversation in Slack | the person, and whoever its line asks |
+| A bot's proof in a Discord server's entrance channel | everyone who reads that channel |
+| The agents' channel of a Discord server | whoever holds the server's role for agent accounts |
 | A channel of a route | everyone in the channel, as the role `messenger` chose it, never one shared with another organization in Slack |
 
 ## Where things are
@@ -87,7 +101,7 @@ What goes through each door, and why, is with [the records](docs/records.md#what
 | Path | What |
 |---|---|
 | `console-plugin.json` | The manifest: what the plugin is and asks, as data, in English and Korean |
-| [`docs/`](docs/) | The pages of the design, a page a subject: `connection.md`, `accounts.md`, `routes-and-leave.md`, `notices.md`, `decisions.md`, `agent-accounts.md`, `delivery.md`, `records.md`, `deployment.md` |
+| [`docs/`](docs/) | The pages of the design, a page a subject: `connection.md`, `accounts.md`, `routes-and-leave.md`, `notices.md`, `decisions.md`, `agent-accounts.md`, `delivery.md`, `discord.md`, `discord-accounts.md`, `records.md`, `deployment.md` |
 | `src/shared/contracts.ts` | The shapes the queries answer and the pages read |
 | `src/server/index.ts` | The server module: `definePlugin` as its default export; everything exported by name for the tests |
 | `src/server/collections.ts`, `store.ts`, `access.ts`, `people.ts`, `words.ts` | The records and the reads of them; who may do what; the people's languages; the words the module puts in front of people, in English and Korean |
@@ -95,10 +109,11 @@ What goes through each door, and why, is with [the records](docs/records.md#what
 | `src/server/matching.ts`, `accounts.ts`, `routes.ts`, `activity.ts`, `hooks.ts`, `jobs.ts` | The matching, what the console is told of it, the routes, what was sent, the hooks and the jobs |
 | `src/server/notices.ts` | What the console told a member of, sent on as they choose: whom the console told read from each event, the choice, the message of the day, an agent account long unheard or stopped by its usage limit |
 | `src/server/slack/` | The adapter: Slack's Web API over `ctx.fetch`, the manifest, the signature, the blocks, the payloads, the endpoint |
+| `src/server/discord/` | Discord's side: its HTTP API over `ctx.fetch`, the signature, the application, the servers, the links and their proofs, the accounts told, the roles, the endpoint, the hour's part, its records and its words |
 | `src/server/integrations/hr/` | What the messenger knows of HR: its contract as read here, the form, the request from Slack, the thread |
-| `src/server/test-fakes.ts` | For the tests alone: a Slack, an HR and a console around the plugin |
-| `src/web/index.ts`, `words.ts`, `ui.ts`, `pages/`, `index.css` | The web bundle: the six pages, in the person's language, speaking to the console through the bridge alone |
-| `skills/messenger/`, `skills/my-notifications/`, `SKILLCDN.md` | The skills an agent reads: keeping the messenger, and choosing what reaches its person in Slack |
+| `src/server/test-fakes.ts` | For the tests alone: a Slack, a Discord, an HR and a console around the plugin |
+| `src/web/index.ts`, `words.ts`, `ui.ts`, `pages/`, `index.css` | The web bundle: the pages, in the person's language, speaking to the console through the bridge alone |
+| `skills/`, `SKILLCDN.md` | The skills an agent reads: keeping the messenger (`messenger`) and Discord's side of it (`discord`), choosing what reaches its person in Slack (`my-notifications`), and linking an account at Discord (`my-discord`) |
 | `build.mjs` | The build: the server module, the web bundle and its stylesheet into `dist/`, and beside them whose code they hold, with its licenses (`THIRD-PARTY-NOTICES.txt`) |
 
 ## Enabling it
@@ -106,13 +121,11 @@ What goes through each door, and why, is with [the records](docs/records.md#what
 What the administrator and whoever keeps the messenger do, which the hand-over task quotes.
 Read the skill first: the package ships it (`skills/messenger/SKILL.md`), and the console serves an installed plugin's skills to an administrator before it is enabled (`console plugin messenger skills`).
 
-1. Consent to the capabilities, each read as its sentence ([records](docs/records.md#capabilities)); turn on `plugins:hr` where HR is installed, and `people:accounts` where agent accounts are to be told in a wake from Slack which member wrote and whether a supervisor of theirs did:
-   the console then takes a supervisor's Slack account, as matched by work email, for that supervisor's, so it is turned on by whoever answers for how the Slack workspace keeps its members' addresses, and is said only of a workspace an administrator accepted;
-   and `outbound:files.slack.com` where the pictures of a decision, a comment or a run's closing words are to reach Slack, after which each workspace installs the app again for `files:write`, which its row on the Connection page asks for.
+1. Consent to the capabilities, each read as its sentence, and turn on the optional ones the organization wants ([records](docs/records.md#capabilities), which says what each asks of whoever turns it on):
+   `plugins:hr` where HR is installed, `people:accounts` where agent accounts are to be told who wrote to them, `outbound:files.slack.com` where pictures are to reach Slack, `outbound:discord.com` where it uses Discord.
    A version that asks a capability the install was not consented to waits, disabled, until an administrator consents again: coming from 0.6, that is `notifications:read`.
 2. No board project.
-   Place it on every project whose people are to be sent what the console tells them, all of them unless some are named: nothing of a project the messenger is not on reaches Slack.
-   What each member is told at all is theirs to choose in the console's own settings, and a person who chose nothing there is told of their agent accounts, the decisions addressed to them and the tasks up for their verdict, with the verdict on their own.
+   Place it on every project whose people are to be sent what the console tells them, all of them unless some are named: nothing of a project the messenger is not on reaches Slack ([notices](docs/notices.md#choose-what-of-it-reaches-one-in-slack) says what each member is told).
 3. Grant HR's role `hr` to the messenger, which the enable form offers and the plugin's page lists as what it asks of HR; without it the shortcut works and no thread is begun.
    Enabled before HR, the messenger is not asked again when HR comes: grant it on the plugin's page then.
 4. Grant the role `messenger` to whoever keeps it.
@@ -120,14 +133,15 @@ Read the skill first: the package ships it (`skills/messenger/SKILL.md`), and th
    An administrator puts its access token in `slackConfigToken` and its refresh token in `slackConfigRefreshToken`, on the plugin's settings page or with `console plugin messenger secret <name>` at their own terminal, which takes the value typed unseen; never on a command line, through `echo` or through an agent.
    The other three secrets are sealed by the console from Slack's answers; nothing else is pasted.
 6. Whoever holds `messenger` does the rest, a step each on [connection](docs/connection.md#setting-slack-up): how the app looks, the app made, installed and accepted, the matching, the routes.
+7. Where the organization uses Discord, its steps are on [discord](docs/discord.md#setting-discord-up): an application made at Discord, two secrets pasted by an administrator, the bot added to the server, the server accepted, its roles named, and each member's account linked.
 
-`status` says what is left, one step at a time (`next`, with `text` in the caller's language), and the Connection page says it at its top: setting up is done when it says it is ready.
+`status` says what is left, one step at a time (`next`, with `text` in the caller's language), and the Connection page says it at its top: setting up is done when it says it is ready; `discord-status` says the same of Discord.
 
 ## What the deployment must provide
 
 - A public address over https (`PUBLIC_URL`) that Slack can reach: Slack posts the presses to the endpoint `slack` and sends the installer back to `slack-oauth` under it.
-- Outbound https to `slack.com` and `hooks.slack.com`, and to `files.slack.com` where pictures are sent.
+- Outbound https to `slack.com` and `hooks.slack.com`, to `files.slack.com` where pictures are sent, and to `discord.com` where Discord is on, which posts to the endpoint `discord` and sends a person back to `discord-oauth` at the same public address.
 - `AUTH_SECRET`, which the console seals the secret settings with.
 - Console 0.8.1 or later, before 0.9.0, as the manifest's `console` says: the first that refuses a call whose secret holds no value by a code of its own, which the messenger reads.
 
-What a console of the line answers beside, what an upgrade of the records does, what was measured on a real Slack workspace since the first release and what is not measured yet: [deployment](docs/deployment.md).
+What a console of the line answers beside, what an upgrade of the records does, what was measured on a real Slack workspace since the first release and what is not measured yet: [deployment](docs/deployment.md); what was not seen at a real Discord: [discord](docs/discord.md#not-seen-at-a-real-discord-yet).

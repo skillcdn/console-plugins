@@ -1,0 +1,130 @@
+# Discord
+
+A page of the messenger's design, whose rows are in the [README](../README.md#the-design): the organization's application at Discord, the servers its bot is in and who accepts one, what Discord sends the plugin, what the hour brings, the records and the settings, and how it is set up.
+Whose an account at Discord is, what the console is told of it and the roles it brings are on [discord accounts](discord-accounts.md).
+Read it before you change `discord-connect`, `discord-status`, `discord-server`, the endpoint `discord`, the Discord part of the job `keep`, a collection or a setting of Discord's, or the Discord part of the Connection page.
+
+## What the messenger does at Discord, and what it does not
+
+An agent account reaches Discord with a bot of its own, whose token its runner keeps, and the console wakes it from a message there: that is the console's, and nothing of it is here.
+The messenger does what the organization does once ([ADR-0033](../../../docs/adr/messenger.md)):
+
+- It reads the organization's one application, made by hand at Discord's developer portal, and works the servers its bot is added to.
+- It links each member to their account at Discord, and each agent account to its bot, by a proof that one holds both ([ADR-0034](../../../docs/adr/messenger.md); [discord accounts](discord-accounts.md)).
+- With `people:accounts` it tells the console whose each account is, under the messenger `discord`, the server's id as the workspace and the account's id as the account, so that an agent account's wake from Discord says which member wrote and whether one of its supervisors did.
+- It gives each linked account the role its server names, and makes the one channel the agent accounts alone see.
+
+The console asks whose an account is by the server a message came from, which is the Discord server id the workspace keeps among its own settings (Services): that id is to equal an accepted server's.
+
+What the messenger sends, a member's notices, a decision with its buttons, leave and the routes, reaches Slack alone: Discord's part of it is next ([docs/roadmap.md](../../../docs/roadmap.md)).
+Nothing is listened to: Discord's gateway is a socket, which a server module has none of, so the plugin reads no message there, and hears what is typed at its own application alone.
+Everything of Discord stands on the optional capability `outbound:discord.com`: off, each command says so and the hour asks nothing.
+
+## Connect Discord
+
+Who starts it: the messenger role, on the Connection page or with `discord-connect`.
+
+Discord makes no application from a manifest, so a person makes one at the developer portal, with a bot that is not public, and an administrator pastes two secrets: the bot's token (`discordBotToken`) and the application's client secret (`discordClientSecret`).
+
+The command `discord-connect`:
+
+- `GET /applications/@me` with the bot's token, which the console places as `Authorization: Bot`: the application's id, its name, its bot and the public key its requests are verified with, none a secret, kept in `discord-apps`.
+- Where the application does not send what is pressed to the endpoint `discord` yet, `PATCH /applications/@me` sets it; Discord tries the address first, and where it does not take it the status says to paste it.
+- The address a sign-in comes back to, the endpoint `discord-oauth`, is set by no call: the status says to add it to the application's redirects, and says once Discord lists it.
+- The servers the bot is in, listed and kept as [below](#accept-a-discord-server-the-bot-is-in).
+- A token of another application than the one kept takes every server away, with what was said of its accounts: those the new bot is in wait again.
+- Refused where Discord is off (`discord_off`), where the console has no public https address (`no_address`), where no token is set (`no_bot_token`) or Discord does not take it (`bot_token`); Discord asking to wait is handed on with how long.
+
+The query `discord-status`, from the records and the console alone, asking nothing of Discord:
+
+- Whether Discord is on, each secret as the console says it, the application, the two addresses to paste and whether Discord has each, the link that adds the bot, each server, and how many people and agent accounts are linked.
+- The next thing to do, the first not done of the capability, a public address, the bot's token, `discord-connect`, the client secret, the two addresses, a server the bot is in and a server accepted, as a code and a line in the caller's language (`next`, `text`).
+- The link that adds the bot asks for `bot` and `applications.commands` and for what it works with: to see channels, write, embed, attach and read back, to give roles, and to make a channel and private threads; never to administer, and never to mention everyone.
+
+Tests: `discord/app.test.ts`, "discord-connect" and "discord-status".
+
+## Accept a Discord server the bot is in
+
+Who starts it: an administrator of the console accepts; the messenger role says the rest; on the Connection page or with `discord-server`.
+
+A server is listed once the bot is seen in it (`GET /users/@me/guilds`, with `discord-connect` and every hour) and waits (`pending`): nothing is said to the console of its accounts and no role is given there.
+Twenty servers are kept at the most.
+
+The command `discord-server <id>`:
+
+- `--accept`, an administrator's alone as a Slack workspace's is ([ADR-0016](../../../docs/adr/messenger.md)): the server is asked of Discord itself, connected, its one command written (`/link`, 연결 in Korean), its entrance set to the channel Discord says it greets in unless one is named, the links said to the console and their roles given.
+  Anyone else is refused (`forbidden`).
+- `--member-role <id>` and `--agent-role <id>` name the role a linked person is given and the one a linked agent account's bot is; `none` names none, and the role given is taken back.
+  A role is refused where it is everyone's (`role_everyone`), an app's own (`role_managed`), none of the server's (`unknown_role`), or carries any permission that manages the server, its channels, its roles, its messages or its members, or mentions everyone (`role_manages`): linking opens channels, never the keeping of a server.
+- `--entrance <id>` names the text channel a bot proves itself in, one a bot sees before it holds the agents' role; a channel of another server, one that is no text channel or one the bot cannot see is refused (`not_text_channel`).
+- `--agents-channel` makes the text channel `agents`: everyone is denied seeing it, and the agents' role and the plugin's bot see it and open private threads there.
+  It is made once, and again where someone deleted it; refused until the server names a role for agent accounts (`no_agent_role`).
+- `--disconnect` takes the server away: nothing is said of its accounts any more and the roles given there are taken back; the links stand.
+- One command makes twenty role calls at the most and says how many accounts still wait, which the hour gives.
+
+A server the bot left is taken away, asked of the server itself before the list is believed; one that waited and went is forgotten; one taken away that the bot is in again waits again, keeping what it named.
+
+Tests: `discord/servers.test.ts`.
+
+## Answer what Discord sends
+
+Who starts it: Discord, when the application's address is saved; anyone in a server the bot is in, with `/link`.
+
+The endpoint `discord`, a webhook's:
+
+- Every request is verified first: Discord's Ed25519 signature over the timestamp and the body as sent, with the application's public key, and a timestamp within five minutes.
+  One that fails is answered 401 before anything of it is read, which is also how Discord tries the address.
+- Its check of the address (a ping) is answered.
+- `/link` is answered to whoever typed it alone (ephemeral), naming nobody: not linked, the address of My Discord account, since a sign-in begins on the console as oneself; linked, the server's role given now and how it stands.
+- Anything else is answered that the application has nothing by that name.
+- It answers the request and writes nothing anyone else reads ([ADR-0011](../../../docs/adr/messenger.md)).
+
+Tests: `discord/interactions.test.ts`.
+
+## What the hour brings
+
+The job `keep`, after Slack's part ([connection](connection.md#keep-the-configuration-token)): the application read again, the servers brought to those the bot is in, the roles owed tried within their bound, the console's accounts brought to the links, and a person's token a sign-in left behind forgotten.
+Where Discord refuses, the status says why until an hour passes clean; a call the console ended, or one Discord asked to wait for, is the next hour's and says nothing.
+
+Tests: `discord/keep.test.ts`.
+
+## Records, doors and settings
+
+The collections, beside Slack's and none of them changed by it, so that the data version stays:
+
+- `discord-apps`, one record: the application's id, public key and name, its bot, whether Discord has the two addresses, who connected it and its last problem.
+- `discord-servers`, one per server: its id and name, `pending`, `connected` or `removed`, who accepted it and when, the two roles, the entrance and the agents' channel, its last problem; indexed by server and state.
+- `discord-links`, one per member: the account's id and name, a person's or an agent account's, since when, and the roles the plugin gave by server; owned by the member, indexed by member and account.
+- `discord-states` and `discord-proofs`: a sign-in begun and a bot's proof asked, no history, forgotten within a day.
+
+What goes through each door, in the order of the README's [Who reads what](../README.md#who-reads-what):
+
+- The records are an administrator's alone, as Slack's are: `discord-states` holds the key a code is exchanged with, and `discord-links` who has which account, which `discord-people` answers the role and `discord-account` each member of their own.
+- A person named by login in `discord-unlink` is resolved among everyone for the messenger role, as in `match`; a member names nobody but themselves.
+- A bot's proof is read by everyone who reads the entrance channel: the agent account's name and its bot, for fifteen minutes or until it is confirmed.
+- The agents' channel is seen by whoever holds the agents' role, which the plugin gives to linked agent accounts' bots and whoever keeps the server may give by hand.
+
+The settings, in the group Discord: `discordBotToken` and `discordClientSecret`, which an administrator pastes, and `discordUserToken`, kept per person for the minutes of a sign-in and sealed by the console, nothing to paste.
+The capability `outbound:discord.com` is optional: an administrator turns it on where the organization uses Discord.
+The pages: Connection and People each say Discord's part under Slack's, and My Discord account is every member's.
+
+## Setting Discord up
+
+1. At Discord's developer portal someone makes an application for the organization, turns Public Bot off on its Bot page, and resets the bot's token and the client secret (OAuth2) to read them.
+2. An administrator of the console turns `outbound:discord.com` on, and `people:accounts` where agent accounts are to be told who wrote, and pastes the two secrets on the plugin's settings page or with `console plugin messenger secret discordBotToken` and `console plugin messenger secret discordClientSecret`, typed unseen, never through an agent.
+3. Whoever holds `messenger` runs `discord-connect`, then follows `discord-status`: the address to add to the redirects on the application's OAuth2 page, and the Interactions Endpoint URL where Discord did not take it from the plugin.
+4. Someone who manages the Discord server opens the link `discord-status` gives and adds the bot; an administrator of the console accepts the server.
+5. In the server's settings the bot's own role is put above the roles it is to give; then `discord-server <id> --member-role <id> --agent-role <id>`, and `--agents-channel`.
+6. An administrator writes the server's id as the workspace's Discord server id in the console's settings (Services).
+7. Each member links on My Discord account; each agent account links its bot with `discord-bot`.
+
+## Not seen at a real Discord yet
+
+Written from Discord's documentation and tried against the tests' own Discord, on no real server ([docs/roadmap.md](../../../docs/roadmap.md), "In progress"):
+
+- Whether a bot may list its servers with `GET /users/@me/guilds`, which the documentation says of a user's token.
+- Whether Discord takes the endpoint's address from `PATCH /applications/@me`, or it is pasted.
+- Whether the plugin's thread verifies an Ed25519 signature (`crypto.subtle`) on the console's Node.
+- Whether the marks on a message list a bot's own mark the moment it is left.
+- How the refusal reads where the bot's role stands below the role it gives.
+- How `/link` and its answer read in Discord, in each language.

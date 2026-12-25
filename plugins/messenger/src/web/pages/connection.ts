@@ -2,9 +2,11 @@
 // left (the console's address, the configuration token, the app, its installation in a workspace),
 // then the workspaces the app is installed in and, where there are several, the one each project is
 // told in (ADR-0014, ADR-0018), how the app stands, what HR is to the messenger, and a test message. Every press runs a command, as an agent would; an installation
-// opens Slack's own page from the press itself, and its link is shown to be handed over.
+// opens Slack's own page from the press itself, and its link is shown to be handed over. Under
+// Slack's, Discord's part (connection-discord.ts), from a query of its own.
 import type { PluginFrame } from "@skillcdn/console/plugin/web";
 import {
+  type DiscordStatus,
   FIXED_SECRETS,
   LANGUAGES,
   type Language,
@@ -42,9 +44,11 @@ import {
   statusLine,
   table,
   toolbar,
+  twice,
   watch,
 } from "../ui.js";
 import type { Words } from "../words.js";
+import { discordFailed, discordPanels } from "./connection-discord.js";
 
 const SETTINGS = "/settings/plugins/messenger";
 
@@ -87,25 +91,6 @@ function fields(...children: HTMLElement[]): HTMLDivElement {
 
 function nameOf(workspace: WorkspaceView): string {
   return workspace.teamName ?? workspace.teamId;
-}
-
-/** A press that asks once more before it acts: the first press says what the second does. */
-function twice(label: string, sure: string, act: (press: HTMLButtonElement) => void) {
-  let armed = false;
-  const press = button(
-    label,
-    () => {
-      if (!armed) {
-        armed = true;
-        press.textContent = sure;
-        return;
-      }
-      act(press);
-    },
-    "danger",
-    true,
-  );
-  return press;
 }
 
 /** A row of the workspaces' table: its name, its bot, its people, its token, and what may be done. */
@@ -305,7 +290,12 @@ function accountsPanel(
   return panel(w.accountsTitle, settings, said);
 }
 
-function build(frame: PluginFrame, words: Words, status: StatusReport): HTMLElement[] {
+function build(
+  frame: PluginFrame,
+  words: Words,
+  status: StatusReport,
+  discord: readonly HTMLElement[],
+): HTMLElement[] {
   const w = words.connection;
   const when = dateTimeIn(frame.context.language);
   const app = status.app;
@@ -489,6 +479,9 @@ function build(frame: PluginFrame, words: Words, status: StatusReport): HTMLElem
     main.push(accountsPanel(frame, words, workspaces));
   }
 
+  // Discord's part, under everything of Slack's.
+  main.push(...discord);
+
   // What HR is to the messenger, first in the aside: it holds whatever the connection's stage.
   const hr = status.hr;
   const granted = hr.asked.every((role) => hr.granted.includes(role));
@@ -614,14 +607,20 @@ export async function renderConnection(
   root.replaceChildren(node);
   const draw = sequenced(async (fresh) => {
     let status: StatusReport;
+    // Discord's status is asked beside Slack's, and its refusal costs Slack's part nothing.
+    const asked = frame.query("discord-status").then(
+      (answer) => discordPanels(frame, words, answer as DiscordStatus),
+      (error: unknown) => [discordFailed(words, error)],
+    );
     try {
       status = (await frame.query("status")) as StatusReport;
     } catch (error) {
       node.replaceChildren(errorBlock(error, words));
       return;
     }
+    const discord = await asked;
     if (fresh()) {
-      node.replaceChildren(...build(frame, words, status));
+      node.replaceChildren(...build(frame, words, status, discord));
     }
   });
   await draw();

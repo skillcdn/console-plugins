@@ -1,6 +1,6 @@
 ---
 name: Messenger
-description: "The skills of Messenger, a plugin of the SkillCDN Console: how whoever keeps it connects Slack, routes plugin events to channels, matches people to accounts and reads what was sent; and how a person chooses what reaches them in Slack."
+description: "The skills of Messenger, a plugin of the SkillCDN Console: how whoever keeps it connects Slack, routes plugin events to channels, matches people to accounts and reads what was sent, and connects Discord; how a person chooses what reaches them in Slack; and how a member links their account at Discord."
 license: MIT
 language: en
 metadata:
@@ -8,12 +8,12 @@ metadata:
 translations:
   ko:
     name: "메신저"
-    description: "SkillCDN 콘솔의 플러그인 메신저의 스킬: 메신저 담당이 Slack을 연결하고, 플러그인 알림을 채널로 보내고, 사람을 계정과 맞추고, 보낸 기록을 읽는 법. 그리고 콘솔이 알려 주는 것 가운데 Slack으로도 받을 것을 각자 고르는 법."
+    description: "SkillCDN 콘솔의 플러그인 메신저의 스킬: 메신저 담당이 Slack을 연결하고, 플러그인 알림을 채널로 보내고, 사람을 계정과 맞추고, 보낸 기록을 읽고, Discord를 연결하는 법. 콘솔이 알려 주는 것 가운데 Slack으로도 받을 것을 각자 고르는 법. 그리고 구성원이 자기 Discord 계정을 연결하는 법."
 ---
 # Rules for the skills of Messenger
 
 What an agent does through this plugin goes through `console plugin messenger <command>`, as the console's rules say; `console plugin messenger` lists the commands and `console plugin messenger help <command>` says one in full.
-Nothing of the plugin is reached another way, and Slack is never called around it.
+Nothing of the plugin is reached another way, and neither Slack nor Discord is called around it.
 
 A secret is never in chat, a report or a command line: an administrator pastes it into the console, which uses it where the plugin names it, and the plugin never reads it.
 

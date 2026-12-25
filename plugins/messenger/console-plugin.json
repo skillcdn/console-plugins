@@ -5,12 +5,12 @@
     "ko": "메신저"
   },
   "description": {
-    "en": "Sends on to Slack what the console tells each member of, as each chooses, and what the console's plugins have for people; brings back what they do there: time off asked in chat, approvals threaded.",
-    "ko": "콘솔이 각자에게 알린 것을 고른 대로 Slack으로도 보내고, 콘솔의 플러그인이 사람들에게 전할 것을 알리며, 거기서 한 일을 콘솔로 가져옵니다. HR은 채팅에서 휴가를 신청하고 취소하며, 결재는 결재자와 함께 스레드로 이어집니다."
+    "en": "Sends on to Slack what the console tells each member and what its plugins have for people, and brings back what they do there. At Discord: links members and agent bots, roles, an agents' channel.",
+    "ko": "콘솔이 각자에게 알린 것과 플러그인이 전할 것을 Slack으로 보내고, 거기서 한 일(휴가 신청·취소, 결재)을 콘솔로 가져옵니다. Discord에서는 구성원과 에이전트 봇의 계정을 연결하고, 입장 역할과 에이전트 전용 채널을 둡니다."
   },
   "agentNote": {
-    "en": "For whoever keeps the messenger: Slack workspaces, accounts matched, plugin events routed to channels. For a member: which of what the console tells them reaches Slack too, and when (notify, notices).",
-    "ko": "메신저 담당: Slack 워크스페이스 연결, 계정 맞추기, 플러그인 알림을 채널로 보내기. 구성원: 콘솔이 알려 주는 것 가운데 무엇을 언제 Slack으로도 받을지(notify, notices). 무엇을 알림으로 받을지는 console notify."
+    "en": "For the messenger's keeper: Slack workspaces, accounts, routes; Discord servers, links, roles (discord-status). For a member: what reaches Slack (notify), a Discord link (discord-link, discord-bot).",
+    "ko": "메신저 담당: Slack 워크스페이스·계정·채널 알림, Discord 서버·계정 연결·역할(discord-status). 구성원: Slack으로 받을 알림(notify, notices), 내 Discord 계정 연결(discord-link, 에이전트는 discord-bot). 알림 종류는 console notify."
   },
   "pluginApi": 1,
   "console": ">=0.8.1 <0.9.0",
@@ -32,7 +32,12 @@
     "outbound:slack.com",
     "outbound:hooks.slack.com"
   ],
-  "optionalCapabilities": ["plugins:hr", "people:accounts", "outbound:files.slack.com"],
+  "optionalCapabilities": [
+    "plugins:hr",
+    "people:accounts",
+    "outbound:files.slack.com",
+    "outbound:discord.com"
+  ],
   "roles": {
     "member": {
       "name": {
@@ -40,8 +45,8 @@
         "ko": "구성원"
       },
       "description": {
-        "en": "Chooses which of what the console tells them reaches them in Slack too, and when.",
-        "ko": "콘솔이 알려 주는 것 가운데 무엇을 언제 Slack으로도 받을지 정합니다."
+        "en": "Chooses which of what the console tells them reaches them in Slack too, and when; links their own account at Discord.",
+        "ko": "콘솔이 알려 주는 것 가운데 무엇을 언제 Slack으로도 받을지 정하고, 자기 Discord 계정을 연결합니다."
       }
     },
     "messenger": {
@@ -50,8 +55,8 @@
         "ko": "메신저 담당"
       },
       "description": {
-        "en": "Connects Slack, says which events go to which channel, and sees who is matched to an account and what was sent.",
-        "ko": "Slack을 연결하고, 어떤 알림을 어느 채널로 보낼지 정하며, 계정과 연결된 사람과 보낸 기록을 봅니다."
+        "en": "Connects Slack and Discord, says which events go to which channel, and sees who is matched or linked to an account and what was sent.",
+        "ko": "Slack과 Discord를 연결하고, 어떤 알림을 어느 채널로 보낼지 정하며, 계정과 연결된 사람과 보낸 기록을 봅니다."
       }
     }
   },
@@ -78,6 +83,17 @@
       "description": {
         "en": "Paste the app configuration token and its refresh token; the console seals the rest from Slack's answers.",
         "ko": "앱 설정 토큰과 갱신 토큰을 붙여 넣으세요. 나머지는 콘솔이 Slack의 응답에서 받아 저장합니다."
+      }
+    },
+    {
+      "key": "discord",
+      "name": {
+        "en": "Discord",
+        "ko": "Discord 연결"
+      },
+      "description": {
+        "en": "With outbound:discord.com on: paste the bot token and the client secret of the application made at Discord's developer portal; the plugin reads the rest.",
+        "ko": "outbound:discord.com을 활성화한 뒤, Discord 개발자 포털에서 만든 애플리케이션의 봇 토큰과 클라이언트 시크릿을 붙여 넣으세요. 나머지는 플러그인이 읽습니다."
       }
     }
   ],
@@ -144,7 +160,9 @@
       "type": "secret",
       "group": "slack",
       "hosts": ["slack.com"],
-      "keyed": { "max": 50 },
+      "keyed": {
+        "max": 50
+      },
       "name": {
         "en": "Bot token",
         "ko": "봇 토큰"
@@ -152,6 +170,51 @@
       "description": {
         "en": "One for each workspace the app is installed in, under the workspace's id: sealed by the console at each installation, nothing to paste.",
         "ko": "앱을 설치한 워크스페이스마다 하나씩, 워크스페이스 ID로 보관합니다. 설치할 때마다 콘솔이 받아 저장하므로 붙여 넣을 것이 없습니다."
+      }
+    },
+    {
+      "key": "discordBotToken",
+      "type": "secret",
+      "group": "discord",
+      "hosts": ["discord.com"],
+      "name": {
+        "en": "Discord bot token",
+        "ko": "Discord 봇 토큰"
+      },
+      "description": {
+        "en": "From the application's Bot page at discord.com/developers: Reset Token. The plugin reads the application and works its servers with it.",
+        "ko": "discord.com/developers의 애플리케이션 Bot 페이지에서 Reset Token으로 받습니다. 플러그인이 이것으로 애플리케이션을 읽고 서버에서 일합니다."
+      }
+    },
+    {
+      "key": "discordClientSecret",
+      "type": "secret",
+      "group": "discord",
+      "hosts": ["discord.com"],
+      "name": {
+        "en": "Discord client secret",
+        "ko": "Discord 클라이언트 시크릿"
+      },
+      "description": {
+        "en": "From the application's OAuth2 page: Client Secret. A person's sign-in at Discord, which links their account, is exchanged with it.",
+        "ko": "애플리케이션 OAuth2 페이지의 Client Secret입니다. 계정을 연결하려고 Discord에 로그인한 사람의 코드를 이것으로 교환합니다."
+      }
+    },
+    {
+      "key": "discordUserToken",
+      "type": "secret",
+      "group": "discord",
+      "hosts": ["discord.com"],
+      "keyed": {
+        "max": 1000
+      },
+      "name": {
+        "en": "Discord sign-in token",
+        "ko": "Discord 로그인 토큰"
+      },
+      "description": {
+        "en": "A person's token while their account is linked, under their id: sealed by the console, used once to ask Discord whose it is, then forgotten. Nothing to paste.",
+        "ko": "계정을 연결하는 동안에만 쓰는 그 사람의 토큰입니다. 콘솔이 받아 저장하고, 누구의 계정인지 한 번 묻는 데 쓴 뒤 지웁니다. 붙여 넣을 것이 없습니다."
       }
     }
   ],
@@ -200,6 +263,15 @@
       "roles": ["member"]
     },
     {
+      "key": "discord",
+      "name": {
+        "en": "My Discord account",
+        "ko": "내 Discord 계정"
+      },
+      "level": "workspace",
+      "roles": ["member"]
+    },
+    {
       "key": "activity",
       "name": {
         "en": "Activity",
@@ -214,6 +286,6 @@
   "store": {
     "homepage": "https://github.com/skillcdn/console-plugins/tree/main/plugins/messenger#readme",
     "repository": "https://github.com/skillcdn/console-plugins",
-    "keywords": ["messenger", "slack", "notifications", "leave", "approvals"]
+    "keywords": ["messenger", "slack", "discord", "notifications", "leave", "approvals"]
   }
 }

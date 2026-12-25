@@ -12,6 +12,7 @@ import {
   type PluginHookEvent,
 } from "@skillcdn/console/plugin";
 import { keepManifest } from "./connection.js";
+import { onPersonGone } from "./discord/links.js";
 import { HR, refusalCode } from "./integrations/hr/contract.js";
 import { leaveHooks } from "./integrations/hr/thread.js";
 import { onPersonChanged } from "./matching.js";
@@ -42,6 +43,12 @@ export async function onLifecycle(ctx: PluginContext, event: PluginHookEvent): P
   }
 }
 
+/** A member left: their Slack links follow, and their link at Discord is dropped. */
+async function onPersonLeft(ctx: PluginContext, event: PluginHookEvent): Promise<void> {
+  await onPersonChanged(ctx, event);
+  await onPersonGone(ctx, event);
+}
+
 export const hooks: Readonly<Record<string, HookHandler>> = {
   ...leaveHooks,
   ...ownWorkHooks,
@@ -50,5 +57,5 @@ export const hooks: Readonly<Record<string, HookHandler>> = {
   "console:plugin.upgraded": onLifecycle,
   "console:person.email_changed": onPersonChanged,
   "console:person.reactivated": onPersonChanged,
-  "console:person.deactivated": onPersonChanged,
+  "console:person.deactivated": onPersonLeft,
 };

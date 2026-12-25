@@ -1,0 +1,581 @@
+// The servers the bot is in: one seen waits until an administrator of the console accepts it, and
+// nobody else does; whoever keeps the messenger says the rest of an accepted server, the role a
+// linked person is given and the one an agent account's bot is, never a role that manages
+// anything, the channel a bot proves itself in, and the one channel the plugin makes, which the
+// agent accounts alone see; and the records follow the servers the bot is in, as Discord lists them.
+import { describe, expect, it } from "vitest";
+import type { DiscordServerView } from "../../shared/contracts.js";
+import { discordServer } from "../index.js";
+import {
+  ADMIN_ROLE,
+  AGENT_ROLE,
+  AGENTS_CHANNEL,
+  BOSS,
+  DISCORD_AGENT_BOT,
+  DISCORD_APP,
+  DISCORD_BOT,
+  DISCORD_MINSU,
+  DISCORD_ON,
+  discordLinked,
+  discordMade,
+  discordRefusal,
+  discordServerOf,
+  ENTRANCE,
+  type FakePerson,
+  fakeDiscord,
+  GUILD,
+  HANA,
+  JIHYE,
+  KEEPER,
+  KEEPER_ADMIN,
+  KEEPER_KO,
+  live,
+  MANAGED_ROLE,
+  MEMBER_ROLE,
+  MINSU,
+  NOMAIL,
+  NOW,
+  NURI,
+  OTHER_GUILD,
+  setup as plain,
+  type SetupOptions,
+} from "../test-fakes.js";
+import { refreshServers } from "./servers.js";
+
+const PEOPLE = [MINSU, BOSS, HANA, NOMAIL, NURI];
+const setup = (options: SetupOptions = {}) =>
+  plain({ capabilities: DISCORD_ON, people: PEOPLE, caller: KEEPER_ADMIN, ...options });
+
+const WAITING = { state: "pending", acceptedBy: null, acceptedAt: null, commandsAt: null } as const;
+const NO_ROLES = { memberRoleId: null, agentRoleId: null, entranceChannelId: null } as const;
+const serverOf = (ctx: ReturnType<typeof setup>["ctx"]) => live(ctx, "discord-servers")[0]?.data;
+const ROLE_GIVEN = "PUT /guilds/:id/members/:id/roles/:id";
+const ROLE_TAKEN = "DELETE /guilds/:id/members/:id/roles/:id";
+
+/** A role as Discord lists one, with the permissions a test gives it. */
+const rolesWith = (permissions: bigint | string, more: Record<string, unknown> = {}) => ({
+  "GET /guilds/:id/roles": () => ({
+    body: [
+      { id: GUILD, name: "@everyone", permissions: "1024" },
+      { id: MEMBER_ROLE, name: "member", permissions: String(permissions), ...more },
+    ],
+  }),
+});
+
+/** Someone linked, of whom the tests need no more than the link. */
+const someone = (index: number): FakePerson => ({
+  id: `0199a000-0000-7000-8000-0000000001${String(index).padStart(2, "0")}`,
+  login: `someone-${index}`,
+  name: `Someone ${index}`,
+  email: null,
+  language: null,
+});
+
+describe("discord-server --accept", () => {
+  it("is an administrator's alone: whoever keeps the messenger and administers nothing is refused", async () => {
+    const { ctx, discord, accounts } = setup({ caller: KEEPER });
+    await discordServerOf(ctx, WAITING);
+    await discordLinked(ctx, MINSU, DISCORD_MINSU);
+    await expect(discordServer.run(ctx, { server: GUILD, accept: true })).rejects.toMatchObject({
+      code: "forbidden",
+    });
+    expect(serverOf(ctx)).toMatchObject({ state: "pending", acceptedBy: null });
+    expect(accounts.calls).toEqual([]);
+    expect(discord.calls).toHaveLength(0);
+  });
+
+  it("connects the server, registers its command, says its accounts and gives the roles it names", async () => {
+    const { ctx, discord, accounts } = setup();
+    await discordServerOf(ctx, { ...WAITING, entranceChannelId: null });
+    await discordLinked(ctx, MINSU, DISCORD_MINSU);
+    const result = await discordServer.run(ctx, { server: GUILD, accept: true });
+
+    expect(serverOf(ctx)).toMatchObject({
+      state: "connected",
+      acceptedBy: JIHYE.id,
+      acceptedAt: NOW.toISOString(),
+      commandsAt: NOW.toISOString(),
+      // The channel Discord says the server greets in, until whoever keeps it names another.
+      entranceChannelId: ENTRANCE,
+      problem: null,
+    });
+    const [commands] = discord.of("PUT /applications/:id/guilds/:id/commands");
+    expect(commands?.ids).toEqual([DISCORD_APP, GUILD]);
+    expect(commands?.body).toMatchObject([
+      { name: "link", type: 1, name_localizations: { ko: "연결" } },
+    ]);
+    expect(accounts.kept).toEqual([
+      { personId: MINSU.id, messenger: "discord", workspace: GUILD, account: DISCORD_MINSU },
+    ]);
+    expect(discord.of(ROLE_GIVEN).map((call) => call.ids)).toEqual([
+      [GUILD, DISCORD_MINSU, MEMBER_ROLE],
+    ]);
+    expect((result.data as { server: DiscordServerView }).server).toMatchObject({
+      guildId: GUILD,
+      state: "connected",
+      accounts: "told",
+    });
+    expect(result.text).toContain("Acme");
+  });
+
+  it("accepts a server not listed yet, asked of Discord itself", async () => {
+    const { ctx } = setup();
+    await discordMade(ctx);
+    await discordServer.run(ctx, { server: OTHER_GUILD, accept: true });
+    expect(serverOf(ctx)).toMatchObject({ guildId: OTHER_GUILD, state: "connected" });
+  });
+
+  it("refuses a server the bot is not in, and keeps nothing of it", async () => {
+    const discord = fakeDiscord({ "GET /guilds/:id": () => discordRefusal(404, 10004) });
+    const { ctx } = setup({ discord });
+    await discordMade(ctx);
+    await expect(
+      discordServer.run(ctx, { server: OTHER_GUILD, accept: true }),
+    ).rejects.toMatchObject({ code: "unknown_server" });
+    expect(live(ctx, "discord-servers")).toHaveLength(0);
+  });
+
+  it("accepts all the same where the command is not registered, and says so on the server", async () => {
+    const discord = fakeDiscord({
+      "PUT /applications/:id/guilds/:id/commands": () => discordRefusal(403, 50001),
+    });
+    const { ctx } = setup({ discord });
+    await discordServerOf(ctx, WAITING);
+    await discordServer.run(ctx, { server: GUILD, accept: true });
+    expect(serverOf(ctx)).toMatchObject({ state: "connected", commandsAt: null });
+    expect(serverOf(ctx)?.problem).toContain("/link");
+  });
+
+  it("keeps twenty servers at the most", async () => {
+    const { ctx } = setup();
+    await discordMade(ctx);
+    for (let index = 0; index < 20; index += 1) {
+      await discordServerOf(ctx, {
+        ...WAITING,
+        guildId: `3100000000000000${String(index).padStart(2, "0")}`,
+      });
+    }
+    await expect(
+      discordServer.run(ctx, { server: OTHER_GUILD, accept: true }),
+    ).rejects.toMatchObject({ code: "too_many" });
+  });
+
+  it.each([
+    ["words", "acme"],
+    ["a path", "../../users/@me"],
+    ["too few digits", "1234"],
+    ["digits and more", "300000000000000001x"],
+  ])("refuses %s for a server's id, before Discord is asked", async (_what, server) => {
+    const { ctx, discord } = setup();
+    await discordMade(ctx);
+    await expect(discordServer.run(ctx, { server, accept: true })).rejects.toMatchObject({
+      code: "invalid_id",
+    });
+    expect(discord.calls).toHaveLength(0);
+  });
+
+  it("is refused before the application is read, and where Discord is off", async () => {
+    const { ctx } = setup();
+    await expect(discordServer.run(ctx, { server: GUILD, accept: true })).rejects.toMatchObject({
+      code: "not_connected",
+    });
+    const off = plain({ caller: KEEPER_ADMIN });
+    await expect(discordServer.run(off.ctx, { server: GUILD, accept: true })).rejects.toMatchObject(
+      { code: "discord_off" },
+    );
+  });
+});
+
+describe("discord-server, the roles", () => {
+  it("names the role a linked person is given, as whoever keeps the messenger, and gives it", async () => {
+    const { ctx, discord } = setup({ caller: KEEPER });
+    await discordServerOf(ctx, NO_ROLES);
+    await discordLinked(ctx, MINSU, DISCORD_MINSU);
+    await discordLinked(ctx, NURI, DISCORD_AGENT_BOT);
+    await discordServer.run(ctx, { server: GUILD, "member-role": MEMBER_ROLE });
+    expect(serverOf(ctx)).toMatchObject({ memberRoleId: MEMBER_ROLE, agentRoleId: null });
+    // The person's, and not the agent account's bot, which the server names no role for yet.
+    expect(discord.of(ROLE_GIVEN).map((call) => call.ids)).toEqual([
+      [GUILD, DISCORD_MINSU, MEMBER_ROLE],
+    ]);
+    await discordServer.run(ctx, { server: GUILD, "agent-role": AGENT_ROLE });
+    expect(discord.of(ROLE_GIVEN).map((call) => call.ids)[1]).toEqual([
+      GUILD,
+      DISCORD_AGENT_BOT,
+      AGENT_ROLE,
+    ]);
+    expect(live(ctx, "discord-links").map((link) => link.data.given)).toEqual([
+      [{ guildId: GUILD, roleId: MEMBER_ROLE }],
+      [{ guildId: GUILD, roleId: AGENT_ROLE }],
+    ]);
+  });
+
+  it("takes back the role it gave where the server names none any more", async () => {
+    const { ctx, discord } = setup();
+    await discordServerOf(ctx);
+    await discordLinked(ctx, MINSU, DISCORD_MINSU, {
+      given: [{ guildId: GUILD, roleId: MEMBER_ROLE }],
+    });
+    await discordServer.run(ctx, { server: GUILD, "member-role": "none" });
+    expect(serverOf(ctx)).toMatchObject({ memberRoleId: null, agentRoleId: AGENT_ROLE });
+    expect(discord.of(ROLE_TAKEN).map((call) => call.ids)).toEqual([
+      [GUILD, DISCORD_MINSU, MEMBER_ROLE],
+    ]);
+    expect(live(ctx, "discord-links")[0]?.data.given).toEqual([]);
+    // What the server lists of its roles is not asked for a role that is taken away.
+    expect(discord.of("GET /guilds/:id/roles")).toHaveLength(0);
+  });
+
+  it.each([
+    ["the role everyone holds", GUILD, "role_everyone"],
+    ["a role the server has none of", "500000000000000099", "unknown_role"],
+    ["a role an app holds", MANAGED_ROLE, "role_managed"],
+    ["a role that administers", ADMIN_ROLE, "role_manages"],
+  ])("refuses %s, and names no role", async (_what, role, code) => {
+    const { ctx, discord } = setup();
+    await discordServerOf(ctx, NO_ROLES);
+    await discordLinked(ctx, MINSU, DISCORD_MINSU);
+    for (const flag of ["member-role", "agent-role"] as const) {
+      await expect(discordServer.run(ctx, { server: GUILD, [flag]: role })).rejects.toMatchObject({
+        code,
+      });
+    }
+    expect(serverOf(ctx)).toMatchObject({ memberRoleId: null, agentRoleId: null });
+    expect(discord.of(ROLE_GIVEN)).toHaveLength(0);
+  });
+
+  it.each([
+    ["kick members", 1n],
+    ["ban members", 2n],
+    ["administrator", 3n],
+    ["manage channels", 4n],
+    ["manage server", 5n],
+    ["view audit log", 7n],
+    ["manage messages", 13n],
+    ["mention everyone", 17n],
+    ["manage nicknames", 27n],
+    ["manage roles", 28n],
+    ["manage webhooks", 29n],
+    ["manage expressions", 30n],
+    ["manage events", 33n],
+    ["manage threads", 34n],
+    ["moderate members", 40n],
+  ])("refuses a role that may %s, whatever else it may", async (_what, bit) => {
+    const view = 1n << 10n;
+    const { ctx } = setup({ discord: fakeDiscord(rolesWith(view | (1n << bit))) });
+    await discordServerOf(ctx, NO_ROLES);
+    await expect(
+      discordServer.run(ctx, { server: GUILD, "member-role": MEMBER_ROLE }),
+    ).rejects.toMatchObject({ code: "role_manages" });
+    expect(serverOf(ctx)).toMatchObject({ memberRoleId: null });
+  });
+
+  it("takes a role that only opens channels and lets one write there", async () => {
+    // View, send, embed, attach, read back, react, speak in a voice channel, write in threads.
+    const opens =
+      (1n << 10n) |
+      (1n << 11n) |
+      (1n << 14n) |
+      (1n << 15n) |
+      (1n << 16n) |
+      (1n << 6n) |
+      (1n << 20n);
+    const { ctx } = setup({ discord: fakeDiscord(rolesWith(opens | (1n << 38n))) });
+    await discordServerOf(ctx, NO_ROLES);
+    await discordServer.run(ctx, { server: GUILD, "member-role": MEMBER_ROLE });
+    expect(serverOf(ctx)).toMatchObject({ memberRoleId: MEMBER_ROLE });
+  });
+
+  it("refuses a role whose permissions Discord says as anything but a number", async () => {
+    const { ctx } = setup({ discord: fakeDiscord(rolesWith("all of them")) });
+    await discordServerOf(ctx, NO_ROLES);
+    await expect(
+      discordServer.run(ctx, { server: GUILD, "member-role": MEMBER_ROLE }),
+    ).rejects.toMatchObject({ code: "unknown_role" });
+  });
+
+  it("names nothing in a server that waits to be accepted", async () => {
+    const { ctx, discord } = setup();
+    await discordServerOf(ctx, { ...WAITING, ...NO_ROLES });
+    for (const args of [
+      { "member-role": MEMBER_ROLE },
+      { "agent-role": AGENT_ROLE },
+      { entrance: ENTRANCE },
+      { "agents-channel": true },
+    ]) {
+      await expect(discordServer.run(ctx, { server: GUILD, ...args })).rejects.toMatchObject({
+        code: "not_accepted",
+      });
+    }
+    expect(discord.calls).toHaveLength(0);
+  });
+
+  it("leaves to the hour what is past twenty role calls, and says how many accounts wait", async () => {
+    const { ctx, discord } = setup();
+    await discordServerOf(ctx, NO_ROLES);
+    for (let index = 0; index < 25; index += 1) {
+      await discordLinked(ctx, someone(index), `6100000000000000${String(index).padStart(2, "0")}`);
+    }
+    const result = await discordServer.run(ctx, { server: GUILD, "member-role": MEMBER_ROLE });
+    expect(discord.of(ROLE_GIVEN)).toHaveLength(20);
+    expect(result.text).toContain("5 accounts still wait");
+  });
+
+  it("says in the caller's language what Discord refused, by its code", async () => {
+    const discord = fakeDiscord({ "GET /guilds/:id/roles": () => discordRefusal(403, 50013) });
+    const { ctx } = setup({ discord, caller: KEEPER_KO });
+    await discordServerOf(ctx, NO_ROLES);
+    await expect(
+      discordServer.run(ctx, { server: GUILD, "member-role": MEMBER_ROLE }),
+    ).rejects.toMatchObject({
+      code: "discord_forbidden",
+      message: expect.stringMatching(/^Discord가 거절했습니다\(50013\)/u),
+    });
+  });
+});
+
+describe("discord-server, the entrance", () => {
+  it("names a text channel of the server for a bot to prove itself in, or none", async () => {
+    const other = "400000000000000009";
+    const { ctx } = setup({ caller: KEEPER });
+    await discordServerOf(ctx);
+    await discordServer.run(ctx, { server: GUILD, entrance: other });
+    expect(serverOf(ctx)).toMatchObject({ entranceChannelId: other });
+    await discordServer.run(ctx, { server: GUILD, entrance: "none" });
+    expect(serverOf(ctx)).toMatchObject({ entranceChannelId: null });
+  });
+
+  it.each([
+    [
+      "a channel of another server",
+      () => ({ body: { id: ENTRANCE, type: 0, guild_id: OTHER_GUILD } }),
+    ],
+    ["a voice channel", () => ({ body: { id: ENTRANCE, type: 2, guild_id: GUILD } })],
+    ["a channel that is gone", () => discordRefusal(404, 10003)],
+    ["a channel the bot may not see", () => discordRefusal(403, 50001)],
+    ["an answer that is no channel", () => ({ body: { id: "nothing" } })],
+  ])("refuses %s", async (_what, reply) => {
+    const { ctx } = setup({ discord: fakeDiscord({ "GET /channels/:id": reply }) });
+    await discordServerOf(ctx, { entranceChannelId: null });
+    await expect(
+      discordServer.run(ctx, { server: GUILD, entrance: ENTRANCE }),
+    ).rejects.toMatchObject({ code: "not_text_channel" });
+    expect(serverOf(ctx)).toMatchObject({ entranceChannelId: null });
+  });
+
+  it("refuses words for an id, in any flag", async () => {
+    const { ctx, discord } = setup();
+    await discordServerOf(ctx);
+    for (const flag of ["member-role", "agent-role", "entrance"] as const) {
+      await expect(
+        discordServer.run(ctx, { server: GUILD, [flag]: "general" }),
+      ).rejects.toMatchObject({ code: "invalid_id" });
+    }
+    expect(discord.calls).toHaveLength(0);
+  });
+});
+
+describe("discord-server --agents-channel", () => {
+  it("makes a channel nobody sees but the agents' role and the plugin's bot, and keeps it", async () => {
+    const { ctx, discord } = setup({ caller: KEEPER });
+    await discordServerOf(ctx);
+    const result = await discordServer.run(ctx, { server: GUILD, "agents-channel": true });
+    const [made] = discord.of("POST /guilds/:id/channels");
+    const body = made?.body as {
+      name: string;
+      type: number;
+      permission_overwrites: { id: string; type: number; allow?: string; deny?: string }[];
+    };
+    expect(body).toMatchObject({ name: "agents", type: 0 });
+    const [everyone, agents, bot] = body.permission_overwrites;
+    const view = 1n << 10n;
+    // Everyone is denied seeing it; the agents' role sees it and opens private threads there.
+    expect(everyone).toEqual({ id: GUILD, type: 0, deny: view.toString() });
+    expect(agents).toMatchObject({ id: AGENT_ROLE, type: 0 });
+    expect(bot).toMatchObject({ id: DISCORD_BOT, type: 1 });
+    const may = BigInt(agents?.allow ?? "0");
+    expect(may & view).toBe(view);
+    expect(may & (1n << 36n)).not.toBe(0n);
+    expect(may & (1n << 38n)).not.toBe(0n);
+    // It writes in threads and never in the channel itself, and manages nothing there.
+    expect(may & (1n << 11n)).toBe(0n);
+    for (const bit of [4n, 13n, 17n, 28n, 29n, 34n]) {
+      expect(may & (1n << bit)).toBe(0n);
+      expect(BigInt(bot?.allow ?? "0") & (1n << bit)).toBe(0n);
+    }
+    expect(serverOf(ctx)).toMatchObject({ agentsChannelId: AGENTS_CHANNEL });
+    expect(result.text).toContain(AGENTS_CHANNEL);
+  });
+
+  it("makes it once: asked again, the channel that stands is said", async () => {
+    const { ctx, discord } = setup();
+    await discordServerOf(ctx, { agentsChannelId: AGENTS_CHANNEL });
+    const result = await discordServer.run(ctx, { server: GUILD, "agents-channel": true });
+    expect(discord.of("POST /guilds/:id/channels")).toHaveLength(0);
+    expect(result.text).toContain("stands already");
+  });
+
+  it("makes it again where someone deleted it at Discord", async () => {
+    const discord = fakeDiscord({ "GET /channels/:id": () => discordRefusal(404, 10003) });
+    const { ctx } = setup({ discord });
+    await discordServerOf(ctx, { agentsChannelId: "400000000000000008" });
+    await discordServer.run(ctx, { server: GUILD, "agents-channel": true });
+    expect(discord.of("POST /guilds/:id/channels")).toHaveLength(1);
+    expect(serverOf(ctx)).toMatchObject({ agentsChannelId: AGENTS_CHANNEL });
+  });
+
+  it("is refused until the server names a role for agent accounts", async () => {
+    const { ctx, discord } = setup();
+    await discordServerOf(ctx, { agentRoleId: null });
+    await expect(
+      discordServer.run(ctx, { server: GUILD, "agents-channel": true }),
+    ).rejects.toMatchObject({ code: "no_agent_role" });
+    expect(discord.of("POST /guilds/:id/channels")).toHaveLength(0);
+  });
+
+  it("says that the bot may not, where Discord refuses the making", async () => {
+    const discord = fakeDiscord({ "POST /guilds/:id/channels": () => discordRefusal(403, 50013) });
+    const { ctx } = setup({ discord });
+    await discordServerOf(ctx);
+    await expect(
+      discordServer.run(ctx, { server: GUILD, "agents-channel": true }),
+    ).rejects.toMatchObject({ code: "discord_forbidden" });
+    expect(serverOf(ctx)).toMatchObject({ agentsChannelId: null });
+  });
+});
+
+describe("discord-server --disconnect", () => {
+  it("takes the server away: nothing said of its accounts, and the roles given there taken back", async () => {
+    const { ctx, discord, accounts } = setup({ caller: KEEPER });
+    await discordServerOf(ctx);
+    await discordLinked(ctx, MINSU, DISCORD_MINSU, {
+      given: [{ guildId: GUILD, roleId: MEMBER_ROLE }],
+    });
+    accounts.kept.push({
+      personId: MINSU.id,
+      messenger: "discord",
+      workspace: GUILD,
+      account: DISCORD_MINSU,
+    });
+    const result = await discordServer.run(ctx, { server: GUILD, disconnect: true });
+    expect(serverOf(ctx)).toMatchObject({ state: "removed", acceptedBy: null });
+    expect(accounts.kept).toEqual([]);
+    expect(discord.of(ROLE_TAKEN).map((call) => call.ids)).toEqual([
+      [GUILD, DISCORD_MINSU, MEMBER_ROLE],
+    ]);
+    // The link stands: the account is the person's still, in a server accepted later.
+    expect(live(ctx, "discord-links")[0]?.data).toMatchObject({ userId: DISCORD_MINSU, given: [] });
+    expect(result.data).toEqual({ server: GUILD, state: "removed" });
+  });
+
+  it("refuses a server it keeps none of, or one taken away already", async () => {
+    const { ctx } = setup();
+    await discordMade(ctx);
+    await expect(discordServer.run(ctx, { server: GUILD, disconnect: true })).rejects.toMatchObject(
+      { code: "unknown_server" },
+    );
+    await discordServerOf(ctx, { state: "removed" });
+    await expect(discordServer.run(ctx, { server: GUILD, disconnect: true })).rejects.toMatchObject(
+      { code: "unknown_server" },
+    );
+  });
+
+  it("says how a server stands where nothing is asked of it", async () => {
+    const { ctx, discord } = setup({ caller: KEEPER });
+    await discordServerOf(ctx);
+    const result = await discordServer.run(ctx, { server: GUILD });
+    expect(result.text).toBe("Acme is connected.");
+    expect(discord.calls).toHaveLength(0);
+  });
+});
+
+describe("the servers the bot is in, as Discord lists them", () => {
+  const listed = (guilds: readonly unknown[], more = {}) =>
+    fakeDiscord({ "GET /users/@me/guilds": () => ({ body: guilds }), ...more });
+
+  it("lets a server seen for the first time wait, by its name as words", async () => {
+    const name = `<img src=x>${"n".repeat(300)}`;
+    const { ctx } = setup({ discord: listed([{ id: GUILD, name }]) });
+    await discordMade(ctx);
+    await refreshServers(ctx);
+    expect(serverOf(ctx)).toMatchObject({
+      guildId: GUILD,
+      name: name.slice(0, 200),
+      state: "pending",
+      acceptedBy: null,
+    });
+  });
+
+  it("keeps nothing of an entry that is no server, and twenty servers at the most", async () => {
+    const many = Array.from({ length: 25 }, (_, index) => ({
+      id: `3200000000000000${String(index).padStart(2, "0")}`,
+      name: `Server ${index}`,
+    }));
+    const { ctx } = setup({
+      discord: listed([{ id: "../x", name: "Path" }, { name: "No id" }, "words", null, ...many]),
+    });
+    await discordMade(ctx);
+    await refreshServers(ctx);
+    const kept = live(ctx, "discord-servers");
+    expect(kept).toHaveLength(20);
+    expect(kept.every((server) => /^\d{18}$/.test(String(server.data.guildId)))).toBe(true);
+  });
+
+  it("takes away a server the bot left, asked of the server itself first, with what was said of it", async () => {
+    const discord = listed([], { "GET /guilds/:id": () => discordRefusal(404, 10004) });
+    const { ctx, accounts } = setup({ discord });
+    await discordServerOf(ctx);
+    await discordLinked(ctx, MINSU, DISCORD_MINSU);
+    accounts.kept.push({
+      personId: MINSU.id,
+      messenger: "discord",
+      workspace: GUILD,
+      account: DISCORD_MINSU,
+    });
+    await refreshServers(ctx);
+    expect(discord.of("GET /guilds/:id")).toHaveLength(1);
+    expect(serverOf(ctx)).toMatchObject({ state: "removed", acceptedBy: null });
+    expect(serverOf(ctx)?.problem).toContain("no longer in this server");
+    expect(accounts.kept).toEqual([]);
+  });
+
+  it("keeps a server the list leaves out while the server itself still answers", async () => {
+    const { ctx } = setup({ discord: listed([]) });
+    await discordServerOf(ctx);
+    await refreshServers(ctx);
+    expect(serverOf(ctx)).toMatchObject({ state: "connected", acceptedBy: JIHYE.id });
+  });
+
+  it("forgets a server that waited and went", async () => {
+    const discord = listed([], { "GET /guilds/:id": () => discordRefusal(403, 50001) });
+    const { ctx } = setup({ discord });
+    await discordServerOf(ctx, WAITING);
+    await refreshServers(ctx);
+    expect(live(ctx, "discord-servers")).toHaveLength(0);
+  });
+
+  it("lets a server taken away wait again once the bot is back in it, with what it named", async () => {
+    const { ctx } = setup({ discord: listed([{ id: GUILD, name: "Acme again" }]) });
+    await discordServerOf(ctx, { state: "removed", acceptedBy: null, problem: "gone" });
+    await refreshServers(ctx);
+    expect(serverOf(ctx)).toMatchObject({
+      state: "pending",
+      name: "Acme again",
+      acceptedBy: null,
+      acceptedAt: null,
+      memberRoleId: MEMBER_ROLE,
+      problem: null,
+    });
+  });
+
+  it("follows a server's new name, and writes nothing where nothing changed", async () => {
+    const { ctx } = setup({ discord: listed([{ id: GUILD, name: "Acme Kitchen" }]) });
+    const before = await discordServerOf(ctx);
+    await refreshServers(ctx);
+    const [renamed] = live(ctx, "discord-servers");
+    expect(renamed?.data).toMatchObject({ name: "Acme Kitchen", state: "connected" });
+    await refreshServers(ctx);
+    expect(live(ctx, "discord-servers")[0]?.version).toBe(renamed?.version);
+    expect(renamed?.version).not.toBe(before.version);
+  });
+});

@@ -3,12 +3,25 @@
 // The app, its workspaces, the matching and the routes are the role holders' commands and queries;
 // Slack's presses come in at the endpoint `slack` and an installation's return at `slack-oauth`; HR's
 // events, HR's lifecycle and the people's changes come in at the hooks; the jobs keep the token,
-// the manifest and the matching current. Everything imported here is bundled into
+// the manifest and the matching current. Discord stands beside it, in `discord/`, where an
+// administrator turned it on: its application, its servers and the links to its accounts, what is
+// typed at it at the endpoint `discord` and a sign-in's return at `discord-oauth` (ADR-0033). Everything imported here is bundled into
 // dist/server/index.js by the build; the pieces are exported by name for the tests.
 import { definePlugin } from "@skillcdn/console/plugin";
 import { activity } from "./activity.js";
 import { collections } from "./collections.js";
 import { connect, disconnect, install, status, test, workspace } from "./connection.js";
+import { discordConnect, discordStatus } from "./discord/app.js";
+import { discordEndpoint } from "./discord/interactions.js";
+import {
+  discordAccount,
+  discordBot,
+  discordLink,
+  discordPeople,
+  discordUnlink,
+} from "./discord/links.js";
+import { discordOauthEndpoint } from "./discord/oauth.js";
+import { discordServer } from "./discord/servers.js";
 import { hooks } from "./hooks.js";
 import { jobs } from "./jobs.js";
 import { match, people } from "./matching.js";
@@ -44,6 +57,27 @@ export {
   test,
   workspace,
 } from "./connection.js";
+export { discordConnect, discordStatus, keepApp } from "./discord/app.js";
+export { discordEndpoint } from "./discord/interactions.js";
+export { keepDiscord } from "./discord/keep.js";
+export {
+  discordAccount,
+  discordBot,
+  discordLink,
+  discordPeople,
+  discordUnlink,
+  onPersonGone,
+} from "./discord/links.js";
+export { discordOauthEndpoint } from "./discord/oauth.js";
+export {
+  discordApps,
+  discordLinks,
+  discordProofs,
+  discordServers,
+  discordStates,
+} from "./discord/records.js";
+export { rolesPass } from "./discord/roles.js";
+export { discordServer, refreshServers } from "./discord/servers.js";
 export { hooks, onLifecycle } from "./hooks.js";
 export { HR_VERSIONS } from "./integrations/hr/contract.js";
 export { LEAVE_EVENTS, onLeaveEvent } from "./integrations/hr/thread.js";
@@ -69,7 +103,22 @@ export { toVersion3, toVersion4, toVersion5, upgrades } from "./upgrades.js";
 
 export default definePlugin({
   collections,
-  commands: { connect, install, disconnect, workspace, test, match, route, unroute, notify },
+  commands: {
+    connect,
+    install,
+    disconnect,
+    workspace,
+    test,
+    match,
+    route,
+    unroute,
+    notify,
+    "discord-connect": discordConnect,
+    "discord-server": discordServer,
+    "discord-link": discordLink,
+    "discord-unlink": discordUnlink,
+    "discord-bot": discordBot,
+  },
   queries: {
     status,
     people,
@@ -78,8 +127,16 @@ export default definePlugin({
     activity,
     notices,
     "project-notices": projectNotices,
+    "discord-status": discordStatus,
+    "discord-account": discordAccount,
+    "discord-people": discordPeople,
   },
-  endpoints: { slack: slackEndpoint, "slack-oauth": slackOauthEndpoint },
+  endpoints: {
+    slack: slackEndpoint,
+    "slack-oauth": slackOauthEndpoint,
+    discord: discordEndpoint,
+    "discord-oauth": discordOauthEndpoint,
+  },
   on: hooks,
   jobs,
   upgrades,

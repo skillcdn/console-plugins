@@ -389,3 +389,118 @@ export interface ProjectNoticesView {
     readonly default: boolean;
   } | null;
 }
+
+/**
+ * What is left to set Discord up, the first in this order: the capability, a public address, the
+ * bot's token, the application read, its client secret, where it sends what is pressed, the
+ * address a sign-in comes back to, a server the bot is in, a server waiting to be accepted; else
+ * `ready`.
+ */
+export const DISCORD_STEPS = [
+  "off",
+  "address",
+  "bot_token",
+  "connect",
+  "client_secret",
+  "endpoint",
+  "redirect",
+  "install",
+  "accept",
+  "ready",
+] as const;
+export type DiscordStep = (typeof DISCORD_STEPS)[number];
+
+/** The Discord application, as its bot's token last read it. */
+export interface DiscordAppView {
+  readonly applicationId: string;
+  readonly name: string;
+  readonly botUserId: string | null;
+  /** Whether anyone may add the bot to a server: it should be the application's owner alone. */
+  readonly botPublic: boolean;
+  /** Whether the application sends what is pressed to the plugin, and knows where a sign-in comes back. */
+  readonly endpointSet: boolean;
+  readonly redirectSet: boolean;
+  readonly checkedAt: string;
+  readonly problem: string | null;
+  readonly problemAt: string | null;
+}
+
+/** A Discord server the bot is in. */
+export interface DiscordServerView {
+  /** The server's id, which the workspace's own Discord server id is to equal. */
+  readonly guildId: string;
+  readonly name: string | null;
+  /** Connected, or waiting since the bot was seen in it for an administrator to accept it. */
+  readonly state: "pending" | "connected";
+  readonly acceptedBy: PersonBrief | null;
+  readonly acceptedAt: string | null;
+  /** Whether the console is told whose each account is, as for a Slack workspace. */
+  readonly accounts: "off" | "told" | "administrator";
+  /** Whether whoever reads this may accept it: an administrator of the console. */
+  readonly mayAccept: boolean;
+  readonly memberRoleId: string | null;
+  readonly agentRoleId: string | null;
+  readonly entranceChannelId: string | null;
+  readonly agentsChannelId: string | null;
+  readonly problem: string | null;
+  readonly problemAt: string | null;
+}
+
+export type DiscordSecretName = "discordBotToken" | "discordClientSecret";
+
+/** How Discord stands, for whoever keeps the messenger. */
+export interface DiscordStatus {
+  /** Whether an administrator turned `outbound:discord.com` on. */
+  readonly on: boolean;
+  readonly next: DiscordStep;
+  readonly text: string;
+  readonly secrets: Readonly<Record<DiscordSecretName, SecretView>>;
+  readonly app: DiscordAppView | null;
+  /** The addresses the application's page at Discord takes: what is pressed, and a sign-in's return. */
+  readonly interactionsUrl: string | null;
+  readonly redirectUrl: string | null;
+  /** The link that adds the bot to a server; null until the application is read. */
+  readonly installUrl: string | null;
+  /** The servers, the connected first. */
+  readonly servers: readonly DiscordServerView[];
+  /** How many people and how many agent accounts are linked. */
+  readonly linked: { readonly people: number; readonly agents: number };
+}
+
+/** A member's own account at Discord, as their page and their agent read it. */
+export interface DiscordAccountView {
+  /** An agent account, which links its bot by the bot's own mark; a person signs in at Discord. */
+  readonly agentAccount: boolean;
+  /** Whether a link can be begun now: Discord on, the application read, its client secret set. */
+  readonly ready: boolean;
+  readonly account: {
+    readonly userId: string;
+    readonly name: string;
+    readonly linkedAt: string;
+  } | null;
+  /**
+   * The servers an administrator accepted: `given` where the role the server names for such an
+   * account is theirs, `waiting` until the account joins the server, `none` where it names none;
+   * and the agents' channel, said to an agent account alone.
+   */
+  readonly servers: readonly {
+    readonly guildId: string;
+    readonly name: string | null;
+    readonly role: "given" | "waiting" | "none";
+    readonly agentsChannelId: string | null;
+  }[];
+}
+
+/** Who is linked to an account at Discord, for whoever keeps the messenger. */
+export interface DiscordPeopleReport {
+  readonly people: readonly {
+    readonly person: PersonBrief;
+    readonly kind: "person" | "agent";
+    readonly userId: string;
+    readonly name: string;
+    readonly linkedAt: string;
+    /** In how many of the accepted servers that name a role for them the role is theirs. */
+    readonly roles: { readonly given: number; readonly of: number };
+  }[];
+  readonly total: number;
+}
