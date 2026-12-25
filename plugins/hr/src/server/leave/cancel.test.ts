@@ -115,6 +115,13 @@ describe("cancel", () => {
       "Only the first two days",
     ],
     [
+      "answered in the decider's own words with a note, the words and the note under them",
+      "own",
+      "The release is that week.",
+      "approved",
+      "Only the first two days\nThe release is that week.",
+    ],
+    [
       "allowed with a note past what a request keeps, the note cut at its end",
       "approve",
       "n".repeat(5000),

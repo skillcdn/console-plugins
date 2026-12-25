@@ -111,6 +111,10 @@ function kept(text: string | null): string | null {
   return `${last >= 0xd800 && last <= 0xdbff ? cut.slice(0, -1) : cut}…`;
 }
 
+/** What a decider said in their own words, with their note under them. */
+const inOwnWords = (answer: Answer): string | null =>
+  kept(answer.note === null ? answer.words : `${answer.words}\n${answer.note}`);
+
 /** The request a decision was raised for: its approval, else its cancellation. */
 async function requestOfDecision(
   ctx: PluginContext,
@@ -308,7 +312,7 @@ export async function settleAnswer(
           state: "returned",
           decidedBy: answer.by,
           decidedAt: answer.at,
-          note: kept(answer.note === null ? answer.words : `${answer.words}\n${answer.note}`),
+          note: inOwnWords(answer),
         },
         { baseVersion: found.version },
       );
@@ -343,13 +347,14 @@ export async function settleAnswer(
         );
       await emit(ctx, "leave-cancelled", { requestId: found.id });
     } else {
-      await ctx
-        .records(requests)
-        .update(
-          found.id,
-          { state: "approved", note: note ?? kept(answer.words) },
-          { baseVersion: found.version },
-        );
+      await ctx.records(requests).update(
+        found.id,
+        {
+          state: "approved",
+          note: answer.verdict === "own" ? inOwnWords(answer) : (note ?? kept(answer.words)),
+        },
+        { baseVersion: found.version },
+      );
       await emit(ctx, "leave-kept", { requestId: found.id });
     }
     return true;

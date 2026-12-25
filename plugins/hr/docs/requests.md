@@ -78,7 +78,7 @@ The hook on `console:decision.answered`, reading the answer by the key the plugi
 - A decision goes to those the step asks, as `deciderIds`, in the language of the first of them; the console refusing them, it goes on up the person's managers, to the administrators and to HR, with a task to mend it, written by the hook where the hook raised the decision and by the daily job where a request did, since a call for a person writes no task on the board.
   A task the board refuses the hook is the daily job's to write too, at [its next run](balances.md#write-what-time-brings).
 - An answer by the person themselves sends the request back, and allowing the cancellation of their own leave keeps the leave, whether given on the page or through their agent, unless nobody else was asked.
-- What a decider said is kept as the request's note, within its 2,000 characters whatever the console let them write: their own words with the note under them, or the note alone, cut at its end and marked `…` where it is longer.
+- What a decider said is kept as the request's note, within its 2,000 characters whatever the console let them write: their own words with the note under them, on a request and on its cancellation alike, or the note alone, cut at its end and marked `…` where it is longer.
   A text the record refused would leave the request waiting on a decision that cannot be answered again.
 - At the end of the line the request is written first, under its version, and the `use` line after it.
   A delivery that fails between the two leaves the request approved with no days taken, and the console delivers again: finding the request approved by that decision, the hook takes the days, and says `leave-approved` as it writes the line.
@@ -114,7 +114,7 @@ The command `cancel`:
 
 Tests: each path, by the deadline, after it and from the day after the first; `upTo` by the leave's days; another's request refused; the decision reaches those the leave's first step asked; leave nobody had to approve goes to the manager;
 the person's own answer allowing it keeps the leave; HR cancels anyone's at once, and their own by its kind's rule as anyone does, what the rule leaves to HR being another HR's or an administrator's (`own_record`); an administrator cancels their own at once;
-cancels in full where the request's write or the ledger's failed and it is asked again, finished by nobody who may not cancel it; gives the days back once, said once, where two ask at once or one asks again while the first is still writing; says a waiting request's cancellation, which gives nothing back;
+cancels in full where the request's write or the ledger's failed and it is asked again, finished by nobody who may not cancel it; gives the days back once, said once, where two ask at once or one asks again while the first is still writing; says a waiting request's cancellation, which gives nothing back; writes what its cancellation was answered with, a decider's own words over their note;
 cancels in full by a decision where the ledger's write or the request's failed and the answer is delivered again.
 
 ## Read the requests
