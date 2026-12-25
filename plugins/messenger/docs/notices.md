@@ -79,7 +79,7 @@ In the day's message a directory is one thing by its provider, said as it stands
 A message sent at once shows the pictures that came with the words it says, where an administrator turned on `outbound:files.slack.com` and the workspace's installation gives `files:write`, copied and shown as a decision's are ([decisions](decisions.md#its-pictures)):
 
 - A comment's, and those of a verdict's words, which are a comment: the pictures among its files, as `comments.get` lists them, each read with `comments.file`.
-- Those of a run's closing words: the pictures among what the run handed in whose name the words hold, each read with `runs.file`, which answers one the words place and no other.
+- Those of a run's closing words: the pictures among what the run handed in that the words place, as an image or a link, by the console's own `placesFile`, each read with `runs.file`, which answers one the words place and no other.
 - Ten at most, of a list read as data and no further than the console lets one grow, ten files of a comment and fifty things a run handed in, an entry of another shape or with an id that is none left out.
 - Each read as the preview the console draws, 1600 pixels on its longer side at most, and never as the file itself, which the console hands no plugin: a GIF, a WebP and any other it answers nothing of stay named in the words, and nothing of them is sent.
 - Each shown in place of the line of the words that is that picture alone, else after the words, as where its line is past the lines the message says, and before the console's page to read the rest on.
@@ -104,7 +104,7 @@ In the workspace the project is told in where they have an account there, else t
 Each event sent once, by its id in `deliveries`, kept by whom it was sent to, so that a retry tells nobody twice.
 
 Tests: `notices.test.ts`, "a task's events", "a run the console ended", "decisions and agent accounts", "a comment that names its reader", "a kind the messenger has no words for", "what a plugin has to say to members", "how who is in is checked", "what a message sent at once says beyond its line", "a decision's files and pictures",
-"the pictures of a comment, a verdict and a run's closing words"; `slack/markdown.test.ts`; `pieces.test.ts`, "a file's name, in a run's closing words".
+"the pictures of a comment, a verdict and a run's closing words"; `slack/markdown.test.ts`.
 
 ## Send the day's message
 

@@ -3,8 +3,14 @@
 // each chose here, in their language and in a workspace they have an account in, the project's
 // first; once a day where they chose so; turned off from the message itself; and the choice made
 // on the page and through their agent with `notify` and `notices`.
-import { NOTIFICATION_KINDS, placesFile } from "@skillcdn/console/api";
-import { defineCollection, type PluginHookEvent, PluginRefusal, z } from "@skillcdn/console/plugin";
+import { NOTIFICATION_KINDS } from "@skillcdn/console/api";
+import {
+  defineCollection,
+  type PluginHookEvent,
+  PluginRefusal,
+  placesFile,
+  z,
+} from "@skillcdn/console/plugin";
 import { describe, expect, it, vi } from "vitest";
 import {
   type ActivityRow,
@@ -4257,7 +4263,7 @@ describe("the pictures of a comment, a verdict and a run's closing words", () =>
     },
   );
 
-  it("shows the pictures a run's closing words place, and asks for none the words do not hold the name of", async () => {
+  it("shows the pictures a run's closing words place, and asks for none they do not place", async () => {
     const artifact = (file: ReturnType<typeof listed>) => ({
       ...file,
       kind: "file",
@@ -4271,7 +4277,7 @@ describe("the pictures of a comment, a verdict and a run's closing words", () =>
           summary: "Done.\n\n![After](./shot.png)\n\nMade `chart.jpg` too.",
           artifacts: [
             // A link it handed in, a picture its words do not name, the one they place, and one
-            // they name without placing it, which the console answers no picture of.
+            // they name without placing it, which the console would answer no picture of.
             {
               id: "0199f000-0000-7000-8000-0000000000e9",
               kind: "link",
@@ -4288,7 +4294,7 @@ describe("the pictures of a comment, a verdict and a run's closing words", () =>
       }),
     );
     await onOwnWork(hook, handedIn());
-    expect(reads).toEqual(["run:e1:1600", "run:e2:1600"]);
+    expect(reads).toEqual(["run:e1:1600"]);
     expect(slack.of("files.getUploadURLExternal").map((call) => call.params.filename)).toEqual([
       "shot.png",
     ]);

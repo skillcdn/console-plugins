@@ -10,7 +10,7 @@
 // closing words are read with them, by what the console lists, for the message to show
 // (`pictures.ts`); a task's description has none of the console's own.
 import type { PluginContext } from "@skillcdn/console/plugin";
-import { z } from "@skillcdn/console/plugin";
+import { placesFile, z } from "@skillcdn/console/plugin";
 import { HOURS_AT_MOST } from "./collections.js";
 import { refusalCode } from "./integrations/hr/contract.js";
 import {
@@ -22,7 +22,7 @@ import {
   shownAmong,
 } from "./pictures.js";
 import { type Block, clean, context, link, paragraph, safe, section } from "./slack/blocks.js";
-import { type MarkupWords, markupOf, unescaped } from "./slack/markdown.js";
+import { type MarkupWords, markupOf } from "./slack/markdown.js";
 import type { serverWords } from "./words.js";
 
 type NoticeWords = ReturnType<typeof serverWords>["notice"];
@@ -301,31 +301,6 @@ function withPictures(words: Excerpt, source: PictureSource, files: readonly Fil
   return files.length === 0 ? words : { ...words, pictures: { source, files } };
 }
 
-/** What an address writes for some characters (`%20` for a space), a run of it. */
-const WRITTEN_FOR = /(?:%[0-9A-Fa-f]{2})+/g;
-
-/**
- * Whether words hold a file's name: as it is once a backslash before a mark is taken off, or as
- * an address writes it. A picture of a run is asked of the console only where its closing words
- * hold its name, since the console answers those they place (`![words](name)`, or a link) and no
- * other: this says of every name they place that they hold it, and whether they place one they
- * hold is the console's to say.
- */
-export function holdsName(words: string, name: string): boolean {
-  if (name.length === 0) {
-    return false;
-  }
-  const bare = unescaped(words);
-  const read = bare.replace(WRITTEN_FOR, (written) => {
-    try {
-      return decodeURIComponent(written);
-    } catch {
-      return written;
-    }
-  });
-  return bare.includes(name) || read.includes(name);
-}
-
 /**
  * A comment's words whole, by the id an event names it by, with the pictures among its files;
  * none where it cannot be read.
@@ -368,8 +343,10 @@ export async function summaryOf(ctx: PluginContext, id: unknown): Promise<Excerp
       : withPictures(
           words,
           { kind: "run", id },
+          // The console answers the pictures the closing words place (`![words](name)`, or a
+          // link) and no other, so those alone are asked for, as its own `placesFile` reads them.
           picturesAmong(run?.artifacts, RUN_ARTIFACTS_AT_MOST, (name) =>
-            holdsName(words.markdown, name),
+            placesFile(words.markdown, name),
           ),
         );
   } catch (error) {
