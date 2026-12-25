@@ -501,6 +501,12 @@ for (const key of plugins) {
   }
 }
 
+/** A document without its code, where what reads as a link is written about and leads nowhere. */
+const withoutCode = (text) =>
+  text
+    .replace(/^([ \t]*)(`{3,}|~{3,})[\s\S]*?^[ \t]*\2[`~]*[ \t]*$/gm, "")
+    .replace(/`[^`\n]*`/g, " ");
+
 // 6. The links of every Markdown file to files of the repository.
 const markdown = [
   "README.md",
@@ -513,7 +519,7 @@ const markdown = [
 ].filter((file) => file.endsWith(".md") && exists(file));
 let links = 0;
 for (const file of markdown) {
-  const text = read(file);
+  const text = withoutCode(read(file));
   for (const match of text.matchAll(/\]\(([^)\s]+)\)/g)) {
     const target = match[1];
     if (/^[a-z]+:/.test(target) || target.startsWith("#")) {
