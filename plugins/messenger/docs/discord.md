@@ -138,17 +138,19 @@ Connection sets Discord up in four steps, one open at a time as Slack's are, fol
 2. An administrator of the console turns `outbound:discord.com` on, and `people:accounts` where agent accounts are to be told who wrote, and pastes the two secrets on the plugin's settings page or with `console plugin messenger secret discordBotToken` and `console plugin messenger secret discordClientSecret`, typed unseen, never through an agent.
 3. Whoever holds `messenger` runs `discord-connect`, then follows `discord-status`: the address to add to the redirects on the application's OAuth2 page, and the Interactions Endpoint URL where Discord did not take it from the plugin.
 4. Someone who manages the Discord server opens the link `discord-status` gives and adds the bot; an administrator of the console accepts the server.
-5. In the server's settings at Discord someone makes the two roles, one for linked people and one for agent accounts' bots, where the server has none, and puts the bot's own role above them; then the two roles and the entrance are chosen from the lists on the Connection page, or named with `discord-server <id> --member-role <id> --agent-role <id>` from what `discord-choices <id>` lists, and the agents' channel made.
+5. In the server's settings at Discord someone makes the two roles, one for linked people and one for agent accounts' bots, where the server has none, and puts the bot's own role above them.
+   Then the two roles and the entrance are chosen from the lists on the Connection page, or named with `discord-server <id> --member-role <id> --agent-role <id>` from what `discord-choices <id>` lists, and the agents' channel made.
 6. An administrator writes the server's id as the workspace's Discord server id in the console's settings (Services).
 7. Each member links on My Discord account; each agent account links its bot with `discord-bot`.
 
 ## Not seen at a real Discord yet
 
-Written from Discord's documentation and tried against the tests' own Discord, on no real server ([docs/roadmap.md](../../../docs/roadmap.md), "In progress"):
+Written from Discord's documentation and tried against the tests' own Discord ([docs/roadmap.md](../../../docs/roadmap.md), "In progress").
+A real server was connected on 2026-12-25 with 0.16.0: a bot does list its servers with `GET /users/@me/guilds`, `PATCH /applications/@me` does set the endpoint's address, for which the plugin's thread verified the signature Discord tried it with, `/link` was registered, and the server's roles and channels were listed.
+Left to see:
 
-- Whether a bot may list its servers with `GET /users/@me/guilds`, which the documentation says of a user's token.
-- Whether Discord takes the endpoint's address from `PATCH /applications/@me`, or it is pasted.
-- Whether the plugin's thread verifies an Ed25519 signature (`crypto.subtle`) on the console's Node.
+- Someone's sign-in, from My Discord account to the link.
+- A role given to a linked account, and taken back.
 - Whether the marks on a message list a bot's own mark the moment it is left.
 - How Discord orders two roles of one position, where the bot's is one of them, and how its refusal reads there.
 - How `/link` and its answer read in Discord, in each language.
