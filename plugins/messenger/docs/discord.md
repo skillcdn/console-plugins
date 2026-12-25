@@ -14,7 +14,8 @@ The messenger does what the organization does once ([ADR-0033](../../../docs/adr
 - With `people:accounts` it tells the console whose each account is, under the messenger `discord`, the server's id as the workspace and the account's id as the account, so that an agent account's wake from Discord says which member wrote and whether one of its supervisors did.
 - It gives each linked account the role its server names, and makes the one channel the agent accounts alone see.
 
-The console asks whose an account is by the server a message came from, which is the Discord server id the workspace keeps among its own settings (Services): that id is to equal an accepted server's.
+The console asks whose an account is by the server a message came from, which is why each link is said under every accepted server.
+The Discord server id the workspace keeps among its own settings (Services) is where an agent account's bot is added, and no plugin reads it: it is to equal an accepted server's, or the bots stand in a server where nobody is linked.
 
 What the messenger sends, a member's notices, a decision with its buttons, leave and the routes, reaches Slack alone: Discord's part of it is next ([docs/roadmap.md](../../../docs/roadmap.md)).
 Nothing is listened to: Discord's gateway is a socket, which a server module has none of, so the plugin reads no message there, and hears what is typed at its own application alone.
