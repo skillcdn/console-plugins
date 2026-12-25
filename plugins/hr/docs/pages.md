@@ -20,6 +20,7 @@ its glass panes, view switches, avatars, progress bars, chips, badges, calendar 
 
 A widget lays itself out for the room its frame has, not the name of its size, since a console gives it boxes of any shape, cells whole or not, and a tile's height follows the width of the page:
 every widget is a lead (what it is about, at a glance), a body (the rows behind it) and a foot (where to go next), side by side when the room is wide, one under the other when it is square or tall, the lead alone when it is small (`shapeOf` in `src/web/pages/widgets.ts`).
+Small, the lead's last line stands at the bottom, a step above the edge: the console rounds the corners of a frame, which cut the ends of a bar that stood on it.
 The body keeps what it has room for, each row whole, giving up rows from its last list first, then its last section, and says how many more there are; nothing scrolls; who is out shows the week wherever a column a day has room, so that a larger box never shows less than a smaller.
 The size it is told decides nothing.
 

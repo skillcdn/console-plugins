@@ -1661,7 +1661,8 @@
   margin-top: auto;
 }
 
-/* Small: the lead alone, filling the box, its last line at the bottom. */
+/* Small: the lead alone, filling the box, its last line at the bottom, a step above the edge: the
+   console rounds the corners of a frame, which cut the ends of a bar that stood on the edge. */
 .pl-hr-widget-compact .pl-hr-widget-body,
 .pl-hr-widget-compact .pl-hr-widget-foot {
   display: none;
@@ -1670,6 +1671,7 @@
 .pl-hr-widget-compact .pl-hr-widget-lead {
   flex: 1 1 0;
   align-content: space-between;
+  padding-bottom: var(--sc-space-2);
 }
 
 /* Wide: the lead over the foot in a column of their own, the body beside them, full height. */
