@@ -280,9 +280,12 @@
   min-width: 0;
 }
 
+/* The press is a summary drawn as the console's button, and the console gives the hand to a
+   button alone: without it the press reads as words. */
 .pl-messenger-more > summary {
   justify-self: start;
   list-style: none;
+  cursor: pointer;
 }
 
 .pl-messenger-more > summary::-webkit-details-marker {
