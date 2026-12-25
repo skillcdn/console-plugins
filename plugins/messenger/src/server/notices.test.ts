@@ -3937,6 +3937,24 @@ describe("the pictures of a comment, a verdict and a run's closing words", () =>
     expect(followed(slack)).toHaveLength(0);
   });
 
+  it("shows in its place a picture the console's page placed by a name with a space, a mark and a number sign", async () => {
+    // As the page writes the name of a file pasted with what was written: in angle brackets, a
+    // backslash before `<`, `>`, `\\` and `&`.
+    const pasted = listed("e4", "R&D shot #2.png");
+    const { hook, slack, reads } = await readyWith(
+      kept({
+        comment: { body: "Before\n\n![](<R\\&D shot #2.png>)\n\nAfter", files: [pasted] },
+      }),
+    );
+    await onOwnWork(hook, commented());
+    expect(reads).toEqual(["comment:e4:1600"]);
+    expect(drawnIn(slack.of("chat.postMessage")[0]).slice(1, 4)).toEqual([
+      words("Before"),
+      image("F0FILE1001", "R&D shot #2.png"),
+      words("After"),
+    ]);
+  });
+
   it("copies a picture once for every reader in the workspace, and shows it to each", async () => {
     const { hook, slack, reads } = await readyWith(kept(said));
     await onOwnWork(hook, commented([MINSU, JIHYE]));

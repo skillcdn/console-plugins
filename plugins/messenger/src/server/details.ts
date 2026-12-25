@@ -22,7 +22,7 @@ import {
   shownAmong,
 } from "./pictures.js";
 import { type Block, clean, context, link, paragraph, safe, section } from "./slack/blocks.js";
-import { type MarkupWords, markupOf } from "./slack/markdown.js";
+import { type MarkupWords, markupOf, unescaped } from "./slack/markdown.js";
 import type { serverWords } from "./words.js";
 
 type NoticeWords = ReturnType<typeof serverWords>["notice"];
@@ -304,9 +304,6 @@ function withPictures(words: Excerpt, source: PictureSource, files: readonly Fil
 /** What an address writes for some characters (`%20` for a space), a run of it. */
 const WRITTEN_FOR = /(?:%[0-9A-Fa-f]{2})+/g;
 
-/** A mark Markdown reads as the mark alone where a backslash is written before it. */
-const AFTER_BACKSLASH = /\\([!-/:-@[-`{-~])/g;
-
 /**
  * Whether words hold a file's name: as it is once a backslash before a mark is taken off, or as
  * an address writes it. A picture of a run is asked of the console only where its closing words
@@ -318,7 +315,7 @@ export function holdsName(words: string, name: string): boolean {
   if (name.length === 0) {
     return false;
   }
-  const bare = words.replace(AFTER_BACKSLASH, "$1");
+  const bare = unescaped(words);
   const read = bare.replace(WRITTEN_FOR, (written) => {
     try {
       return decodeURIComponent(written);

@@ -402,7 +402,11 @@ export async function sendPictures(
   }
 }
 
-/** Whether a picture words place, by where they say it is, is a file a message shows: its id, or its name. */
+/**
+ * Whether a picture words place, by where they say it is, is a file a message shows: its id, or
+ * its name, which is the last part of an address or all that is written, since a name may hold
+ * what an address ends at (`#`, `?`).
+ */
 function isFile(source: string, one: Shown): boolean {
   const path = source.split(/[?#]/, 1)[0] ?? "";
   const last = path.slice(path.lastIndexOf("/") + 1);
@@ -412,7 +416,12 @@ function isFile(source: string, one: Shown): boolean {
   } catch {
     // Read as it is written.
   }
-  return last === one.fileId || (name.length > 0 && clean(name, 200) === one.name);
+  return (
+    last === one.fileId ||
+    [name, source.replace(/^\.\//, "")].some(
+      (said) => said.length > 0 && clean(said, 200) === one.name,
+    )
+  );
 }
 
 /** A picture the message shows, by its copy in Slack, under its file's name. */

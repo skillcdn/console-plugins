@@ -127,6 +127,33 @@ describe("a body in Slack's markup", () => {
     expect(markupOf("\u0005f1", showing, 2900).text).toBe("f1");
   });
 
+  it("reads where a picture is in angle brackets, as the console's page writes a name with a space", () => {
+    expect(said("![](<my shot.png>)")).toBe("[Picture: my shot.png]");
+    expect(said('Before ![The page](<my shot.png> "at 1080p") after')).toBe(
+      "Before [Picture: The page] after",
+    );
+    // A backslash before a mark is taken off, in brackets and out of them, and no other.
+    expect(said("![](<R\\&D \\<draft\\>.png>)")).toBe("[Picture: R&amp;D &lt;draft&gt;.png]");
+    expect(said("![](a\\_b.png)")).toBe("[Picture: a_b.png]");
+    expect(said("![](<a\\b c.png>)")).toBe("[Picture: a\\b c.png]");
+    // Brackets left open, or with one inside, are no address in brackets: read as before.
+    expect(said("![](<my shot.png)")).toBe("![](&lt;my shot.png)");
+    expect(said("![](<a.png)")).toBe("[Picture: &lt;a.png]");
+    expect(said("![](<a<b.png>)")).toBe("[Picture: &lt;a&lt;b.png&gt;]");
+    const asked: string[][] = [];
+    const showing = {
+      ...words,
+      shown: (source: string, alt: string) => {
+        asked.push([source, alt]);
+        return "f1";
+      },
+    };
+    expect(
+      markupOf("Before\n\n  ![](<R\\&D shot #2.png>)  \n\nAfter", showing, 2900).text.split("\n"),
+    ).toEqual(["Before", "", "\u0005f1", "", "After"]);
+    expect(asked).toEqual([["R&D shot #2.png", ""]]);
+  });
+
   it("makes nothing written a mention, a broadcast or a link Slack would read", () => {
     const out = said(
       [
@@ -179,7 +206,19 @@ describe("a body in Slack's markup", () => {
       return seed;
     };
     const pieces = ["*", "**", "_", "~~", "`", "```", "[", "](", ")", "![", "<", ">", "&", "|"];
-    const more = ["#", "- ", "> ", "1. ", "\n", " ", "한", "a", "https://x.example/", "\u0000"];
+    const more = [
+      "#",
+      "- ",
+      "> ",
+      "1. ",
+      "\n",
+      " ",
+      "한",
+      "a",
+      "https://x.example/",
+      "\u0000",
+      "\\",
+    ];
     const all = [...pieces, ...more];
     for (let round = 0; round < 300; round += 1) {
       const text = Array.from({ length: 200 }, () => all[next() % all.length]).join("");
@@ -193,6 +232,11 @@ describe("a body in Slack's markup", () => {
     const started = performance.now();
     markupOf(`${"**a".repeat(7000)}\n${"*".repeat(20_000)}\n${"[".repeat(20_000)}`, words, 2900);
     markupOf("|".repeat(20_000), words, 2900);
+    markupOf(
+      `${"![](<".repeat(4000)}\n![](<${"\\a".repeat(10_000)}\n![](<${"a".repeat(20_000)}`,
+      words,
+      2900,
+    );
     expect(performance.now() - started).toBeLessThan(1000);
   });
 });

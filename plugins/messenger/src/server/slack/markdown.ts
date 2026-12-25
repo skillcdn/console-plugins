@@ -40,14 +40,20 @@ const BULLET = /^([ \t]*)[-*+][ \t]+(?:\[([ xX])\][ \t]+)?(.*)$/;
 const NUMBERED = /^([ \t]*)(\d{1,9})([.)])[ \t]+(.*)$/;
 const TABLE_ROW = /^ {0,3}\|/;
 const TABLE_RULE = /^ {0,3}\|?[ \t]*:?-+:?[ \t]*(?:\|[ \t]*:?-+:?[ \t]*)*\|?[ \t]*$/;
-/** A line that is a picture and nothing else. */
-const PICTURE_ALONE = /^ {0,3}!\[([^\]\n]*)\]\(([^()\s]*)(?:[ \t]+"[^"\n]*")?\)[ \t]*$/;
+/**
+ * A line that is a picture and nothing else. Where it is stands in angle brackets, which hold a
+ * space, as the console's page writes the name of a file that has one, or bare.
+ */
+const PICTURE_ALONE =
+  /^ {0,3}!\[([^\]\n]*)\]\((?:<((?:[^<>\\\n]|\\.)*)>|([^()\s]*))(?:[ \t]+"[^"\n]*")?\)[ \t]*$/;
 /**
  * The marks within a line, outside of which the words are escaped and their emphasis written as
  * Slack writes it: a code span, a picture, a link, and an address in angle brackets.
  */
 const INLINE =
-  /`([^`\n]+)`|!\[([^\]\n]*)\]\(([^()\s]*)(?:[ \t]+"[^"\n]*")?\)|\[([^\]\n]+)\]\(([^()\s]+)(?:[ \t]+"[^"\n]*")?\)|<(https?:\/\/[^\s<>|]+)>/g;
+  /`([^`\n]+)`|!\[([^\]\n]*)\]\((?:<((?:[^<>\\\n]|\\.)*)>|([^()\s]*))(?:[ \t]+"[^"\n]*")?\)|\[([^\]\n]+)\]\(([^()\s]+)(?:[ \t]+"[^"\n]*")?\)|<(https?:\/\/[^\s<>|]+)>/g;
+/** A mark Markdown reads as the mark alone where a backslash is written before it. */
+const AFTER_BACKSLASH = /\\([!-/:-@[-`{-~])/g;
 /** An address a link may lead to: http(s), with nothing Slack would read as the link's end. */
 const WEB = /^https?:\/\/[^\s<>|"]+$/i;
 const ADDRESS_AT_MOST = 2000;
@@ -101,6 +107,16 @@ function emphasis(text: string, plain: boolean): string {
   return out;
 }
 
+/** Words as Markdown reads them where a backslash is written before a mark: the mark alone. */
+export function unescaped(text: string): string {
+  return text.replace(AFTER_BACKSLASH, "$1");
+}
+
+/** Where a picture is, as it was written in angle brackets or bare, read as Markdown reads it. */
+function whereOf(bracketed: string | undefined, bare: string | undefined): string {
+  return unescaped(bracketed ?? bare ?? "");
+}
+
 /** A picture's name: its words, else the last part of where it is. */
 function pictureName(words: string, source: string): string {
   const said = words.trim();
@@ -125,11 +141,11 @@ function inline(text: string, words: MarkupWords, plain = false): string {
   for (const match of text.matchAll(INLINE)) {
     out += emphasis(safe(text.slice(from, match.index)), plain);
     from = match.index + match[0].length;
-    const [, code, alt, source, label, address, bare] = match;
+    const [, code, alt, bracketed, source, label, address, bare] = match;
     if (code !== undefined) {
       out += `\`${safe(code)}\``;
     } else if (alt !== undefined) {
-      out += safe(words.picture(pictureName(alt, source ?? "")));
+      out += safe(words.picture(pictureName(alt, whereOf(bracketed, source))));
     } else if (label !== undefined) {
       out +=
         address !== undefined && WEB.test(address) && address.length <= ADDRESS_AT_MOST
@@ -209,7 +225,8 @@ export function markupOf(markdown: string, words: MarkupWords, max: number): Mar
   /** Each kind of line, said in Slack's markup; whether it fitted. */
   const said = (source: string): boolean => {
     const alone = PICTURE_ALONE.exec(source);
-    const key = alone === null ? null : (words.shown?.(alone[2] ?? "", alone[1] ?? "") ?? null);
+    const key =
+      alone === null ? null : (words.shown?.(whereOf(alone[2], alone[3]), alone[1] ?? "") ?? null);
     if (key !== null) {
       return add(`${SHOWN}${key}`, source);
     }
