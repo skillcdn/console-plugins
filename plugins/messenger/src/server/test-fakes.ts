@@ -13,6 +13,7 @@ import type {
   PluginFetchResponse,
   PluginHookEvent,
   PluginRecord,
+  PluginWorkspace,
   SealOutcome,
 } from "@skillcdn/console/plugin";
 import { isPreviewEdge, PluginRefusal } from "@skillcdn/console/plugin";
@@ -847,6 +848,8 @@ export interface SetupOptions {
   readonly workspaceLanguage?: "en" | "ko";
   /** The workspace's categories of tasks; none unless said. */
   readonly categories?: readonly { readonly key: string; readonly name: string }[];
+  /** The services the workspace names for its agents, as the console answers them; none unless said. */
+  readonly services?: PluginWorkspace["services"];
   /** The console's clock; the tests' moment unless said. */
   readonly now?: () => Date;
   /** The boards as the console answers them: tasks, decisions and projects. */
@@ -920,6 +923,7 @@ export function setup(options: SetupOptions = {}): Setup {
         weekStart: "auto",
         peopleVisibility: "everyone",
         url,
+        services: options.services ?? [],
         categories: (options.categories ?? []).map((one) => ({ ...one, color: "blue" })),
       }),
       people: {

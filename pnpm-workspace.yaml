@@ -6,7 +6,7 @@ packages:
 # API moves with the console's line, so the plugins are rebuilt together when it moves
 # (ADR-0003, docs/adr/repository.md).
 catalog:
-  "@skillcdn/console": ^0.8.1
+  "@skillcdn/console": ^0.8.2
   "@types/node": ^24.19.5
   esbuild: ^0.28.2
   typescript: ^7.1.2

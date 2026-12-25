@@ -286,6 +286,7 @@ export function contextWith(
         weekStart: "auto",
         peopleVisibility: apart === undefined ? "everyone" : "shared_projects",
         url: around.url ?? null,
+        services: [],
         categories: [],
       }),
       teams: {
