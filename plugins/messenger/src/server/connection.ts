@@ -1097,9 +1097,9 @@ async function appLanguage(ctx: PluginContext): Promise<Language> {
 }
 
 /**
- * Whether a workspace's installation lacks `files:write` where the pictures of a decision are to
- * be sent: Slack names what a token may do with each answer (`x-oauth-scopes`), and nothing is
- * said where it names nothing.
+ * Whether a workspace's installation lacks `files:write` where pictures are to be sent, a
+ * decision's and those of a comment, a verdict and a run: Slack names what a token may do with
+ * each answer (`x-oauth-scopes`), and nothing is said where it names nothing.
  */
 function needsFiles(ctx: PluginContext, headers: Readonly<Record<string, string>>): boolean {
   if (!ctx.plugin.capabilities.includes(PICTURES)) {
