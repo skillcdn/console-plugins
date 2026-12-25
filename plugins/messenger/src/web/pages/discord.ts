@@ -83,6 +83,7 @@ function linkPanel(at: Page): HTMLElement {
     // Opened from the press itself, before anything waits, as a frame's links must be.
     return panel(
       w.link,
+      muted(w.linkWhy),
       muted(w.linkHint),
       toolbar(button(w.approve, () => frame.open(url), "primary")),
       muted(w.approveHint(when(begun.until))),
@@ -114,7 +115,7 @@ function linkPanel(at: Page): HTMLElement {
     },
     "primary",
   );
-  return panel(w.link, muted(w.linkHint), toolbar(connect), said);
+  return panel(w.link, muted(w.linkWhy), muted(w.linkHint), toolbar(connect), said);
 }
 
 /** How an agent account links its bot: the two commands its agent runs, as text. */
@@ -145,9 +146,14 @@ function build(at: Page, view: DiscordAccountView): HTMLElement[] {
 
   // One line for both presses, kept over the drawing that follows a command.
   const said = statusLine("discord-account");
-  const retry = button(w.retry, () => {
-    void runCommand(frame, retry, said, words, "discord-link");
-  });
+  const retry = button(
+    w.retry,
+    () => {
+      void runCommand(frame, retry, said, words, "discord-link");
+    },
+    "secondary",
+    true,
+  );
   const disconnect = twice(w.disconnect, w.disconnectSure, (press) => {
     void runCommand(frame, press, said, words, "discord-unlink");
   });

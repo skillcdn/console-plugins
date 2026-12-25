@@ -51,7 +51,7 @@ function discordPanel(frame: PluginFrame, words: Words, report: DiscordPeopleRep
   const said = statusLine("discord-people");
   const rows = report.people.map((link) => {
     const account = el("span", "accounts");
-    account.append(el("span", "", link.name), el("span", "mono", link.userId));
+    account.append(el("span", "", link.name), el("span", "mono discord-id", link.userId));
     const unlink = twice(d.unlink, d.unlinkSure, (press) => {
       void runCommand(frame, press, said, words, "discord-unlink", { person: link.person.login });
     });
@@ -64,10 +64,13 @@ function discordPanel(frame: PluginFrame, words: Words, report: DiscordPeopleRep
       unlink,
     ]);
   });
+  // Six columns: the table reads at a width wider than a table's own, and scrolls in its pane.
+  const list = el("div", "discord-links");
+  list.append(table([w.person, d.kind, d.account, d.linkedAt, d.roles, ""], rows));
   return panel(
     d.title,
     muted(d.lead),
-    table([w.person, d.kind, d.account, d.linkedAt, d.roles, ""], rows),
+    list,
     ...(report.total > report.people.length
       ? [muted(w.more(String(report.people.length), String(report.total)))]
       : []),

@@ -343,6 +343,15 @@
   padding: var(--sc-space-4) 0;
 }
 
+.pl-messenger-discord-server-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sc-space-2) var(--sc-space-3);
+  min-width: 0;
+}
+
 .pl-messenger-discord-server:first-child {
   padding-top: 0;
 }
@@ -485,6 +494,21 @@
 
 .pl-messenger-when {
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Who is linked at Discord: six columns, an id among them that stays one word, so the table
+   reads at a width wider than a table's own and scrolls inside its pane on a phone. */
+.pl-messenger-discord-links {
+  min-width: 0;
+}
+
+.pl-messenger-discord-links .pl-messenger-table {
+  min-width: 50rem;
+}
+
+.pl-messenger-discord-id {
+  overflow-wrap: normal;
   white-space: nowrap;
 }
 

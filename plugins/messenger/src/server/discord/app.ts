@@ -207,8 +207,9 @@ export async function discordStatusOf(ctx: PluginContext): Promise<DiscordStatus
     ),
     secrets: { discordBotToken: botToken, discordClientSecret: clientSecret },
     app: app === null ? null : appView(app),
-    interactionsUrl: urls.interactions,
-    redirectUrl: urls.redirect,
+    // An address Discord cannot reach is not one to paste at its page.
+    interactionsUrl: address === "ok" ? urls.interactions : null,
+    redirectUrl: address === "ok" ? urls.redirect : null,
     installUrl: app === null ? null : installUrlOf(app.data.applicationId),
     servers,
     linked: {

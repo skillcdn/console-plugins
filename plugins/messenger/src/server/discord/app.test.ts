@@ -267,10 +267,14 @@ describe("discord-status", () => {
     expect(made.discord.calls).toHaveLength(0);
   });
 
-  it("says the address first, on a console Discord cannot reach", async () => {
-    const { report } = await status({ url: null });
-    expect(report).toMatchObject({ next: "address", interactionsUrl: null, redirectUrl: null });
-  });
+  it.each([null, "http://127.0.0.1:11199", "https://10.0.0.8"])(
+    "says the address first, on a console Discord cannot reach (%s)",
+    async (url) => {
+      const { report } = await status({ url });
+      // No address to paste at Discord's page either: it could send nothing there.
+      expect(report).toMatchObject({ next: "address", interactionsUrl: null, redirectUrl: null });
+    },
+  );
 
   it("says the bot's token next, as the console says each secret and never its value", async () => {
     const { report } = await status({ secrets: {} });
@@ -384,7 +388,7 @@ describe("discord-status", () => {
   it("says what is next in the caller's language", async () => {
     const { ctx } = setup({ caller: KEEPER_KO, secrets: SECRETS });
     const report = (await discordStatus.run(ctx, {})) as DiscordStatus;
-    expect(report.text).toMatch(/^다음: discord-connect/u);
+    expect(report.text).toMatch(/^연결 페이지에서 또는 `discord-connect`로 /u);
   });
 
   it("is the keeper's alone", async () => {

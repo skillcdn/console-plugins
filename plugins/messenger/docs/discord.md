@@ -38,6 +38,7 @@ The command `discord-connect`:
 The query `discord-status`, from the records and the console alone, asking nothing of Discord:
 
 - Whether Discord is on, each secret as the console says it, the application, the two addresses to paste and whether Discord has each, the link that adds the bot, each server, and how many people and agent accounts are linked.
+  No address is said where the console has no public https address, since Discord could send nothing there.
 - The next thing to do, the first not done of the capability, a public address, the bot's token, `discord-connect`, the client secret, the two addresses, a server the bot is in and a server accepted, as a code and a line in the caller's language (`next`, `text`).
 - The link that adds the bot asks for `bot` and `applications.commands` and for what it works with: to see channels, write, embed, attach and read back, to give roles, and to make a channel and private threads; never to administer, and never to mention everyone.
 

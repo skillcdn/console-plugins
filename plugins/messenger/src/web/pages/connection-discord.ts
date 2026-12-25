@@ -73,13 +73,15 @@ function serverBlock(frame: PluginFrame, words: Words, server: DiscordServerView
   // One line for every press of the server, kept over the drawing that follows a command.
   const said = statusLine(`discord-${guildId}`);
   const block = el("div", "discord-server");
-  block.append(
+  const head = el("div", "discord-server-head");
+  head.append(
     beside(
       el("span", "sc-name", server.name ?? guildId),
       el("span", "mono", guildId),
       badge(waiting ? w.waiting : d.connected, waiting ? "warning" : "success"),
     ),
   );
+  block.append(head);
   if (server.problem !== null) {
     block.append(callout(w.problem, `${server.problem} (${when(server.problemAt)})`, "warning"));
   }
@@ -115,6 +117,8 @@ function serverBlock(frame: PluginFrame, words: Words, server: DiscordServerView
     return block;
   }
 
+  // Connected, the way out stands at the right of its name, apart from what is saved below.
+  head.append(remove);
   const by = server.acceptedBy;
   const accounts = beside(
     badge(
@@ -169,7 +173,7 @@ function serverBlock(frame: PluginFrame, words: Words, server: DiscordServerView
     field(d.entrance, entrance, d.entranceHint),
   );
   const save = submitButton(d.save, "secondary");
-  const roles = form(muted(d.rolesLead), row, actions(save, remove), said);
+  const roles = form(row, actions(save), said);
   // Only what was changed is said, so that Discord is asked of nothing that stands as it was.
   const changed = (name: string, field: HTMLInputElement, kept: string | null) =>
     idOf(field) === (kept ?? "none") ? {} : { [name]: idOf(field) };
@@ -210,11 +214,14 @@ export function discordPanels(
   if (app?.botPublic === true) {
     parts.push(callout(d.botPublic.title, d.botPublic.body, "warning"));
   }
-  const address = (url: string | null, set: boolean): Node =>
-    beside(
-      el("span", "mono", url ?? DASH),
-      badge(set ? d.atDiscord : d.notAtDiscord, set ? "success" : "warning"),
-    );
+  // Whether Discord has an address is known once the application was read, and not before.
+  const address = (url: string | null, set: boolean | null): Node =>
+    set === null || url === null
+      ? el("span", "mono", url ?? DASH)
+      : beside(
+          el("span", "mono", url),
+          badge(set ? d.atDiscord : d.notAtDiscord, set ? "success" : "warning"),
+        );
   parts.push(
     factsBeside([
       [
@@ -234,11 +241,11 @@ export function discordPanels(
           badge(secret.set ? w.secretPasted : w.secretUnset, secret.set ? "success" : "warning"),
         ];
       }),
-      [d.interactions, address(status.interactionsUrl, app?.endpointSet === true)],
-      [d.redirect, address(status.redirectUrl, app?.redirectSet === true)],
+      [d.interactions, address(status.interactionsUrl, app === null ? null : app.endpointSet)],
+      [d.redirect, address(status.redirectUrl, app === null ? null : app.redirectSet)],
     ]),
   );
-  if (app === null || !app.endpointSet || !app.redirectSet) {
+  if (app !== null && (!app.endpointSet || !app.redirectSet)) {
     parts.push(muted(d.pasteHint));
   }
   const said = statusLine("discord-app");
@@ -260,7 +267,7 @@ export function discordPanels(
       button(d.addBot, () => frame.open(url), status.next === "install" ? "primary" : "secondary"),
     );
   }
-  tools.push(button(words.openSettings, () => frame.navigate(SETTINGS), "secondary", true));
+  tools.push(button(words.openSettings, () => frame.navigate(SETTINGS), "secondary"));
   parts.push(toolbar(...tools), said);
   if (installUrl !== null && status.servers.length === 0) {
     parts.push(muted(d.addBotHint));
@@ -275,6 +282,10 @@ export function discordPanels(
     panels.push(
       panel(
         d.servers,
+        // What a role and an id are is said once, over the servers that take them.
+        ...(status.servers.some((server) => server.state === "connected")
+          ? [muted(d.rolesLead)]
+          : []),
         status.servers.length === 0 ? empty(d.noServer) : list,
         ...(status.servers.some((server) => server.state === "pending")
           ? [muted(d.acceptHint)]

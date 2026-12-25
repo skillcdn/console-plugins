@@ -182,18 +182,19 @@ const EN: DiscordWords = {
       "Discord is off: an administrator turns outbound:discord.com on for this plugin to use it.",
     address: () => "The console needs a public https address before Discord can reach it.",
     bot_token: () =>
-      "Next: make an application at Discord's developer portal, with a bot that is not public, and have an administrator paste its bot token on this plugin's settings page.",
-    connect: () => "Next: run discord-connect, which reads the application by its bot's token.",
+      "Make an application at Discord's developer portal, with a bot that is not public; an administrator then pastes its bot token on the plugin's settings page.",
+    connect: () =>
+      "Read the application by its bot's token, on the Connection page or with `discord-connect`.",
     client_secret: () =>
-      "Next: have an administrator paste the application's client secret on this plugin's settings page; people link their accounts with it.",
+      "An administrator pastes the application's client secret on the plugin's settings page: people link their accounts with it.",
     endpoint: (url) =>
-      `Next: paste ${url} as the Interactions Endpoint URL at the application's page, then run discord-connect again.`,
+      `Paste ${url} as the Interactions Endpoint URL on the application's page at Discord, then read the application again, on the Connection page or with \`discord-connect\`.`,
     redirect: (url) =>
-      `Next: add ${url} to the redirects on the application's OAuth2 page, then run discord-connect again.`,
+      `Add ${url} to the Redirects on the application's OAuth2 page at Discord, then read the application again, on the Connection page or with \`discord-connect\`.`,
     install: () =>
-      "Next: add the bot to your server with the link, then run discord-connect again.",
+      "Add the bot to your server with the link, then read the application again, on the Connection page or with `discord-connect`.",
     accept: (servers) =>
-      `Next: an administrator of the console accepts the server (${servers}): discord-server <id> --accept.`,
+      `${servers} waits for an administrator of the console to accept it, on the Connection page or with \`discord-server <id> --accept\`.`,
     ready: () =>
       "Discord is set up. The workspace's own Discord server id, in the console's settings under Services, is to equal an accepted server's.",
   },
@@ -317,17 +318,19 @@ const KO: DiscordWords = {
       "Discord가 비활성 상태입니다. 사용하려면 관리자가 이 플러그인의 outbound:discord.com을 활성화하세요.",
     address: () => "Discord가 닿으려면 콘솔에 https 공개 주소가 있어야 합니다.",
     bot_token: () =>
-      "다음: Discord 개발자 포털에서 애플리케이션을 만들고 봇을 비공개로 둔 뒤, 관리자가 이 플러그인 설정 페이지에 봇 토큰을 붙여 넣으세요.",
-    connect: () => "다음: discord-connect를 실행하세요. 봇 토큰으로 애플리케이션을 읽습니다.",
+      "Discord 개발자 포털에서 애플리케이션을 만들고 봇을 비공개로 둔 뒤, 관리자가 플러그인 설정 페이지에 봇 토큰을 붙여 넣으세요.",
+    connect: () =>
+      "연결 페이지에서 또는 `discord-connect`로 애플리케이션을 읽으세요. 봇 토큰으로 읽습니다.",
     client_secret: () =>
-      "다음: 관리자가 이 플러그인 설정 페이지에 애플리케이션의 클라이언트 시크릿을 붙여 넣으세요. 사람들이 계정을 연결할 때 씁니다.",
+      "관리자가 플러그인 설정 페이지에 애플리케이션의 클라이언트 시크릿을 붙여 넣으세요. 사람들이 계정을 연결할 때 씁니다.",
     endpoint: (url) =>
-      `다음: 애플리케이션 페이지의 Interactions Endpoint URL에 ${asObject(url)} 붙여 넣고 discord-connect를 다시 실행하세요.`,
+      `Discord의 애플리케이션 페이지에서 Interactions Endpoint URL에 ${asObject(url)} 붙여 넣은 뒤, 연결 페이지에서 또는 \`discord-connect\`로 애플리케이션을 다시 읽으세요.`,
     redirect: (url) =>
-      `다음: 애플리케이션의 OAuth2 페이지 Redirects에 ${asObject(url)} 추가하고 discord-connect를 다시 실행하세요.`,
-    install: () => "다음: 링크로 봇을 서버에 넣고 discord-connect를 다시 실행하세요.",
+      `Discord의 애플리케이션 OAuth2 페이지에서 Redirects에 ${asObject(url)} 추가한 뒤, 연결 페이지에서 또는 \`discord-connect\`로 애플리케이션을 다시 읽으세요.`,
+    install: () =>
+      "링크로 봇을 서버에 넣은 뒤, 연결 페이지에서 또는 `discord-connect`로 애플리케이션을 다시 읽으세요.",
     accept: (servers) =>
-      `다음: 콘솔 관리자가 서버(${servers})를 수락하세요. discord-server <id> --accept.`,
+      `서버(${servers})가 콘솔 관리자의 수락을 기다립니다. 연결 페이지에서 또는 \`discord-server <id> --accept\`로 수락하세요.`,
     ready: () =>
       "Discord 설정이 끝났습니다. 콘솔 설정 › 서비스의 Discord 서버 ID가 수락한 서버의 ID와 같아야 합니다.",
   },

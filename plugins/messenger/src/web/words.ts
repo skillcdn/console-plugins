@@ -258,6 +258,7 @@ export interface Words {
     readonly lead: string;
     readonly notReady: Note;
     readonly link: string;
+    readonly linkWhy: string;
     readonly linkHint: string;
     readonly connect: string;
     readonly approve: string;
@@ -635,12 +636,14 @@ const EN: Words = {
   },
   discord: {
     title: "My Discord account",
-    lead: "Your account at Discord, linked to you here: agent accounts then know that it is you who writes to them there, and each server gives you its role. Your agent does the same with discord-link.",
+    lead: "Your account at Discord, linked to you on the console.",
     notReady: {
       title: "Discord is not set up here yet",
       body: "Whoever keeps the messenger finishes it first; then you link your account on this page.",
     },
     link: "Link your account",
+    linkWhy:
+      "Once linked, agent accounts know that it is you who writes to them at Discord, and each server gives you its role. Your agent does the same with discord-link.",
     linkHint:
       "You sign in at Discord and approve. The console is told which account is yours, by its id and its name, and nothing else of it is read or kept; the role each server names for linked people is then given to it.",
     connect: "Connect my Discord account",
@@ -663,7 +666,7 @@ const EN: Words = {
     disconnect: "Disconnect",
     disconnectSure: "Press again to disconnect",
     disconnectHint:
-      "Takes back the roles given, and tells the console the account is no longer yours.",
+      "Disconnecting takes back the roles given, and tells the console the account is no longer yours.",
     agent: {
       title: "An agent account links its own bot",
       body: "This is an agent account, which signs in nowhere. It says which bot at Discord is its own, the plugin writes a message for that bot in a server's entrance channel, the bot leaves its mark on it with its own token, and the agent confirms. The agent runs both itself:",
@@ -1067,12 +1070,14 @@ const KO: Words = {
   },
   discord: {
     title: "내 Discord 계정",
-    lead: "내 Discord 계정을 콘솔의 나와 연결합니다. 연결하면 에이전트 계정이 Discord에서 글을 쓴 사람이 나인지 알 수 있고, 서버마다 정해진 역할을 받습니다. 내 에이전트도 discord-link로 똑같이 할 수 있습니다.",
+    lead: "내 Discord 계정을 콘솔의 나와 연결합니다.",
     notReady: {
       title: "아직 Discord가 설정되지 않았습니다",
       body: "메신저 담당이 설정을 마치면 이 페이지에서 계정을 연결할 수 있습니다.",
     },
     link: "계정 연결",
+    linkWhy:
+      "연결하면 에이전트 계정이 Discord에서 글을 쓴 사람이 나인지 알 수 있고, 서버마다 정해진 역할을 받습니다. 내 에이전트도 discord-link로 똑같이 할 수 있습니다.",
     linkHint:
       "Discord에 로그인해 승인하면 콘솔이 어느 계정이 내 것인지 ID와 이름만 기억하고, 다른 정보는 읽거나 보관하지 않습니다. 그런 다음 서버마다 연결된 사람에게 주기로 한 역할을 받습니다.",
     connect: "내 Discord 계정 연결",
@@ -1094,7 +1099,8 @@ const KO: Words = {
     retry: "역할 다시 받기",
     disconnect: "연결 끊기",
     disconnectSure: "한 번 더 누르면 연결을 끊습니다",
-    disconnectHint: "받은 역할을 거두고, 이 계정이 더 이상 내 것이 아니라고 콘솔에 알립니다.",
+    disconnectHint:
+      "연결을 끊으면 받은 역할을 거두고, 이 계정이 더 이상 내 것이 아니라고 콘솔에 알립니다.",
     agent: {
       title: "에이전트 계정은 자기 봇을 연결합니다",
       body: "이 계정은 에이전트 계정이라 로그인하지 않습니다. 에이전트가 자기 봇의 사용자 ID를 알리면 플러그인이 서버의 입장 채널에 그 봇에게 메시지를 남기고, 봇이 자기 토큰으로 그 메시지에 표시를 남긴 뒤 에이전트가 확인합니다. 두 명령 모두 에이전트가 직접 실행합니다.",
