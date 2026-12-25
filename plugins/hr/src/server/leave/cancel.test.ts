@@ -114,6 +114,20 @@ describe("cancel", () => {
       "approved",
       "Only the first two days",
     ],
+    [
+      "allowed with a note past what a request keeps, the note cut at its end",
+      "approve",
+      "n".repeat(5000),
+      "cancelled",
+      `${"n".repeat(1999)}…`,
+    ],
+    [
+      "refused with a note past what a request keeps, the note cut at its end",
+      "reject",
+      "n".repeat(5000),
+      "approved",
+      `${"n".repeat(1999)}…`,
+    ],
   ] as const)(
     "writes on the request what its cancellation was answered with: %s",
     async (_what, option, given, state, note) => {
@@ -128,6 +142,29 @@ describe("cancel", () => {
       expect(stored(ctx)).toMatchObject({ state, note });
     },
   );
+
+  // The console holds a decider's own words to a line of its own length, which is not this
+  // plugin's to rely on: words past what a request keeps settle the cancellation all the same.
+  it("keeps the leave where the words its cancellation was answered in are more than a request keeps", async () => {
+    const theBoard = board();
+    const ctx = await korea(theBoard);
+    await annualCancelling(ctx, { cancel: "decision" });
+    const id = await approvedBy(ctx, theBoard, "2026-11-10");
+    const asked = await cancel.run(ctx.as(ALICE), { id });
+    theBoard.answer(asked.waiting ?? "", "own", MANAGER);
+    const decision = theBoard.decisions.get(asked.waiting ?? "");
+    if (decision === undefined) {
+      throw new Error("no decision was raised");
+    }
+    theBoard.decisions.set(decision.id, {
+      ...decision,
+      options: decision.options.map((option) =>
+        option.id === decision.answer?.option ? { ...option, label: "w".repeat(3000) } : option,
+      ),
+    });
+    await answered(ctx, decision.id);
+    expect(stored(ctx)).toMatchObject({ state: "approved", note: `${"w".repeat(1999)}…` });
+  });
 
   it("waits for whoever approved the leave, and finds its way to their list", async () => {
     const theBoard = board();

@@ -716,6 +716,38 @@ describe("the decision answered", () => {
     },
   );
 
+  // The decider's own words, of up to 120 characters, stand over a note of up to 2,000: the two
+  // are more than a request keeps, and the request waited for good on a decision already answered.
+  it("returns the request where the decider's own words and their note are more than it keeps, the note cut at its end", async () => {
+    theBoard.answer(decisionId, "own", MANAGER, "n".repeat(2000));
+    await answered(ctx, decisionId);
+    const kept = stored(ctx);
+    expect(kept).toMatchObject({ state: "returned", decidedBy: personOf(MANAGER).id });
+    expect(kept.note).toBe(`Only the first two days\n${"n".repeat(1975)}…`);
+    expect(kept.note).toHaveLength(2000);
+  });
+
+  // What a later console lets a decider write is not this plugin's to say: a note of any length
+  // settles the request, and a character of two halves is not left as one where the note is cut.
+  it.each([
+    ["an approval", "approve", "approved", "n".repeat(5000), `${"n".repeat(1999)}…`],
+    ["a rejection", "reject", "rejected", "n".repeat(5000), `${"n".repeat(1999)}…`],
+    [
+      "an approval cut inside a character",
+      "approve",
+      "approved",
+      `${"n".repeat(1998)}😀 and more`,
+      `${"n".repeat(1998)}…`,
+    ],
+  ] as const)(
+    "settles the request whatever the length of the note given with %s",
+    async (_what, option, state, note, kept) => {
+      theBoard.answer(decisionId, option, MANAGER, note);
+      await answered(ctx, decisionId);
+      expect(stored(ctx)).toMatchObject({ state, note: kept });
+    },
+  );
+
   it("ignores a decision it knows nothing of", async () => {
     await answered(ctx, "00000000-0000-7000-8000-00000000dead");
     expect(ctx.all("requests")[0]?.data).toMatchObject({ state: "requested" });

@@ -309,6 +309,20 @@ describe("the daily job, for a request left half done", () => {
     expect(said(ctx, "leave-approved")).toHaveLength(1);
   });
 
+  // A request a version before this one left waiting: the answer could not be written on it.
+  it("settles an answer whose words and note are more than a request keeps, which no delivery could write", async () => {
+    const { theBoard, clock, ctx, decisionId } = await waiting();
+    theBoard.answer(decisionId, "own", MANAGER, "n".repeat(2000));
+    clock.set(DAY_AFTER);
+    expect((await runDaily(ctx.as(CONSOLE))).finished).toBe(1);
+    expect(stored(ctx)).toMatchObject({
+      state: "returned",
+      note: `Only the first two days\n${"n".repeat(1975)}…`,
+    });
+    expect(said(ctx, "leave-returned")).toHaveLength(1);
+    expect((await runDaily(ctx.as(CONSOLE))).finished).toBe(0);
+  });
+
   it("goes on to the next step of the line, its decision raised once though the job runs twice", async () => {
     const { theBoard, clock, ctx, decisionId } = await waiting({ line: MANAGER_THEN_HR });
     theBoard.answer(decisionId, "approve", MANAGER);

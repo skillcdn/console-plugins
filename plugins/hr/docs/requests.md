@@ -78,6 +78,8 @@ The hook on `console:decision.answered`, reading the answer by the key the plugi
 - A decision goes to those the step asks, as `deciderIds`, in the language of the first of them; the console refusing them, it goes on up the person's managers, to the administrators and to HR, with a task to mend it, written by the hook where the hook raised the decision and by the daily job where a request did, since a call for a person writes no task on the board.
   A task the board refuses the hook is the daily job's to write too, at [its next run](balances.md#write-what-time-brings).
 - An answer by the person themselves sends the request back, and allowing the cancellation of their own leave keeps the leave, whether given on the page or through their agent, unless nobody else was asked.
+- What a decider said is kept as the request's note, within its 2,000 characters whatever the console let them write: their own words with the note under them, or the note alone, cut at its end and marked `…` where it is longer.
+  A text the record refused would leave the request waiting on a decision that cannot be answered again.
 - At the end of the line the request is written first, under its version, and the `use` line after it.
   A delivery that fails between the two leaves the request approved with no days taken, and the console delivers again: finding the request approved by that decision, the hook takes the days, and says `leave-approved` as it writes the line.
   Of two lines written at once the later steps back, so that one stands; a delivery that fails after the line and before the event leaves `leave-approved` unsaid, since a later one that said it could say it twice.
@@ -91,7 +93,8 @@ The hook on `console:decision.answered`, reading the answer by the key the plugi
 
 Tests: approves once though delivered twice, and in full where the request's write or the ledger's failed and the answer is delivered again; takes the days once where two deliveries run at once;
 an answer through an agent counts as its person's, and from the event alone where the decision cannot be read; goes on to the next step once though delivered twice; asks all of a step in turn, the days taken at the end alone;
-rejects at any step; returns; ignores a decision it knows nothing of; a person's answer to their own decision sent back, and to their own cancellation the leave kept; a refused decision goes on up, and a task asks once a day, at once from the hook, and from the job for a request and where the board refused the hook's.
+rejects at any step; returns, with the decider's words and a note that are together more than a request keeps; settles whatever the length of the note, by the hook and by the job where no delivery could;
+ignores a decision it knows nothing of; a person's answer to their own decision sent back, and to their own cancellation the leave kept; a refused decision goes on up, and a task asks once a day, at once from the hook, and from the job for a request and where the board refused the hook's.
 What the daily job finishes is tried with the job, in `jobs.test.ts`.
 
 ## Cancel a request

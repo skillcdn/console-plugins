@@ -60,6 +60,8 @@ export const names = z
   .refine((map) => Object.keys(map).length >= 1, "needs a name")
   .refine((map) => Object.keys(map).length <= 10, "has more than ten languages");
 const line = (max: number) => z.string().max(max);
+/** The most a request keeps of what was last said of it: a reason, or a decider's words. */
+export const NOTE_AT_MOST = 2000;
 const days = z.number().finite().min(-1000).max(1000);
 const time = z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/, "is a time as HH:MM");
 /** How long before its first day: a kind's notice, and the deadline of its cancelling. */
@@ -214,7 +216,7 @@ export const requests = defineCollection("requests", {
     asked: z.array(id).max(30),
     decidedBy: z.nullable(id),
     decidedAt: z.nullable(line(40)),
-    note: z.nullable(line(2000)),
+    note: z.nullable(line(NOTE_AT_MOST)),
     requestedBy: id,
     requestedAt: line(40),
     requestedVia: z.nullable(slug),

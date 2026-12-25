@@ -9,7 +9,7 @@
 import type { PluginContext, PluginHookEvent, PluginRecord } from "@skillcdn/console/plugin";
 import type { LeaveRequest, Person } from "../../shared/contracts.js";
 import { dayIn } from "../../shared/days.js";
-import { marks, people, requests } from "../collections.js";
+import { marks, NOTE_AT_MOST, people, requests } from "../collections.js";
 import { emit } from "../events.js";
 import {
   type Clock,
@@ -94,6 +94,21 @@ export function readAnswer(
     at: answer?.at ?? event.at,
     note: answer?.note ?? null,
   };
+}
+
+/**
+ * What a request keeps of what a decider said, within its bound. The console holds an answer's
+ * note to a length of its own, and the decider's own words stand over it: a text the record
+ * refused would leave the request waiting on a decision that cannot be answered again. A longer
+ * one is cut at its end, marked as cut, and never inside a character.
+ */
+function kept(text: string | null): string | null {
+  if (text === null || text.length <= NOTE_AT_MOST) {
+    return text;
+  }
+  const cut = text.slice(0, NOTE_AT_MOST - 1);
+  const last = cut.charCodeAt(cut.length - 1);
+  return `${last >= 0xd800 && last <= 0xdbff ? cut.slice(0, -1) : cut}…`;
 }
 
 /** The request a decision was raised for: its approval, else its cancellation. */
@@ -238,7 +253,7 @@ export async function settleAnswer(
   answer: Answer,
 ): Promise<boolean> {
   const by = answer.by ?? "console";
-  const note = answer.note;
+  const note = kept(answer.note);
   if (found.data.state === "requested" && found.data.decisionId === decisionId) {
     const current = found.data.steps[found.data.step];
     // Nobody approves their own leave. The decision is answered and cannot be asked again, so
@@ -293,7 +308,7 @@ export async function settleAnswer(
           state: "returned",
           decidedBy: answer.by,
           decidedAt: answer.at,
-          note: note === null ? answer.words : `${answer.words}\n${note}`,
+          note: kept(answer.note === null ? answer.words : `${answer.words}\n${answer.note}`),
         },
         { baseVersion: found.version },
       );
@@ -332,7 +347,7 @@ export async function settleAnswer(
         .records(requests)
         .update(
           found.id,
-          { state: "approved", note: note ?? answer.words },
+          { state: "approved", note: note ?? kept(answer.words) },
           { baseVersion: found.version },
         );
       await emit(ctx, "leave-kept", { requestId: found.id });
