@@ -2,7 +2,7 @@
 // HTML; the console's `sc-` classes for the look and the plugin's own `pl-hr-` classes beside them;
 // the formatters of a language; and the way a form runs a command, with its button held while
 // the command runs and the refusal shown under it in the words it came in.
-import type { PluginFrame } from "@skillcdn/console/plugin/web";
+import type { PersonPicture, PluginFrame } from "@skillcdn/console/plugin/web";
 import type {
   LeaveType,
   Part,
@@ -683,6 +683,14 @@ function initialOf(person: PersonBrief): string {
   return personLabel(person).trim().slice(0, 1).toUpperCase();
 }
 
+/**
+ * The classes of a face that is a picture: round for a person, and the console's soft square for
+ * an agent account (`sc-avatar-drawn`), as the console's own pages show one.
+ */
+export function faceClass(size: string, kind: PersonPicture["kind"]): string {
+  return `sc-avatar sc-avatar-${size}${kind === "agent" ? " sc-avatar-drawn" : ""} avatar`;
+}
+
 /** A person's face: their picture through the bridge, the initial until then and where they have none. */
 export function avatar(
   frame: PluginFrame,
@@ -697,10 +705,10 @@ export function avatar(
   node.title = personLabel(person);
   void frame.people
     .picture(person.id)
-    .then((address) => {
-      if (address !== null) {
-        const image = el("img", `sc-avatar sc-avatar-${size} avatar`);
-        image.src = address;
+    .then((picture) => {
+      if (picture !== null) {
+        const image = el("img", faceClass(size, picture.kind));
+        image.src = picture.src;
         image.alt = "";
         image.title = personLabel(person);
         node.replaceWith(image);

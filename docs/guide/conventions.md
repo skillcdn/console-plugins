@@ -166,6 +166,7 @@ What goes through each door, and why, is a third cell of the row or, where the d
   A widget pads nothing of its own, since the console's box does.
   A stylesheet styles only the plugin's own classes, never a console's by a descendant selector (`.pl-hr-panel .sc-input` is refused).
 - A page has a head (`sc-page-head`) and each of its sections is a pane (`sc-panel`), with the console's view switch (`sc-subtabs`), facts, avatars (`frame.people.picture`), progress bars and empty states; it pads itself by `--sc-space-4`, and a calendar starts its week on `frame.context.workspace.firstDay`.
+  A picture is answered as `{ src, kind }`: an agent account's face takes `sc-avatar-drawn` beside `sc-avatar`, as the console's own pages show one.
 - A widget declares the `sizes` it comes in, one of them at most four cells across.
   It lays itself out for the room its frame has, not for the name of its size, since a console may give one size boxes of different shapes.
   It reads that room from the frame's own viewport, on `frame.onSize` and on a resize.

@@ -5,9 +5,10 @@ Read it before you change the manifest's `console` range or `dataVersion`, and b
 
 ## The console it runs on
 
-The README says the console the manifest asks for, the first of its line, and what that line refuses.
-Console 0.8.0 answers a call on a plugin that waits for consent to its new version with a code of its own, `plugin.needs_consent`, which the messenger reads as HR being off.
-No console before that line runs this version, so what one of them did otherwise is said nowhere here.
+The README says the console the manifest asks for, and why that one.
+A console of the 0.8 line answers a call on a plugin that waits for consent to its new version with a code of its own, `plugin.needs_consent`, which the messenger reads as HR being off.
+From 0.8.1 it refuses a call whose secret holds no value to use with `plugin.secret_unset`, by which the bot token kept from before it was kept per workspace is found and moved; a console of 0.8.0 says that in words the messenger no longer reads, so the manifest asks for 0.8.1.
+No console before runs this version, so what one of them did otherwise is said nowhere here.
 
 ## An upgrade of the records
 

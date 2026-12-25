@@ -68,7 +68,9 @@ describe("the bot's token of a workspace", () => {
 
   it("is moved under its workspace where the console holds it from before it was kept by one", async () => {
     const { ctx, slack } = refusedOnce(
-      new PluginRefusal("plugin.forbidden", "the secret slackBotToken is not set"),
+      new PluginRefusal("plugin.secret_unset", "slackBotToken holds no value to use", {
+        secret: "slackBotToken",
+      }),
     );
     await call(ctx, "auth.test", {}, bot(TEAM));
     expect(slack.of("auth.test")).toHaveLength(2);
@@ -77,6 +79,8 @@ describe("the bot's token of a workspace", () => {
 
   it.each([
     ["plugin.forbidden", "outbound:slack.com is not turned on"],
+    // What a console of before 0.8.1 said of a secret with no value: no longer read as one.
+    ["plugin.forbidden", "the secret slackBotToken is not set"],
     ["plugin.timeout", "the call took over ten seconds"],
   ])(
     "stays where it is, and the call is made once, where the console refuses with %s",

@@ -1,13 +1,26 @@
 // A day and an instant on the pages, by the console's one rule: the month in short and the day,
 // the hour and the minute after an instant's, and the year only where it is not this one.
 import { describe, expect, it } from "vitest";
-import { formattersFor, spanText } from "./ui.js";
+import { faceClass, formattersFor, spanText } from "./ui.js";
 import { wordsFor } from "./words.js";
 
 // Built from the parts of the clock that runs the test, so that the hour reads the same anywhere.
 const now = new Date(2026, 10, 17, 9, 0);
 const korean = formattersFor("ko", wordsFor("ko"), now);
 const english = formattersFor("en", wordsFor("en"), now);
+
+describe("a face that is a picture", () => {
+  it.each([
+    ["person", "md", "sc-avatar sc-avatar-md avatar"],
+    ["agent", "md", "sc-avatar sc-avatar-md sc-avatar-drawn avatar"],
+    ["agent", "xs", "sc-avatar sc-avatar-xs sc-avatar-drawn avatar"],
+  ] as const)(
+    "is round for a person and the console's soft square for an agent account: %s, %s",
+    (kind, size, classes) => {
+      expect(faceClass(size, kind)).toBe(classes);
+    },
+  );
+});
 
 describe("a day as the pages write it", () => {
   it("leaves the year out of a day of this year", () => {

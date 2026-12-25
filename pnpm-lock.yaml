@@ -165,8 +165,8 @@ settings:
 catalogs:
   default:
     '@skillcdn/console':
-      specifier: ^0.8.0
-      version: 0.8.0
+      specifier: ^0.8.1
+      version: 0.8.1
     '@types/node':
       specifier: ^24.19.5
       version: 24.19.5
@@ -198,7 +198,7 @@ importers:
         version: 0.8.0
       '@skillcdn/console':
         specifier: 'catalog:'
-        version: 0.8.0(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        version: 0.8.1(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       esbuild:
         specifier: 'catalog:'
         version: 0.28.2
@@ -216,7 +216,7 @@ importers:
     devDependencies:
       '@skillcdn/console':
         specifier: 'catalog:'
-        version: 0.8.0(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        version: 0.8.1(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@types/node':
         specifier: 'catalog:'
         version: 24.19.5
@@ -234,7 +234,7 @@ importers:
     devDependencies:
       '@skillcdn/console':
         specifier: 'catalog:'
-        version: 0.8.0(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        version: 0.8.1(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@types/node':
         specifier: 'catalog:'
         version: 24.19.5
@@ -276,7 +276,7 @@ importers:
     devDependencies:
       '@skillcdn/console':
         specifier: 'catalog:'
-        version: 0.8.0(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        version: 0.8.1(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@types/node':
         specifier: 'catalog:'
         version: 24.19.5
@@ -749,8 +749,8 @@ packages:
     resolution: {integrity: sha512-eSlUf/287DON7XB/QLlyJxeHCpzKqGUhc3Z+gO1cKJJEEaxLeEfjgTZE4aSMHbhULw2+BtfCYyji+BFHsXcScw==}
     engines: {node: '>=24'}
 
-  '@skillcdn/console@0.8.0':
-    resolution: {integrity: sha512-ytHPdIdRWkTyI05ZeCLGOZlsywZVcTXfqhnh3bItkiWLylV0vcFW6zWKyN9YrRi8HK8CL+Hb4ua/xvJiFDUM6A==}
+  '@skillcdn/console@0.8.1':
+    resolution: {integrity: sha512-ei25VtgdFJw1y1qoh1Nm7eDlpZCkbXoGaSwIyn/3oBKaM6FW/ODyK1FEayAnILaZ9knqlXjbdXzXVraO+JNU2A==}
     engines: {node: '>=24'}
     hasBin: true
     peerDependencies:
@@ -2129,7 +2129,7 @@ snapshots:
     dependencies:
       '@skillcdn/core': 0.8.0
 
-  '@skillcdn/console@0.8.0(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@skillcdn/console@0.8.1(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
       '@skillcdn/cli': 0.8.0
       '@skillcdn/core': 0.8.0

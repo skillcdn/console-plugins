@@ -2,7 +2,7 @@
 // a page drawn again after a command of its own.
 import type { PluginFrame } from "@skillcdn/console/plugin/web";
 import { describe, expect, it, vi } from "vitest";
-import { DASH, dateTimeIn, runCommand, runInPlace, watch } from "./ui.js";
+import { DASH, dateTimeIn, faceClass, runCommand, runInPlace, watch } from "./ui.js";
 import { wordsFor } from "./words.js";
 
 // Built from the parts of the clock that runs the test, so that the hour reads the same anywhere.
@@ -29,6 +29,18 @@ describe("an instant as the pages write it", () => {
   it("reads a language it does not know as English", () => {
     expect(dateTimeIn("not a tag", now)(thisYear)).toBe("Nov 16, 2:04 PM");
   });
+});
+
+describe("a face that is a picture", () => {
+  it.each([
+    ["person", "sc-avatar sc-avatar-sm avatar"],
+    ["agent", "sc-avatar sc-avatar-sm sc-avatar-drawn avatar"],
+  ] as const)(
+    "is round for a person and the console's soft square for an agent account: %s",
+    (kind, classes) => {
+      expect(faceClass("sm", kind)).toBe(classes);
+    },
+  );
 });
 
 describe("a page that hears of a change", () => {

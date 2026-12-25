@@ -47,12 +47,13 @@ function tokenOf(auth: Exclude<SlackAuth, "none">): SecretUse {
     : { name: BOT_TOKEN, key: auth.team, as: "bearer" };
 }
 
-/** The console's refusal of a call whose secret holds no value. */
-function isUnset(error: unknown): boolean {
-  const { code, message } = (error ?? {}) as { code?: unknown; message?: unknown };
-  return (
-    code === "plugin.forbidden" && typeof message === "string" && message.includes("is not set")
-  );
+/**
+ * The console's refusal of a call whose secret holds no value to use: never set, forgotten, past
+ * its expiry, or sealed under a key the deployment no longer has. By its code alone, and whatever
+ * `ctx.secrets.has` said of it: a value the deployment cannot open is kept, and refused here.
+ */
+export function isUnset(error: unknown): boolean {
+  return (error as { readonly code?: unknown } | null)?.code === "plugin.secret_unset";
 }
 
 /** What Slack said was wrong in what it was given: where (a JSON pointer) and why, in its words. */

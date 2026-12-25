@@ -2,7 +2,7 @@
 // HTML; the console's `sc-` classes for the look and the plugin's own `pl-messenger-` classes
 // beside them; instants formatted in the reader's language; and the way a button runs a command,
 // held while it runs, the refusal said beside it in the words it came in.
-import type { PluginFrame } from "@skillcdn/console/plugin/web";
+import type { PersonPicture, PluginFrame } from "@skillcdn/console/plugin/web";
 import type { PersonBrief } from "../shared/contracts.js";
 import type { Words } from "./words.js";
 
@@ -439,6 +439,14 @@ export function personLabel(person: PersonBrief): string {
   return person.name ?? person.login;
 }
 
+/**
+ * The classes of a face that is a picture: round for a person, and the console's soft square for
+ * an agent account (`sc-avatar-drawn`), as the console's own pages show one.
+ */
+export function faceClass(size: string, kind: PersonPicture["kind"]): string {
+  return `sc-avatar sc-avatar-${size}${kind === "agent" ? " sc-avatar-drawn" : ""} avatar`;
+}
+
 /** A person's face: their picture through the bridge, the initial until then and where they have none. */
 export function avatar(frame: PluginFrame, person: PersonBrief): HTMLElement {
   const node = el(
@@ -449,10 +457,10 @@ export function avatar(frame: PluginFrame, person: PersonBrief): HTMLElement {
   node.title = personLabel(person);
   void frame.people
     .picture(person.id)
-    .then((address) => {
-      if (address !== null) {
-        const image = el("img", "sc-avatar sc-avatar-sm avatar");
-        image.src = address;
+    .then((picture) => {
+      if (picture !== null) {
+        const image = el("img", faceClass("sm", picture.kind));
+        image.src = picture.src;
         image.alt = "";
         image.title = personLabel(person);
         node.replaceWith(image);

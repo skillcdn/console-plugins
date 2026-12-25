@@ -128,6 +128,6 @@ Read the skill first: the package ships it (`skills/messenger/SKILL.md`), and th
 - A public address over https (`PUBLIC_URL`) that Slack can reach: Slack posts the presses to the endpoint `slack` and sends the installer back to `slack-oauth` under it.
 - Outbound https to `slack.com` and `hooks.slack.com`, and to `files.slack.com` where a decision's pictures are sent.
 - `AUTH_SECRET`, which the console seals the secret settings with.
-- Console 0.8.0 or later, before 0.9.0, as the manifest's `console` says: the first of its line, which refuses a plugin built for the 0.7 line.
+- Console 0.8.1 or later, before 0.9.0, as the manifest's `console` says: the first that refuses a call whose secret holds no value by a code of its own, which the messenger reads.
 
-What 0.8.0 answers beside, what an upgrade of the records does, what was measured on a real Slack workspace since the first release and what is not measured yet: [deployment](docs/deployment.md).
+What a console of the line answers beside, what an upgrade of the records does, what was measured on a real Slack workspace since the first release and what is not measured yet: [deployment](docs/deployment.md).
