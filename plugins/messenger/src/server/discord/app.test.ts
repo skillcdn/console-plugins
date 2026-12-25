@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import type { DiscordStatus } from "../../shared/contracts.js";
 import { discordConnect, discordStatus } from "../index.js";
 import {
+  applicationWith,
   BOSS,
   calling,
   DISCORD_AGENT_BOT,
@@ -39,22 +40,6 @@ import { discordApps } from "./records.js";
 const PEOPLE = [MINSU, BOSS, HANA, NOMAIL, NURI];
 const setup = (options: SetupOptions = {}) =>
   plain({ capabilities: DISCORD_ON, people: PEOPLE, ...options });
-
-/** The application as Discord answers it, with what a test says of it. */
-const applicationWith = (more: Record<string, unknown>) => ({
-  "GET /applications/@me": () => ({
-    body: {
-      id: DISCORD_APP,
-      name: "Console",
-      verify_key: DISCORD_PUBLIC_KEY,
-      bot_public: false,
-      bot: { id: DISCORD_BOT },
-      interactions_endpoint_url: null,
-      redirect_uris: [],
-      ...more,
-    },
-  }),
-});
 
 const SECRETS = {
   discordBotToken: "test-discord-bot-value",

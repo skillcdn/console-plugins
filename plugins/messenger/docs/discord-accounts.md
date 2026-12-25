@@ -91,7 +91,7 @@ A link is made by its holder alone, so somebody who does not know of it is never
 
 `discord/notices.ts` says when each stands, and nobody is asked what they cannot do:
 
-- A person is asked while a server is accepted and a sign-in can be begun: the application read, its client secret set.
+- A person is asked while a server is accepted and a sign-in can be begun and come back: the application read, its client secret set, and the address a sign-in returns to among those Discord has for it, without which Discord refuses the person at its own page.
 - An agent account is asked while an accepted server has a place for its bot: a role for agent accounts or the agents' channel, and the entrance a bot proves itself in.
   Elsewhere a bot would be linked to no effect, and an account that has none would be asked for nothing.
 - Whoever is linked is said first (`clear` with `people`, five thousand a call), and the notice shown after: shown first, the console would tell them of what they have done.

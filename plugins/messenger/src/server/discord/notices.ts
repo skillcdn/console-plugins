@@ -2,8 +2,8 @@
 // `notices`): a person their own account, an agent account its bot. The console finds whom a
 // notice is for, shows it, tells of it once and takes it away from whoever closes it; the plugin
 // says only when each stands and for whom it is over. Nobody is asked what they cannot do: a
-// person while no server is accepted or a sign-in cannot be begun, an agent account while no
-// accepted server has a place for one. Who is linked is said before a notice is shown, so that
+// person while no server is accepted or a sign-in cannot be begun or come back, an agent account
+// while no accepted server has a place for one. Who is linked is said before a notice is shown, so that
 // nobody is told of what they have done; and since each word may be said again to no effect, the
 // hour says all of it again, for whatever a call missed. The console keeps for whom a notice is
 // over while it stands for nobody too, so a link dropped is said whoever is asked at that moment.
@@ -33,12 +33,15 @@ export const takesAgents = (server: DiscordServerRecord): boolean =>
 
 /** Who can link now, and so who is asked to: by the kind of account. */
 export async function askedOf(ctx: PluginContext): Promise<Readonly<Record<Kind, boolean>>> {
-  if (!discordOn(ctx) || (await discordAppOf(ctx)) === null) {
+  const app = discordOn(ctx) ? await discordAppOf(ctx) : null;
+  if (app === null) {
     return { person: false, agent: false };
   }
   const servers = await connectedServers(ctx);
   return {
-    person: servers.length > 0 && (await ctx.secrets.has(CLIENT_SECRET)),
+    // A sign-in needs the client secret to be begun, and Discord to have the address it comes
+    // back to: without it Discord refuses the person at its own page.
+    person: servers.length > 0 && app.data.redirectSet && (await ctx.secrets.has(CLIENT_SECRET)),
     agent: servers.some(takesAgents),
   };
 }

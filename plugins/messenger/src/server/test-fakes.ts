@@ -626,6 +626,22 @@ export const discordRefusal = (status: number, code: number): DiscordReply => ({
 });
 
 /** A Discord for a test: the routes it gives, the usual answers for the rest, every call kept. */
+/** The application as Discord answers it, with what a test says of it. */
+export const applicationWith = (more: Record<string, unknown>) => ({
+  "GET /applications/@me": () => ({
+    body: {
+      id: DISCORD_APP,
+      name: "Console",
+      verify_key: DISCORD_PUBLIC_KEY,
+      bot_public: false,
+      bot: { id: DISCORD_BOT },
+      interactions_endpoint_url: null,
+      redirect_uris: [],
+      ...more,
+    },
+  }),
+});
+
 export function fakeDiscord(
   given: Readonly<Record<string, (call: DiscordCall) => DiscordReply>> = {},
   options: { readonly sealed?: Readonly<Record<string, SealOutcome>> } = {},

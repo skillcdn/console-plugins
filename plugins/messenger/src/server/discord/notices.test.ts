@@ -9,6 +9,7 @@ import { discordBot, discordConnect, discordServer, discordUnlink, hooks } from 
 import {
   AGENT_ROLE,
   AGENTS_CHANNEL,
+  applicationWith,
   BOSS,
   CONSOLE,
   calling,
@@ -19,6 +20,7 @@ import {
   discordLinked,
   discordMade,
   discordServerOf,
+  fakeDiscord,
   GUILD,
   HANA,
   KEEPER,
@@ -41,6 +43,14 @@ const setup = (options: SetupOptions = {}) =>
   plain({ capabilities: DISCORD_ON, people: PEOPLE, caller: CONSOLE, ...options });
 const ACCOUNT = LINK_NOTICES.person;
 const BOT = LINK_NOTICES.agent;
+/** A set-up whose Discord has the address a sign-in comes back to, as one read again finds it. */
+async function ready(options: SetupOptions = {}) {
+  const redirect = await setup().ctx.endpoints.url("discord-oauth");
+  return setup({
+    ...options,
+    discord: fakeDiscord(applicationWith({ redirect_uris: [redirect] })),
+  });
+}
 /** A server that names nothing for agent accounts: no role, no channel of theirs. */
 const NO_AGENTS = { agentRoleId: null, agentsChannelId: null } as const;
 /** The secrets without the application's client secret, which a person's sign-in waits for. */
@@ -78,6 +88,22 @@ describe("who is asked to link at Discord", () => {
     await keepLinkNotices(ctx);
     expect(notices.standsFor(ACCOUNT, HANA.id)).toBe(false);
     expect(notices.calls).toEqual([`clear ${ACCOUNT}`, `clear ${BOT}`]);
+  });
+
+  // Discord refuses a sign-in that comes back to an address its application does not list: the
+  // press would lead a person to Discord's refusal. A bot is linked by its mark, and needs none.
+  it("is no person while Discord does not have the address a sign-in comes back to, and the agent accounts all the same", async () => {
+    const { ctx, notices } = setup();
+    await discordServerOf(ctx);
+    const [app] = (await ctx.records("discord-apps").list({ limit: 1 })).items;
+    await ctx.records("discord-apps").update(app?.id ?? "", { redirectSet: false });
+    expect(await askedOf(ctx)).toEqual({ person: false, agent: true });
+    await keepLinkNotices(ctx);
+    expect(notices.standsFor(ACCOUNT, HANA.id)).toBe(false);
+    expect(notices.standsFor(BOT, NURI.id)).toBe(true);
+    await ctx.records("discord-apps").update(app?.id ?? "", { redirectSet: true });
+    await keepLinkNotices(ctx);
+    expect(notices.standsFor(ACCOUNT, HANA.id)).toBe(true);
   });
 
   it.each([
@@ -137,7 +163,7 @@ describe("who is asked to link at Discord", () => {
   });
 
   it("is said again with the hour, and nothing where Discord is off", async () => {
-    const { ctx, notices } = setup();
+    const { ctx, notices } = await ready();
     await discordServerOf(ctx, NO_AGENTS);
     await keepDiscord(ctx);
     expect(notices.calls).toEqual([`show ${ACCOUNT}`, `clear ${BOT}`]);
@@ -262,7 +288,7 @@ describe("a server, and who is asked", () => {
   });
 
   it("asks the people once the application is read again with its client secret set", async () => {
-    const { ctx, notices } = setup({ caller: KEEPER });
+    const { ctx, notices } = await ready({ caller: KEEPER });
     await discordServerOf(ctx, NO_AGENTS);
     await discordConnect.run(ctx, {});
     expect(notices.standsFor(ACCOUNT, HANA.id)).toBe(true);
