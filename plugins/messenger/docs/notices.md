@@ -5,14 +5,16 @@ Read it before you change `notices.ts`, the hooks on the boards' events, the job
 
 ## Send on to a member what the console told them of
 
-Who starts it: the console, on the boards' events of the projects the messenger is placed on and on an agent account standing otherwise.
+Who starts it: the console, on the boards' events of the projects the messenger is placed on, on an agent account standing otherwise, and on two events of no project that it tells members of: what a plugin has to say to them, and how who is in is checked.
 
 ### Whom it is sent to
 
 The hooks `console:task.created`, `console:task.updated`, `console:task.moved`, `console:task.commented`, `console:task.archived`, `console:run.ended`, `console:decision.raised`, `console:decision.addressed`,
-`console:decision.answered`, `console:agent.state_changed` and `console:agent.sign_in_ending`, each handed whom the console told of the event and under which kind (`data.told`, with `notifications:read`):
+`console:decision.answered`, `console:agent.state_changed`, `console:agent.sign_in_ending`, `console:plugin.notified` and `console:workspace.directory_changed`, each handed whom the console told of the event and under which kind (`data.told`, with `notifications:read`):
 
 - The list read as data, each entry held to its shape and to a kind the messenger has words for, a hundred at most, nobody where an event carries none.
+- A kind the messenger has no words for, one a later console tells under, read as what the event itself says where that is true whoever reads it: a task changed, moved, commented or put away is sent on as that, and turned off as that.
+  A task given, a decision and an agent account say what their reader is to the thing, which such a kind does not, so those are sent on to nobody.
 - The event sent on to each of them and to nobody else, never to one the console woke itself (`woken`), an agent account, and not what the member keeps out of Slack.
 
 Who is told is not worked out here: no owner, worker, decider or manager is read for it, and whoever made the change, a project turned off and a task's bell are the console's, already in the list ([ADR-0017](../../../docs/adr/messenger.md)).
@@ -27,14 +29,16 @@ What happened is said by the kind each was told under:
 - Changed (the fields the event names, by their names, and in a message sent at once, where the console says what each was and became, `changes`:
   the title, the priority, the start and due days, the category, the reviewer and the workers as `before → after`, the workers by name, and the description's lines that changed as a diff in a block of code, `-` taken out and `+` put in, eight lines and 1,000 characters at most, fewer where `&`, `<` and `>` escaped for Slack would run past the block, then how many more, with the console's page).
 - Commented (in a message sent at once the comment's first lines in Slack's markup, six lines and 600 characters at most, cut at a line with the console's page, read whole with `comments.get` by the id the event names, the first line the event quotes where it cannot be read).
+- A comment that names them, on whatever task, and the words of a verdict that do (`mentioned`, the console's ADR-0338): said as a comment is, its words under it, and counted on its own in the day's message.
 - Or put away.
 - A run of theirs the console ended, not heard from, as the part below says.
 - A decision waiting, also where the console tells it under the member's agent accounts, which is an agent account's decision for whom it reports to.
 - A decision of theirs answered, the option quoted, and the answerer's note under it in a message sent at once.
 - How an agent account stands, and that its sign-in to its product ends within days, with what it does about it and the day, written by Slack in each reader's time zone (the console's ADR-0261).
+- What a plugin has to say to them, as the part below says.
+- For an administrator, how who is in is checked, as the part after it says.
 
 The day's message says none of what a message sent at once says beyond the line.
-The console's kind `workspace`, who is in that can no longer be checked, is told by an event of no project that the console hands no plugin, so the messenger offers no choice of it and its administrators read it in the console's own list.
 
 The task is read once for its name (`tasks.get`).
 What a message sent at once asks of a decision that waits, and how it is drawn again once the decision is answered, is on [decisions](decisions.md#a-decision-that-waits-asked-in-a-message-sent-at-once).
@@ -49,6 +53,26 @@ A run of theirs the console ended, not heard from (`console:run.ended` with the 
   which is not said of one taken by another, up for review or done since, where a take would end another's run or be refused, nor in a day's message of one the reader was told moved, went up for review or was put away after.
 - In a message sent at once the task's priority, due day and state as it stands now, without its description.
 - Nothing of it under any other kind, and an end of a run the console were to tell under `ready` for another reason said as a task ready to begin.
+
+### What a plugin has to say
+
+A notice of a plugin's, the messenger's own among them, that the console told members of (`console:plugin.notified`, under `plugin`, the console's ADR-0337):
+
+- The notice by its name, in the reader's language where the plugin wrote it in that, else in English, else as it has it, and the plugin by its key, which is all the console says of it.
+- Its name the link to the page of the plugin the notice is seen to on, or to the front page, where one that is only read stands.
+- Never the values it was shown with, which are each member's own and are not in the event.
+- The event read as data: a notice that is no object, has no name or one longer than 1,000 characters, and a plugin whose key is none, tell nobody; a page that is no key leads to the front page, so that an address holds a key and nothing else.
+
+### How who is in is checked
+
+For whoever administers the console, how the reading of a directory of who is in stands (`console:workspace.directory_changed`, under `workspace`, the console's ADR-0243):
+
+- The directory by the provider it is of, the organization at GitHub or the Google Workspace directory, the link to the workspace's settings, where it is seen to.
+- How it stands in a few words: not read for hours, its grant taken back (`failing` with the reason `revoked`), not connected, connected, with whoever did it, or read again.
+- Under one that is not read or not connected, what that comes to and what to do: whoever left since is still in.
+- A state or a provider a later console names said plainly, and an event that says no state told to nobody.
+
+In the day's message a directory is one thing by its provider, said as it stands last, beside an agent account that stands otherwise.
 
 ### The pictures of a comment, a verdict and a run's closing words
 
@@ -79,7 +103,8 @@ Where blocks are not read, a notification, the same in one sentence, what happen
 In the workspace the project is told in where they have an account there, else the default, else another they have one in; a link to the page, and a button that turns off, for Slack, what let the message through, but on a decision asked with its options, whose buttons are its answers alone ([ADR-0023](../../../docs/adr/messenger-messages.md)); or kept for the day's message.
 Each event sent once, by its id in `deliveries`, kept by whom it was sent to, so that a retry tells nobody twice.
 
-Tests: `notices.test.ts`, "a task's events", "a run the console ended", "decisions and agent accounts", "what a message sent at once says beyond its line", "a decision's files and pictures", "the pictures of a comment, a verdict and a run's closing words"; `slack/markdown.test.ts`; `pieces.test.ts`, "a file's name, in a run's closing words".
+Tests: `notices.test.ts`, "a task's events", "a run the console ended", "decisions and agent accounts", "a comment that names its reader", "a kind the messenger has no words for", "what a plugin has to say to members", "how who is in is checked", "what a message sent at once says beyond its line", "a decision's files and pictures",
+"the pictures of a comment, a verdict and a run's closing words"; `slack/markdown.test.ts`; `pieces.test.ts`, "a file's name, in a run's closing words".
 
 ## Send the day's message
 
@@ -108,7 +133,8 @@ Who starts it: every member (`defaultRole`), on My Slack notifications or throug
   - the defaults again.
 - The query `notices`, with the console's own settings of the caller read in their call (`ctx.console.notifications.settings`: the kinds, the projects turned off, whether their own agents count; none where the console does not say) and whether they are an agent account, to which nothing is sent.
 - Each the caller's own, as a person or through their agent, refused to the console itself.
-- Whoever never chose is sent everything the console tells them, as it happens, which for a person who chose nothing in the console is their agent accounts, the decisions addressed to them and the tasks up for their verdict, with the verdict on their own.
+- Whoever never chose is sent everything the console tells them, as it happens, which for a person who chose nothing in the console is their agent accounts, the decisions addressed to them, the tasks up for their verdict, with the verdict on their own, a comment that names them, what a plugin has to say to them and, for an administrator, how who is in is checked.
+- The page shows the choice of what the console tells an administrator alone, `workspace`, to an administrator (`administrator` of the query), and a save by anyone else leaves it as it stands.
 - A message's button, answered within the press, turning off for the presser what let it through, which a decision asked with its options does not carry, one sent with it before still turning it off.
 
 What a member is told at all, a project turned off and whether their own agents count are the console's settings, which the page leads to and nothing here changes:

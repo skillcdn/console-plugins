@@ -288,10 +288,13 @@ export interface ActivityRow {
  * What a member is told of in a direct message: the console's kinds of notification (ADR-0017),
  * by the console's own names, since the console decides who is told of what and the messenger
  * sends that on. A task given to them; one they are at work on ready to begin; one up for their
- * verdict, or one they work on or own back from review with its verdict; one they own moved; one of theirs changed, commented or put away; a decision waiting for them; one they
- * raised answered; an agent account that reports to them standing otherwise. Written out here and
- * held equal to the console's `NOTIFICATION_KINDS` by a test: the module that exports them is
- * the console's whole API, which a bundle of the plugin's has no use for.
+ * verdict, or one they work on or own back from review with its verdict; one they own moved; one
+ * of theirs changed; a comment that names them, on whatever task; one of theirs commented or put
+ * away; a decision waiting for them; one they raised answered; an agent account that reports to
+ * them standing otherwise; what a plugin has to say to them; and, for an administrator, how the
+ * check of who is in stands. Written out here and held equal to the console's
+ * `NOTIFICATION_KINDS` by a test: the module that exports them is the console's whole API, which
+ * a bundle of the plugin's has no use for.
  */
 export const NOTICE_KINDS = [
   "assigned",
@@ -299,26 +302,19 @@ export const NOTICE_KINDS = [
   "review",
   "moved",
   "changed",
+  "mentioned",
   "commented",
   "archived",
   "decision",
   "answered",
   "agent",
-] as const satisfies readonly NotificationKind[];
-
-/**
- * The console's kinds the messenger does not send on, not offered on the page, so that nothing is
- * chosen that never comes; the console's own list tells of them. `mentioned`, a comment that
- * names its reader, and `plugin`, what a plugin has to say to them, are a console 0.8.2's, which
- * the messenger has no words for yet; `workspace`, who is in that can no longer be checked, is
- * told of by `workspace.directory_changed`, an event of no project the messenger has no hook on.
- */
-export const NOTICE_KINDS_NOT_CARRIED = [
-  "mentioned",
   "plugin",
   "workspace",
 ] as const satisfies readonly NotificationKind[];
 export type NoticeKind = (typeof NOTICE_KINDS)[number];
+
+/** The kind the console tells an administrator under, and nobody else: how who is in is checked. */
+export const ADMINISTRATORS_KIND = "workspace" satisfies NoticeKind;
 
 /**
  * What a member turns off for Slack beside a kind: the tasks whose notifications they turned on
@@ -336,9 +332,11 @@ export type NoticeChoice = (typeof NOTICE_CHOICES)[number];
  * kind and come whatever the kinds say.
  */
 export const NOTICE_GROUPS = {
-  tasks: ["assigned", "ready", "review", "commented", "moved", "changed", "archived"],
+  tasks: ["assigned", "ready", "review", "mentioned", "commented", "moved", "changed", "archived"],
   decisions: ["decision", "answered"],
   agents: ["agent"],
+  plugins: ["plugin"],
+  workspace: [ADMINISTRATORS_KIND],
   followed: [FOLLOWED],
 } as const satisfies Readonly<Record<string, readonly NoticeChoice[]>>;
 export type NoticeGroup = keyof typeof NOTICE_GROUPS;
@@ -375,6 +373,8 @@ export interface NoticesView {
   } | null;
   /** An agent account, which the console wakes itself for what it tells it: nothing is sent to it. */
   readonly agentAccount: boolean;
+  /** Whether they administer the console, whom alone it tells how who is in is checked. */
+  readonly administrator: boolean;
   /** The workspaces they have an account in, where they are told. */
   readonly accounts: readonly { readonly teamId: string; readonly teamName: string | null }[];
   /** Lines waiting for the day's message. */

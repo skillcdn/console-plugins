@@ -27,6 +27,7 @@ import {
   z,
 } from "@skillcdn/console/plugin";
 import {
+  ADMINISTRATORS_KIND,
   CADENCES,
   FOLLOWED,
   type Language,
@@ -38,7 +39,7 @@ import {
   type NoticesView,
   type ProjectNoticesView,
 } from "../shared/contracts.js";
-import { MEMBER, ROLE } from "./access.js";
+import { administers, MEMBER, ROLE } from "./access.js";
 import {
   asked,
   channelId,
@@ -403,6 +404,7 @@ async function noticesView(ctx: PluginContext, personId: string): Promise<Notice
     chosen: found !== null,
     console: await toldByConsole(ctx),
     agentAccount: person?.kind === "agent",
+    administrator: administers(ctx),
     timeZone: workspace.timeZone,
     accounts: connected
       .filter((connection) => accounts.has(connection.data.teamId))
@@ -573,11 +575,32 @@ const toldEntry = z.object({
   followed: z.boolean().optional(),
 });
 
+/** What a plugin has to say to members, as the console tells of it, and how who is in is checked. */
+const PLUGIN_NOTIFIED = "console:plugin.notified";
+const DIRECTORY_CHANGED = "console:workspace.directory_changed";
+
+/**
+ * What an event is sent on as to someone the console told of it under a kind the messenger has no
+ * words for, one a later console tells under: what happened, where that is true of the event
+ * whoever reads it. A task changed, moved, commented or put away is; one given to its reader, a
+ * decision that waits for them and an agent account of theirs say what the reader is to the
+ * thing, which an unknown kind does not, so those are sent on to nobody.
+ */
+const TOLD_AS: Readonly<Record<string, NoticeKind>> = {
+  "console:task.updated": "changed",
+  "console:task.moved": "moved",
+  "console:task.commented": "commented",
+  "console:task.archived": "archived",
+  [PLUGIN_NOTIFIED]: "plugin",
+  [DIRECTORY_CHANGED]: "workspace",
+};
+
 /**
  * Whom the console told of an event, read as data from elsewhere: a list, each entry held to its
- * shape and to a kind the messenger has words for, a hundred at most, and nobody where the event
- * carries none, which is what a console that hands the plugin no list comes to. The list is the
- * most there is to send on: nobody is told that it does not name.
+ * shape and to a kind the messenger has words for, or to what the event itself says where a
+ * later console tells under a kind of its own (`TOLD_AS`), a hundred at most, and nobody where
+ * the event carries none, which is what a console that hands the plugin no list comes to. The
+ * list is the most there is to send on: nobody is told that it does not name.
  */
 export function toldOf(event: PluginHookEvent): Told[] {
   const raw = ((event.data ?? {}) as { readonly told?: unknown }).told;
@@ -588,7 +611,7 @@ export function toldOf(event: PluginHookEvent): Told[] {
   for (const entry of raw.slice(0, 1000)) {
     const parsed = toldEntry.safeParse(entry);
     const kind = parsed.success
-      ? NOTICE_KINDS.find((known) => known === parsed.data.kind)
+      ? (NOTICE_KINDS.find((known) => known === parsed.data.kind) ?? TOLD_AS[event.kind])
       : undefined;
     if (!parsed.success || kind === undefined) {
       continue;
@@ -636,6 +659,11 @@ interface Notice {
   readonly projectId: string | null;
   readonly url: string | null;
   readonly what: Happened;
+  /**
+   * The thing's name where its words are of a language, a plugin's notice as the plugin wrote it
+   * for each: read for the language of whom it is sent to, in place of `what.title`.
+   */
+  readonly titleIn?: (language: Language) => string;
 }
 
 /**
@@ -1076,9 +1104,10 @@ function reviewOf(words: NoticeWords, last: Happened): string {
 
 /**
  * What happened to a thing, each in a few words and each said once, however often it happened:
- * a decision waiting; how an agent account stands now; given to the person, their run on it ended
- * by the console, ready, where it stands with its review, the way its moves went, what changed of
- * it, how many comments, put away.
+ * a decision waiting; how an agent account stands now; how a directory of who is in is read; a
+ * plugin's notice, by the plugin; given to the person, their run on it ended by the console,
+ * ready, where it stands with its review, the way its moves went, what changed of it, how many
+ * comments name the person, how many comments, put away.
  */
 function factsOf(words: NoticeWords, lines: readonly Line[]): string[] {
   const of = (kind: NoticeKind) =>
@@ -1093,6 +1122,14 @@ function factsOf(words: NoticeWords, lines: readonly Line[]): string[] {
   const stands = of("agent").at(-1)?.to ?? null;
   if (stands !== null) {
     facts.push(words.facts.agent(words.agentStates[stands] ?? stands));
+  }
+  const directory = of("workspace").at(-1);
+  if (directory !== undefined) {
+    facts.push(words.facts.directory[directory.to ?? ""] ?? words.facts.directoryOther);
+  }
+  const plugin = of("plugin").at(-1);
+  if (plugin !== undefined) {
+    facts.push(words.facts.plugin(plugin.from));
   }
   if (of("assigned").length > 0) {
     facts.push(words.facts.assigned);
@@ -1123,6 +1160,10 @@ function factsOf(words: NoticeWords, lines: readonly Line[]): string[] {
       fields.length === 0 ? words.facts.changedSome : words.facts.changed(fields.join(", ")),
     );
   }
+  const mentions = of("mentioned").length;
+  if (mentions > 0) {
+    facts.push(mentions === 1 ? words.facts.mentioned : words.facts.mentions(String(mentions)));
+  }
   const comments = of("commented").length;
   if (comments > 0) {
     facts.push(comments === 1 ? words.facts.commented : words.facts.comments(String(comments)));
@@ -1141,7 +1182,8 @@ function clockOf(moment: string, timeZone: string): string {
 
 /**
  * What is said under a task whose run the console ended, for how long the run went unheard and,
- * of one that is ready still, how to go on; and under an agent account as it stands now, or
+ * of one that is ready still, how to go on; under a directory of who is in that is not read, what
+ * that comes to and where it is seen to; and under an agent account as it stands now, or
  * nothing: what to look at; and for one its usage limit stopped, that it comes back by itself and
  * when the limit resets. As Slack's markup the moment is Slack's own, written to each reader in
  * their time zone, with the workspace's clock for where Slack does not write it; in plain words
@@ -1164,6 +1206,11 @@ function hintOf(
       ended.to === READY && !lines.slice(where + 1).some((line) => MOVES_ON.has(line.kind));
     const kept = words.ended(ended.hours ?? null);
     return said(again ? `${kept} ${words.again}` : kept);
+  }
+  const directory = lines.findLast((line) => line.kind === ADMINISTRATORS_KIND)?.what;
+  if (directory !== undefined) {
+    const hint = words.directoryHints[directory.to ?? ""];
+    return hint === undefined ? null : said(hint);
   }
   const last = lines.findLast((line) => line.kind === "agent")?.what;
   const stands = last?.to ?? null;
@@ -1263,8 +1310,14 @@ async function membersIn(
   );
 }
 
-/** A thing's name: a task's key and number before its title. */
-function labelOf(what: Happened): string {
+/**
+ * A thing's name: a task's key and number before its title; a directory of who is in by the
+ * provider it is of, in the reader's words.
+ */
+function labelOf(words: NoticeWords, { kind, what }: Line): string {
+  if (kind === ADMINISTRATORS_KIND) {
+    return words.directories[what.from ?? ""] ?? words.directoryAny;
+  }
   return what.ref === null ? what.title : `${what.ref} ${what.title}`;
 }
 
@@ -1284,8 +1337,8 @@ function entryMarkup(
   const words = serverWords(language).notice;
   const who = whoOf(words, entry.lines, (actor) => actorMarkup(members, actor));
   const facts = safe(factsOf(words, entry.lines).join(" · "));
-  const last = entry.lines.at(-1)?.what;
-  const label = last === undefined ? "" : labelOf(last);
+  const last = entry.lines.at(-1);
+  const label = last === undefined ? "" : labelOf(words, last);
   const hint = hintOf(words, entry.lines, timeZone, true);
   const said = entry.lines
     .map((line) => line.what.excerpt)
@@ -1308,7 +1361,7 @@ function sentenceOf(language: Language, line: Line, timeZone: string): string {
   const facts = factsOf(words, [line]).join(" · ");
   const hint = hintOf(words, [line], timeZone, false);
   const said = line.what.excerpt.length === 0 ? "" : ` — ${line.what.excerpt}`;
-  return `${facts}${who.length === 0 ? "" : ` · ${who}`}: ${labelOf(line.what)}${
+  return `${facts}${who.length === 0 ? "" : ` · ${who}`}: ${labelOf(words, line)}${
     hint === null ? "" : ` — ${hint}`
   }${said}`;
 }
@@ -1413,6 +1466,8 @@ async function noticesOfBoard(
       review,
       moved: { from: state(data.from), to: state(data.to) ?? clean(task.state, 40) },
       changed: { fields },
+      // A comment that names its reader, and the words of a verdict that do, which are a comment.
+      mentioned: { excerpt: text(data.excerpt, EXCERPT_AT_MOST) },
       commented: { excerpt: text(data.excerpt, EXCERPT_AT_MOST) },
       archived: {},
     };
@@ -1420,7 +1475,7 @@ async function noticesOfBoard(
     // standing and its description's first lines, and one whose run the console ended its
     // standing alone, its reader having worked from the description; up for review, the closing
     // words of the run that put it there; out of it, the verdict's words; a change, what each
-    // field was and became; a comment, its words.
+    // field was and became; a comment, its words, as one that names its reader.
     const description = excerptOf(task.body, DESCRIPTION);
     const { priority, dueOn } = task as { readonly priority?: unknown; readonly dueOn?: unknown };
     const stands: Detail = {
@@ -1434,6 +1489,10 @@ async function noticesOfBoard(
       ...stands,
       ...(description === undefined ? {} : { text: description }),
     };
+    const comment = once(async () => {
+      const words = await commentOf(ctx, data.commentId);
+      return words === undefined ? null : { text: words };
+    });
     const details: Partial<Record<NoticeKind, () => Promise<Detail | null>>> = {
       assigned: async () => standing,
       ready: async () => (unheard ? stands : standing),
@@ -1449,10 +1508,8 @@ async function noticesOfBoard(
           return null;
         }),
       ),
-      commented: once(async () => {
-        const words = await commentOf(ctx, data.commentId);
-        return words === undefined ? null : { text: words };
-      }),
+      commented: comment,
+      mentioned: comment,
     };
     return toTell.flatMap((one) => {
       const more = said[one.kind];
@@ -1529,6 +1586,101 @@ async function noticesOfBoard(
         ]
       : [];
   });
+}
+
+/** A plugin's key and a page's, as the console spells a key: all an address here is made of. */
+const KEY = /^[a-z][a-z0-9-]{0,39}$/;
+
+/**
+ * The notice a `plugin.notified` tells of, as the console hands it over: its name in each
+ * language the plugin wrote it in, and the page it is seen to on, where it has one. Never the
+ * values it was shown with, which are each member's own.
+ */
+const noticeTold = z.object({
+  name: z.record(z.string().max(40), z.string().max(1000)),
+  page: z.string().max(64).optional(),
+});
+
+/**
+ * What a plugin has to say to members (the console's ADR-0337), for each of them the console told
+ * of it: the notice by its name, in the reader's language where the plugin wrote it in that,
+ * else in English, else as it has it; the plugin by its key; and where it leads, the notice's
+ * page of the plugin, or the front page, where one that is only read stands.
+ */
+function noticesOfPlugin(
+  event: PluginHookEvent,
+  origin: string | null,
+  told: readonly Told[],
+): Notice[] {
+  const toTell = told.filter((one) => one.kind === "plugin");
+  const parsed = noticeTold.safeParse(((event.data ?? {}) as { readonly notice?: unknown }).notice);
+  const plugin = event.plugin;
+  if (toTell.length === 0 || !parsed.success || plugin === null || !KEY.test(plugin)) {
+    return [];
+  }
+  const { name, page } = parsed.data;
+  const titleIn = (language: Language) =>
+    clean(name[language] ?? name.en ?? Object.values(name)[0] ?? "", 200);
+  if (titleIn("en").length === 0) {
+    return [];
+  }
+  const url =
+    origin === null
+      ? null
+      : page !== undefined && KEY.test(page)
+        ? `${origin}/plugins/${plugin}/${page}`
+        : `${origin}/`;
+  return toTell.map((one) => ({
+    personId: one.personId,
+    under: "plugin",
+    followed: false,
+    kind: "plugin",
+    projectId: null,
+    url,
+    what: { ...NOTHING, title: titleIn("en"), from: plugin },
+    titleIn,
+  }));
+}
+
+/** Where an administrator sees to how who is in is checked: the workspace's settings. */
+const SETTINGS_PATH = "/settings";
+/** A directory whose grant was taken back, which the console says as one not read, with why. */
+const REVOKED = "revoked";
+
+/**
+ * How the check of who is in stands (the console's ADR-0243), for each administrator the console
+ * told of it: the directory by the provider it is of, how its reading stands, a grant taken back
+ * said as that, and whoever connected or let go of it, where a person did.
+ */
+function noticesOfDirectory(
+  event: PluginHookEvent,
+  origin: string | null,
+  told: readonly Told[],
+): Notice[] {
+  const toTell = told.filter((one) => one.kind === ADMINISTRATORS_KIND);
+  const data = (event.data ?? {}) as Record<string, unknown>;
+  const stands = typeof data.directory === "string" ? clean(data.directory, 40) : "";
+  if (toTell.length === 0 || stands.length === 0) {
+    return [];
+  }
+  const actor = nameOf((data.actor ?? null) as Who | null);
+  const what: Happened = {
+    ...NOTHING,
+    title: "",
+    from: typeof data.host === "string" ? clean(data.host, 40) : null,
+    to: stands === "failing" && data.detail === REVOKED ? REVOKED : stands,
+    actor,
+    ...(actor === null ? {} : actorIdOf(data.actor as Who)),
+  };
+  return toTell.map((one) => ({
+    personId: one.personId,
+    under: ADMINISTRATORS_KIND,
+    followed: false,
+    kind: ADMINISTRATORS_KIND,
+    projectId: null,
+    url: origin === null ? null : `${origin}${SETTINGS_PATH}`,
+    what,
+  }));
 }
 
 /**
@@ -1899,6 +2051,15 @@ function noticeBlocks(
   return blocks;
 }
 
+/** A notice as it is said to a reader of a language: named in it where its name is of one. */
+function inLanguage(notice: Notice, language: Language): Notice {
+  if (notice.titleIn === undefined) {
+    return notice;
+  }
+  const { titleIn, ...rest } = notice;
+  return { ...rest, what: { ...rest.what, title: titleIn(language) } };
+}
+
 /** A direct message to an account, in its workspace; answers the conversation it is in, and its moment. */
 async function directly(
   ctx: PluginContext,
@@ -1950,24 +2111,26 @@ function pause(signal: AbortSignal, ms: number): Promise<void> {
  */
 async function tellChosen(
   ctx: PluginContext,
-  notice: Notice,
+  given: Notice,
   connected: readonly ConnectionRecord[],
   origin: string | null,
   timeZone: string,
   fallbackLanguage: Language,
   box: PictureBox = pictureBox(),
 ): Promise<{ readonly told: boolean; readonly share?: Share }> {
-  const choice = await choiceOf(ctx, notice.personId);
+  const choice = await choiceOf(ctx, given.personId);
   // A task a member turned on tells them of everything on it, whatever their kinds: it is sent
   // on by a choice of its own, and no kind turned off here holds it back.
-  if (choice.off.includes(notice.followed ? FOLLOWED : notice.under)) {
+  if (choice.off.includes(given.followed ? FOLLOWED : given.under)) {
     return { told: false };
   }
-  const account = whereTold(connected, await accountsOf(ctx, notice.personId), notice.projectId);
+  const account = whereTold(connected, await accountsOf(ctx, given.personId), given.projectId);
   if (account === null) {
     return { told: false };
   }
-  const language = await languageOfPerson(ctx, notice.personId, fallbackLanguage);
+  const language = await languageOfPerson(ctx, given.personId, fallbackLanguage);
+  // Named in the reader's language from here on, a line kept for the day's message too.
+  const notice = inLanguage(given, language);
   const sentence = sentenceOf(language, notice, timeZone);
   if (choice.cadence === "daily") {
     await ctx.records(waiting).create(
@@ -2172,7 +2335,11 @@ export async function onOwnWork(ctx: PluginContext, event: PluginHookEvent): Pro
         : noticesOfAgent(agent, limit, whom)
       : event.kind === "console:agent.sign_in_ending"
         ? await noticesOfSignIn(ctx, event, whom)
-        : await noticesOfBoard(ctx, event, workspace.url, told, workspace.categories);
+        : event.kind === PLUGIN_NOTIFIED
+          ? noticesOfPlugin(event, workspace.url, told)
+          : event.kind === DIRECTORY_CHANGED
+            ? noticesOfDirectory(event, workspace.url, told)
+            : await noticesOfBoard(ctx, event, workspace.url, told, workspace.categories);
     if (found.length > 0) {
       shares = await tellAll(
         ctx,
@@ -2207,7 +2374,11 @@ export async function onOwnWork(ctx: PluginContext, event: PluginHookEvent): Pro
   await sendPictures(ctx, box, shares);
 }
 
-/** The console's events a member may be told of. */
+/**
+ * The console's events a member may be told of: those of the boards and of the agent accounts,
+ * and two of no project, what a plugin has to say to members and how who is in is checked, which
+ * a console from 0.8.2 hands a plugin that carries what it tells.
+ */
 export const OWN_WORK_EVENTS = [
   "task.created",
   "task.updated",
@@ -2220,6 +2391,8 @@ export const OWN_WORK_EVENTS = [
   "decision.answered",
   "agent.state_changed",
   "agent.sign_in_ending",
+  "plugin.notified",
+  "workspace.directory_changed",
 ] as const;
 
 export const ownWorkHooks: Readonly<Record<string, HookHandler>> = Object.fromEntries(
@@ -2290,21 +2463,24 @@ function lineKind(kind: string): NoticeKind {
 
 /**
  * What stands first in a day's message: a decision waiting, an agent account that stands
- * otherwise, a task given to the person, ready for them, up for their verdict or back from one,
- * or put up for their look, and a decision of theirs answered, then everything else.
+ * otherwise or a directory of who is in, a task given to the person, ready for them, up for their
+ * verdict or back from one, or put up for their look, a comment that names them, what a plugin
+ * has to say to them and a decision of theirs answered, then everything else.
  */
 function rankOf(entry: Entry): number {
   const kinds = new Set(entry.lines.map((line) => line.kind));
   if (kinds.has("decision")) {
     return 0;
   }
-  if (kinds.has("agent")) {
+  if (kinds.has("agent") || kinds.has(ADMINISTRATORS_KIND)) {
     return 1;
   }
   const stands = entry.lines.findLast((line) => line.kind === "moved")?.what.to ?? null;
   return kinds.has("assigned") ||
     kinds.has("ready") ||
     kinds.has("review") ||
+    kinds.has("mentioned") ||
+    kinds.has("plugin") ||
     kinds.has("answered") ||
     stands === IN_REVIEW
     ? 2
@@ -2332,7 +2508,8 @@ export function dayBlocks(
   for (const record of kept) {
     const { what, url, at, text } = record.data;
     const kind = lineKind(record.data.kind);
-    // A decision is one thing by its address, asked and answered; an agent account by its name.
+    // A decision is one thing by its address, asked and answered; an agent account by its name;
+    // a directory by its provider; a plugin's notice by the plugin and its name.
     const key =
       what === undefined
         ? `line:${record.id}`
@@ -2340,7 +2517,11 @@ export function dayBlocks(
           ? `task:${what.ref}`
           : kind === "agent"
             ? `agent:${what.title}`
-            : `decision:${url ?? what.title}`;
+            : kind === ADMINISTRATORS_KIND
+              ? `directory:${what.from ?? ""}`
+              : kind === "plugin"
+                ? `plugin:${what.from ?? ""}:${what.title}`
+                : `decision:${url ?? what.title}`;
     const thing = things.get(key) ?? { url, lines: [], at, said: null };
     if (what === undefined) {
       thing.said = text;

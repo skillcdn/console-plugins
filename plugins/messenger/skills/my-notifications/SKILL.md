@@ -41,11 +41,14 @@ The kinds are the console's own, by its names:
 `review` (a task up for your verdict, or one you work on or own back from review, passed, sent back or out of it otherwise, with the verdict's words),
 `moved` (a task you own moved),
 `changed` (a task of yours changed),
+`mentioned` (a comment, or the words of a verdict, that names you with `@`, on whatever task),
 `commented` (a comment on a task of yours),
 `archived` (a task of yours put away),
 `decision` (a decision waits for your answer),
 `answered` (a decision you raised was answered),
-`agent` (an agent account that reports to you stopped, was refused or failed, has not been heard from for half an hour, reached its usage limit, with when that resets and, where its product said, in which window, 5-hour or weekly, or runs again; or it raised a decision for you).
+`agent` (an agent account that reports to you stopped, was refused or failed, has not been heard from for half an hour, reached its usage limit, with when that resets and, where its product said, in which window, 5-hour or weekly, or runs again; or it raised a decision for you),
+`plugin` (what a plugin has to say to you on the console's front page, an account to link say: its name, and the link to where it is seen to),
+`workspace` (for an administrator: the organization at GitHub or the Google Workspace directory is not read or not connected, so who is in is not checked, or it is read again).
 Beside them, `followed`: the tasks whose bell you turned on yourself in the console, which tell you of everything on them whatever your kinds, and are kept out of Slack by this one word.
 
 ## What to know

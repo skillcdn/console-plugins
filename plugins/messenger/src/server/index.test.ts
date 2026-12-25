@@ -69,6 +69,8 @@ describe("the module", () => {
         "console:task.created",
         "console:task.moved",
         "console:task.updated",
+        "console:plugin.notified",
+        "console:workspace.directory_changed",
         "console:person.deactivated",
         "console:person.email_changed",
         "console:person.reactivated",

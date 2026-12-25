@@ -11,7 +11,6 @@ import {
   type Cadence,
   CONSOLE_NOTIFICATIONS_PATH,
   FOLLOWED,
-  NOTICE_CHOICES,
   NOTICE_GROUPS,
   type NoticeChoice,
   type NoticeGroup,
@@ -47,6 +46,8 @@ import {
 import type { Words } from "../words.js";
 
 const GROUPS = Object.keys(NOTICE_GROUPS) as NoticeGroup[];
+/** The group of what the console tells an administrator alone: shown to nobody else. */
+const ADMINISTRATORS: NoticeGroup = "workspace";
 
 function build(frame: PluginFrame, words: Words, view: NoticesView): HTMLElement[] {
   const w = words.notifications;
@@ -60,18 +61,23 @@ function build(frame: PluginFrame, words: Words, view: NoticesView): HTMLElement
   const there = view.console?.kinds ?? null;
   const offThere = (choice: NoticeChoice): boolean =>
     choice !== FOLLOWED && there !== null && !there[choice];
-  const groups = GROUPS.map((group) => ({
-    name: w.groups[group],
-    chips: checks<NoticeChoice>(
-      NOTICE_GROUPS[group].map((choice) => ({
-        value: choice,
-        label: w.kinds[choice],
-        locked: offThere(choice) ? w.offThere : undefined,
-      })),
-      new Set(NOTICE_GROUPS[group].filter((choice) => view.kinds[choice])),
-      w.groups[group],
-    ),
-  }));
+  // What the console tells nobody but an administrator is no choice of anyone else's: its group
+  // is not shown, and what stands for it is left as it is by a save.
+  const groups = GROUPS.filter((group) => group !== ADMINISTRATORS || view.administrator).map(
+    (group) => ({
+      name: w.groups[group],
+      chips: checks<NoticeChoice>(
+        NOTICE_GROUPS[group].map((choice) => ({
+          value: choice,
+          label: w.kinds[choice],
+          locked: offThere(choice) ? w.offThere : undefined,
+        })),
+        new Set(NOTICE_GROUPS[group].filter((choice) => view.kinds[choice])),
+        w.groups[group],
+      ),
+      choices: NOTICE_GROUPS[group] as readonly NoticeChoice[],
+    }),
+  );
   const at = input("time", { value: view.at, maxLength: 5 });
   at.classList.add("pl-messenger-field-short");
   const atField = field(w.at, at, w.atHint(view.timeZone));
@@ -92,7 +98,7 @@ function build(frame: PluginFrame, words: Words, view: NoticesView): HTMLElement
   // with that, the way to it at the panel's head, since a kind is turned on there before it is
   // here.
   const node = settingsForm(
-    lead(NOTICE_CHOICES.some(offThere) ? w.chooseHintOff : w.chooseHint),
+    lead(groups.some(({ choices }) => choices.some(offThere)) ? w.chooseHintOff : w.chooseHint),
     ...groups.map(({ name, chips }) => settingsRow(name, chips.node)),
     settingsRow(w.when, cadence.node, atField),
     actions(save, said),
@@ -101,7 +107,7 @@ function build(frame: PluginFrame, words: Words, view: NoticesView): HTMLElement
     const on = groups.flatMap(({ chips }) => chips.chosen());
     await runCommand(frame, save, said, words, "notify", {
       on,
-      off: NOTICE_CHOICES.filter((choice) => !on.includes(choice)),
+      off: groups.flatMap(({ choices }) => choices).filter((choice) => !on.includes(choice)),
       cadence: cadence.value(),
       ...(cadence.value() === "daily" && at.value.length === 5 ? { at: at.value } : {}),
     });

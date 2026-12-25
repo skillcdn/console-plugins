@@ -225,13 +225,33 @@ export interface ServerWords {
       readonly changed: (what: string) => string;
       /** A change of which the words name no field. */
       readonly changedSome: string;
+      /** A comment, or the words of a verdict, that names the reader: one, or several. */
+      readonly mentioned: string;
+      readonly mentions: (count: string) => string;
       readonly commented: string;
       readonly comments: (count: string) => string;
       readonly archived: string;
       readonly decision: string;
       readonly answered: string;
       readonly agent: (state: string) => string;
+      /** What a plugin has to say to the reader, the plugin by its key, or none where it is not kept. */
+      readonly plugin: (key: string | null) => string;
+      /**
+       * How the check of who is in stands, by what the console says of a directory: not read for
+       * hours (`failing`), its grant taken back (`revoked`), not connected, connected, read
+       * again; and what stands for a word a later console says.
+       */
+      readonly directory: Readonly<Record<string, string>>;
+      readonly directoryOther: string;
     };
+    /**
+     * A directory of who is in, by the provider the console names it for, which is what a message
+     * of it is about, and one of a provider a later console names; and what is said under one
+     * that stands so, to whoever administers the console.
+     */
+    readonly directories: Readonly<Record<string, string>>;
+    readonly directoryAny: string;
+    readonly directoryHints: Readonly<Record<string, string>>;
     /**
      * Under a task whose run the console ended: for how many whole hours the run went unheard,
      * too long where they are not known, and that what it left is kept; and `again`, how to go on,
@@ -567,11 +587,14 @@ const EN: ServerWords = {
       review: "reviews and verdicts",
       moved: "your tasks moved",
       changed: "your tasks changed",
+      mentioned: "comments that name you",
       commented: "comments on your tasks",
       archived: "your tasks put away",
       decision: "decisions waiting for your answer",
       answered: "answers to your questions",
       agent: "your agent accounts",
+      plugin: "what a plugin has to say to you",
+      workspace: "the check of who is in",
       followed: "tasks you turned on",
     },
     nothing: "nothing",
@@ -589,12 +612,35 @@ const EN: ServerWords = {
       },
       changed: (what) => `Changed: ${what}`,
       changedSome: "Changed",
+      mentioned: "A comment names you",
+      mentions: (count) => `${count} comments name you`,
       commented: "New comment",
       comments: (count) => `${count} new comments`,
       archived: "Put away",
       decision: "A decision waits for your answer",
       answered: "Your question was answered",
       agent: (state) => `Your agent account ${state}`,
+      plugin: (key) => (key === null ? "From a plugin" : `From the plugin ${key}`),
+      directory: {
+        failing: "Who is in is not checked: not read for hours",
+        revoked: "Who is in is not checked: the grant to read it was taken back",
+        unconnected: "Who is in is checked at sign-in alone: not connected",
+        connected: "Connected: who is in is checked",
+        read: "Read again: who is in is checked",
+      },
+      directoryOther: "The check of who is in changed",
+    },
+    directories: {
+      gh: "The organization at GitHub",
+      google: "The Google Workspace directory",
+    },
+    directoryAny: "The directory of who is in",
+    directoryHints: {
+      failing:
+        "Whoever left it since is still in. The workspace's settings say why it is not read.",
+      revoked: "Whoever left it since is still in. Connect it again on the workspace's settings.",
+      unconnected:
+        "Whoever leaves the Workspace is still in until they sign in. Connect it on the workspace's settings.",
     },
     ended: (hours) =>
       `It was not heard from for ${
@@ -944,11 +990,14 @@ const KO: ServerWords = {
       review: "검토와 판정",
       moved: "상태 변경",
       changed: "내용 변경",
+      mentioned: "나를 부른 댓글",
       commented: "댓글",
       archived: "보관된 작업",
       decision: "내 답을 기다리는 결정",
       answered: "내 질문의 답변",
       agent: "내 에이전트 계정",
+      plugin: "플러그인 알림",
+      workspace: "구성원 확인",
       followed: "직접 활성화한 작업",
     },
     nothing: "없음",
@@ -966,12 +1015,36 @@ const KO: ServerWords = {
       },
       changed: (what) => `${what} 변경`,
       changedSome: "내용 변경",
+      mentioned: "나를 부른 댓글",
+      mentions: (count) => `나를 부른 댓글 ${count}건`,
       commented: "새 댓글",
       comments: (count) => `새 댓글 ${count}건`,
       archived: "보관된 작업",
       decision: "내 답을 기다리는 결정",
       answered: "내 질문에 답변",
       agent: (state) => `에이전트 계정이 ${state}`,
+      plugin: (key) => (key === null ? "플러그인 알림" : `플러그인 ${key}의 알림`),
+      directory: {
+        failing: "구성원 확인 중단: 몇 시간째 읽지 못함",
+        revoked: "구성원 확인 중단: 읽을 권한이 회수됨",
+        unconnected: "구성원을 로그인할 때만 확인: 연결되지 않음",
+        connected: "연결됨: 구성원을 확인합니다",
+        read: "다시 읽음: 구성원을 확인합니다",
+      },
+      directoryOther: "구성원 확인 상태 변경",
+    },
+    directories: {
+      gh: "GitHub 조직",
+      google: "Google Workspace 디렉터리",
+    },
+    directoryAny: "구성원 디렉터리",
+    directoryHints: {
+      failing:
+        "그사이 나간 사람이 콘솔에 그대로 남아 있습니다. 읽지 못하는 까닭은 워크스페이스 설정에 있습니다.",
+      revoked:
+        "그사이 나간 사람이 콘솔에 그대로 남아 있습니다. 워크스페이스 설정에서 다시 연결하세요.",
+      unconnected:
+        "Workspace에서 나간 사람이 다음 로그인 전까지 콘솔에 남습니다. 워크스페이스 설정에서 연결하세요.",
     },
     ended: (hours) =>
       `${

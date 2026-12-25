@@ -11,7 +11,6 @@ import {
   NOTICE_CHOICES,
   NOTICE_GROUPS,
   NOTICE_KINDS,
-  NOTICE_KINDS_NOT_CARRIED,
   type NoticesView,
   type ProjectNoticesView,
 } from "../shared/contracts.js";
@@ -34,6 +33,7 @@ import {
   blocksOf,
   brief,
   CONSOLE,
+  calling,
   connected,
   consoleEvent,
   type FakePerson,
@@ -304,7 +304,6 @@ describe("a task's events", () => {
       [{ personId: MINSU.id, kind: "commented" }],
       [{ personId: { $ne: "" }, kind: "commented", woken: false }],
       [{ personId: "x".repeat(5000), kind: "commented", woken: false }],
-      [{ personId: MINSU.id, kind: "everything", woken: false }],
       [{ personId: MINSU.id, kind: "commented", woken: "no" }],
       // A kind that is none of a task's says nothing of a task.
       [{ personId: MINSU.id, kind: "answered", woken: false }],
@@ -2502,18 +2501,373 @@ describe("a delivery tried again", () => {
   });
 });
 
+describe("a comment that names its reader", () => {
+  const COMMENT = "0199c000-0000-7000-8000-0000000000c1";
+
+  it("sends it on to whom the console told under it, the words quoted, whatever they are to the task", async () => {
+    const { hook, slack } = await ready({
+      comment: () => ({
+        id: COMMENT,
+        body: "@minsu can you look at the second step?\n\nIt fails.",
+      }),
+    });
+    await onOwnWork(
+      hook,
+      event(
+        "task.commented",
+        {
+          taskId: task().id,
+          number: 12,
+          commentId: COMMENT,
+          excerpt: "@minsu can you look at the second step?",
+          mentioned: [MINSU.id],
+        },
+        [told(MINSU, "mentioned"), told(JIHYE, "commented")],
+      ),
+    );
+    const sent = slack.of("chat.postMessage");
+    const toMinsu = sent[toWhom(slack).indexOf("U0MINSU01")];
+    const toJihye = sent[toWhom(slack).indexOf("U0JIHYE01")];
+    expect(sectionsOf(toMinsu)[0]).toBe(
+      "*나를 부른 댓글* · Park Hana\n<https://console.example.test/projects/WEB/tasks/12|WEB-12 Ship the &lt;!channel&gt; page>",
+    );
+    // The comment read whole stands under the line, as a comment's does.
+    expect(blocksOf(toMinsu)).toContain("@minsu can you look at the second step?");
+    expect(blocksOf(toMinsu)).toContain("It fails.");
+    // The button turns off the kind the console told under, and no other.
+    expect(textsOf(toMinsu).at(-1)).toBe("mentioned");
+    expect(toMinsu?.params.text).toBe(
+      "나를 부른 댓글 · Park Hana: WEB-12 Ship the &lt;!channel&gt; page — @minsu can you look at the second step?",
+    );
+    // Whoever is told of the same comment as theirs reads it as a comment.
+    expect(sectionsOf(toJihye)[0]).toContain("*New comment* · Park Hana");
+    expect(textsOf(toJihye).at(-1)).toBe("commented");
+  });
+
+  it("says the words of a verdict that name someone the same way", async () => {
+    const { hook, slack } = await ready({
+      comment: () => ({ id: COMMENT, body: "Passed. @jihye please announce it." }),
+    });
+    await onOwnWork(
+      hook,
+      event(
+        "task.moved",
+        {
+          taskId: task().id,
+          number: 12,
+          from: "in_review",
+          to: "done",
+          commentId: COMMENT,
+          excerpt: "Passed. @jihye please announce it.",
+        },
+        [told(JIHYE, "mentioned")],
+      ),
+    );
+    const message = slack.of("chat.postMessage")[0];
+    expect(sectionsOf(message)[0]).toContain("*A comment names you* · Park Hana");
+    expect(blocksOf(message)).toContain("Passed. @jihye please announce it.");
+  });
+
+  it("is kept out of Slack by its own choice alone, and counted in the day's message", async () => {
+    let at = NOW;
+    const { hook, slack, ctx } = await ready({ now: () => at });
+    const named = (excerpt: string) =>
+      event("task.commented", { taskId: task().id, number: 12, excerpt }, [
+        told(MINSU, "mentioned"),
+      ]);
+    await notify.run(ctx, { off: ["commented"] });
+    await onOwnWork(hook, named("@minsu one"));
+    expect(toWhom(slack)).toEqual(["U0MINSU01"]);
+    await notify.run(ctx, { off: ["mentioned"] });
+    await onOwnWork(hook, named("@minsu two"));
+    expect(toWhom(slack)).toHaveLength(1);
+    await notify.run(ctx, { on: ["mentioned"], cadence: "daily", at: "11:30" });
+    await onOwnWork(hook, named("@minsu three"));
+    await onOwnWork(hook, named("@minsu four"));
+    at = new Date(NOW.getTime() + 2 * 3_600_000);
+    await day.run(hook);
+    expect(sectionsOf(slack.of("chat.postMessage").at(-1))[1]).toBe(
+      "*나를 부른 댓글 2건* · Park Hana\n<https://console.example.test/projects/WEB/tasks/12|WEB-12 Ship the &lt;!channel&gt; page>\n> @minsu three\n> @minsu four",
+    );
+  });
+});
+
+describe("a kind the messenger has no words for", () => {
+  it.each([
+    ["task.commented", { excerpt: "Hi" }, "*New comment* · Park Hana", "commented"],
+    ["task.moved", { from: "ready", to: "done" }, "*Ready → Done* · Park Hana", "moved"],
+    ["task.updated", { fields: ["title"] }, "*Changed: the title* · Park Hana", "changed"],
+    ["task.archived", {}, "*Put away* · Park Hana", "archived"],
+  ])("sends a %s on as what happened, turned off as that", async (kind, data, says, turnsOff) => {
+    const { hook, slack } = await ready();
+    await onOwnWork(
+      hook,
+      event(kind, { taskId: task().id, number: 12, ...data }, [told(JIHYE, "watched")]),
+    );
+    const message = slack.of("chat.postMessage")[0];
+    expect(sectionsOf(message)[0]).toContain(says);
+    expect(textsOf(message).at(-1)).toBe(turnsOff);
+  });
+
+  it.each([
+    ["task.created", { number: 12 }],
+    ["run.ended", { number: 12, reason: "unheard" }],
+    ["decision.raised", { decisionId: DECISION, question: "Ship it?" }],
+    ["decision.answered", { decisionId: DECISION, question: "Ship it?", option: "Yes" }],
+    ["agent.state_changed", { login: "bot-runner", state: "stopped" }],
+  ])(
+    "sends a %s on to nobody: what it says is what its reader is to the thing",
+    async (kind, data) => {
+      const { hook, slack } = await ready();
+      await onOwnWork(hook, event(kind, data, [told(JIHYE, "watched")]));
+      expect(slack.calls).toHaveLength(0);
+    },
+  );
+});
+
+describe("what a plugin has to say to members", () => {
+  const notified = (
+    notice: unknown,
+    whom: readonly Told[],
+    plugin: string | null = "hr",
+  ): PluginHookEvent =>
+    consoleEvent(
+      "plugin.notified",
+      { actor: null, agent: null, key: plugin, notice, members: whom.length, told: whom },
+      { plugin },
+    );
+  const LINK = {
+    key: "link",
+    name: { en: "Link your account", ko: "계정을 연결하세요" },
+    page: "account",
+    command: "link",
+  };
+
+  it("sends it on to whom the console told of it, named in their language, with its page", async () => {
+    const { hook, slack, ctx } = await ready();
+    await onOwnWork(hook, notified(LINK, [told(MINSU, "plugin"), told(JIHYE, "plugin")]));
+    const sent = slack.of("chat.postMessage");
+    const toMinsu = sent[toWhom(slack).indexOf("U0MINSU01")];
+    const toJihye = sent[toWhom(slack).indexOf("U0JIHYE01")];
+    expect(sectionsOf(toMinsu)[0]).toBe(
+      "*플러그인 hr의 알림*\n<https://console.example.test/plugins/hr/account|계정을 연결하세요>",
+    );
+    expect(sectionsOf(toJihye)[0]).toBe(
+      "*From the plugin hr*\n<https://console.example.test/plugins/hr/account|Link your account>",
+    );
+    expect(toJihye?.params.text).toBe("From the plugin hr: Link your account");
+    expect(textsOf(toMinsu).at(-1)).toBe("plugin");
+    expect(ctx.all("deliveries")[0]?.data).toMatchObject({
+      kind: "console:plugin.notified",
+      outcome: "sent",
+      note: "told:2",
+    });
+  });
+
+  it("leads to the front page for one that is only read, and names it in English or as it has it where the reader's language is not there", async () => {
+    const { hook, slack } = await ready();
+    await onOwnWork(
+      hook,
+      notified({ key: "moved", name: { en: "The office moved" } }, [told(MINSU, "plugin")]),
+    );
+    await onOwnWork(
+      hook,
+      notified({ key: "moved", name: { ja: "引っ越しました" } }, [told(MINSU, "plugin")]),
+    );
+    const [first, second] = slack.of("chat.postMessage").map((call) => sectionsOf(call)[0]);
+    expect(first).toBe("*플러그인 hr의 알림*\n<https://console.example.test/|The office moved>");
+    expect(second).toBe("*플러그인 hr의 알림*\n<https://console.example.test/|引っ越しました>");
+  });
+
+  it("tells nobody the console did not tell under it, nor whom it woke itself, and keeps out what is turned off", async () => {
+    const { hook, slack, ctx } = await ready();
+    await notify.run(ctx, { off: ["plugin"] });
+    await onOwnWork(
+      hook,
+      notified(LINK, [
+        told(MINSU, "plugin"),
+        told(JIHYE, "plugin", { woken: true }),
+        told(HANA, "plugin"),
+      ]),
+    );
+    // A kind that is none of a notice's says nothing of one.
+    await onOwnWork(hook, notified(LINK, [told(JIHYE, "commented")]));
+    expect(slack.calls).toHaveLength(0);
+  });
+
+  it("keeps it for the day's message in the reader's language", async () => {
+    let at = NOW;
+    const { hook, slack, ctx } = await ready({ now: () => at });
+    await notify.run(ctx, { cadence: "daily", at: "11:30" });
+    await onOwnWork(hook, notified(LINK, [told(MINSU, "plugin")]));
+    expect(ctx.all("waiting")[0]?.data).toMatchObject({
+      kind: "plugin",
+      text: "플러그인 hr의 알림: 계정을 연결하세요",
+      what: { title: "계정을 연결하세요", from: "hr" },
+    });
+    at = new Date(NOW.getTime() + 2 * 3_600_000);
+    await day.run(hook);
+    expect(sectionsOf(slack.of("chat.postMessage").at(-1))[1]).toBe(
+      "*플러그인 hr의 알림*\n<https://console.example.test/plugins/hr/account|계정을 연결하세요>",
+    );
+  });
+
+  it.each([
+    ["no notice", undefined, "hr"],
+    ["a notice that is no object", "link", "hr"],
+    ["a notice without a name", { key: "link" }, "hr"],
+    ["a name that is no word", { key: "link", name: { en: 5 } }, "hr"],
+    ["a name of nothing", { key: "link", name: { en: "  " } }, "hr"],
+    ["a name longer than any", { key: "link", name: { en: "x".repeat(1001) } }, "hr"],
+    ["no plugin", LINK, null],
+    ["a plugin whose key is an address", LINK, "hr/../../settings"],
+  ])("reads the notice as data: %s tells nobody", async (_case, notice, plugin) => {
+    const { hook, slack } = await ready();
+    await onOwnWork(hook, notified(notice, [told(JIHYE, "plugin")], plugin));
+    expect(slack.calls).toHaveLength(0);
+  });
+
+  it("puts in an address nothing but a key: a page that is none leads to the front page, and a name is never markup", async () => {
+    const { hook, slack } = await ready();
+    await onOwnWork(
+      hook,
+      notified(
+        { key: "link", name: { en: "<!channel> look" }, page: "../../settings?x=<@U0EVERYONE>" },
+        [told(JIHYE, "plugin")],
+      ),
+    );
+    expect(sectionsOf(slack.of("chat.postMessage")[0])[0]).toBe(
+      "*From the plugin hr*\n<https://console.example.test/|&lt;!channel&gt; look>",
+    );
+  });
+});
+
+describe("how who is in is checked", () => {
+  const directory = (
+    data: Record<string, unknown>,
+    whom: readonly Told[],
+    actor: FakePerson | null = null,
+  ): PluginHookEvent =>
+    consoleEvent("workspace.directory_changed", {
+      actor: actor === null ? null : brief(actor),
+      agent: null,
+      told: whom,
+      ...data,
+    });
+  const SETTINGS = "https://console.example.test/settings";
+
+  it.each([
+    [
+      { host: "gh", directory: "failing", detail: "unreachable" },
+      `*Who is in is not checked: not read for hours*\n<${SETTINGS}|The organization at GitHub>\nWhoever left it since is still in. The workspace's settings say why it is not read.`,
+    ],
+    [
+      { host: "google", directory: "failing", detail: "revoked" },
+      `*Who is in is not checked: the grant to read it was taken back*\n<${SETTINGS}|The Google Workspace directory>\nWhoever left it since is still in. Connect it again on the workspace's settings.`,
+    ],
+    [
+      { host: "google", directory: "unconnected" },
+      `*Who is in is checked at sign-in alone: not connected*\n<${SETTINGS}|The Google Workspace directory>\nWhoever leaves the Workspace is still in until they sign in. Connect it on the workspace's settings.`,
+    ],
+    [
+      { host: "gh", directory: "read" },
+      `*Read again: who is in is checked*\n<${SETTINGS}|The organization at GitHub>`,
+    ],
+    // What a later console says of a directory, and of one, is said plainly.
+    [
+      { host: "okta", directory: "paused" },
+      `*The check of who is in changed*\n<${SETTINGS}|The directory of who is in>`,
+    ],
+  ])("sends an administrator how it stands: %o", async (data, says) => {
+    const { hook, slack } = await ready();
+    await onOwnWork(hook, directory(data, [told(JIHYE, "workspace")]));
+    const message = slack.of("chat.postMessage")[0];
+    expect(sectionsOf(message)[0]).toBe(says);
+    expect(textsOf(message).at(-1)).toBe("workspace");
+  });
+
+  it("says it in the reader's language, with whoever connected it", async () => {
+    const { hook, slack } = await ready();
+    await onOwnWork(
+      hook,
+      directory({ host: "google", directory: "connected" }, [told(MINSU, "workspace")], HANA),
+    );
+    expect(sectionsOf(slack.of("chat.postMessage")[0])[0]).toBe(
+      `*연결됨: 구성원을 확인합니다* · Park Hana\n<${SETTINGS}|Google Workspace 디렉터리>`,
+    );
+  });
+
+  it("tells nobody the console did not tell under it, and nothing of an event that says no state", async () => {
+    const { hook, slack } = await ready();
+    await onOwnWork(
+      hook,
+      directory({ host: "gh", directory: "failing" }, [
+        told(JIHYE, "workspace", { woken: true }),
+        told(MINSU, "agent"),
+      ]),
+    );
+    for (const state of [undefined, 5, "", { $ne: "" }]) {
+      await onOwnWork(
+        hook,
+        directory({ host: "gh", directory: state }, [told(JIHYE, "workspace")]),
+      );
+    }
+    expect(slack.calls).toHaveLength(0);
+  });
+
+  it("stands with what is wrong in the day's message, each directory a thing of its own", async () => {
+    let at = NOW;
+    const { hook, slack, ctx } = await ready({ now: () => at });
+    await notify.run(ctx, { cadence: "daily", at: "11:30" });
+    await onOwnWork(
+      hook,
+      event("task.archived", { taskId: task().id, number: 12 }, [told(MINSU, "archived")]),
+    );
+    await onOwnWork(
+      hook,
+      directory({ host: "gh", directory: "failing" }, [told(MINSU, "workspace")]),
+    );
+    await onOwnWork(
+      hook,
+      directory({ host: "google", directory: "unconnected" }, [told(MINSU, "workspace")]),
+    );
+    await onOwnWork(hook, directory({ host: "gh", directory: "read" }, [told(MINSU, "workspace")]));
+    at = new Date(NOW.getTime() + 2 * 3_600_000);
+    await day.run(hook);
+    const sections = sectionsOf(slack.of("chat.postMessage").at(-1));
+    expect(sections[0]).toBe("*오늘의 알림 3건*");
+    // The organization's, read again since, says how it stands now, and nothing to do.
+    expect(sections.slice(1, 3).sort()).toEqual(
+      [
+        `*다시 읽음: 구성원을 확인합니다*\n<${SETTINGS}|GitHub 조직>`,
+        `*구성원을 로그인할 때만 확인: 연결되지 않음*\n<${SETTINGS}|Google Workspace 디렉터리>\nWorkspace에서 나간 사람이 다음 로그인 전까지 콘솔에 남습니다. 워크스페이스 설정에서 연결하세요.`,
+      ].sort(),
+    );
+    expect(sections[3]).toContain("*보관된 작업*");
+  });
+
+  it("answers whether the caller administers, by which the page shows the choice of it", async () => {
+    const admin = await ready();
+    const view = (await notices.run(
+      admin.ctx.as(calling({ ...MINSU, role: "admin" }, ["member"])),
+      {},
+    )) as NoticesView;
+    expect(view.administrator).toBe(true);
+    // A member is answered that they do not, and the page leaves the choice out.
+    const member = (await notices.run(admin.ctx.as(MEMBER_MINSU), {})) as NoticesView;
+    expect(member.administrator).toBe(false);
+  });
+});
+
 describe("the kinds", () => {
   it("are the console's own, each by its name and in its order", () => {
     // What the console tells a member under is what they choose by here: a kind it adds is one
     // the messenger has no words for until this list has it.
-    expect([...NOTICE_KINDS]).toEqual(
-      NOTIFICATION_KINDS.filter(
-        (kind) => !(NOTICE_KINDS_NOT_CARRIED as readonly string[]).includes(kind),
-      ),
+    expect([...NOTICE_KINDS]).toEqual([...NOTIFICATION_KINDS]);
+    // The two events of no project that members are told of are heard, as the boards' are.
+    expect(OWN_WORK_EVENTS).toEqual(
+      expect.arrayContaining(["plugin.notified", "workspace.directory_changed"]),
     );
-    // A kind left out is the console's, and is no event a plugin's hook hears.
-    expect(NOTIFICATION_KINDS).toEqual(expect.arrayContaining([...NOTICE_KINDS_NOT_CARRIED]));
-    expect(OWN_WORK_EVENTS).not.toContain("workspace.directory_changed");
   });
 
   it("stand in one group of the page each, with the tasks a member turned on", () => {
@@ -2526,7 +2880,8 @@ describe("the kinds", () => {
 
 /**
  * What a person who chose nothing in the console is told of (the console's ADR-0215): their agent accounts,
- * the decisions addressed to them, and the tasks up for their verdict or back from one.
+ * the decisions addressed to them, the tasks up for their verdict or back from one, a comment
+ * that names them, what a plugin has to say to them and, an administrator, the check of who is in.
  */
 const PERSON_KINDS = {
   assigned: false,
@@ -2534,11 +2889,14 @@ const PERSON_KINDS = {
   review: true,
   moved: false,
   changed: false,
+  mentioned: true,
   commented: false,
   archived: false,
   decision: true,
   answered: false,
   agent: true,
+  plugin: true,
+  workspace: true,
 };
 
 describe("notify and notices", () => {
@@ -2559,13 +2917,18 @@ describe("notify and notices", () => {
       review: true,
       moved: true,
       changed: true,
+      mentioned: true,
       commented: true,
       archived: true,
       decision: true,
       answered: true,
       agent: true,
+      plugin: true,
+      workspace: true,
       followed: true,
     });
+    // The group of what the console tells an administrator alone is shown to one, and Minsu is none.
+    expect(before.administrator).toBe(false);
     const said = await notify.run(ctx, { off: ["followed", "moved"] });
     // The answer reads back what is kept out, for an agent that chose it.
     expect(said.text).toBe(
