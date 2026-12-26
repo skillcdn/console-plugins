@@ -160,6 +160,16 @@ describe("whoever asked for leave, told at Discord", () => {
     expect(new Set(notesOf(ctx))).toEqual(new Set(["skipped nothing_there"]));
   });
 
+  it("hears nothing of leave they cancelled at once themselves, and of one HR cancelled for them", async () => {
+    const own = await ready(view({ state: "cancelled" }, { cancelledBy: brief(MINSU) }));
+    await onLeaveEvent(own.hook, heard("leave-cancelled"));
+    expect(own.discord.of(POSTED)).toHaveLength(0);
+    expect(notesOf(own.ctx)).toEqual(["skipped nothing_there"]);
+    const byHr = await ready(view({ state: "cancelled" }, { cancelledBy: brief(JIHYE) }));
+    await onLeaveEvent(byHr.hook, heard("leave-cancelled"));
+    expect(said(byHr.discord.of(POSTED)[0]).content).toContain("휴가 취소 · Lee Jihye");
+  });
+
   it("hears it in Slack's thread alone where they are told there, and here once they chose Discord", async () => {
     const { hook, ctx, discord, slack } = await ready(view(), { inSlack: true });
     await onLeaveEvent(hook, heard("leave-rejected"));

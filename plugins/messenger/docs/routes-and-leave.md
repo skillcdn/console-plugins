@@ -77,7 +77,7 @@ The endpoint `discord`, by the rules of the form in Slack and through the same c
   An account linked to nobody is told where to link it, and whoever HR keeps no leave for, or would refuse whatever the kind, is told that instead.
 - A kind is pressed before the form opens, since a form at Discord is not drawn again as a choice in it changes: the form has the kind's rules in HR's own sentence, a first and a last day, a part of a day by the kind's unit, and a reason asked, optional or left out.
 - Discord's forms have no calendar, so a day is written, the first filled with today: `2026-12-28`, `2026.12.28`, `20261228` and `2026년 12월 28일` are one day, and what names no day of a calendar is refused before HR is asked.
-- What HR refuses is said with the reason they wrote, which they would otherwise lose, and a button that opens the form again with its days and its part.
+- What HR refuses is said with the whole reason they wrote, which they would otherwise lose, and a button that opens the form again with its days and its part.
 - Once HR took it, the answer is drawn again as what became of it: approved at once, or whom it waits for.
 - A cancel button opens a form with the leave and what cancelling it comes to by HR's rules, and its answer says whether it is cancelled or whose decision that waits for.
 - Whoever decides, the channels and the person themselves are told of it by HR's events, wherever it was requested; a thread in Slack of a request made at Discord goes where one made on the console does ([below](#tell-a-requests-thread)).
@@ -120,10 +120,10 @@ Who starts it: the console, on HR's events.
 
 A request has no thread at Discord, where whoever keeps a server could read it ([ADR-0037](../../../docs/adr/messenger-messages.md)): a decision of it is asked in a direct message as any other is ([discord messages](discord-messages.md#which-messenger-tells-a-member)), and what became of it is said to whoever asked, in theirs, where they are told at Discord.
 
-- A step approved with the next one asked, the leave approved, rejected, sent back or cancelled, and a cancellation rejected: each in its own words, with its kind and days, who decided it where HR names someone, the note of a rejection or of one sent back, and the way to their own leave on HR's page; never their own reason.
+- A step approved with the next one asked, the leave approved, rejected, sent back or cancelled, and a cancellation rejected: each in its own words, with its kind and days, who decided it, or cancelled it for them, where HR names someone, the note of a rejection or of one sent back, and the way to their own leave on HR's page; never their own reason.
 - It is an answer to what they asked, and follows their choice of those (`answered`), at once or in the day's message ([notices](notices.md#choose-what-of-it-reaches-one)).
 - The console's own notice of an HR decision answered is not sent on besides, where HR answers the messenger: it says a step was answered, and nothing of a request with several.
-- Nothing is said of what they did themselves, nor of leave recorded for them that asked nobody.
+- Nothing is said of what they did themselves, leave they cancelled at once among it (`cancelledBy`, which HR says from 0.11.4), nor of leave recorded for them that asked nobody.
 - Whoever is told in Slack reads it in the request's thread, and not here.
 
 The delivery's line counts them (`told:1`) where no channel and no thread was written to, and says `nothing_there` where nobody was to be told.
@@ -149,6 +149,7 @@ At Discord by the same rules, under the app's name:
 
 - Told only of someone whose own account is linked there and who is in that server, whom it mentions and rings, and nobody else (`allowed_mentions`).
 - The channel is asked again first: one that everyone in the server came to read since is told nothing unless the route says they may (`open_channel` on the delivery's line), and one gone, closed to the bot or of a server nobody accepts any more, the same.
+- Where the bot can write nowhere, its token refused (`discord:no_token`) or Discord turned off (`discord:off`), the line names each channel that was not told, and each whose post still says someone is on leave who is not.
 - Each post is kept (`discord-posts`), so that a try again posts nowhere twice, and a cancellation strikes it through, ringing nobody, though its route was taken away since; one deleted there is done with.
 
 Tests: "the end of a request"; `discord/channels.test.ts`, "approved leave in a channel at Discord" and "cancelled leave in a channel at Discord".

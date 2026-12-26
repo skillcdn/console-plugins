@@ -13,8 +13,9 @@ const REDRAWN = 7;
 const OPEN_FORM = 9;
 /** A message its presser alone sees. */
 const EPHEMERAL = 64;
-/** What Discord takes of a message's own text. */
+/** What Discord takes of a message's own text, and of a card's. */
 const TEXT_AT_MOST = 2000;
+const CARD_AT_MOST = 4096;
 
 /** Discord's kinds of what a message or a form holds. */
 const ROW = 1;
@@ -29,9 +30,11 @@ const LINK = 5;
 /** A field of one line, or of several. */
 const LINES = { one: 1, many: 2 } as const;
 
-/** What a message is answered with: its words, and its buttons in rows. */
+/** What a message is answered with: its words, a card under them, and its buttons in rows. */
 export interface Answer {
   readonly content: string;
+  /** What someone wrote, said back: a card holds twice what a message's own words do. */
+  readonly card?: string;
   readonly components?: readonly unknown[];
 }
 
@@ -41,23 +44,28 @@ const answered = (type: number, data: unknown): EndpointResponse => ({
   body: { type, data },
 });
 
-/** Words within Discord's bound, cut at the end of a line, so that no mark is left half written. */
+/**
+ * Words within Discord's bound, cut at the end of a line, so that no mark is left half written,
+ * unless that would leave out most of them.
+ */
 function within(content: string): string {
   if (content.length <= TEXT_AT_MOST) {
     return content;
   }
   const cut = content.slice(0, TEXT_AT_MOST - 2);
   const line = cut.lastIndexOf("\n");
-  return `${line > 0 ? cut.slice(0, line) : cut}\n…`;
+  return `${line > TEXT_AT_MOST / 2 ? cut.slice(0, line) : cut}\n…`;
 }
 
 /** Says something to whoever typed or pressed, alone, and rings nobody named in it. */
 export const reply = (answer: string | Answer): EndpointResponse => {
-  const { content, components } = typeof answer === "string" ? { content: answer } : answer;
+  const { content, card, components }: Answer =
+    typeof answer === "string" ? { content: answer } : answer;
   return answered(MESSAGE, {
     content: within(content),
     flags: EPHEMERAL,
     allowed_mentions: { parse: [] },
+    ...(card === undefined ? {} : { embeds: [{ description: card.slice(0, CARD_AT_MOST) }] }),
     ...(components === undefined ? {} : { components }),
   });
 };
@@ -65,10 +73,11 @@ export const reply = (answer: string | Answer): EndpointResponse => {
 /** Draws the message pressed in anew, as a message's whole body has it. */
 export const redraw = (data: unknown): EndpointResponse => answered(REDRAWN, data);
 
-/** Draws a message of the plugin's own words anew, its buttons these or none. */
+/** Draws a message of the plugin's own words anew, with no card, its buttons these or none. */
 export const redrawAs = (answer: Answer): EndpointResponse =>
   redraw({
     content: within(answer.content),
+    embeds: [],
     components: answer.components ?? [],
     allowed_mentions: { parse: [] },
   });

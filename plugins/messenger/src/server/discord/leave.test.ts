@@ -142,6 +142,7 @@ interface Answered {
     readonly content: string;
     readonly flags?: number;
     readonly allowed_mentions?: unknown;
+    readonly embeds?: readonly { readonly description: string }[];
     readonly custom_id?: string;
     readonly title?: string;
     readonly components?: readonly unknown[];
@@ -349,8 +350,8 @@ describe("a kind's form, sent", () => {
     expect(answer.type).toBe(4);
     expect(answer.data.flags).toBe(EPHEMERAL);
     expect(answer.data.content).toContain("이미 \\*휴가\\*가 있는 날입니다.");
-    expect(answer.data.content).toContain("> Line one\n> ");
-    expect(answer.data.content).not.toContain("[x](https");
+    expect(answer.data.embeds?.[0]?.description).toContain("Line one\n");
+    expect(JSON.stringify(answer.data)).not.toContain("[x](https");
     expect(pressesOf(answer)).toEqual(["leave-ask annual 2026-11-20 - q2"]);
     const again = await answerTo(ctx, pressed("leave-ask annual 2026-11-20 - q2"));
     expect(fieldOf(again, "from")?.value).toBe("2026-11-20");
@@ -375,6 +376,49 @@ describe("a kind's form, sent", () => {
       expect(pressesOf(answer)[0]).toMatch(/^leave-ask annual/);
     }
     expect(hr.calls.filter((call) => call.name === "request")).toHaveLength(0);
+  });
+
+  it.each([
+    ["one long line", "가".repeat(1980)],
+    ["marks alone", "*".repeat(2000)],
+  ])("gives a reason of %s back whole, to copy", async (_what, reason) => {
+    const { ctx } = await ready({
+      request: () => {
+        throw new PluginRefusal("plugin.hr.overlap", "이미 휴가가 있는 날입니다.");
+      },
+    });
+    const sent = filled("leave-send annual", { from: "2026-11-20", to: "", reason });
+    const { data } = await answerTo(ctx, sent);
+    const card = data.embeds?.[0]?.description ?? "";
+    expect(card.replaceAll("\\", "")).toBe(reason);
+    expect(card.length).toBeLessThanOrEqual(4096);
+    expect(data.content.length).toBeLessThanOrEqual(2000);
+  });
+
+  it("says a leave HR took is asked for, though the console says nothing of its own address then", async () => {
+    const { ctx } = await ready({
+      views: { [REQUEST]: view() },
+      request: () => ({
+        text: "",
+        request: view({ state: "requested" }, { asked: [brief(JIHYE)] }),
+        waiting: REQUEST,
+      }),
+      cancel: () => ({ text: "", request: view({ state: "cancelled" }), waiting: null }),
+    });
+    const quiet = {
+      ...ctx,
+      console: {
+        ...ctx.console,
+        workspace: async () => {
+          throw new PluginRefusal("plugin.timeout", "no answer in time");
+        },
+      },
+    } as TestContext;
+    const asked = await answerTo(quiet, filled("leave-send annual", { from: "2026-11-20" }));
+    expect(asked.data.content).toContain("휴가를 신청했습니다.");
+    const cancelled = await answerTo(quiet, filled(`leave-drop ${REQUEST}`, {}));
+    expect(cancelled.data.content).toContain("취소");
+    expect(cancelled.type).toBe(7);
   });
 
   it("carries no more in a button than Discord takes, and says a long reason within a message", async () => {

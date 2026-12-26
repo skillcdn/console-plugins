@@ -21,6 +21,7 @@ import { serverWords } from "../words.js";
 import {
   DiscordError,
   discord,
+  discordOn,
   refusalOfDiscord,
   requireDiscord,
   route,
@@ -260,6 +261,14 @@ const NOWHERE: WentThere = { done: 0, failed: [] };
 /** A channel that did not take it, as a delivery's note names it, with Discord's own word. */
 const refusedBy = (name: string, error: DiscordError): string => `#${name}: discord:${error.word}`;
 
+/** Why nothing can be written at Discord now, as a note says it; none where it can. */
+async function silenceOf(ctx: PluginContext): Promise<string | null> {
+  if ((await writerOf(ctx)) !== null) {
+    return null;
+  }
+  return discordOn(ctx) ? "discord:no_token" : "discord:off";
+}
+
 /** What a post says: the line, its person mentioned; struck through, and said so, once taken back. */
 function saidThere(what: ToldThere, language: Language, userId: string, struck: boolean): string {
   const line = wordsOf(what.line(language, `<@${userId}>`));
@@ -270,13 +279,13 @@ function saidThere(what: ToldThere, language: Language, userId: string, struck: 
  * Tells the channels a kind is routed to at Discord, each once: of a server an administrator
  * accepted, the person in it. A post is kept as it is made, so that a try after one Discord put
  * off tells the earlier ones no more. A channel gone, closed to the bot or read by everyone since
- * is said in the answer, and the others are told.
+ * is said in the answer, and the others are told; where the bot can write nowhere, each is said.
  */
 export async function tellChannels(ctx: PluginContext, what: ToldThere): Promise<WentThere> {
   const routes = await ctx
     .records(discordRoutes)
     .list({ where: { kind: what.kind }, limit: ROUTES_AT_MOST });
-  if (routes.items.length === 0 || (await writerOf(ctx)) === null) {
+  if (routes.items.length === 0) {
     return NOWHERE;
   }
   const account = await accountOf(ctx, what.personId);
@@ -286,10 +295,15 @@ export async function tellChannels(ctx: PluginContext, what: ToldThere): Promise
   const { userId } = account.data;
   const servers = byGuild(await connectedServers(ctx));
   const posted = new Set((await postsOf(ctx, what)).map((post) => post.data.routeId));
+  const silence = await silenceOf(ctx);
   const failed: string[] = [];
   let done = posted.size;
   for (const { id, data } of routes.items) {
     if (posted.has(id) || !servers.has(data.guildId)) {
+      continue;
+    }
+    if (silence !== null) {
+      failed.push(`#${data.channelName}: ${silence}`);
       continue;
     }
     try {
@@ -354,16 +368,24 @@ async function postsOf(ctx: PluginContext, what: Pick<ToldThere, "plugin" | "thi
 /**
  * Strikes through what the channels were told of a thing, where each was told: said again as the
  * producer shows it now, under a line that says it was taken back. A post someone deleted is
- * nothing to change; a channel Discord will not change it in is said in the answer.
+ * nothing to change; a channel Discord will not change it in is said in the answer, and so is each
+ * where the bot can write nowhere, which goes on saying what is no longer so.
  */
 export async function strikeInChannels(ctx: PluginContext, what: ToldThere): Promise<WentThere> {
   const posts = await postsOf(ctx, what);
-  if (posts.length === 0 || (await writerOf(ctx)) === null) {
+  if (posts.length === 0) {
     return NOWHERE;
   }
+  const nameOfRoute = async (data: { readonly routeId: string; readonly channelId: string }) =>
+    (await ctx.records(discordRoutes).get(data.routeId))?.data.channelName ?? data.channelId;
+  const silence = await silenceOf(ctx);
   const failed: string[] = [];
   let done = 0;
   for (const { data } of posts) {
+    if (silence !== null) {
+      failed.push(`#${await nameOfRoute(data)}: ${silence}`);
+      continue;
+    }
     try {
       await discord(ctx, "PATCH", route`/channels/${data.channelId}/messages/${data.messageId}`, {
         json: {
@@ -381,8 +403,7 @@ export async function strikeInChannels(ctx: PluginContext, what: ToldThere): Pro
       if (!refused && !isUnset(error)) {
         throw error;
       }
-      const kept = await ctx.records(discordRoutes).get(data.routeId);
-      const name = kept === null ? data.channelId : kept.data.channelName;
+      const name = await nameOfRoute(data);
       failed.push(refused ? refusedBy(name, error) : `#${name}: discord:no_token`);
     }
   }

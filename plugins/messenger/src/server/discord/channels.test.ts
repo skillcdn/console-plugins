@@ -399,6 +399,45 @@ describe("approved leave in a channel at Discord", () => {
     expect([...waits.discord.of(POSTED), ...refused.discord.of(POSTED)]).toHaveLength(0);
   });
 
+  it("is told where Slack is connected nowhere and what is pressed cannot reach the plugin yet", async () => {
+    const { hook, ctx, discord } = await ready();
+    const [app] = ctx.all("discord-apps");
+    await ctx.records("discord-apps").update(app?.id ?? "", { endpointSet: false });
+    await onLeaveEvent(hook, APPROVED());
+    expect(discord.of(POSTED)).toHaveLength(1);
+    expect(notesOf(ctx)).toEqual(["sent approved:1"]);
+  });
+
+  it.each([
+    ["the bot's token is refused", { problem: "token_refused" }, WITH_HR, "no_token"],
+    ["Discord was turned off", {}, WITH_HR.filter((one) => one !== "outbound:discord.com"), "off"],
+  ])(
+    "names on its line the channels it could not be told in, or struck through in, where %s",
+    async (_what, app, capabilities, word) => {
+      const { hook, ctx, discord, views } = await ready();
+      await onLeaveEvent(hook, APPROVED());
+      const broken = setup({ capabilities, hr: fakeHr({ views }), discord });
+      for (const name of ["discord-apps", "discord-servers", "discord-links"]) {
+        for (const { data } of live(ctx, name)) {
+          await broken.ctx
+            .records(name)
+            .create({ ...data, ...(name === "discord-apps" ? app : {}) });
+        }
+      }
+      await toChannel(broken.ctx);
+      const [post] = live(ctx, "discord-posts");
+      const nothing = discord.calls.length;
+      await onLeaveEvent(broken.ctx.as(CONSOLE), APPROVED());
+      await broken.ctx.records("discord-posts").create({ ...post?.data });
+      await onLeaveEvent(broken.ctx.as(CONSOLE), event("leave-cancelled"));
+      expect(notesOf(broken.ctx)).toEqual([
+        `sent approved_partly:#team: discord:${word}`,
+        `sent cancelled_partly:#team: discord:${word}`,
+      ]);
+      expect(discord.calls).toHaveLength(nothing);
+    },
+  );
+
   it("is told no channel everyone in the server came to read since, unless that was said", async () => {
     const opened = {
       [CHANNEL]: ({ ids: [id] }: DiscordCall) => ({

@@ -269,7 +269,11 @@ async function doneWith(
   holder: LeaveHolder,
   lines: readonly string[],
 ): Promise<EndpointResponse> {
-  const { url } = await ctx.console.workspace();
+  // HR took it already: an address the console does not say now is a button less, and no failure.
+  const url = await ctx.console.workspace().then(
+    (workspace) => workspace.url,
+    () => null,
+  );
   return redrawAs({
     content: lines.join("\n"),
     components: rowsOf([
@@ -295,16 +299,11 @@ async function onSend(
   const refused = (said: string): EndpointResponse => {
     const again = [ASK, key, from ?? NONE, to ?? NONE, part ?? NONE].join(" ");
     return reply({
-      content: [
-        markup(said),
-        // A button carries no more than a few words back: a reason is theirs to copy.
-        ...(reason.length === 0
-          ? []
-          : [
-              `-# ${markup(words.wrote)}`,
-              ...reason.split("\n").map((line) => `> ${markup(line)}`),
-            ]),
-      ].join("\n"),
+      content: [markup(said), ...(reason.length === 0 ? [] : [`-# ${markup(words.wrote)}`])].join(
+        "\n",
+      ),
+      // A button carries no more than a few words back: a reason is theirs to copy.
+      ...(reason.length === 0 ? {} : { card: reason.split("\n").map(markup).join("\n") }),
       components: rowsOf([
         button(again.length <= CUSTOM_ID_AT_MOST ? again : `${ASK} ${key}`, words.retry, "primary"),
       ]),

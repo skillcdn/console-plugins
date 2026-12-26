@@ -36,6 +36,7 @@ import {
   tellChannels as tellThere,
 } from "../../discord/channels.js";
 import { discordSends } from "../../discord/direct.js";
+import { connectedServers } from "../../discord/store.js";
 import { tellOfLeave } from "../../notices.js";
 import { languageOfPerson } from "../../people.js";
 import { channelNow, sharedOutside } from "../../routes.js";
@@ -1030,6 +1031,10 @@ async function tellPerson(telling: Telling, event: LeaveEvent): Promise<boolean>
   if (outcome === undefined || (outcome === "approved" && view.request.decisionId === null)) {
     return false;
   }
+  const canceller = view.cancelledBy ?? null;
+  if (outcome === "cancelled" && canceller?.id === view.person.id) {
+    return false;
+  }
   const by =
     outcome === "advanced"
       ? lastApprover(view)
@@ -1037,7 +1042,9 @@ async function tellPerson(telling: Telling, event: LeaveEvent): Promise<boolean>
         ? (view.decidedBy ?? lastApprover(view))
         : outcome === "rejected" || outcome === "returned"
           ? view.decidedBy
-          : null;
+          : outcome === "cancelled"
+            ? canceller
+            : null;
   return tellOfLeave(ctx, {
     personId: view.person.id,
     outcome,
@@ -1101,7 +1108,9 @@ export async function onLeaveEvent(ctx: PluginContext, event: PluginHookEvent): 
     return;
   }
   const connected = await connectionsOf(ctx);
-  if (connected.length === 0 && !(await discordSends(ctx))) {
+  // A route at Discord, and what a channel was told, stand while its server does, though nothing
+  // can be written there now: the line then says which channel was not.
+  if (connected.length === 0 && (await connectedServers(ctx)).length === 0) {
     await deliver(ctx, event, "skipped", "not_connected", requestId);
     return;
   }
@@ -1162,7 +1171,14 @@ export async function onLeaveEvent(ctx: PluginContext, event: PluginHookEvent): 
     const note = await tell(telling, leaveEvent);
     const told = await tellPerson(telling, leaveEvent);
     const [outcome, line] = wentAs(note, told, connected.length > 0);
-    await deliver(ctx, event, outcome, line, requestId);
+    const reaches = connected.length > 0 || (await discordSends(ctx));
+    await deliver(
+      ctx,
+      event,
+      outcome,
+      outcome === "skipped" && !reaches ? "not_connected" : line,
+      requestId,
+    );
   } catch (error) {
     await deliver(ctx, event, "failed", describe(error), requestId, said);
     throw error;

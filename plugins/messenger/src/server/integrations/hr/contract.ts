@@ -81,6 +81,8 @@ export const requestView = z.object({
   shownToAll: z.boolean().optional(),
   recordedBy: personBrief.nullable(),
   decidedBy: personBrief.nullable(),
+  /** Who cancelled it at once, nobody where a decision did; an HR before 0.11.4 does not say. */
+  cancelledBy: personBrief.nullable().optional(),
   line: z
     .array(
       z.object({
