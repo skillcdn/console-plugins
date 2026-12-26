@@ -1,5 +1,71 @@
 # @skillcdn/console-plugin-messenger
 
+## 0.17.0
+
+### Minor Changes
+
+- [`73f690f`](https://github.com/skillcdn/console-plugins/commit/73f690f707d1e519397813e6475202aef8596a70) Thanks [@samo-lucid](https://github.com/samo-lucid)! - The console's administrators are warned on their front page when a connection to Slack or Discord broke, and told of it once by the bell.
+  
+  - **What counts.** A Slack workspace whose bot token is missing or refused, or that removed the app; the Discord application whose bot token is missing or refused; an accepted Discord server the bot was put out of. A call that is to wait, one that was not answered, and a role or a command gone wrong are none: they stay on the Connection page.
+  - **Where it leads.** Each opens the Connection page on that connection, which now says over everything else what broke, since when, and the way back: install again, accept, paste the token, add the bot. It says no more that setting up is done while one is broken. `status` and `discord-status` list the same under `broken`.
+  - **When it ends.** Once the connection works again, or once whoever keeps the messenger gives it up with `disconnect --workspace <id>` or `discord-server <id> --leave`. Broken again, it is said again, to whoever closed the last one too.
+  
+  `status` no longer says that a workspace took the app away as the app's own `problem`: it is under `broken`, by workspace.
+
+- [`b082eeb`](https://github.com/skillcdn/console-plugins/commit/b082eeb0e2c0977cdab1ec91f83c695bc6041dc1) Thanks [@samo-lucid](https://github.com/samo-lucid)! - Whoever has not linked an account at Discord is asked to on the console's front page, and whoever keeps the messenger sees who is left. Built for console 0.8.2 or later: a console before it refuses this version.
+  
+  - **Asked on the front page.** Where Discord is set up, a person who has not linked is shown "Link your Discord account" over their front page and told of it once, by the bell and, where they read Slack, there too; it carries Discord's symbol, leads to My Discord account, and is gone once they link or close it. An agent account is asked to link its bot where a server has a place for one, a role for agent accounts or the agents' channel, and `discord-bot` alone says what it is to do next. Nobody is asked while nothing can be linked, and a console that does not use Discord shows nothing.
+  - **Who is left.** `discord-people` and the People page list who is asked to link and has not (`unlinked`), people before agent accounts, beside who is linked.
+  - **A way into the server.** `discord-server <server id> --invite <https://discord.gg/code>` names the invite a member who is not in the server joins it by, on the Connection page too; My Discord account shows it before they link and while their role waits. Discord is asked of it first: one into another server, one that expires and one it does not know are refused.
+  - **The tab follows the capability.** My Discord account is a tab only while `outbound:discord.com` is on.
+  
+  The records move to data version 6: each Discord server keeps its invite, none until one is named. The console runs the upgrade as it installs the version, and nothing is asked of an administrator.
+
+- [`1e9d9dc`](https://github.com/skillcdn/console-plugins/commit/1e9d9dc29ed9681cf884acb1958f751477b2c20a) Thanks [@samo-lucid](https://github.com/samo-lucid)! - The Connection page and `discord-status` say where the workspace sends its agent accounts at Discord. The server the workspace names in the console's settings, under Services, is marked "The agents' server"; where it names none, the line gives the accepted server's id to write there, and where it names a server that is not accepted here, the page warns, since the bots would stand where nobody is linked. `discord-status` answers it as `agentsServer`, and each server as `ofWorkspace`.
+
+- [`0d589dc`](https://github.com/skillcdn/console-plugins/commit/0d589dc2bbb15b6746e93b8e1badf6be3e567bd9) Thanks [@samo-lucid](https://github.com/samo-lucid)! - What a console from 0.8.2 tells a member of under its three other kinds reaches Slack too.
+  
+  - `mentioned`: a comment, or the words of a verdict, that names someone with `@`. A console 0.8.2 tells whoever is named under this kind before `commented`, and messenger 0.16 sent nothing of it, so that a comment on one's own task that named one stopped reaching Slack.
+  - `plugin`: what a plugin has to say to a member on the console's front page, by its name, with the link to where it is seen to.
+  - `workspace`, for an administrator: the organization at GitHub or the Google Workspace directory is not read or not connected, so that who is in is not checked, or it is read again.
+  
+  Each is sent on unless a member keeps it out, on My messenger notifications or with `notify --off <kind>`; the page shows `workspace` to an administrator alone.
+  A kind a later console tells under is no longer dropped where the event says what happened whoever reads it: a task changed, moved, commented or put away is sent on as that.
+  No setting, capability or record changes, and a console before 0.8.2 tells under none of the three.
+
+- [`630856a`](https://github.com/skillcdn/console-plugins/commit/630856a93d7dff22ef1627c6ee9c158ea6f79e44) Thanks [@samo-lucid](https://github.com/samo-lucid)! - What the console tells a member reaches them at Discord too: in a direct message from the organization's bot, a decision answered with its buttons.
+  
+  - **In one messenger, never in both.** A member is told in the one they have an account in, in Slack where they have both, as until now. My messenger notifications, which was My Slack notifications, asks whoever has both which of the two it is, and `notify --to slack|discord` says the same. Where Discord takes no message for someone, Slack tells them after all.
+  - **The same message.** What happened, the task's or the decision's link, a comment's words and the pictures, at once or in the day's message, in the reader's language. A decision is asked with a button for each option and one for an answer in their own words, and is drawn again with the answer wherever it was given. HR's decisions are asked so too of whoever is told at Discord.
+  - **From the first day.** Someone who linked an account at Discord and has none in Slack is told there once this version is installed, where the bot's token is taken, Discord has the endpoint's address and a server is accepted. Nobody with an account in Slack is moved.
+  - **What stays Slack's.** The routes to a channel, and requesting leave.
+  
+  `outbound:discord.com` now also lets the pictures of a decision, a comment, a verdict and a run's closing words go to Discord with the message; `outbound:files.slack.com` stays what lets them go to Slack. `notices` answers `to`, `discord` and `discordOn` beside `accounts`. A new collection, `discord-asked`, keeps where a decision was asked until it is answered; the records' version stays 6.
+
+### Patch Changes
+
+- [`2f26dfe`](https://github.com/skillcdn/console-plugins/commit/2f26dfead2663f2935ddf01bc6aee9f54e3dcd40) Thanks [@samo-lucid](https://github.com/samo-lucid)! - The message a bot at Discord marks to prove whose it is shows the account's name as words: a name that holds a link, a mention or a mark of Discord's is drawn as it is written.
+
+- [`cdabd6f`](https://github.com/skillcdn/console-plugins/commit/cdabd6f559e3f500357c5a8496b4c6c0ca36f39e) Thanks [@samo-lucid](https://github.com/samo-lucid)! - The Connection page says which of its parts are Slack's, now that Discord is set up on it too: "Connecting Slack", "Slack workspaces", "The Slack app" and "Try it in Slack", and the line under its title names both messengers.
+
+- [`1cf3795`](https://github.com/skillcdn/console-plugins/commit/1cf3795ccd6d9cbb20b873840f5e24fcf03ed31c) Thanks [@samo-lucid](https://github.com/samo-lucid)! - The Activity page says how many deciders of a leave request were not asked in Slack. A step is asked of those in the request's conversation and of ten more by direct message; whoever it asks beyond them was passed over without a word anywhere, though the console asks them all the same. The delivery's line now says so: "3 more who decide were not asked in Slack: the console asks them."
+
+- [`2a874f0`](https://github.com/skillcdn/console-plugins/commit/2a874f03c3bc1a12e329a43acc8787d3db9e45a5) Thanks [@samo-lucid](https://github.com/samo-lucid)! - A Discord server that is new is set up without getting stuck at its roles.
+  
+  - A role made at Discord, which starts as a copy of everyone's and so may mention everyone, is taken by `discord-server --member-role` and `--agent-role` where everyone in the server may do so too. It was refused as one that manages the server (`role_manages`). A role that manages anything is refused as before.
+  - Where a server has no role that can be named, the Connection page says to make one at Discord, and how, instead of showing two empty choices.
+
+- [`32f9d76`](https://github.com/skillcdn/console-plugins/commit/32f9d760c67a4a853e3b92708ed612bacef7ea0a) Thanks [@samo-lucid](https://github.com/samo-lucid)! - `discord-server` and `discord-choices` take the server's id in place, as the skill `discord`, the design and the words of `discord-status` write it: `console plugin messenger discord-server <server id> --accept`.
+  0.16 took it by `--server` alone and refused the line as written (`plugin.invalid_args`, "one word too many"), so an agent that followed the skill was stopped once at accepting a server and once at naming its roles.
+  `--server <server id>` is taken still.
+
+- [`d07e265`](https://github.com/skillcdn/console-plugins/commit/d07e2657d76fd0eb8cd7f767822ce40089efc4fc) Thanks [@samo-lucid](https://github.com/samo-lucid)! - The press that opens a folded part of the Connection page, "Show the setup again" of Discord and the edit of a Slack app's details, shows the hand a button shows under the pointer.
+  It read as plain words there, since it is drawn as a button without being one.
+
+- [`afb623d`](https://github.com/skillcdn/console-plugins/commit/afb623d9823c57bf23398df161c34097fa589894) Thanks [@samo-lucid](https://github.com/samo-lucid)! - A picture of a run is asked of the console only where the run's closing words place it, as an image or a link, by the console's own rule. Before, one the words only named, in a code span say, was asked for and refused each time, to no effect but a call. What reaches Slack is the same.
+
+- [`d960704`](https://github.com/skillcdn/console-plugins/commit/d960704a45d66e83d0f17a88653b77ee7f4ecfd8) Thanks [@samo-lucid](https://github.com/samo-lucid)! - Each Slack workspace is asked every hour whether it still has the app, also while the app's configuration token cannot be renewed. Before, the hour stopped there, and a workspace that had taken the app away stood as connected, with nothing reaching it, until an administrator pasted a new token.
+
 ## 0.16.0
 
 ### Minor Changes

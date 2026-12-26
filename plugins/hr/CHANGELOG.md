@@ -1,5 +1,19 @@
 # @skillcdn/console-plugin-hr
 
+## 0.11.3
+
+### Patch Changes
+
+- [`84a012e`](https://github.com/skillcdn/console-plugins/commit/84a012e44c7cac06143d3dcdda1abb22c91523e0) Thanks [@samo-lucid](https://github.com/samo-lucid)! - A cancellation answered in the decider's own words keeps those words where a note came with them. The request showed the note alone, so that what the decider had answered was nowhere on it; it shows the words with the note under them, as a request answered so already did.
+
+- [`8076640`](https://github.com/skillcdn/console-plugins/commit/80766403f21dcba90582e68da323110323365382) Thanks [@samo-lucid](https://github.com/samo-lucid)! - Leave cancelled by a decision keeps the reason its cancellation was asked with where the decider allows it without a note. The reason was erased there, though leave cancelled at once kept it; a note the decider gives stands in its place as before.
+
+- [`54e34c7`](https://github.com/skillcdn/console-plugins/commit/54e34c722e1a3e7662d0645f539275229e9592d9) Thanks [@samo-lucid](https://github.com/samo-lucid)! - A request is settled whatever the length of what its decider wrote. A decider who answered in their own words and added a long note, the two together over 2,000 characters, left the request waiting for good: the answer could not be written on it, the decision could not be answered again, and the daily job failed on it at every run. What they said is now kept within the request's note, cut at its end and marked `…` where it is longer, and a request left waiting this way is settled by the daily job's next run after the update.
+
+- [`2e06d23`](https://github.com/skillcdn/console-plugins/commit/2e06d23f68ffc5eabfad75ced97f60d2461b6065) Thanks [@samo-lucid](https://github.com/samo-lucid)! - The task that reminds HR of days about to expire says how many days are left on the day it is written. Written up to six days late, after a run that was missed, it still said the reminder's own number, "61 days from now" with 55 left.
+
+- [`826b23d`](https://github.com/skillcdn/console-plugins/commit/826b23d33d8478ead73d2dd938eabff87fedc6c0) Thanks [@samo-lucid](https://github.com/samo-lucid)! - The small "My leave" tile shows its bar whole on a phone. The bar stood on the bottom edge of the tile's frame, whose rounded corners cut both its ends; it stands a step above the edge now, as the last line of every small tile does.
+
 ## 0.11.2
 
 ### Patch Changes
