@@ -174,6 +174,7 @@ On a computer and a phone each read as written, a title with marks too; a button
 The phone's notification of each said the application's name and nothing under it: Discord shows a message's own text there, as it was typed, and those had none ([ADR-0036](../../../docs/adr/messenger-messages.md)).
 The agent's bot then sent what the module writes since, and the phone's notification said it as written, marks and all, a decision's picture beside its words: a decision drawn again kept the picture in its card, a message of components alone refused a text with 400 and `50035`,
 and of the accounts a direct message mentions Discord named none but the two in the conversation (`mentions`), whatever `allowed_mentions` allowed and though one was in the same server, and the phone's notification wrote that one's mention as a number.
+In the app on the phone a card wrote by name the accounts the app had met, its reader among them, and as a number one that is in no server of theirs.
 Left to see:
 
 - A role taken back from an account whose link was dropped.

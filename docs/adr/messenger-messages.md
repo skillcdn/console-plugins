@@ -19,11 +19,13 @@ Spec: [messenger's routes-and-leave.md](../../plugins/messenger/docs/routes-and-
 Wherever a message names a person, they are mentioned where they have an account in the workspace the message is in, and named by the console's name where they have none there.
 That is whoever did what it tells, the reviewer and the workers a change names, and whoever a comment calls, where the console says it does and nowhere else in what a person wrote;
 in every direct message, a request's conversation and its thread, and a channel told of leave.
+A message at Discord mentions its reader alone, under its first line, and says everyone else by name.
 A mention tells whoever it names where they read the conversation, which was chosen: nobody in a direct message that is another's, and the person mentioned in a request's conversation and a channel.
 An agent account is named and never mentioned where a mention would reach it, and where blocks are not read a notification says the name, never a mention's markup.
 Why: a mention reads as the person Slack knows, by the name people use there and a click from their profile, where a plain name is text; the console wakes an agent account itself, and a mention would wake it again.
-Rejected: mentioning in direct messages alone, where it tells nobody, since a conversation and a channel read people as people too; a setting on each route for it, a choice nobody asked for; names looked for in a comment's words here, a second reading of whom an `@` calls beside the console's.
-Spec: [messenger's routes-and-leave.md](../../plugins/messenger/docs/routes-and-leave.md), "Tell a request's thread"; [notices.md](../../plugins/messenger/docs/notices.md), "How a message reads".
+Discord's app writes the mention of an account it has not met as a number, and which it has met nobody can ask.
+Rejected: mentioning in direct messages alone, where it tells nobody, since a conversation and a channel read people as people too; a setting on each route for it, a choice nobody asked for; names looked for in a comment's words here, a second reading of whom an `@` calls beside the console's; everyone who linked an account mentioned at Discord, a number to some of whoever reads it.
+Spec: [messenger's routes-and-leave.md](../../plugins/messenger/docs/routes-and-leave.md), "Tell a request's thread"; [notices.md](../../plugins/messenger/docs/notices.md), "How a message reads"; [discord-messages.md](../../plugins/messenger/docs/discord-messages.md), "How a message reads at Discord".
 
 ## ADR-0036: A message at Discord says what it is about as text of its own, and the rest in cards
 

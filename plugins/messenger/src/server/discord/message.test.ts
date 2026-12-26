@@ -3,7 +3,7 @@
 // wrote as words and nothing more, the buttons by what they carry, and the whole held to what one
 // message of Discord's takes.
 import { describe, expect, it } from "vitest";
-import { type Block, context, link, plain, safe, section } from "../slack/blocks.js";
+import { type Block, context, link, mention, plain, safe, section } from "../slack/blocks.js";
 import { markupOf } from "../slack/markdown.js";
 import {
   CARD_AT_MOST,
@@ -219,6 +219,20 @@ describe("what a message at Discord is about", () => {
     expect(textOf(`${link("https://a.example", "[x]")}${safe("(https://evil.example)")}`)).toBe(
       "[x]\u200B(https:\u200B//evil.example)",
     );
+  });
+
+  it("mentions an account in a card, ringing nobody, and says as words what a person wrote as one", () => {
+    const message = said([
+      section("*What* · Hana"),
+      section(`${mention("600000000000000001")}님 ${safe("<@600000000000000009>")}`),
+      section(`\`${safe("<@600000000000000009>")}\``),
+    ]);
+    expect(message.embeds).toEqual([
+      {
+        description: "<@600000000000000001>님 \\<@600000000000000009\\>\n\n`<@600000000000000009>`",
+      },
+    ]);
+    expect(message.allowed_mentions).toEqual({ parse: [] });
   });
 
   it("is held to what a message's own text takes", () => {

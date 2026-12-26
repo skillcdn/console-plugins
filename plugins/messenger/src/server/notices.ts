@@ -2084,13 +2084,15 @@ function noticesOfAgent(agent: AgentEvent, limit: LimitStep, whom: readonly stri
  * that turns off what let it through: its kind, or the tasks the member turned on
  * themselves where it is of one of those. A decision asked with its options has no such button,
  * so that its buttons are its answers alone; the page turns its kind off. A message sent with one
- * before still turns it off when pressed.
+ * before still turns it off when pressed. Its first line mentions those of `first` and what stands
+ * under it those of `members`.
  */
 function noticeBlocks(
   language: Language,
   notice: Notice,
   origin: string | null,
   timeZone: string,
+  first: Members,
   members: Members,
   detail: Detail | null,
   now: Date,
@@ -2110,7 +2112,7 @@ function noticeBlocks(
         // What was said read whole is said under the line, in place of its first line quoted.
         { count: detail?.text === undefined ? 1 : 0, each: EXCERPT_AT_MOST },
         timeZone,
-        members,
+        first,
       ),
     ),
     ...(detail === null
@@ -2244,14 +2246,16 @@ async function tellChosen(
   }
   const detail = notice.detail === undefined ? null : await notice.detail();
   const named = [notice.what.actorId, ...idsNamed(detail)];
-  const drawn = (said: Notice, members: Members) => (shown: readonly Shown[]) =>
-    noticeBlocks(language, said, origin, timeZone, members, detail, ctx.now(), shown);
+  const drawn = (said: Notice, first: Members, members: Members) => (shown: readonly Shown[]) =>
+    noticeBlocks(language, said, origin, timeZone, first, members, detail, ctx.now(), shown);
   if (way.first === "discord" && way.discord !== null) {
     const sent = await sendDirect(ctx, box, way.discord, {
       personId: notice.personId,
       decisionId: notice.choices?.decisionId ?? null,
       pictures: picturesWith(notice, detail),
-      draw: drawn(notice, new Map()),
+      // An app of Discord's writes the mention of an account it has not met as a number, and a
+      // notification that of anyone: the reader alone is mentioned, and under the first line.
+      draw: drawn(notice, new Map(), new Map([[notice.personId, way.discord.data.userId]])),
       open: serverWords(language).notice.open,
     });
     if (sent === "sent") {
@@ -2273,7 +2277,7 @@ async function tellChosen(
     personId: notice.personId,
     decisionId: said.choices?.decisionId ?? null,
     pictures: picturesWith(said, detail),
-    draw: drawn(said, members),
+    draw: drawn(said, members, members),
     text: fallback(sentence),
   });
 }

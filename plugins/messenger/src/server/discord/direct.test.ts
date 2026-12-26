@@ -2,7 +2,7 @@
 // none in Slack, or chose it over Slack, and in one of the two alone; in Slack where their account
 // at Discord takes no message; as one message a day; with a decision's options and its pictures,
 // drawn again once the decision is answered; and HR's decisions, which its own thread asks in
-// Slack. What a person wrote is words there, and the message mentions nobody.
+// Slack. What a person wrote is words there, and the message mentions nobody but its reader.
 import { PluginRefusal } from "@skillcdn/console/plugin";
 import type { TestContext } from "@skillcdn/console/plugin/testing";
 import { describe, expect, it } from "vitest";
@@ -84,14 +84,17 @@ async function ready(
     readonly decision?: Record<string, unknown>;
     readonly file?: (decisionId: string, fileId: string) => unknown;
     readonly tasks?: (number: number) => Record<string, unknown>;
+    readonly comments?: Record<string, unknown>;
   } = {},
 ) {
-  const { inSlack = false, noSlack, atDiscord = true, decision, file, tasks, ...around } = options;
+  const { inSlack = false, noSlack, atDiscord = true, decision, file, tasks, ...rest } = options;
+  const { comments, ...around } = rest;
   const made = setup({
     capabilities: DISCORD_ON,
     caller: MEMBER_MINSU,
     ...around,
     board: {
+      ...(comments === undefined ? {} : { comments: { get: async () => comments } }),
       tasks: {
         get: async (_project, number) => ({
           id: "0199e000-0000-7000-8000-000000000012",
@@ -186,6 +189,32 @@ describe("a member told at Discord", () => {
       expect(slack.of("chat.postMessage")).toHaveLength(0);
       expect(notesOf(ctx)).toEqual(["sent told:1"]);
     }
+  });
+
+  it("mentions its reader where a comment names them, and says everyone else by name, their account linked or not", async () => {
+    const body = "@minsu and @jihye, look. @hana too";
+    const at = (as: string, id: string) => ({ id, as, at: [body.indexOf(`@${as}`)] });
+    const id = "0199c000-0000-7000-8000-0000000000c1";
+    const { hook, discord, ctx } = await ready({
+      comments: {
+        id,
+        body,
+        mentions: [at("minsu", MINSU.id), at("jihye", JIHYE.id), at("hana", HANA.id)],
+      },
+    });
+    await discordLinked(ctx, HANA, "600000000000000003");
+    await discordLinked(ctx, { ...JIHYE, kind: "agent" }, "600000000000000004");
+    const said = event("task.commented", { number: 12, commentId: id, excerpt: body }, [
+      told(MINSU, "mentioned"),
+    ]);
+    await onOwnWork(hook, said);
+    const [sent] = discord.of(POSTED);
+    // Discord's app writes the mention of an account it has not met as a number.
+    expect(textsOf(sent)).toEqual([
+      "나를 부른 댓글 · Park Hana\nWEB-12 Ship *\u200Athe* page",
+      `<@${DISCORD_MINSU}> and @jihye, look. @hana too`,
+    ]);
+    expect(messageIn(sent).allowed_mentions).toEqual({ parse: [] });
   });
 
   it("is told in Slack where they have an account in both, and at Discord once they chose it, never in both", async () => {

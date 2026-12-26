@@ -52,7 +52,9 @@ A message is written once, for Slack ([notices](notices.md#how-a-message-reads))
   Every other word is escaped, so that nothing a person wrote is a heading, a spoiler, a list or a link of Discord's, and no link hides an address behind another.
 - A link's words in a card are linked between their marks, six runs at most: Discord draws the backslash before a mark inside a link, and none outside it.
   `@everyone` and `@here` are drawn as words, and what stands under a heading stands right under it.
-- It mentions nobody (`allowed_mentions`), and says everyone by name.
+- A card mentions its reader where a comment, a verdict or a change names them, and says everyone else by name, their account linked or not ([ADR-0024](../../../docs/adr/messenger-messages.md)):
+  Discord's app writes the mention of an account it has not met as a number.
+  `allowed_mentions` allows none, so that nobody is rung.
 - 2,000 characters of its own text at most, 4,096 in a card and 6,000 in all of them, Discord's bounds: the longest is cut at the end of a line, and the button to the console leads to the rest.
   The day's message says as many things as go in whole, and the rest as a count.
 - The pictures of a decision, a comment, a verdict and a run's closing words are files of the message, shown where the words place them, each the preview the console draws as for Slack ([decisions](decisions.md#its-pictures)), a GIF and a WebP of a decision's among them.

@@ -10,7 +10,7 @@
 // read as Slack reads it: the links, the moments and the emphasis this plugin wrote are written
 // the way Discord writes them, and every other word is escaped for it, since a person's
 // `[here](https://…)`, `||…||` or `# …` would otherwise be a link, a spoiler or a heading of
-// Discord's. A message mentions nobody, and is held to what Discord takes.
+// Discord's. A message rings nobody, and is held to what Discord takes.
 import type { Block } from "../slack/blocks.js";
 
 /** Discord's flag of a message made of components alone, which a text or an embed is no part of. */
@@ -47,7 +47,7 @@ interface Card {
   readonly color?: number;
 }
 
-/** A message mentions nobody. */
+/** Nobody is rung by a mention: the one a message mentions is its reader. */
 const NOBODY = { parse: [] } as const;
 
 export interface DiscordMessage {
@@ -81,6 +81,8 @@ const FENCE = /(?:^|\n)```\n([\s\S]*?)\n```(?=\n|$)/g;
 const TOKEN = /`([^`\n]+)`|<([^<>\n]+)>|https?:\/\/[^\s<>|`]*[^\s<>|`*_~.,:;!?"')\]]/g;
 const MOMENT = /^!date\^(\d{1,12})\^/;
 const ADDRESS = /^(https?:\/\/[^|\s]+)(?:\|([\s\S]*))?$/;
+/** Someone tagged, by their account at Discord. */
+const TAG = /^@(\d{17,20})$/;
 /** A line that is one link and nothing else. */
 const LINK_ALONE = /^<(https?:\/\/[^|<>\s]+)\|([^<>]+)>$/;
 /**
@@ -145,8 +147,11 @@ function linkOf(url: string, words: string): string {
   return links === 0 ? `${said} <${url}>` : said;
 }
 
-/** One thing in angle brackets, as Slack's markup writes a moment, a link and an address. */
+/** One thing in angle brackets, as the markup writes a tag, a moment, a link and an address. */
 function bracketed(inner: string): string {
+  if (TAG.test(inner)) {
+    return `<${inner}>`;
+  }
   const moment = MOMENT.exec(inner);
   if (moment !== null) {
     // Discord writes it to each reader in their own time zone, as Slack does.
