@@ -29,8 +29,8 @@ Nothing of it is defined or repeated here, and a plugin that lives in a reposito
 | Plugin | Package | Tab | What it does | Status |
 |---|---|---|---|---|
 | [`plugins/hello/`](plugins/hello/) | `@skillcdn/console-plugin-hello` | Operations | The plugin `console-plugin init` writes, adapted to this repository's conventions: greetings kept as records, a command, a query, a page, a widget and a skill. The worked example a new plugin starts from, and the smoke test of the toolchain; private, never published. | example |
-| [`plugins/hr/`](plugins/hr/) | `@skillcdn/console-plugin-hr` | People | HR: leave and announcements. Leave requested by an agent or on the page and approved by each person's manager, balances from a policy over a ledger of every change, holidays, a daily job and tasks for HR; what HR tells everyone, on a page and a widget. Attendance and the people's records come next. | published: 0.11.3, built for console 0.8 |
-| [`plugins/messenger/`](plugins/messenger/) | `@skillcdn/console-plugin-messenger` | Operations | Messenger: every message a plugin has for people, carried to Slack and Discord and back. What the console tells each member sent on as they choose, a decision answered from its message; routes for each plugin's events and, for HR, leave requested and cancelled from either; at Discord, whose each account is. | published: 0.17.0, built for console 0.8, reading `hr` 0.11 |
+| [`plugins/hr/`](plugins/hr/) | `@skillcdn/console-plugin-hr` | People | HR: leave and announcements. Leave requested by an agent or on the page and approved by each person's manager, balances from a policy over a ledger of every change, holidays, a daily job and tasks for HR; what HR tells everyone, on a page and a widget. Attendance and the people's records come next. | published: 0.11.4, built for console 0.8 |
+| [`plugins/messenger/`](plugins/messenger/) | `@skillcdn/console-plugin-messenger` | Operations | Messenger: every message a plugin has for people, carried to Slack and Discord and back. What the console tells each member sent on as they choose, a decision answered from its message; routes for each plugin's events and, for HR, leave requested and cancelled from either; at Discord, whose each account is. | published: 0.18.0, built for console 0.8, reading `hr` 0.11 |
 | `plugins/crm/` | `@skillcdn/console-plugin-crm` | Customers | CRM: customers, contacts and deals as records with search, the follow-ups as tasks on the board, the pipeline on a page. | planned |
 | `plugins/finance/` | `@skillcdn/console-plugin-finance` | Money | Finance: expenses, invoices and budgets as records, approvals as decisions, the figures read from the records. | planned |
 
@@ -59,12 +59,12 @@ What an agent reads to work a plugin for a person, shipped in each plugin's pack
 ## Install one into a console
 
 A deployment installs a plugin by building it into its image from a list and a lockfile, with no install scripts, and names the directory with `PLUGINS_DIR` ([deploy/README.md of the console, "Plugins in the image"](https://github.com/skillcdn/console/blob/main/deploy/README.md#plugins-in-the-image)).
-Each plugin's manifest names the consoles it runs on, `console`: `hr` 0.11 and `messenger` 0.17 run on the console's 0.8 line, and a console outside the range lists the plugin as failed with the reason, so a deployment moves its console and its plugins in one release.
+Each plugin's manifest names the consoles it runs on, `console`: `hr` 0.11 and `messenger` 0.18 run on the console's 0.8 line, and a console outside the range lists the plugin as failed with the reason, so a deployment moves its console and its plugins in one release.
 `console whoami` says which version a console is.
 
 ```sh
 cd plugins                      # the deployment's own list: a package.json and its lockfile, nothing that runs
-npm install --save-exact --package-lock-only --ignore-scripts @skillcdn/console-plugin-hr@0.11.3
+npm install --save-exact --package-lock-only --ignore-scripts @skillcdn/console-plugin-hr@0.11.4
 ```
 
 The image is then built and rolled out as a release of the deployment, and an administrator enables the plugin on the console's settings page, or their agent does with `console plugin <key> enable`, consenting to each capability the manifest asks, making or choosing its board project, naming the projects it is on and filling its settings.
