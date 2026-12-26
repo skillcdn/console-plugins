@@ -750,7 +750,8 @@ const EN: Words = {
     whereHint: {
       slack:
         "You are told in Slack, in a direct message: in the workspace the project is told in where you have an account there, else the default.",
-      discord: "You are told at Discord, in a direct message from the console's bot.",
+      discord:
+        "You are told at Discord, in a direct message from the console's bot. Allow direct messages in the server's privacy settings there, or none arrives.",
     },
     messenger: "Messenger",
     messengerHint: "You have an account in both. You are told in one of them, never in both.",
@@ -1265,7 +1266,8 @@ const KO: Words = {
     whereHint: {
       slack:
         "Slack DM으로 받습니다. 프로젝트를 알리는 워크스페이스에 내 계정이 있으면 그곳에서, 없으면 기본 워크스페이스에서 받습니다.",
-      discord: "Discord에서 콘솔의 봇이 보내는 DM으로 받습니다.",
+      discord:
+        "Discord에서 콘솔의 봇이 보내는 DM으로 받습니다. 서버의 개인정보 설정에서 다이렉트 메시지를 허용해 두어야 도착합니다.",
     },
     messenger: "메신저",
     messengerHint: "두 메신저에 모두 계정이 있습니다. 둘 중 고른 한 곳으로만 보냅니다.",

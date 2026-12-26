@@ -27,7 +27,8 @@ Where Discord takes no message for them, which it says of an account that closed
 Where it takes none at all, the bot's token missing or refused, the same, but with no account in Slack the delivery fails (`discord:401`) and is tried again.
 Any other refusal fails the delivery, as Slack's does ([delivery](delivery.md#a-delivery-is-at-least-once)).
 
-HR's decisions, which HR's request asks in its own thread in Slack, are asked at Discord as any other decision is, with their options as buttons: whoever is told at Discord is in no such thread.
+HR's decisions, which HR's request asks in its own thread in Slack, are asked at Discord as any other decision is, with their options as buttons.
+The thread is the request's own conversation, so that a decider with an account in both who chose Discord is in it still and is asked there too; an answer given in either is drawn in both.
 A channel of a route and the form that requests leave are Slack's alone as yet ([docs/roadmap.md](../../../docs/roadmap.md)).
 
 Tests: `discord/direct.test.ts`, "a member told at Discord", "HR's decision" and "the message of the day at Discord"; `notices.test.ts`, "notify and notices".

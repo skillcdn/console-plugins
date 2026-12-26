@@ -466,6 +466,14 @@ describe("HR's decision", () => {
     expect(notesOf(ctx)).toEqual(["sent told:1"]);
   });
 
+  it("is asked at Discord of whoever chose it over Slack, their account in both", async () => {
+    const { hook, discord, slack, ctx } = await ready({ decision, inSlack: true });
+    await notify.run(ctx, { to: "discord" });
+    await onOwnWork(hook, ofHr());
+    expect(buttonsOf(discord.of(POSTED)[0])).toHaveLength(3);
+    expect(slack.of("chat.postMessage")).toHaveLength(0);
+  });
+
   it("is left to its thread for whoever is told in Slack, and is no miss of anyone's", async () => {
     const { hook, discord, slack, ctx } = await ready({ decision, inSlack: true });
     await onOwnWork(hook, ofHr());
