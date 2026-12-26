@@ -229,6 +229,11 @@ describe("the channels of a server", () => {
     await discordServerOf(ctx, { agentsChannelId: TEAM_CHANNEL });
     const only = (await channels.run(ctx, {})) as ChannelView[];
     expect(only.map((one) => one.name)).toEqual(["general"]);
+    // What no list offers, the command does not take by its id either.
+    await expect(route.run(ctx, { channel: TEAM_CHANNEL })).rejects.toMatchObject({
+      code: "agents_channel",
+    });
+    expect(ctx.all("discord-routes")).toHaveLength(0);
     // With two, the server is to be named; with Slack connected, a workspace is meant.
     await discordServerOf(ctx, { guildId: OTHER_GUILD });
     await expect(channels.run(ctx, {})).rejects.toMatchObject({ code: "not_connected" });

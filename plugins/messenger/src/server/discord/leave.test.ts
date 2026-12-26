@@ -369,7 +369,9 @@ describe("a kind's form, sent", () => {
       [{ from: "2026-11-20", to: "soon" }, "날짜가 아닙니다"],
       [{ from: "2026-11-20", to: "2026-11-19" }, "종료일이 시작일보다 앞입니다"],
       [{ from: "2026-11-20", part: ["noon"] }, "신청하지 못했습니다"],
-      [{}, "날짜가 아닙니다"],
+      // Nothing written, or space alone, is said as how a day is written, with no word of theirs.
+      [{}, "연-월-일로 적으세요"],
+      [{ from: "   " }, "연-월-일로 적으세요"],
     ] as const) {
       const answer = await answerTo(ctx, filled("leave-send annual", fields));
       expect(answer.data.content).toContain(said);

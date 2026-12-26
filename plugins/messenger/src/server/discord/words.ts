@@ -35,6 +35,7 @@ export interface DiscordWords {
     readonly channelSilent: string;
     readonly unknownChannel: (id: string) => string;
     readonly openChannel: (name: string) => string;
+    readonly agentsChannel: string;
     readonly appOnly: string;
     readonly noAgentRole: string;
     readonly waitsAlready: (name: string) => string;
@@ -171,6 +172,8 @@ const EN: DiscordWords = {
       `The bot sees no text channel ${id} there: name one by its id, of a server an administrator accepted.`,
     openChannel: (name) =>
       `Everyone in the server reads #${name}, those the console does not know among them: say --open where they may all read who is on leave, or name a channel only your people see.`,
+    agentsChannel:
+      "That is the agents' channel, where agent accounts talk among themselves: name another.",
     appOnly: "At Discord a channel is told under the app's name alone: leave --as out.",
     noAgentRole:
       "The server names no role for agent accounts yet: say one with --agent-role first.",
@@ -368,6 +371,7 @@ const KO: DiscordWords = {
       `봇이 볼 수 있는 텍스트 채널 중에 ${asSubject(id)} 없습니다. 관리자가 수락한 서버의 채널을 ID로 지정하세요.`,
     openChannel: (name) =>
       `${asTopic(`#${name}`)} 서버에 있는 모두가 읽는 채널이라, 콘솔이 모르는 사람도 볼 수 있습니다. 누가 쉬는지 모두가 읽어도 되면 --open을 붙이고, 아니면 구성원만 보는 채널을 지정하세요.`,
+    agentsChannel: "에이전트 계정끼리 이야기하는 에이전트 전용 채널입니다. 다른 채널을 지정하세요.",
     appOnly: "Discord 채널에는 앱 이름으로만 올릴 수 있습니다. --as를 빼세요.",
     noAgentRole: "이 서버에 에이전트 계정용 역할이 아직 없습니다. 먼저 --agent-role로 지정하세요.",
     waitsAlready: (name) =>

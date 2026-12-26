@@ -20,7 +20,7 @@ A channel whose id is a number is Discord's, and the same command writes its rou
 - It is asked of Discord and refused where the bot sees no such text channel (`unknown_channel`), its server is none the messenger knows (`unknown_server`) or waits for an administrator (`not_accepted`), or the bot may not write in it (`channel_silent`).
 - One that everyone in the server reads, by the permissions its overwrites leave to everyone's role, is refused (`open_channel`) until whoever writes the route says that they may (`--open`, or the box the page shows then), since a server lets in people the console does not know.
 - It is told under the app's name alone, a bot writing under no other: `--as person` is refused (`app_only`).
-- `channels` lists the text channels the bot sees and writes in, as Discord orders them, each with its category and whether everyone reads it (`private` where not), and never the agents' channel.
+- `channels` lists the text channels the bot sees and writes in, as Discord orders them, each with its category and whether everyone reads it (`private` where not), and never the agents' channel, which `route` refuses by its id too (`agents_channel`).
 
 On the Routes page workspaces and servers are one choice, shown where there are several, and the rest of the form follows what is chosen.
 

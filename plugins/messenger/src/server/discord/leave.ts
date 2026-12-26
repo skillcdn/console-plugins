@@ -312,7 +312,10 @@ async function onSend(
   const wrong = from === null ? written.from : to === null && written.to !== "" ? written.to : null;
   if (from === null || wrong !== null) {
     // A day to write one like, of any clock: HR's own today is with the form.
-    return refused(words.noDay(clean(wrong ?? "", 20), ctx.now().toISOString().slice(0, 10)));
+    const example = ctx.now().toISOString().slice(0, 10);
+    const said = clean(wrong ?? "", 20);
+    // Where nothing but space was written there is nothing to say is no day: how to write one.
+    return refused(said.length === 0 ? words.dayHint(example) : words.noDay(said, example));
   }
   const read = leaveInputFrom({ kind: key, from, to, part, reason }, holder.language);
   if (!read.ok) {

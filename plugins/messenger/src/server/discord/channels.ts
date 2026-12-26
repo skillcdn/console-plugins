@@ -129,7 +129,11 @@ export async function routeToDiscord(
     if (asked.server !== undefined && asked.server !== guildId) {
       throw new PluginError("unknown_channel", words.unknownChannel(asked.channel));
     }
-    const { botUserId } = await acceptedServer(ctx, guildId);
+    const { server, botUserId } = await acceptedServer(ctx, guildId);
+    // The agents' own is where agent accounts talk among themselves, and no list offers it.
+    if (channel.id === server.data.agentsChannelId) {
+      throw new PluginError("agents_channel", words.agentsChannel);
+    }
     const [roles, holds] = await Promise.all([
       rolesOfGuild(ctx, guildId),
       rolesHeld(ctx, guildId, botUserId),
