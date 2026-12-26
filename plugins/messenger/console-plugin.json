@@ -299,6 +299,7 @@
         "ko": "연결하기"
       },
       "glyph": "link",
+      "image": "discord.svg",
       "page": "discord",
       "roles": ["member"],
       "capability": "outbound:discord.com"
@@ -314,6 +315,7 @@
         "ko": "이 계정의 Discord 봇을 알려 주고 봇의 표시로 확인하면, 서버가 에이전트 계정에게 주는 역할을 봇에게 줍니다."
       },
       "glyph": "link",
+      "image": "discord.svg",
       "command": "discord-bot",
       "roles": ["member"],
       "capability": "outbound:discord.com"

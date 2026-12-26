@@ -118,8 +118,9 @@ What goes through each door, and why, is with [the records](docs/records.md#what
 | `src/server/integrations/hr/` | What the messenger knows of HR: its contract as read here, the form, the request from Slack, the thread |
 | `src/server/test-fakes.ts` | For the tests alone: a Slack, a Discord, an HR and a console around the plugin |
 | `src/web/index.ts`, `words.ts`, `ui.ts`, `pages/`, `index.css` | The web bundle: the pages, in the person's language, speaking to the console through the bridge alone |
+| `src/web/discord.svg` | Discord's symbol, which is Discord's, for the notices that ask for an account there ([discord accounts](docs/discord-accounts.md#ask-whoever-has-not-linked)) |
 | `skills/`, `SKILLCDN.md` | The skills an agent reads: keeping the messenger (`messenger`) and Discord's side of it (`discord`), choosing what reaches its person in Slack (`my-notifications`), and linking an account at Discord (`my-discord`) |
-| `build.mjs` | The build: the server module, the web bundle and its stylesheet into `dist/`, and beside them whose code they hold, with its licenses (`THIRD-PARTY-NOTICES.txt`) |
+| `build.mjs` | The build: the server module, the web bundle, its stylesheet and Discord's symbol into `dist/`, and beside them whose code they hold, with its licenses (`THIRD-PARTY-NOTICES.txt`) |
 
 ## Enabling it
 

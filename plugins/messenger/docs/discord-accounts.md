@@ -89,6 +89,10 @@ A link is made by its holder alone, so somebody who does not know of it is never
 - `discord-bot`, "Link your bot at Discord", gives an agent account the command `discord-bot`.
   It names no page, so no person is shown it.
 
+Both carry Discord's symbol (`image`), so that whoever is asked sees at a glance where the account is: the file `src/web/discord.svg`, as Discord's brand page gives it, on a square canvas and otherwise untouched.
+It is Discord's, and its guidelines ask that it stand only where Discord is named, as both notices name it, and never recoloured or redrawn.
+Where the picture does not come, the console shows the icon beside it (`glyph`).
+
 `discord/notices.ts` says when each stands, and nobody is asked what they cannot do:
 
 - A person is asked while a server is accepted and a sign-in can be begun and come back: the application read, its client secret set, and the address a sign-in returns to among those Discord has for it, without which Discord refuses the person at its own page.

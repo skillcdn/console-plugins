@@ -1,8 +1,10 @@
 // Builds the plugin as the console installs it: the server module, one ESM file with everything
 // it runs bundled in; the web bundle, self-contained; its stylesheet beside it, with what it
-// imports pulled in; and, since a bundle passes on the code of the packages it holds, whose that
-// is, with their licenses. The tests build the same way before checking the package.
-import { dirname, resolve } from "node:path";
+// imports pulled in; Discord's symbol, which the console shows with a notice that asks for an
+// account there; and, since a bundle passes on the code of the packages it holds, whose that is,
+// with their licenses. The tests build the same way before checking the package.
+import { copyFile } from "node:fs/promises";
+import { dirname, join, resolve } from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
 import { writeNotices } from "@skillcdn/console/plugin/build";
@@ -33,6 +35,7 @@ export async function buildPlugin(root) {
     entryPoints: ["src/web/index.css"],
     outfile: "dist/web/index.css",
   });
+  await copyFile(join(root, "src/web/discord.svg"), join(root, "dist/web/discord.svg"));
   const metafiles = [server, web, styles].map((built) => built.metafile);
   for (const name of await writeNotices(root, metafiles)) {
     process.stderr.write(
