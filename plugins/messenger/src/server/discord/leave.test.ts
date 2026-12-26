@@ -590,6 +590,37 @@ describe("the command in a server's list", () => {
     expect(listed(made)).toEqual([["link"], ["link", "time-off"]]);
   });
 
+  it("is none while HR has no kind of leave to ask for, and comes within the hour of the first", async () => {
+    let kinds: readonly unknown[] = [];
+    const made = await ready({
+      get kinds() {
+        return kinds;
+      },
+    });
+    // A server that had it, of a console where HR is on and no leave was ever set up.
+    await keepDiscord(made.ctx);
+    expect(listed(made)).toEqual([["link"]]);
+    expect(serverIn(made.ctx)).toMatchObject({ leaveCommand: false });
+    // A kind nobody may ask for is none.
+    kinds = [{ key: "retired", name: { en: "Retired leave" }, unit: "day", enabled: false }];
+    await keepDiscord(made.ctx);
+    expect(listed(made)).toEqual([["link"]]);
+    kinds = [{ key: "annual", name: { en: "Annual leave" }, unit: "day", enabled: true }];
+    await keepDiscord(made.ctx);
+    await keepDiscord(made.ctx);
+    expect(listed(made)).toEqual([["link"], ["link", "time-off"]]);
+    expect(serverIn(made.ctx)).toMatchObject({ leaveCommand: true });
+  });
+
+  it("stands where HR is on and does not answer the plugin its kinds", async () => {
+    const made = await ready({ absent: "plugin.forbidden" });
+    await made.ctx
+      .records("discord-servers")
+      .update(live(made.ctx, "discord-servers")[0]?.id ?? "", { leaveCommand: false });
+    await keepDiscord(made.ctx);
+    expect(listed(made)).toEqual([["link", "time-off"]]);
+  });
+
   it("comes within the hour to a server accepted before the command was, once", async () => {
     const made = await ready();
     const [server] = live(made.ctx, "discord-servers");

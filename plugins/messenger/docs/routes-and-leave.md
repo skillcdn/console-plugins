@@ -37,6 +37,9 @@ One global shortcut for HR, of the five an app has, named 휴가 in Korean and T
 
 At Discord it is a command of each accepted server, `/time-off`, 휴가 in Korean, and for the same reason never "leave", by which someone would think to leave the server.
 It is written beside `/link` as the server is accepted, as HR is enabled, disabled or upgraded, and by the hour where it was not written, each time only where the server's commands differ (`leaveCommand` on the server).
+Only while HR has a kind of leave to ask for, as its `types` answers the plugin, one enabled among them: a server lets in people the console does not know, and a command that could only refuse is none to show them.
+So HR's first kind brings the command within the hour, and its last one disabled takes it away so; where HR does not answer the plugin its kinds, the command stands.
+Everyone in the server sees it in the list, and whoever keeps the server says otherwise in the server's own settings of its integrations, which no bot writes.
 Where Discord refuses it the server says so (`commands`), as of `/link`.
 
 Tests: "the hourly job and HR's lifecycle"; `discord/leave.test.ts`, "the command in a server's list".

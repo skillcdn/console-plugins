@@ -192,9 +192,15 @@ export const LINK_COMMAND = "link";
  */
 export const LEAVE_COMMAND = "time-off";
 
-/** Whether HR is on in a version read here, which is when leave is asked for from a messenger. */
-const leaveWanted = async (ctx: PluginContext): Promise<boolean> =>
-  (await hrState(ctx)).state === "on";
+/**
+ * Whether a server's list has the command: HR on in a version read here, with a kind of leave to
+ * ask for. A server lets in people the console does not know, and a command that could only refuse
+ * is none to show them.
+ */
+const leaveWanted = async (ctx: PluginContext): Promise<boolean> => {
+  const hr = await hrState(ctx);
+  return hr.state === "on" && hr.offers;
+};
 
 /** Whether a server's commands are not those it is to have: never registered, or before HR came or went. */
 const owesCommands = ({ data }: DiscordServerRecord, leave: boolean): boolean =>

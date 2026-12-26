@@ -185,28 +185,38 @@ export function isAbsent(error: unknown): boolean {
   return code !== null && ABSENT.has(code);
 }
 
-/** How HR stands: reachable in a version this module reads, off, or out of reach. */
-export async function hrState(
-  ctx: PluginContext,
-): Promise<{ readonly state: HrState; readonly version: string | null }> {
+/**
+ * How HR stands: reachable in a version this module reads, off, or out of reach. `offers` is
+ * whether it has a kind of leave to ask for: yes while it is on, unless it answers the plugin that
+ * it has none, or none enabled.
+ */
+export async function hrState(ctx: PluginContext): Promise<{
+  readonly state: HrState;
+  readonly version: string | null;
+  readonly offers: boolean;
+}> {
   if (!ctx.plugin.capabilities.includes(HR_CAPABILITY)) {
-    return { state: "no_capability", version: null };
+    return { state: "no_capability", version: null, offers: false };
   }
   const hr = await hrOf(ctx);
   if (hr === null) {
-    return { state: "off", version: null };
+    return { state: "off", version: null, offers: false };
   }
   if (!satisfiesRange(hr.version, HR_VERSIONS)) {
-    return { state: "outside", version: hr.version };
+    return { state: "outside", version: hr.version, offers: false };
   }
   try {
-    await hr.api.types?.({});
+    // Read as the plugin itself, which HR answers the disabled kinds too where it holds HR's role.
+    const kinds = leaveKinds.safeParse(await hr.api.types?.({}));
+    const offers = !kinds.success || kinds.data.some((kind) => kind.enabled !== false);
+    return { state: "on", version: hr.version, offers };
   } catch (error) {
     if (isAbsent(error)) {
-      return { state: "off", version: hr.version };
+      return { state: "off", version: hr.version, offers: false };
     }
+    // HR is there and does not answer the plugin: whoever asks is answered for themselves.
+    return { state: "on", version: hr.version, offers: true };
   }
-  return { state: "on", version: hr.version };
 }
 
 /** Whether the role the messenger asks of HR was granted to it. */

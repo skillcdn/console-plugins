@@ -434,6 +434,8 @@ export function fakeHr(
     readonly requests?: readonly unknown[];
     /** HR's `cancel`, for a person; this HR has no `cancel` unless given. */
     readonly cancel?: (personId: string | null, input: unknown) => unknown;
+    /** The kinds HR's `types` answers, in place of the four below. */
+    readonly kinds?: readonly unknown[];
   } = {},
 ) {
   const calls: { readonly as: string | null; readonly name: string; readonly input: unknown }[] =
@@ -496,7 +498,7 @@ export function fakeHr(
     },
     types: async (input: unknown) => {
       called(personId, "types", input);
-      return kinds;
+      return options.kinds ?? kinds;
     },
     balance: async (input: unknown) => {
       called(personId, "balance", input);

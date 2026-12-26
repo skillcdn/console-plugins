@@ -15,7 +15,8 @@ skillcdn:
 The messenger's part at Discord begins with whose each account is: it links each member to their account there and each agent account to its bot, tells the console, and gives each the role its server names.
 A member who linked theirs is then told there, in a direct message, of what the console tells them, where they have no account in Slack or chose Discord (the skill `my-notifications`), and answers a decision with its buttons.
 An agent account's own bot, its token and what it reads and writes at Discord are the console's and its runner's, never the messenger's.
-Where HR is on, a person with an account linked requests and cancels their leave there with `/time-off` (`/휴가` in Korean), which each accepted server has beside `/link`; whoever asked is told there what became of it, and a channel of a server is told of approved leave where a route says so.
+Where HR is on and has a kind of leave to ask for, a person with an account linked requests and cancels their leave there with `/time-off` (`/휴가` in Korean), which each accepted server has beside `/link`; whoever asked is told there what became of it, and a channel of a server is told of approved leave where a route says so.
+Everyone in a server sees the command in its list, though it answers a linked person alone: whoever keeps the server says who sees it in the server's own settings, under Integrations.
 Whoever holds the role `messenger` keeps this; a server is accepted by an administrator of the console alone.
 
 ## Commands
