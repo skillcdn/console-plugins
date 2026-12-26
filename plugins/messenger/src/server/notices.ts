@@ -1,4 +1,4 @@
-// What the console told a member of, sent on to them in Slack (ADR-0017). The console decides who
+// What the console told a member of, sent on to them in a messenger (ADR-0017). The console decides who
 // is told of what happens on the board and keeps the record (the console's ADR-0157): a task given to them,
 // ready to begin, up for their verdict or back from review with its verdict (the console's ADR-0215),
 // moved, changed, commented or put away, a run of theirs it ended for silence (the console's ADR-0299), a
@@ -11,9 +11,11 @@
 // the link to it on the console, then who did it; a day's message says each thing once, with
 // everything that happened to it, what waits on the person first. In a direct message, in the
 // workspace the project is told in where they have an account there, else the default, else
-// another they have one in (ADR-0014); at once, or in one message a day at a time of the
-// workspace's zone. An agent account that goes unheard, or that its usage limit stops, is told
-// once it lasted and once it is back, where the console says it each time it changes.
+// another they have one in (ADR-0014); at Discord where they have no account in Slack, or chose
+// it over Slack: in one of the two and never in both (ADR-0035). At once, or in one message a day
+// at a time of the workspace's zone. An agent account that goes unheard, or that its usage limit
+// stops, is told once it lasted and once it is back, where the console says it each time it
+// changes.
 import {
   arg,
   defineCommand,
@@ -32,6 +34,8 @@ import {
   FOLLOWED,
   type Language,
   languageOf,
+  MESSENGERS,
+  type Messenger,
   NOTICE_CHOICES,
   NOTICE_KINDS,
   type NoticeChoice,
@@ -40,6 +44,7 @@ import {
   type ProjectNoticesView,
 } from "../shared/contracts.js";
 import { administers, MEMBER, ROLE } from "./access.js";
+import { OPTION_ID } from "./answers.js";
 import {
   asked,
   channelId,
@@ -67,6 +72,18 @@ import {
   summaryOf,
   unheardHoursOf,
 } from "./details.js";
+import { DiscordError } from "./discord/api.js";
+import {
+  accountOf,
+  askedAtDiscord,
+  type Direct,
+  discordSends,
+  drawAgain,
+  sendDirect,
+} from "./discord/direct.js";
+import { fits } from "./discord/message.js";
+import { discordAsked } from "./discord/records.js";
+import type { DiscordLinkRecord } from "./discord/store.js";
 import { HR, refusalCode } from "./integrations/hr/contract.js";
 import { languageOfPerson } from "./people.js";
 import {
@@ -116,8 +133,6 @@ export const NOTICE_OFF = "notice-off";
 export const DECIDE = "decide-";
 /** The press that opens the form of an answer in one's own words; its value the decision's id. */
 export const ANSWER_OWN = "answer-own";
-/** An option of a decision, by the id the console numbers it with. */
-export const OPTION_ID = /^[A-Za-z0-9_-]{1,40}$/;
 /**
  * A decision's question, an option's label and its options as the console holds them at most
  * (its `MAX_QUESTION_LENGTH`, `MAX_OPTION_LABEL_LENGTH`, `MAX_OPTIONS`); a button's words as
@@ -199,12 +214,13 @@ type PreferenceRecord = PluginRecord<PreferenceData>;
 
 /**
  * What someone who never chose stands on: everything the console tells them is sent on, as it
- * happens. What they are told at all is the console's to say, and for a person who chose nothing
- * there it is their agent accounts, the decisions addressed to them and the tasks up for their
- * verdict, with the verdict on their own (the console's ADR-0215).
+ * happens, in Slack where they have an account in both messengers. What they are told at all is
+ * the console's to say, and for a person who chose nothing there it is their agent accounts, the
+ * decisions addressed to them and the tasks up for their verdict, with the verdict on their own
+ * (the console's ADR-0215).
  */
 export function defaultPreference(personId: string): PreferenceData {
-  return { personId, off: [], cadence: "now", at: "09:00", sentOn: null };
+  return { personId, off: [], cadence: "now", at: "09:00", sentOn: null, to: null };
 }
 
 /**
@@ -352,6 +368,50 @@ function whereTold(
   return null;
 }
 
+/** Where a message can be sent at all: the workspaces the app is in, and whether Discord takes one. */
+interface Reach {
+  readonly connected: readonly ConnectionRecord[];
+  readonly discord: boolean;
+}
+
+async function reachOf(ctx: PluginContext): Promise<Reach> {
+  return { connected: await connectionsOf(ctx), discord: await discordSends(ctx) };
+}
+
+const reachesNobody = (reach: Reach): boolean => reach.connected.length === 0 && !reach.discord;
+
+/** One person's accounts a message can go to, and the messenger it goes to first. */
+interface Way {
+  readonly slack: LinkRecord | null;
+  readonly discord: DiscordLinkRecord | null;
+  readonly first: Messenger | null;
+}
+
+/**
+ * How a person is told of something: in Slack where they have an account in both messengers and
+ * said nothing else, at Discord where they chose it, and in the one they have where it is one.
+ */
+async function messengersOf(
+  ctx: PluginContext,
+  reach: Reach,
+  personId: string,
+  to: Messenger | null | undefined,
+  projectId: string | null,
+): Promise<Way> {
+  const slack = whereTold(reach.connected, await accountsOf(ctx, personId), projectId);
+  const discord = reach.discord ? await accountOf(ctx, personId) : null;
+  const first =
+    discord !== null && (slack === null || to === "discord")
+      ? "discord"
+      : slack === null
+        ? null
+        : "slack";
+  return { slack, discord, first };
+}
+
+/** A messenger by its own name, which is the same in every language. */
+const PLACES: Readonly<Record<Messenger, string>> = { slack: "Slack", discord: "Discord" };
+
 /** The workspace a project is told in: the one it is named for, else the default. */
 export function projectTeam(
   connected: readonly ConnectionRecord[],
@@ -391,8 +451,10 @@ async function noticesView(ctx: PluginContext, personId: string): Promise<Notice
   const found = await preferenceOf(ctx, personId);
   const choice = await choiceOf(ctx, personId);
   const workspace = await ctx.console.workspace();
-  const connected = await connectionsOf(ctx);
+  const reach = await reachOf(ctx);
+  const { connected } = reach;
   const accounts = await accountsOf(ctx, personId);
+  const way = await messengersOf(ctx, reach, personId, choice.to, null);
   const waitingCount = await ctx.records(waiting).aggregate({ where: { personId }, count: true });
   const person = await ctx.console.people.get(personId).catch(() => null);
   return {
@@ -412,6 +474,9 @@ async function noticesView(ctx: PluginContext, personId: string): Promise<Notice
         teamId: connection.data.teamId,
         teamName: connection.data.teamName,
       })),
+    discordOn: reach.discord,
+    discord: way.discord === null ? null : { name: way.discord.data.name },
+    to: way.first,
     waiting: waitingCount[0]?.count ?? 0,
   };
 }
@@ -420,10 +485,14 @@ const choiceList = (about: string) =>
   arg.list(arg.enum(NOTICE_CHOICES), { about, optional: true, max: NOTICE_CHOICES.length });
 
 export const notify = defineCommand({
-  about: "Chooses what of the console's notifications reaches you in Slack too, and when.",
+  about: "Chooses what the console tells you reaches you in a messenger too, where and when.",
   args: {
-    on: choiceList("what to send on to Slack: a kind of the console's, or followed"),
-    off: choiceList("what to keep out of Slack, of what the console tells you"),
+    on: choiceList("what to send on: a kind of the console's, or followed"),
+    off: choiceList("what not to send on, of what the console tells you"),
+    to: arg.enum(MESSENGERS, {
+      about: "where, of the messengers you have an account in; Slack where you have both",
+      optional: true,
+    }),
     cadence: arg.enum(CADENCES, {
       about: "now, each as it happens, or daily, in one message a day",
       optional: true,
@@ -468,8 +537,16 @@ export const notify = defineCommand({
       : args.reset === true
         ? null
         : undefined;
+    if (args.to !== undefined) {
+      // Chosen where nothing could be sent, it would say one thing and do another.
+      const way = await messengersOf(ctx, await reachOf(ctx), personId, args.to, null);
+      if (way[args.to] === null) {
+        throw new PluginError("no_account", words.refused.noticeTo(PLACES[args.to]));
+      }
+    }
     const saved = await saveChoice(ctx, personId, {
       off: NOTICE_CHOICES.filter((choice) => kept.has(choice)),
+      to: args.to ?? before.to ?? null,
       cadence,
       at,
       ...(sentOn === undefined ? {} : { sentOn }),
@@ -484,6 +561,7 @@ export const notify = defineCommand({
         words.said.notices(
           out.map((choice) => words.notice.kinds[choice]).join(", ") || words.notice.nothing,
           saved.cadence === "daily" ? words.notice.daily(saved.at) : words.notice.now,
+          view.to === null ? null : PLACES[view.to],
         ),
         // Said where it was asked for in vain: to an agent account nothing is sent at all.
         view.agentAccount
@@ -500,7 +578,7 @@ export const notify = defineCommand({
 });
 
 export const notices = defineQuery({
-  about: "What of the console's notifications reaches you in Slack too, and when, as you chose.",
+  about: "What the console tells you that reaches you in a messenger too, where and when.",
   roles: [MEMBER],
   async run(ctx): Promise<NoticesView> {
     requireMember(ctx);
@@ -635,6 +713,8 @@ export function toldOf(event: PluginHookEvent): Told[] {
  */
 interface Notice {
   readonly personId: string;
+  /** What HR's own thread in Slack asks and says: sent on to whoever is told at Discord alone. */
+  readonly ofHr?: true;
   /**
    * A decision that waits, its whole question, its body, its options and its files, asked in a
    * message sent at once, its options pressed there where it has two or more.
@@ -677,6 +757,8 @@ export interface Choices {
   readonly body: string;
   readonly options: readonly { readonly id: string; readonly label: string }[];
   readonly files: readonly FileRef[];
+  /** One of HR's, whose buttons in Slack are its own thread's. */
+  readonly ofHr: boolean;
 }
 
 /** The files a decision carries at most (the console's `MAX_FILES_PER_DECISION`). */
@@ -756,7 +838,7 @@ function pressable(choices: Choices): boolean {
 
 /**
  * A decision that waits, read for its whole question, its body, its options and its files, or
- * none: one answered or gone, one the messenger may not read, and one HR asks in its own thread.
+ * none: one answered or gone, and one the messenger may not read.
  * One with fewer than two options to press is asked with its body, and answered on the console.
  */
 async function choicesOf(ctx: PluginContext, decisionId: string): Promise<Choices | null> {
@@ -772,12 +854,12 @@ async function choicesOf(ctx: PluginContext, decisionId: string): Promise<Choice
 
 /**
  * A decision as its message says it, read from what the console answered: its whole question, its
- * body, its options and its files; none where it does not read as one, where it is HR's, and,
- * where it is to wait, where it is answered.
+ * body, its options and its files; none where it does not read as one, and, where it is to wait,
+ * where it is answered.
  */
 function choicesFrom(decisionId: string, read: unknown, waits: boolean): Choices | null {
   const decision = (waits ? waitingDecision : askedDecision).safeParse(read);
-  if (!decision.success || (read as { plugin?: unknown }).plugin === HR) {
+  if (!decision.success) {
     return null;
   }
   const options = decision.data.options
@@ -795,7 +877,14 @@ function choicesFrom(decisionId: string, read: unknown, waits: boolean): Choices
   }));
   return question.length === 0
     ? null
-    : { decisionId, question, body, options: options.length < 2 ? [] : options, files };
+    : {
+        decisionId,
+        question,
+        body,
+        options: options.length < 2 ? [] : options,
+        files,
+        ofHr: (read as { readonly plugin?: unknown }).plugin === HR,
+      };
 }
 
 /**
@@ -879,17 +968,17 @@ export function choiceBlocks(words: NoticeWords, choices: Choices): Block[] {
   ];
 }
 
-/** A picture a message showed, as its record keeps it: the decision's file, its copy in Slack. */
+/** A picture a message showed, as its record keeps it: the decision's file, its copy where the message is. */
 export interface ShownKept {
   readonly fileId: string;
-  readonly slackId: string;
+  readonly copy: string;
 }
 
 /** The pictures a message showed, by the files of the decision they are, named as those are. */
 function shownOf(choices: Choices, kept: readonly ShownKept[]): Shown[] {
   return kept.flatMap((one) => {
     const file = choices.files.find((candidate) => candidate.id === one.fileId);
-    return file === undefined ? [] : [{ fileId: file.id, name: file.name, slackId: one.slackId }];
+    return file === undefined ? [] : [{ fileId: file.id, name: file.name, copy: one.copy }];
   });
 }
 
@@ -905,7 +994,12 @@ export async function answeredMessage(
   ctx: PluginContext,
   decisionId: string,
   read: unknown,
-  reader: { readonly personId: string; readonly teamId: string; readonly language: Language },
+  reader: {
+    readonly personId: string;
+    /** The workspace the message is in, whose members it mentions; none at Discord. */
+    readonly teamId: string | null;
+    readonly language: Language;
+  },
   origin: string | null,
   kept: readonly ShownKept[],
   given?: { readonly label: string },
@@ -966,26 +1060,29 @@ export async function shownKept(
       (at.channel === undefined || one.data.channelId === at.channel) &&
       (at.ts === undefined || one.data.ts === at.ts),
   );
-  return record === undefined ? [] : [...record.data.shown];
+  return record === undefined
+    ? []
+    : record.data.shown.map(({ fileId, slackId }) => ({ fileId, copy: slackId }));
 }
 
 /**
  * A decision answered, wherever that was: each message that asked it at once drawn again with the
- * answer in place of its buttons (ADR-0030), in its workspace while the app is installed there,
- * and its record put away. One that cannot be drawn again, Slack refusing it or the message gone,
- * is left as it is, and a press draws it then. One put off, Slack asking to wait or the console
- * ending the call before Slack answered, keeps its record and fails the delivery, so that the
- * next try draws it and those after it.
+ * answer in place of its buttons (ADR-0030), in its workspace while the app is installed there, at
+ * Discord while the account it went to is the reader's still, and its record put away. One that
+ * cannot be drawn again, refused or gone, is left as it is, and a press draws it then. One put
+ * off, the messenger asking to wait or the console ending the call before it was answered, keeps
+ * its record and fails the delivery, so that the next try draws it and those after it.
  */
 async function drawAnswered(
   ctx: PluginContext,
   decisionId: string,
-  connected: readonly ConnectionRecord[],
+  reach: Reach,
   origin: string | null,
   fallbackLanguage: Language,
 ): Promise<void> {
   const found = await ctx.records(asked).list({ where: { decisionId }, limit: ASKED_AT_MOST });
-  if (found.items.length === 0) {
+  const atDiscord = await askedAtDiscord(ctx, decisionId);
+  if (found.items.length === 0 && atDiscord.length === 0) {
     return;
   }
   let read: unknown;
@@ -999,7 +1096,7 @@ async function drawAnswered(
   }
   for (const record of found.items) {
     const { personId, teamId } = record.data;
-    if (connected.some((connection) => connection.data.teamId === teamId)) {
+    if (reach.connected.some((connection) => connection.data.teamId === teamId)) {
       const language = await languageOfPerson(ctx, personId, fallbackLanguage);
       const drawn = await answeredMessage(
         ctx,
@@ -1007,7 +1104,7 @@ async function drawAnswered(
         read,
         { personId, teamId, language },
         origin,
-        record.data.shown,
+        record.data.shown.map(({ fileId, slackId }) => ({ fileId, copy: slackId })),
       );
       if (drawn === null) {
         return;
@@ -1032,6 +1129,21 @@ async function drawAnswered(
       }
     }
     await ctx.records(asked).archive(record.id);
+  }
+  for (const record of atDiscord) {
+    const { personId, userId, shown } = record.data;
+    const account = reach.discord ? await accountOf(ctx, personId) : null;
+    // An account they dropped since, or changed for another, learns nothing more from here.
+    if (account?.data.userId === userId) {
+      const language = await languageOfPerson(ctx, personId, fallbackLanguage);
+      const reader = { personId, teamId: null, language };
+      const drawn = await answeredMessage(ctx, decisionId, read, reader, origin, shown);
+      if (drawn === null) {
+        return;
+      }
+      await drawAgain(ctx, record, drawn.blocks);
+    }
+    await ctx.records(discordAsked).archive(record.id);
   }
 }
 
@@ -1291,14 +1403,17 @@ function actorMarkup(members: Members, actor: Actor): string {
   return member === undefined ? safe(actor.name) : mention(member);
 }
 
-/** The accounts in a workspace of those who did what a message tells, read once for it. */
+/**
+ * The accounts in a workspace of those who did what a message tells, read once for it; nobody's
+ * in no workspace, as at Discord, where a mention in a message of one's own names nobody better.
+ */
 async function membersIn(
   ctx: PluginContext,
   personIds: readonly (string | undefined)[],
-  teamId: string,
+  teamId: string | null,
 ): Promise<Members> {
   const wanted = [...new Set(personIds.filter((id): id is string => id !== undefined))];
-  if (wanted.length === 0) {
+  if (teamId === null || wanted.length === 0) {
     return new Map();
   }
   const found = await linksOf(ctx, wanted);
@@ -1538,14 +1653,12 @@ async function noticesOfBoard(
     return [];
   }
   const answered = kind === "decision.answered";
-  // HR's decisions are asked in their request's thread, with the buttons that answer them, and
-  // their answers said there: an event names the plugin that caused it, which for an answer is
-  // whoever carried it, so the decision is read for the plugin that raised it.
+  // HR's decisions are asked in their request's thread in Slack, with the buttons that answer
+  // them, and their answers said there: whoever is told at Discord is asked as of any other. An
+  // event names the plugin that caused it, which for an answer is whoever carried it, so the
+  // decision is read for the plugin that raised it.
   const read = answered ? await ctx.console.decisions.get(decisionId) : null;
   const ofHr = answered ? read?.plugin === HR : event.plugin === HR;
-  if (ofHr) {
-    return [];
-  }
   // An answer's note, said under the option in a message sent at once.
   const note = noteOf((read?.answer as { readonly note?: unknown } | null | undefined)?.note);
   const answerDetail = note === undefined ? undefined : async () => ({ note });
@@ -1574,6 +1687,7 @@ async function noticesOfBoard(
       ? [
           {
             personId: one.personId,
+            ...(ofHr ? { ofHr } : {}),
             under: one.kind,
             followed: false,
             kind: answered ? "answered" : "decision",
@@ -1986,7 +2100,7 @@ function noticesOfAgent(agent: AgentEvent, limit: LimitStep, whom: readonly stri
 
 /**
  * The message of one notice: what happened to the thing, the page that chooses, and the button
- * that turns off, for Slack, what let it through: its kind, or the tasks the member turned on
+ * that turns off what let it through: its kind, or the tasks the member turned on
  * themselves where it is of one of those. A decision asked with its options has no such button,
  * so that its buttons are its answers alone; the page turns its kind off. A message sent with one
  * before still turns it off when pressed.
@@ -2103,16 +2217,16 @@ function pause(signal: AbortSignal, ms: number): Promise<void> {
 }
 
 /**
- * Sends a notice on to its member as they chose: at once, or kept for the day's message. Answers
- * whether it was, which it is not where they turned off, for Slack, its kind or the tasks they
- * turned on themselves, nor with no account in a workspace the app is in; and, for one sent at
- * once with pictures, a decision's or those of the words it says, where those its message did not
- * show go after it.
+ * Sends a notice on to its member as they chose: at once, or kept for the day's message; in the
+ * messenger they are told in, or in Slack where their account at Discord takes no message. Answers
+ * whether it was, which it is not where they turned off its kind or the tasks they turned on
+ * themselves, nor with no account in either; and, for one sent at once in Slack with pictures, a
+ * decision's or those of the words it says, where those its message did not show go after it.
  */
 async function tellChosen(
   ctx: PluginContext,
   given: Notice,
-  connected: readonly ConnectionRecord[],
+  reach: Reach,
   origin: string | null,
   timeZone: string,
   fallbackLanguage: Language,
@@ -2124,8 +2238,8 @@ async function tellChosen(
   if (choice.off.includes(given.followed ? FOLLOWED : given.under)) {
     return { told: false };
   }
-  const account = whereTold(connected, await accountsOf(ctx, given.personId), given.projectId);
-  if (account === null) {
+  const way = await messengersOf(ctx, reach, given.personId, choice.to, given.projectId);
+  if (way.first === null || (given.ofHr === true && way.first !== "discord")) {
     return { told: false };
   }
   const language = await languageOfPerson(ctx, given.personId, fallbackLanguage);
@@ -2147,19 +2261,64 @@ async function tellChosen(
     return { told: true };
   }
   const detail = notice.detail === undefined ? null : await notice.detail();
+  const drawn = (said: Notice, members: Members) => (shown: readonly Shown[]) =>
+    noticeBlocks(language, said, origin, timeZone, members, detail, ctx.now(), shown);
+  if (way.first === "discord" && way.discord !== null) {
+    const sent = await sendDirect(ctx, box, way.discord, {
+      personId: notice.personId,
+      decisionId: notice.choices?.decisionId ?? null,
+      pictures: picturesWith(notice, detail),
+      draw: drawn(notice, new Map()),
+    });
+    if (sent === "sent") {
+      return { told: true };
+    }
+    if (sent === "out" && way.slack === null) {
+      throw new PluginError("discord_out", "Discord takes no message of the bot's");
+    }
+  }
+  const account = way.slack;
+  if (account === null || notice.ofHr === true) {
+    return { told: false };
+  }
+  // A decision of HR's put to someone by hand is answered in HR's thread: here it is a line.
+  const { choices, ...line } = notice;
+  const said: Notice = choices?.ofHr === true ? line : notice;
   const members = await membersIn(ctx, [notice.what.actorId], account.data.teamId);
-  const { choices } = notice;
-  // The pictures the message shows: those put on a decision that waits, else those that came
-  // with the words it says, a comment's, a verdict's or the closing words of a run.
-  const pictures: Pictures | null =
-    choices === undefined
-      ? (detail?.text?.pictures ?? null)
-      : {
-          source: { kind: "decision", id: choices.decisionId },
-          files: picturesOf(choices.files),
-        };
-  const blocksWith = (shown: readonly Shown[]) =>
-    noticeBlocks(language, notice, origin, timeZone, members, detail, ctx.now(), shown);
+  return inSlack(ctx, box, account, {
+    personId: notice.personId,
+    decisionId: said.choices?.decisionId ?? null,
+    pictures: picturesWith(said, detail),
+    draw: drawn(said, members),
+    text: fallback(sentence),
+  });
+}
+
+/**
+ * The pictures a notice comes with: those put on a decision that waits, else those that came with
+ * the words it says, a comment's, a verdict's or the closing words of a run.
+ */
+function picturesWith({ choices }: Notice, detail: Detail | null): Pictures | null {
+  return choices === undefined
+    ? (detail?.text?.pictures ?? null)
+    : {
+        source: { kind: "decision", id: choices.decisionId },
+        files: picturesOf(choices.files),
+      };
+}
+
+/**
+ * Sends a message to an account in Slack, with the pictures Slack shows in it: asked again while
+ * Slack reads a copy it was just given (ADR-0029), and answering those the message did not show,
+ * which go after it.
+ */
+async function inSlack(
+  ctx: PluginContext,
+  box: PictureBox,
+  account: LinkRecord,
+  message: Direct & { readonly text: string },
+): Promise<{ readonly told: true; readonly share?: Share }> {
+  const { pictures } = message;
   let shown =
     pictures === null
       ? []
@@ -2167,7 +2326,7 @@ async function tellChosen(
   let sent: { readonly channel: string; readonly ts: string | null } | null = null;
   for (let tried = 0; sent === null; tried += 1) {
     try {
-      sent = await directly(ctx, account, fallback(sentence), blocksWith(shown));
+      sent = await directly(ctx, account, message.text, message.draw(shown));
     } catch (error) {
       if (shown.length === 0 || !(error instanceof SlackError && REFUSED_BLOCKS.has(error.code))) {
         throw error;
@@ -2193,18 +2352,18 @@ async function tellChosen(
   const { channel, ts } = sent;
   // Where the message is, to draw it again once the decision is answered (ADR-0030).
   if (
-    choices !== undefined &&
+    message.decisionId !== null &&
     ts !== null &&
     slackTs.safeParse(ts).success &&
     channelId.safeParse(channel).success
   ) {
     await ctx.records(asked).create({
-      decisionId: choices.decisionId,
-      personId: notice.personId,
+      decisionId: message.decisionId,
+      personId: message.personId,
       teamId: account.data.teamId,
       channelId: channel,
       ts,
-      shown: shown.map((one) => ({ fileId: one.fileId, slackId: one.slackId })),
+      shown: shown.map(({ fileId, copy }) => ({ fileId, slackId: copy })),
     });
   }
   if (pictures === null) {
@@ -2226,7 +2385,7 @@ async function tellChosen(
 async function tellAll(
   ctx: PluginContext,
   found: readonly Notice[],
-  connected: readonly ConnectionRecord[],
+  reach: Reach,
   origin: string | null,
   timeZone: string,
   fallbackLanguage: Language,
@@ -2241,7 +2400,7 @@ async function tellAll(
       continue;
     }
     seen.add(key);
-    const told = await tellChosen(ctx, notice, connected, origin, timeZone, fallbackLanguage, box);
+    const told = await tellChosen(ctx, notice, reach, origin, timeZone, fallbackLanguage, box);
     if (told.told) {
       sent.push(key);
     }
@@ -2264,14 +2423,20 @@ async function fallbackLanguageOf(
         | undefined) ?? "en");
 }
 
-/** What a delivery line says of a failure: Slack's refusal, Slack asking to wait, or the console's. */
+/** What a delivery line says of a failure: a messenger's refusal, one asking to wait, or the console's. */
 function describe(error: unknown): string {
   if (error instanceof SlackError) {
     return `slack:${error.code}`;
   }
+  if (error instanceof DiscordError) {
+    return `discord:${error.word}`;
+  }
   const code = (error as { code?: unknown } | null)?.code;
   if (code === "rate_limited") {
     return "rate_limited";
+  }
+  if (code === "discord_out") {
+    return "discord:401";
   }
   return typeof code === "string" ? `console:${code.slice(0, 80)}` : "failed";
 }
@@ -2280,7 +2445,7 @@ function describe(error: unknown): string {
  * Hears one of the console's events and sends it on to whom the console told of it, once: never
  * to someone it woke itself, an agent account, which learned of it by that wake. What the event
  * is to an agent account's silence and its usage limit is kept whoever was told and whether or
- * not Slack is connected.
+ * not a messenger is connected.
  */
 export async function onOwnWork(ctx: PluginContext, event: PluginHookEvent): Promise<void> {
   const before = await deliveryOf(ctx, event.id);
@@ -2306,10 +2471,10 @@ export async function onOwnWork(ctx: PluginContext, event: PluginHookEvent): Pro
     limit = await followLimit(ctx, agent, whom);
     await followSilence(ctx, agent, limit, whom);
   }
-  const connected = await connectionsOf(ctx);
+  const reach = await reachOf(ctx);
   const box = pictureBox();
   let shares: Share[] = [];
-  if (connected.length === 0) {
+  if (reachesNobody(reach)) {
     if (told.length > 0) {
       await deliver(ctx, event, "skipped", "not_connected", thing);
     } else if (ofAgent) {
@@ -2324,7 +2489,7 @@ export async function onOwnWork(ctx: PluginContext, event: PluginHookEvent): Pro
       await drawAnswered(
         ctx,
         data.decisionId.slice(0, 64),
-        connected,
+        reach,
         workspace.url,
         await fallbackLanguageOf(ctx, workspace),
       );
@@ -2344,7 +2509,7 @@ export async function onOwnWork(ctx: PluginContext, event: PluginHookEvent): Pro
       shares = await tellAll(
         ctx,
         found,
-        connected,
+        reach,
         workspace.url,
         workspace.timeZone,
         await fallbackLanguageOf(ctx, workspace),
@@ -2357,8 +2522,9 @@ export async function onOwnWork(ctx: PluginContext, event: PluginHookEvent): Pro
     await limit.told();
     if (sent.length > 0) {
       await deliver(ctx, event, "sent", `told:${sent.length}`, thing);
-    } else if (found.length > 0) {
-      // The console told someone: none of them has an account here, or all keep it out of Slack.
+    } else if (found.some((notice) => notice.ofHr !== true)) {
+      // The console told someone: none of them has an account here, or all keep it out. What HR's
+      // own thread asks in Slack is no miss of this.
       await deliver(ctx, event, "skipped", "unreached", thing);
     } else if (ofAgent || before !== null) {
       // For nobody: nothing is kept of what happened on a board. An agent account's line, which is
@@ -2400,8 +2566,8 @@ export const ownWorkHooks: Readonly<Record<string, HookHandler>> = Object.fromEn
 );
 
 /**
- * A message's button pressed: what let the message through turned off, for Slack, for whoever
- * pressed, answered within the press alone. Answers the words to say to them, or none where
+ * A message's button pressed: what let the message through turned off, for the messengers, for
+ * whoever pressed, answered within the press alone. Answers the words to say to them, or none where
  * nothing changed. A message sent before data version 4 names its kind as it was called then.
  */
 export async function turnOff(
@@ -2490,8 +2656,9 @@ function rankOf(entry: Entry): number {
 /**
  * A day's lines as the things they are about, each thing once with everything that happened to
  * it: a task by its key and number, a decision by its address, an agent account by its name. What
- * waits on the person stands first, and within that what happened last. A line kept by 0.4, which
- * has its sentence alone, is a thing of its own, said as it was.
+ * waits on the person stands first, and within that what happened last, `most` things in all and
+ * the rest a count. A line kept by 0.4, which has its sentence alone, is a thing of its own, said
+ * as it was.
  */
 export function dayBlocks(
   language: Language,
@@ -2499,6 +2666,7 @@ export function dayBlocks(
   origin: string | null,
   timeZone: string,
   members: Members,
+  most: number = DAY_THINGS_AT_MOST,
 ): { readonly blocks: Block[]; readonly title: string } {
   const words = serverWords(language).notice;
   const things = new Map<
@@ -2538,7 +2706,7 @@ export function dayBlocks(
       (a.said === null ? rankOf(a) : 3) - (b.said === null ? rankOf(b) : 3) ||
       (a.at < b.at ? 1 : a.at > b.at ? -1 : 0),
   );
-  const shown = ordered.slice(0, DAY_THINGS_AT_MOST);
+  const shown = ordered.slice(0, most);
   const more = ordered.length - shown.length;
   const title = words.dayTitle(String(ordered.length));
   return {
@@ -2563,6 +2731,49 @@ export function dayBlocks(
 }
 
 /**
+ * One person's message of the day, in the messenger they are told in, or in Slack where their
+ * account at Discord takes none: at Discord as many things as one message there holds.
+ */
+async function sendDay(
+  ctx: PluginContext,
+  way: Way,
+  personId: string,
+  kept: readonly PluginRecord<WaitingData>[],
+  language: Language,
+  workspace: { readonly url: string | null; readonly timeZone: string },
+): Promise<void> {
+  const drawn = (members: Members, most?: number) =>
+    dayBlocks(language, kept, workspace.url, workspace.timeZone, members, most);
+  if (way.first === "discord" && way.discord !== null) {
+    let most = DAY_THINGS_AT_MOST;
+    let blocks = drawn(new Map(), most).blocks;
+    while (most > 1 && !fits(blocks)) {
+      most -= 1;
+      blocks = drawn(new Map(), most).blocks;
+    }
+    const sent = await sendDirect(ctx, pictureBox(), way.discord, {
+      personId,
+      decisionId: null,
+      pictures: null,
+      draw: () => blocks,
+    });
+    if (sent === "sent") {
+      return;
+    }
+    if (sent === "out" && way.slack === null) {
+      throw new PluginError("discord_out", "Discord takes no message of the bot's");
+    }
+  }
+  if (way.slack === null) {
+    return;
+  }
+  const { teamId } = way.slack.data;
+  const actors = kept.map((record) => record.data.what?.actorId);
+  const { title, blocks } = drawn(await membersIn(ctx, actors, teamId));
+  await directly(ctx, way.slack, fallback(title), blocks);
+}
+
+/**
  * The day's message of each person who chose one, once their time has come and once for that day,
  * whether or not anything waited then: what was kept since, a thing at a time, twenty at most and
  * the rest as a count, so that a line kept after the day's time waits for the next. The lines of
@@ -2571,8 +2782,8 @@ export function dayBlocks(
  * nothing: nobody's time has come, and nothing waits for someone told at once.
  */
 async function sendDays(ctx: PluginContext): Promise<void> {
-  const connected = await connectionsOf(ctx);
-  if (connected.length === 0) {
+  const reach = await reachOf(ctx);
+  if (reachesNobody(reach)) {
     return;
   }
   const workspace = await ctx.console.workspace();
@@ -2615,26 +2826,13 @@ async function sendDays(ctx: PluginContext): Promise<void> {
     if (!due(personId)) {
       continue;
     }
-    const account = whereTold(connected, await accountsOf(ctx, personId), null);
-    if (account !== null) {
+    const way = await messengersOf(ctx, reach, personId, (await choiceOf(ctx, personId)).to, null);
+    if (way.first !== null) {
       const language = await languageOfPerson(ctx, personId, fallbackLanguage);
-      const message = dayBlocks(
-        language,
-        kept,
-        workspace.url,
-        workspace.timeZone,
-        await membersIn(
-          ctx,
-          kept.map((record) => record.data.what?.actorId),
-          account.data.teamId,
-        ),
-      );
       try {
-        await directly(ctx, account, fallback(message.title), message.blocks);
+        await sendDay(ctx, way, personId, kept, language, workspace);
       } catch (error) {
-        ctx.log.warn("a day's message did not go", {
-          code: error instanceof SlackError ? error.code : null,
-        });
+        ctx.log.warn("a day's message did not go", { code: describe(error) });
         continue;
       }
     }
@@ -2663,14 +2861,14 @@ export const day: JobDefinition = {
 /**
  * Tells those the console told of an agent account how it stands now, each as they chose, at
  * once or in the day's message. Answers `gone` for an account that left, else whoever is left
- * to tell, the first of them the one Slack did not take the message for.
+ * to tell, the first of them the one no messenger took the message for.
  */
 async function tellKept(
   ctx: PluginContext,
   accountId: string,
   whom: readonly string[],
   stands: Pick<Happened, "from" | "to">,
-  connected: readonly ConnectionRecord[],
+  reach: Reach,
   workspace: { readonly url: string | null; readonly timeZone: string },
   fallbackLanguage: Language,
 ): Promise<"gone" | readonly string[]> {
@@ -2684,15 +2882,13 @@ async function tellKept(
       await tellChosen(
         ctx,
         agentNotice(personId, title, stands),
-        connected,
+        reach,
         workspace.url,
         workspace.timeZone,
         fallbackLanguage,
       );
     } catch (error) {
-      ctx.log.warn("how an agent account stands was not sent on", {
-        code: error instanceof SlackError ? error.code : null,
-      });
+      ctx.log.warn("how an agent account stands was not sent on", { code: describe(error) });
       return whom.slice(index);
     }
   }
@@ -2704,7 +2900,7 @@ async function tellKept(
  * account that has gone unheard for half an hour, once, with what to look at; and one that has
  * run again for ten minutes, once, after such a silence or after its usage limit, and once for
  * both where it was silent within its limit. Each as they chose, at once or in the day's
- * message. An account that left is put away. A message Slack did not take is tried at the next
+ * message. An account that left is put away. A message that did not go is tried at the next
  * run, for whoever was not told yet. Most runs read what is kept, find nothing due and write
  * nothing.
  */
@@ -2729,8 +2925,8 @@ async function tellLasting(ctx: PluginContext): Promise<void> {
   if (due.length === 0 && back.length === 0) {
     return;
   }
-  const connected = await connectionsOf(ctx);
-  if (connected.length === 0) {
+  const reach = await reachOf(ctx);
+  if (reachesNobody(reach)) {
     return;
   }
   const workspace = await ctx.console.workspace();
@@ -2748,7 +2944,7 @@ async function tellLasting(ctx: PluginContext): Promise<void> {
       record.data.personId,
       record.data.tell,
       { from: returned ? UNHEARD : null, to: returned ? RUNNING : UNHEARD },
-      connected,
+      reach,
       workspace,
       fallbackLanguage,
     );
@@ -2772,7 +2968,7 @@ async function tellLasting(ctx: PluginContext): Promise<void> {
       record.data.personId,
       record.data.tell,
       { from: USAGE_LIMIT, to: RUNNING },
-      connected,
+      reach,
       workspace,
       fallbackLanguage,
     );

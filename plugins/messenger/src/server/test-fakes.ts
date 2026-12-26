@@ -625,7 +625,6 @@ export const discordRefusal = (status: number, code: number): DiscordReply => ({
   body: { code, message: "refused" },
 });
 
-/** A Discord for a test: the routes it gives, the usual answers for the rest, every call kept. */
 /** The application as Discord answers it, with what a test says of it. */
 export const applicationWith = (more: Record<string, unknown>) => ({
   "GET /applications/@me": () => ({
@@ -642,6 +641,45 @@ export const applicationWith = (more: Record<string, unknown>) => ({
   }),
 });
 
+/** The conversation an account's direct messages with the bot are in. */
+export const dmOf = (userId: string): string => `9${userId.slice(1)}`;
+
+/** A message sent with its files, as Discord reads it: the JSON, and each file by its field. */
+export interface SentWithFiles {
+  readonly payload: unknown;
+  readonly files: readonly {
+    readonly field: string;
+    readonly name: string;
+    readonly type: string;
+    readonly bytes: string;
+  }[];
+}
+
+/** A multipart body taken apart, its bytes a letter each. */
+function partsOf(body: Uint8Array, type: string): SentWithFiles {
+  const boundary = /boundary=(.+)$/.exec(type)?.[1] ?? "";
+  const parts = Buffer.from(body)
+    .toString("latin1")
+    .split(`--${boundary}`)
+    .slice(1, -1)
+    .map((part) => {
+      const at = part.indexOf("\r\n\r\n");
+      return { head: part.slice(0, at), content: part.slice(at + 4, -2) };
+    });
+  const said = (head: string, pattern: RegExp) => pattern.exec(head)?.[1] ?? "";
+  const [json, ...files] = parts;
+  return {
+    payload: JSON.parse(Buffer.from(json?.content ?? "null", "latin1").toString("utf8")) as unknown,
+    files: files.map(({ head, content }) => ({
+      field: said(head, / name="([^"]*)"/),
+      name: said(head, /filename="([^"]*)"/),
+      type: said(head, /content-type: (\S+)/),
+      bytes: content,
+    })),
+  };
+}
+
+/** A Discord for a test: the routes it gives, the usual answers for the rest, every call kept. */
 export function fakeDiscord(
   given: Readonly<Record<string, (call: DiscordCall) => DiscordReply>> = {},
   options: { readonly sealed?: Readonly<Record<string, SealOutcome>> } = {},
@@ -687,6 +725,10 @@ export function fakeDiscord(
       },
     }),
     "PATCH /applications/@me": () => ({ body: {} }),
+    // The direct messages of an account, opened as often as asked: the same conversation each time.
+    "POST /users/@me/channels": (call) => ({
+      body: { id: dmOf((call.body as { recipient_id: string }).recipient_id), type: 1 },
+    }),
     "GET /users/@me/guilds": () => ({ body: [{ id: GUILD, name: "Acme" }] }),
     "GET /guilds/:id": (call) => ({
       body: { id: call.ids[0], name: "Acme", system_channel_id: ENTRANCE },
@@ -769,9 +811,12 @@ export function fakeDiscord(
     );
     let body: unknown = null;
     if (text.length > 0) {
-      body = (headers["content-type"] ?? "").includes("json")
-        ? (JSON.parse(text) as unknown)
-        : Object.fromEntries(new URLSearchParams(text));
+      const type = headers["content-type"] ?? "";
+      body = type.startsWith("multipart/")
+        ? partsOf(init?.body as Uint8Array, type)
+        : type.includes("json")
+          ? (JSON.parse(text) as unknown)
+          : Object.fromEntries(new URLSearchParams(text));
     }
     const call: DiscordCall = {
       route: `${method} ${path.replace(/\d{17,20}/g, ":id")}`,

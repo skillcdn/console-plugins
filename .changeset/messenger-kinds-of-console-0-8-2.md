@@ -8,6 +8,6 @@ What a console from 0.8.2 tells a member of under its three other kinds reaches 
 - `plugin`: what a plugin has to say to a member on the console's front page, by its name, with the link to where it is seen to.
 - `workspace`, for an administrator: the organization at GitHub or the Google Workspace directory is not read or not connected, so that who is in is not checked, or it is read again.
 
-Each is sent on unless a member keeps it out, on My Slack notifications or with `notify --off <kind>`; the page shows `workspace` to an administrator alone.
+Each is sent on unless a member keeps it out, on My messenger notifications or with `notify --off <kind>`; the page shows `workspace` to an administrator alone.
 A kind a later console tells under is no longer dropped where the event says what happened whoever reads it: a task changed, moved, commented or put away is sent on as that.
 No setting, capability or record changes, and a console before 0.8.2 tells under none of the three.

@@ -15,7 +15,8 @@
 // a file, after the message, in one message of its own, once the event is kept as sent, so that a
 // hook ended part way sends no message twice. Either way bytes go to `files.slack.com` and no
 // other host, and nothing more goes once the hook's time runs short: a picture not sent stays
-// named in the message, and the console shows it.
+// named in the message, and the console shows it. A message to Discord carries its pictures as
+// its own files (`carriedPictures`), to the host the message itself goes to.
 import type { PluginContext, PreviewEdge } from "@skillcdn/console/plugin";
 import { refusalCode } from "./integrations/hr/contract.js";
 import { bot, outbound, SlackError, slack, textOf } from "./slack/api.js";
@@ -31,6 +32,8 @@ const UPLOAD_HOST = "files.slack.com";
  * opens it large, and a phone's photograph is some hundreds of kilobytes where it was megabytes.
  */
 const PREVIEW_EDGE: PreviewEdge = 1600;
+/** What the pictures of one message to Discord come to at most: what one call carries, less its words. */
+const CARRIED_AT_MOST = 9 * 1024 * 1024;
 /** What Slack says to a token not given `files:write`: the workspace installs the app again. */
 const NOT_ALLOWED = new Set(["missing_scope", "not_allowed_token_type", "no_permission"]);
 
@@ -60,12 +63,18 @@ export interface Share extends Pictures {
   readonly channel: string;
 }
 
-/** A picture a message shows itself: the file on the console, its copy in the workspace. */
+/** A picture a message shows itself: the file on the console, its copy where the message is. */
 export interface Shown {
   readonly fileId: string;
   readonly name: string;
-  /** The copy's id in Slack, which the image block names. */
-  readonly slackId: string;
+  /** The copy as the message names it: its id in Slack, the name of the message's file at Discord. */
+  readonly copy: string;
+}
+
+/** A picture that goes with a message to Discord, as one of its files. */
+export interface Carried extends Shown {
+  readonly contentType: string;
+  readonly bytes: Uint8Array;
 }
 
 /**
@@ -309,12 +318,49 @@ export async function showPictures(
       }
       box.copies.set(key, copy);
     }
-    const slackId = box.copies.get(key) ?? null;
-    if (slackId !== null) {
-      shown.push({ fileId: file.id, name: nameOf(file), slackId });
+    const copy = box.copies.get(key) ?? null;
+    if (copy !== null) {
+      shown.push({ fileId: file.id, name: nameOf(file), copy });
     }
   }
   return shown;
+}
+
+/**
+ * The pictures of a source that go with a message to Discord, which takes them as files of the
+ * message and shows every kind: as many as one call carries, in their order, one that does not fit
+ * passed over and named in the message as any other. Each file is called by its place, since
+ * Discord writes a name in its own way and the message finds its files by theirs. Nothing of it
+ * goes to Slack's hosts, so nothing of it waits for the capability that lets a picture go there.
+ */
+export async function carriedPictures(
+  ctx: PluginContext,
+  box: PictureBox,
+  { source, files }: Pictures,
+): Promise<Carried[]> {
+  const carried: Carried[] = [];
+  let bytes = 0;
+  for (const file of files) {
+    if (ctx.signal.aborted) {
+      break;
+    }
+    try {
+      const picture = await readOnce(ctx, box, source, file);
+      if (picture !== null && bytes + picture.bytes.length <= CARRIED_AT_MOST) {
+        bytes += picture.bytes.length;
+        carried.push({
+          fileId: file.id,
+          name: nameOf(file),
+          copy: `picture-${carried.length + 1}${ENDINGS[picture.kind][0]}`,
+          contentType: `image/${picture.kind}`,
+          bytes: picture.bytes,
+        });
+      }
+    } catch (error) {
+      ctx.log.warn(`${WHOSE[source.kind]} picture was not read`, { code: refusalCode(error) });
+    }
+  }
+  return carried;
 }
 
 /**
@@ -424,11 +470,11 @@ function isFile(source: string, one: Shown): boolean {
   );
 }
 
-/** A picture the message shows, by its copy in Slack, under its file's name. */
+/** A picture the message shows, by its copy where the message is, under its file's name. */
 function pictureBlock(one: Shown, words: string): Block {
   return {
     type: "image",
-    slack_file: { id: one.slackId },
+    slack_file: { id: one.copy },
     alt_text: clean(words, 2000) || one.name,
     title: plain(one.name, 2000),
   };

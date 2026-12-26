@@ -5,12 +5,12 @@
     "ko": "메신저"
   },
   "description": {
-    "en": "Sends on to Slack what the console tells each member and what its plugins have for people, and brings back what they do there. At Discord: links members and agent bots, roles, an agents' channel.",
-    "ko": "콘솔이 각자에게 알린 것과 플러그인이 전할 것을 Slack으로 보내고, 거기서 한 일(휴가 신청·취소, 결재)을 콘솔로 가져옵니다. Discord에서는 구성원과 에이전트 봇의 계정을 연결하고, 입장 역할과 에이전트 전용 채널을 둡니다."
+    "en": "Sends on to Slack or Discord what the console tells each member and what its plugins have for people, and brings back what they do there. At Discord also links members and agent bots, and gives roles.",
+    "ko": "콘솔이 각자에게 알린 것과 플러그인이 전할 것을 Slack이나 Discord로 보내고, 거기서 한 일(휴가 신청·취소, 결재)을 콘솔로 가져옵니다. Discord에서는 구성원과 에이전트 봇의 계정을 연결하고 역할을 줍니다."
   },
   "agentNote": {
-    "en": "For the messenger's keeper: Slack workspaces, accounts, routes; Discord servers, links, roles (discord-status). For a member: what reaches Slack (notify), a Discord link (discord-link, discord-bot).",
-    "ko": "메신저 담당: Slack 워크스페이스·계정·채널 알림, Discord 서버·계정 연결·역할(discord-status). 구성원: Slack으로 받을 알림(notify, notices), 내 Discord 계정 연결(discord-link, 에이전트는 discord-bot). 알림 종류는 console notify."
+    "en": "For the messenger's keeper: Slack workspaces, accounts, routes; Discord servers, links, roles (discord-status). A member: what reaches them, where (notify); a Discord link (discord-link, discord-bot).",
+    "ko": "메신저 담당: Slack 워크스페이스·계정·채널 알림, Discord 서버·계정 연결·역할(discord-status). 구성원: 메신저로 받을 알림과 받을 곳(notify, notices), 내 Discord 계정 연결(discord-link, 에이전트는 discord-bot). 알림 종류는 console notify."
   },
   "pluginApi": 1,
   "console": ">=0.8.2 <0.9.0",
@@ -45,8 +45,8 @@
         "ko": "구성원"
       },
       "description": {
-        "en": "Chooses which of what the console tells them reaches them in Slack too, and when; links their own account at Discord.",
-        "ko": "콘솔이 알려 주는 것 가운데 무엇을 언제 Slack으로도 받을지 정하고, 자기 Discord 계정을 연결합니다."
+        "en": "Chooses which of what the console tells them reaches them in Slack or at Discord too, and when; links their own account at Discord.",
+        "ko": "콘솔이 알려 주는 것 가운데 무엇을 언제 Slack이나 Discord로도 받을지 정하고, 자기 Discord 계정을 연결합니다."
       }
     },
     "messenger": {
@@ -256,8 +256,8 @@
     {
       "key": "notifications",
       "name": {
-        "en": "My Slack notifications",
-        "ko": "내 Slack 알림"
+        "en": "My messenger notifications",
+        "ko": "내 메신저 알림"
       },
       "level": "workspace",
       "roles": ["member"]
@@ -309,8 +309,8 @@
         "ko": "Discord 계정을 연결하세요"
       },
       "description": {
-        "en": "Sign in at Discord once: its server then knows your account as yours, and gives you the role it names for members.",
-        "ko": "Discord에 한 번 로그인하면 서버가 내 계정을 알아보고, 구성원에게 주는 역할을 줍니다."
+        "en": "Sign in at Discord once: its server gives you the role it names for members, and what the console tells you can reach you there.",
+        "ko": "Discord에 한 번 로그인하면 서버에서 구성원 역할을 받고, 콘솔 알림도 Discord로 받을 수 있습니다."
       },
       "action": {
         "en": "Link",

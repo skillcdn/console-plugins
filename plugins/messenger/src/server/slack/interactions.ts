@@ -11,10 +11,22 @@ import {
   defineEndpoint,
   type EndpointResponse,
   type PluginContext,
-  PluginRefusal,
   z,
 } from "@skillcdn/console/plugin";
 import { type Language, languageOf } from "../../shared/contracts.js";
+import {
+  type Answered,
+  answerOwn,
+  answerWith,
+  DECISION,
+  NOTE_AT_MOST,
+  OPTION_ID,
+  OWN_AT_MOST,
+  originOf,
+  ownAnswer,
+  readDecision,
+  refusalSaid,
+} from "../answers.js";
 import { refusalCode } from "../integrations/hr/contract.js";
 import { CANCEL_FORM } from "../integrations/hr/form.js";
 import {
@@ -30,7 +42,7 @@ import {
   answeredMessage,
   DECIDE,
   NOTICE_OFF,
-  OPTION_ID,
+  type ShownKept,
   shownKept,
   turnOff,
 } from "../notices.js";
@@ -38,7 +50,7 @@ import { languageOfPerson, workspaceLanguage } from "../people.js";
 import { appOf, connectedTeam, linkOfMember } from "../store.js";
 import { serverWords } from "../words.js";
 import { bot, outbound, slack } from "./api.js";
-import { clean, link, paragraph, plain, safe, section } from "./blocks.js";
+import { clean, link, plain, safe, section } from "./blocks.js";
 import { LEAVE_SHORTCUT } from "./manifest.js";
 import {
   type ActionsPayload,
@@ -56,15 +68,8 @@ import { verifiedFromSlack } from "./signature.js";
 
 const OK: EndpointResponse = { status: 200 };
 const JSON_TYPE = { "content-type": "application/json" } as const;
-const DECISION = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** The form of an answer in one's own words, as its submission names it. */
 export const OWN_FORM = "decision-own";
-/**
- * An answer in one's own words as the console holds one, a line of an option's length (its
- * `MAX_OPTION_LABEL_LENGTH`), and a note of an answer (its `MAX_NOTE_LENGTH`).
- */
-const OWN_AT_MOST = 120;
-const NOTE_AT_MOST = 2000;
 /** Where the message asked from is, kept in its form: the decision, the conversation, the moment. */
 const ownMetadata = z.object({
   d: z.string().regex(DECISION),
@@ -115,37 +120,6 @@ async function tellPresser(
   }
 }
 
-/** The console's address, or none where it has none to give. */
-async function originOf(ctx: PluginContext): Promise<string | null> {
-  return (await ctx.console.workspace().catch(() => null))?.url ?? null;
-}
-
-/**
- * What the presser is told of an answer the console refused: answered already, not theirs to
- * answer from Slack with their decisions on the console, or that it did not go through.
- */
-async function refusalSaid(
-  ctx: PluginContext,
-  error: unknown,
-  words: ReturnType<typeof serverWords>,
-  markup = true,
-): Promise<string> {
-  const code = refusalCode(error);
-  const message = error instanceof Error ? error.message : "";
-  if (code === "plugin.invalid_args" && message.includes("decision.answered")) {
-    return words.press.answered;
-  }
-  if (code === "plugin.forbidden" || code === "plugin.not_found") {
-    const origin = await originOf(ctx);
-    const page = origin === null ? null : `${origin}/decisions`;
-    return words.press.notYours(
-      page === null ? words.decisions : markup ? link(page, words.decisions) : page,
-    );
-  }
-  ctx.log.warn("an answer from Slack did not go through", { code });
-  return words.press.failed;
-}
-
 /** A decision's button in HR's thread: the answer given for the presser, on their own plate alone. */
 async function onActions(
   ctx: PluginContext,
@@ -171,7 +145,7 @@ async function onActions(
       { for: presser.personId },
     );
   } catch (error) {
-    await tellPresser(ctx, payload.response_url, await refusalSaid(ctx, error, words));
+    await tellPresser(ctx, payload.response_url, await refusalSaid(ctx, error, words, link));
   }
 }
 
@@ -204,32 +178,44 @@ interface Reader {
   readonly language: Language;
 }
 
-/**
- * A press in the message of a decision answered already, on the console or by someone else: the
- * message drawn again with that answer in place of its buttons, which says why the press did
- * nothing (ADR-0030); said to the presser alone where it cannot be drawn.
- */
-async function drawAnsweredAlready(
+/** The pictures a pressed message shows, by where the press says it is. */
+function picturesAt(
   ctx: PluginContext,
   payload: ActionsPayload,
   decisionId: string,
-  decision: unknown,
   reader: Reader,
-): Promise<void> {
+): Promise<ShownKept[]> {
   const at = { channel: payload.container?.channel_id, ts: payload.container?.message_ts };
+  return shownKept(ctx, decisionId, reader, at);
+}
+
+/**
+ * The pressed message drawn again with the decision's answer in place of its buttons (ADR-0030):
+ * the one just given, or the one it had, given on the console or by someone else, which says why
+ * the press did nothing and is said to the presser alone where it cannot be drawn.
+ */
+async function drawPressed(
+  ctx: PluginContext,
+  payload: ActionsPayload,
+  decisionId: string,
+  answered: Exclude<Answered, { readonly kind: "no_option" }>,
+  reader: Reader,
+  kept: readonly ShownKept[],
+): Promise<void> {
   const drawn = await answeredMessage(
     ctx,
     decisionId,
-    decision,
+    answered.decision,
     reader,
     await originOf(ctx),
-    await shownKept(ctx, decisionId, reader, at),
+    kept,
+    answered.kind === "given" ? { label: answered.label } : undefined,
   );
-  if (drawn === null) {
+  if (drawn !== null) {
+    await replacePressed(ctx, payload.response_url, drawn);
+  } else if (answered.kind === "already") {
     await tellPresser(ctx, payload.response_url, serverWords(reader.language).press.answered);
-    return;
   }
-  await replacePressed(ctx, payload.response_url, drawn);
 }
 
 /**
@@ -259,43 +245,18 @@ async function onOption(
     await tellPresser(ctx, payload.response_url, words.form.notLinked);
     return true;
   }
+  const reader = { personId: presser.personId, teamId, language: languageOf(presser.language) };
   try {
-    const decision = await ctx.console.decisions.get(decisionId);
-    if (decision === null) {
-      throw new PluginRefusal("plugin.not_found", "the decision is gone");
-    }
-    const reader = { personId: presser.personId, teamId, language: languageOf(presser.language) };
-    if (decision.answer !== null) {
-      await drawAnsweredAlready(ctx, payload, decisionId, decision, reader);
-      return true;
-    }
-    const option = decision.options.find(
-      (candidate) => candidate.id === optionId && candidate.own !== true,
-    );
-    if (option === undefined) {
+    // Read before the answer: once it is given, the event it makes puts the record away.
+    const kept = await picturesAt(ctx, payload, decisionId, reader);
+    const answered = await answerWith(ctx, decisionId, optionId, presser.personId);
+    if (answered.kind === "no_option") {
       await tellPresser(ctx, payload.response_url, words.press.failed);
-      return true;
-    }
-    await ctx.console.decisions.answer(
-      decisionId,
-      option.key === undefined ? { option: option.label } : { optionKey: option.key },
-      { for: presser.personId },
-    );
-    const at = { channel: payload.container?.channel_id, ts: payload.container?.message_ts };
-    const drawn = await answeredMessage(
-      ctx,
-      decisionId,
-      decision,
-      reader,
-      await originOf(ctx),
-      await shownKept(ctx, decisionId, reader, at),
-      { label: option.label },
-    );
-    if (drawn !== null) {
-      await replacePressed(ctx, payload.response_url, drawn);
+    } else {
+      await drawPressed(ctx, payload, decisionId, answered, reader, kept);
     }
   } catch (error) {
-    await tellPresser(ctx, payload.response_url, await refusalSaid(ctx, error, words));
+    await tellPresser(ctx, payload.response_url, await refusalSaid(ctx, error, words, link));
   }
   return true;
 }
@@ -331,13 +292,11 @@ async function onOwnPress(
     return true;
   }
   try {
-    const decision = await ctx.console.decisions.get(decisionId);
-    if (decision === null) {
-      throw new PluginRefusal("plugin.not_found", "the decision is gone");
-    }
+    const decision = await readDecision(ctx, decisionId);
     if (decision.answer !== null) {
       const reader = { personId: presser.personId, teamId, language: languageOf(presser.language) };
-      await drawAnsweredAlready(ctx, payload, decisionId, decision, reader);
+      const kept = await picturesAt(ctx, payload, decisionId, reader);
+      await drawPressed(ctx, payload, decisionId, { kind: "already", decision }, reader, kept);
       return true;
     }
     const own = words.notice.own;
@@ -384,7 +343,7 @@ async function onOwnPress(
       bot(teamId),
     );
   } catch (error) {
-    await tellPresser(ctx, payload.response_url, await refusalSaid(ctx, error, words));
+    await tellPresser(ctx, payload.response_url, await refusalSaid(ctx, error, words, link));
   }
   return true;
 }
@@ -427,37 +386,26 @@ async function submitOwn(
     return said(words.form.notLinked);
   }
   const values = payload.view.state.values;
-  const own = clean(values.own?.own?.value ?? "", OWN_AT_MOST + 1);
-  if (own.length === 0) {
-    return said(words.notice.own.empty);
+  const own = ownAnswer(values.own?.own?.value ?? "", values.note?.note?.value ?? "");
+  if ("refused" in own) {
+    return said(words.notice.own[own.refused]);
   }
-  if (own.length > OWN_AT_MOST) {
-    return said(words.notice.own.tooLong);
-  }
-  const note = paragraph(values.note?.note?.value ?? "", NOTE_AT_MOST);
   const { d: decisionId, c: channel, t: ts } = metadata.data;
+  const reader = { personId: presser.personId, teamId, language: languageOf(presser.language) };
   try {
-    const decision = await ctx.console.decisions.get(decisionId);
-    if (decision === null) {
-      throw new PluginRefusal("plugin.not_found", "the decision is gone");
-    }
-    if (decision.answer !== null) {
+    const kept = await shownKept(ctx, decisionId, reader, { channel, ts });
+    const given = await answerOwn(ctx, decisionId, own, presser.personId);
+    if (given.kind === "already") {
       return said(words.press.answered);
     }
-    await ctx.console.decisions.answer(
-      decisionId,
-      { own, ...(note.length === 0 ? {} : { note }) },
-      { for: presser.personId },
-    );
-    const reader = { personId: presser.personId, teamId, language: languageOf(presser.language) };
     const answered = await answeredMessage(
       ctx,
       decisionId,
-      decision,
+      given.decision,
       reader,
       await originOf(ctx),
-      await shownKept(ctx, decisionId, reader, { channel, ts }),
-      { label: own },
+      kept,
+      { label: given.label },
     );
     try {
       if (answered !== null) {
@@ -469,7 +417,8 @@ async function submitOwn(
       });
     }
   } catch (error) {
-    return said(await refusalSaid(ctx, error, words, false));
+    // A form's error is plain words: the page is said by its address.
+    return said(await refusalSaid(ctx, error, words, (url) => url));
   }
   return { response_action: "clear" };
 }

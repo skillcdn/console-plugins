@@ -2,6 +2,7 @@
 
 A page of the messenger's design, whose rows are in the [README](../README.md#the-design): a decision asked in Slack in a message sent at once, its question, body, options, files and pictures, its answer from the message by an option or in one's own words, and the message drawn again once it is answered.
 Read it before you change what a decision's message shows, `pictures.ts`, the collection `asked`, or what the endpoint `slack` does with a press of such a message; HR's decisions, answered from a request's thread, are on [routes and leave](routes-and-leave.md#approve-or-reject-from-slack).
+The same decision asked at Discord, what is another there and how it is answered: [discord messages](discord-messages.md).
 
 ## A decision that waits, asked in a message sent at once
 

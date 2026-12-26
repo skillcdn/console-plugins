@@ -49,6 +49,8 @@ export interface ServerWords {
     readonly busy: string;
     readonly noticeAt: string;
     readonly noticeBoth: (kinds: string) => string;
+    /** A messenger chosen where they have no account in it. */
+    readonly noticeTo: (place: string) => string;
   };
   readonly said: {
     readonly appMade: (url: string) => string;
@@ -59,7 +61,8 @@ export interface ServerWords {
     /** A broken workspace taken off the list, which the app is out of already. */
     readonly forgotten: (name: string) => string;
     readonly workspaceSaved: (name: string, isDefault: boolean, projects: string) => string;
-    readonly notices: (kinds: string, when: string) => string;
+    /** What a member chose: what is not sent on, when the rest is, and in which messenger, none where they have no account. */
+    readonly notices: (kinds: string, when: string, where: string | null) => string;
     readonly noticesOff: (kinds: string) => string;
     readonly noticesAgent: string;
     readonly accepted: (name: string) => string;
@@ -201,7 +204,7 @@ export interface ServerWords {
   readonly decisions: string;
   /** What the console told a member of, sent on in a direct message (ADR-0017). */
   readonly notice: {
-    /** What a member turns off for Slack, as a button and a sentence name it. */
+    /** What a member turns off, as a button and a sentence name it. */
     readonly kinds: Readonly<Record<NoticeChoice, string>>;
     readonly nothing: string;
     readonly now: string;
@@ -402,6 +405,8 @@ const EN: ServerWords = {
     busy: "The app's record changed meanwhile, again and again: try again.",
     noticeAt: "The time of the day's message is HH:MM, as 09:00.",
     noticeBoth: (kinds) => `${kinds} cannot be both on and off.`,
+    noticeTo: (place) =>
+      `Nothing can be sent to you in ${place} yet: no account of yours there is linked to the console, so nothing was changed.`,
   },
   said: {
     appMade: (url) =>
@@ -420,12 +425,14 @@ const EN: ServerWords = {
       isDefault
         ? `${name} is the default workspace, told of every project no other names, and of ${projects} named here.`
         : `${name} is told of ${projects} projects named here.`,
-    notices: (out, when) =>
-      `What the console tells you reaches you in Slack ${when}. Kept out of Slack: ${out}.`,
+    notices: (out, when, where) =>
+      where === null
+        ? `No account of yours is linked in a messenger, so nothing reaches you yet. Once one is, it is sent ${when}, all but: ${out}.`
+        : `What the console tells you reaches you in ${where} ${when}. Not sent on: ${out}.`,
     noticesOff: (kinds) =>
       `Off in the console, so that nothing of it comes: ${kinds}. Turn it on in the console's notification settings, or with console notify.`,
     noticesAgent:
-      "Nothing is sent in Slack to an agent account: the console wakes it itself for what it tells it.",
+      "Nothing is sent in a messenger to an agent account: the console wakes it itself for what it tells it.",
     accepted: (name) => `${name} is accepted: its people are matched within the hour.`,
     answeredFor: (name) =>
       `You accepted ${name} as an administrator: the console is told whose each account there is.`,
@@ -544,7 +551,7 @@ const EN: ServerWords = {
   },
   press: {
     notYours: (link) =>
-      `This decision is not yours to answer from Slack. Open it among your decisions on the console: ${link}`,
+      `This decision is not yours to answer from here. Open it among your decisions on the console: ${link}`,
     answered: "This decision is already answered.",
     failed: "Your answer did not go through. Try again, or answer it on the console.",
   },
@@ -744,10 +751,10 @@ const EN: ServerWords = {
       note: "Note",
     },
     open: "Open on the console",
-    choose: "Choose what reaches you in Slack",
+    choose: "Choose what reaches you here",
     turnOff: (kind) => `Turn off ${kind}`,
     turnedOff: (kind, page) =>
-      `Slack sends you nothing more of ${kind}; the console's own list still has it. ${page}`,
+      `You are sent nothing more of ${kind} here; the console's own list still has it. ${page}`,
     dayTitle: (count) => `Your day: ${count}`,
     more: (count) => `And ${count} more on the console.`,
   },
@@ -808,6 +815,8 @@ const KO: ServerWords = {
     busy: "그사이 앱 기록이 계속 바뀌었습니다. 다시 시도하세요.",
     noticeAt: "하루 알림 시각은 09:00처럼 HH:MM으로 씁니다.",
     noticeBoth: (kinds) => `${asObject(kinds)} 활성화와 비활성화를 함께 할 수 없습니다.`,
+    noticeTo: (place) =>
+      `아직 ${asWay(place)} 보낼 수 없습니다. 콘솔과 연결된 내 ${place} 계정이 없어 아무것도 바꾸지 않았습니다.`,
   },
   said: {
     appMade: (url) =>
@@ -826,12 +835,14 @@ const KO: ServerWords = {
       isDefault
         ? `${asSubject(name)} 기본 워크스페이스입니다. 다른 곳에 정하지 않은 모든 프로젝트와, 여기에 정한 프로젝트 ${projects}개를 알립니다.`
         : `${name}에는 여기에 정한 프로젝트 ${projects}개를 알립니다.`,
-    notices: (out, when) =>
-      `콘솔이 알려 주는 것을 Slack으로 ${when} 보냅니다. Slack으로 보내지 않는 것: ${out}.`,
+    notices: (out, when, where) =>
+      where === null
+        ? `메신저에 연결된 내 계정이 없어 아직 아무것도 오지 않습니다. 연결되면 ${when} 보냅니다. 보내지 않는 것: ${out}.`
+        : `콘솔이 알려 주는 것을 ${when} ${asWay(where)} 보냅니다. 보내지 않는 것: ${out}.`,
     noticesOff: (kinds) =>
       `콘솔에서 비활성화되어 있어 오지 않는 것: ${kinds}. 콘솔 알림 설정이나 console notify로 활성화하세요.`,
     noticesAgent:
-      "에이전트 계정에는 Slack으로 보내지 않습니다. 콘솔이 알려 주는 것은 콘솔이 직접 깨워 전합니다.",
+      "에이전트 계정에는 메신저로 보내지 않습니다. 콘솔이 알려 주는 것은 콘솔이 직접 깨워 전합니다.",
     accepted: (name) =>
       `${asObject(name)} 수락했습니다. 한 시간 안에 그곳 사람들의 계정을 연결합니다.`,
     answeredFor: (name) =>
@@ -953,8 +964,7 @@ const KO: ServerWords = {
     failed: "취소하지 못했습니다. 다시 시도하거나 콘솔에서 취소하세요.",
   },
   press: {
-    notYours: (link) =>
-      `이 결정은 Slack에서 답할 수 없습니다. 콘솔의 내 결정에서 확인하세요: ${link}`,
+    notYours: (link) => `이 결정은 여기서 답할 수 없습니다. 콘솔의 내 결정에서 확인하세요: ${link}`,
     answered: "이미 답한 결정입니다.",
     failed: "답이 전달되지 않았습니다. 다시 시도하거나 콘솔에서 답하세요.",
   },
@@ -1154,10 +1164,10 @@ const KO: ServerWords = {
       note: "메모",
     },
     open: "콘솔에서 열기",
-    choose: "Slack으로 받을 알림 정하기",
+    choose: "여기로 받을 알림 정하기",
     turnOff: (kind) => `${kind} 알림 비활성화`,
     turnedOff: (kind, page) =>
-      `이제 ${kind} 알림을 Slack으로 보내지 않습니다. 콘솔의 알림 목록에는 그대로 남습니다. ${page}`,
+      `이제 ${kind} 알림을 여기로 보내지 않습니다. 콘솔의 알림 목록에는 그대로 남습니다. ${page}`,
     dayTitle: (count) => `오늘의 알림 ${count}건`,
     more: (count) => `나머지 ${count}건은 콘솔에서 보세요.`,
   },

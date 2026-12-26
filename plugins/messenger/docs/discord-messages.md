@@ -1,0 +1,76 @@
+# Discord messages
+
+A page of the messenger's design, whose rows are in the [README](../README.md#the-design): what the console told a member of, sent to their account at Discord, which of the two messengers tells someone who has an account in both, how a message reads there, and what is pressed in it.
+What a member is told, by which kind and when, is the same in either messenger and is on [notices](notices.md), what a decision's message asks on [decisions](decisions.md); the application, its servers and its endpoint are on [discord](discord.md), whose an account there is on [discord accounts](discord-accounts.md).
+Read it before you change `discord/direct.ts`, `discord/message.ts`, `answers.ts`, what `discord/interactions.ts` does with a press, the collection `discord-asked`, or which messenger a message goes to.
+
+## Which messenger tells a member
+
+Part of the rows "Send on to a member what the console told them of", "Send the day's message" and "Tell of an agent account long unheard".
+
+A member is told in one messenger and never in both ([ADR-0035](../../../docs/adr/messenger.md)):
+
+- With an account in one of them, in that one.
+- With an account in both, in Slack, unless they chose Discord: `notify --to discord`, or Messenger on My messenger notifications, which shows the choice to nobody else.
+- What they chose stands in `preferences` (`to`), none where they never chose, and is no more than a wish: where they have no account in it any more, they are told in the other.
+  A messenger they have no account in is refused as they choose it (`no_account`), and nothing is changed.
+
+An account at Discord is the one the member proved is theirs, while the messenger can write there at all:
+
+- `outbound:discord.com` is on, and Discord takes the bot's token.
+- Discord sends what is pressed to the endpoint `discord`, without which a decision's buttons would answer nobody.
+- A server is accepted, since a bot writes to nobody it shares no server with.
+
+Otherwise the member is told as one with no account there, and `notices` and the page say so (`discordOn`, `discord`).
+
+Where Discord takes no message for them, which it says of an account that closed its direct messages, blocked the bot or shares no server with it any more, the message goes to Slack if they have an account there, and else reached nobody (`unreached`).
+Where it takes none at all, the bot's token missing or refused, the same, but with no account in Slack the delivery fails (`discord:401`) and is tried again.
+Any other refusal fails the delivery, as Slack's does ([delivery](delivery.md#a-delivery-is-at-least-once)).
+
+HR's decisions, which HR's request asks in its own thread in Slack, are asked at Discord as any other decision is, with their options as buttons: whoever is told at Discord is in no such thread.
+A channel of a route and the form that requests leave are Slack's alone as yet ([docs/roadmap.md](../../../docs/roadmap.md)).
+
+Tests: `discord/direct.test.ts`, "a member told at Discord", "HR's decision" and "the message of the day at Discord"; `notices.test.ts`, "notify and notices".
+
+## How a message reads at Discord
+
+A message is written once, for Slack ([notices](notices.md#how-a-message-reads)), and read from there into Discord's own shape (`messageOf`), so that both say the same:
+
+- A direct message from the application's bot (`POST /users/@me/channels`, then `POST /channels/<id>/messages`), made of Discord's components alone: a text for each section, small text for a line of context, and the buttons in rows of five.
+- Its bold, italics, struck words, code, quotes and links are written as Discord writes them, and a moment is one Discord shows in each reader's own time zone.
+  Every other word is escaped, so that nothing a person wrote is a heading, a spoiler, a list or a link of Discord's, and no link hides an address behind another.
+- It mentions nobody (`allowed_mentions`), and whoever did it is said by name.
+- 4,000 characters at most, Discord's bound: the longest text is cut at the end of a line, and the title's link leads to the rest.
+  The day's message says as many things as go in whole, and the rest as a count.
+- The pictures of a decision, a comment, a verdict and a run's closing words are files of the message, shown where the words place them, each the preview the console draws as for Slack ([decisions](decisions.md#its-pictures)), a GIF and a WebP of a decision's among them.
+  They go to `discord.com` with the message, so they ask nothing of `outbound:files.slack.com`.
+  Nine megabytes at most go with one message; what does not fit, and everything where Discord refuses the message with them (400, 413), stays named in its words.
+
+Tests: `discord/message.test.ts`; `discord/direct.test.ts`, "a decision asked at Discord".
+
+## Answer from Discord a decision told at once
+
+Who starts it: a member with an account linked at Discord, with a button of the message that asked them.
+
+The endpoint `discord`, once the request is verified ([discord](discord.md#answer-what-discord-sends)):
+
+- Whoever pressed is the member whose own account it is.
+  An account linked to nobody, and an agent account's bot, answers nothing: it is told, alone, where an account is linked.
+- What a button carries (`custom_id`) is read as an action, a decision's id and an option's, and nothing else.
+- An option (`decide-<n>`) is answered for the member as from Slack ([decisions](decisions.md#answer-from-slack-a-decision-told-at-once)), on their plate alone, which the console holds, and the message is drawn again as the answer to the press.
+- An answer in one's own words (`answer-own`) opens a form with the question, a line of 120 characters and a note; sent, it answers with them.
+- A decision answered already is drawn with the answer it has, and answered by nobody.
+- The button that turns a kind off (`notice-off`) turns it off for both messengers.
+- A refusal is said to whoever pressed, alone.
+
+Tests: `discord/interactions.test.ts`, "what is pressed in a message".
+
+## A decision answered elsewhere
+
+Each message that asks a decision is kept in `discord-asked` until `console:decision.answered`, which draws it again as in Slack ([decisions](decisions.md#once-it-is-answered)) and puts its record away:
+
+- Only while the account it went to is its reader's still: one they dropped or changed for another learns nothing more.
+- A message Discord refuses to change is left as it is, and a press draws it then; one it asks to wait for, or that nobody answered, keeps its record and fails the delivery, so that the next try draws it.
+- Its pictures stay, being its own files.
+
+Tests: `discord/direct.test.ts`, "a decision asked at Discord" and "a call the console ends".

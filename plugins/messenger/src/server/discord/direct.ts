@@ -1,0 +1,194 @@
+// A direct message at Discord: what the console told a member, sent to the account they linked, by
+// the bot of the organization's one application. It is sent where Discord is on, its application
+// stands with its token taken and sends what is pressed to the endpoint, and a server is accepted,
+// since a bot writes to nobody it shares no server with. An account that takes no message of the
+// bot's is said to the caller, who sends it another way where there is one. A message that asks a
+// decision is kept by where it is, and drawn again once the decision is answered.
+import { type PluginContext, PluginError, type PluginRecord } from "@skillcdn/console/plugin";
+import { isTokenProblem } from "../disconnected.js";
+import type { Carried, PictureBox, Pictures, Shown } from "../pictures.js";
+import { carriedPictures } from "../pictures.js";
+import { isUnanswered, isUnset } from "../slack/api.js";
+import type { Block } from "../slack/blocks.js";
+import {
+  codeOf,
+  DiscordError,
+  discord,
+  discordOn,
+  isClosed,
+  isSnowflake,
+  isTokenGone,
+  route,
+} from "./api.js";
+import { messageOf } from "./message.js";
+import { type DiscordAskedData, discordAsked } from "./records.js";
+import { connectedServers, type DiscordLinkRecord, discordAppOf, linkOfPerson } from "./store.js";
+
+export type DiscordAskedRecord = PluginRecord<DiscordAskedData>;
+
+/** What Discord says to a message whose files it does not take: not as they are, or too large. */
+const REFUSED_FILES = new Set([400, 413]);
+/** The messages one decision is asked in at once, at most, as in Slack. */
+const ASKED_AT_MOST = 100;
+
+/** Whether a direct message can be sent at Discord at all, and what is pressed in it is heard. */
+export async function discordSends(ctx: PluginContext): Promise<boolean> {
+  if (!discordOn(ctx)) {
+    return false;
+  }
+  const app = await discordAppOf(ctx);
+  return (
+    app?.data.endpointSet === true &&
+    !isTokenProblem(app.data.problem) &&
+    (await connectedServers(ctx)).length > 0
+  );
+}
+
+/** The account a person linked to themselves; an agent account's bot is no reader's. */
+export async function accountOf(
+  ctx: PluginContext,
+  personId: string,
+): Promise<DiscordLinkRecord | null> {
+  const link = await linkOfPerson(ctx, personId);
+  return link !== null && link.data.kind === "person" ? link : null;
+}
+
+const idOf = (answer: unknown): string => {
+  const id = (answer as { readonly id?: unknown } | null)?.id;
+  if (!isSnowflake(id)) {
+    throw new PluginError("failed", "Discord did not say what it made");
+  }
+  return id;
+};
+
+async function posted(
+  ctx: PluginContext,
+  channelId: string,
+  blocks: readonly Block[],
+  pictures: readonly Carried[],
+): Promise<string> {
+  return idOf(
+    await discord(ctx, "POST", route`/channels/${channelId}/messages`, {
+      json: {
+        ...messageOf(blocks),
+        ...(pictures.length === 0
+          ? {}
+          : {
+              attachments: pictures.map((one, id) => ({
+                id,
+                filename: one.copy,
+                description: one.name,
+              })),
+            }),
+      },
+      files: pictures.map((one) => ({
+        name: one.copy,
+        contentType: one.contentType,
+        bytes: one.bytes,
+      })),
+    }),
+  );
+}
+
+/** A message to send: whose, the pictures that go with it, and how it is drawn with those it shows. */
+export interface Direct {
+  readonly personId: string;
+  /** The decision it asks, to be drawn again once that is answered. */
+  readonly decisionId: string | null;
+  readonly pictures: Pictures | null;
+  readonly draw: (shown: readonly Shown[]) => readonly Block[];
+}
+
+/**
+ * Sends a message to an account. Answers `sent`; `closed` where the account takes no message of the
+ * bot's; and `out` where Discord took none at all, its token missing or refused. Any other failure
+ * is thrown, for the delivery to be tried again. One Discord refused with its pictures is sent
+ * without them, and names them.
+ */
+export async function sendDirect(
+  ctx: PluginContext,
+  box: PictureBox,
+  account: DiscordLinkRecord,
+  message: Direct,
+): Promise<"sent" | "closed" | "out"> {
+  const { userId } = account.data;
+  try {
+    const channelId = idOf(
+      await discord(ctx, "POST", "/users/@me/channels", { json: { recipient_id: userId } }),
+    );
+    let pictures =
+      message.pictures === null ? [] : await carriedPictures(ctx, box, message.pictures);
+    let messageId: string;
+    try {
+      messageId = await posted(ctx, channelId, message.draw(pictures), pictures);
+    } catch (error) {
+      if (
+        pictures.length === 0 ||
+        !(error instanceof DiscordError && REFUSED_FILES.has(error.status))
+      ) {
+        throw error;
+      }
+      ctx.log.warn("a message's pictures were not taken by Discord", { code: error.word });
+      pictures = [];
+      messageId = await posted(ctx, channelId, message.draw(pictures), pictures);
+    }
+    if (message.decisionId !== null) {
+      await ctx.records(discordAsked).create({
+        decisionId: message.decisionId,
+        personId: message.personId,
+        userId,
+        channelId,
+        messageId,
+        shown: pictures.map(({ fileId, copy }) => ({ fileId, copy })),
+      });
+    }
+    return "sent";
+  } catch (error) {
+    if (isClosed(error)) {
+      return "closed";
+    }
+    if (isTokenGone(error) || isUnset(error)) {
+      ctx.log.warn("Discord took no message", {
+        code: error instanceof DiscordError ? error.word : codeOf(error),
+      });
+      return "out";
+    }
+    throw error;
+  }
+}
+
+/** Where a decision was asked at Discord, each message once. */
+export async function askedAtDiscord(
+  ctx: PluginContext,
+  decisionId: string,
+): Promise<DiscordAskedRecord[]> {
+  const found = await ctx
+    .records(discordAsked)
+    .list({ where: { decisionId }, limit: ASKED_AT_MOST });
+  return [...found.items];
+}
+
+/**
+ * A message drawn again in its place, its files left as they are. One Discord refuses, the message
+ * gone among them, is left; one it asks to wait for, or that nobody answered, is thrown, so that
+ * the next try draws it.
+ */
+export async function drawAgain(
+  ctx: PluginContext,
+  record: DiscordAskedRecord,
+  blocks: readonly Block[],
+): Promise<void> {
+  const { channelId, messageId } = record.data;
+  try {
+    await discord(ctx, "PATCH", route`/channels/${channelId}/messages/${messageId}`, {
+      json: messageOf(blocks),
+    });
+  } catch (error) {
+    ctx.log.warn("an answered decision's message at Discord was not drawn again", {
+      code: error instanceof DiscordError ? error.word : codeOf(error),
+    });
+    if ((error instanceof PluginError && error.code === "rate_limited") || isUnanswered(error)) {
+      throw error;
+    }
+  }
+}

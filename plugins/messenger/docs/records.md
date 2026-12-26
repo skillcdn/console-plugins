@@ -19,7 +19,7 @@ The console's record routes answer them to an administrator, and a member's own 
   indexed by thing, state and workspace, no history, forgotten 400 days after its last change.
 - `deliveries`: a line per event the messenger had someone to send to, or one that follows an agent account, sent, skipped or failed with what happened and the id of what it was about, and, while one that failed part way is tried again, what it told already, whom it was sent on to or that its line was said in a request's thread, so that the retry tells nothing twice;
   indexed by event id, time and outcome, no history, forgotten after 30 days.
-- `preferences`: what a member chose of what reaches them in Slack, what of the console's notifications is not sent on (its kinds by its names, and `followed`), at once or daily and when, the day the last day's message went, and nothing of who is told, which is the console's;
+- `preferences`: what a member chose of what reaches them in a messenger, what of the console's notifications is not sent on (its kinds by its names, and `followed`), in which messenger where they chose one (`to`), at once or daily and when, the day the last day's message went, and nothing of who is told, which is the console's;
   one per person, theirs and read by them alone, indexed by person and cadence, no history.
 - `waiting`: a line of a person's message of the day, the kind it was told as, its sentence in their language and its address, and what happened in parts no language is in
   (the thing, who did it, by name and by the console's id, the states, the fields, what was said, the moment an agent account's usage limit resets and the window it stands in, why a task is ready again where the console ended its run and for how many hours that went unheard), by which the day's message puts a thing's lines together, optional so that a line kept by 0.4 is read as it is;
@@ -44,7 +44,7 @@ What goes through each, and why, in the table's order:
 - What the console is told of an account, with `people:accounts`: which Slack account, by Slack's ids for the workspace and the account, is which member's: the console answers an agent account who wrote a message that woke it, and records each change as an event of the workspace under the messenger's name; no name, picture or address goes with it.
 - Records of `threads`: who asked for leave, who decides it and how it ended, which HR shows to them and to HR.
 - Records of `deliveries`: which task or decision an event was of, and whom one that failed had reached; `activity` answers neither.
-- Records of `preferences`: what a member keeps out of Slack is theirs.
+- Records of `preferences`: what a member chose not to be sent, and where they are told, is theirs.
 - Records of `waiting`: the words of what waits for a member's day.
 - Records of `silences`: which agent accounts are unheard, and whom the console told of it.
 - Records of `limits`: which agent accounts a usage limit stopped, and whom the console told of it.
@@ -67,9 +67,9 @@ What goes through each, and why, in the table's order:
 ## Roles
 
 - `messenger` (Messenger / 메신저 담당), granted by an administrator, who holds it as every role: the connections, the routes, the people and what was sent; a workspace that installed the app, and a Discord server the bot is in, is accepted by an administrator alone ([ADR-0025](../../../docs/adr/messenger.md)).
-- `member` (Member / 구성원), the `defaultRole` every member holds: My Slack notifications, `notify`, `notices` and `project-notices`, and My Discord account, `discord-link`, `discord-unlink`, `discord-bot` and `discord-account`, each about the caller alone.
+- `member` (Member / 구성원), the `defaultRole` every member holds: My messenger notifications, `notify`, `notices` and `project-notices`, and My Discord account, `discord-link`, `discord-unlink`, `discord-bot` and `discord-account`, each about the caller alone.
 
-What people do in Slack reaches the console as theirs through the console's call for a person.
+What people do in Slack and at Discord reaches the console as theirs through the console's call for a person.
 
 ## Capabilities
 
@@ -80,18 +80,18 @@ Each as the administrator reads it:
 | `people:read` | Names people in messages and on its pages. |
 | `people:read:all` | Reads everyone from a job or a hook, and hears when someone joins, leaves, comes back or has their email changed, to keep each person's account matched. |
 | `people:read:email` | Reads each person's work email to match them to their Slack account; an address goes to Slack alone, to look one person up. |
-| `people:act` | Acts for a person who pressed something in Slack: requests or cancels their own leave in HR, and answers a decision on their plate, from HR's thread or from the message that told them of it, recorded as theirs through the messenger. |
+| `people:act` | Acts for a person who pressed something in Slack or at Discord: requests or cancels their own leave in HR, from Slack alone, and answers a decision on their plate, from HR's thread or from the message that told them of it, recorded as theirs through the messenger. |
 | `projects:read` | Names the projects on its pages, to say which Slack workspace each is told in. |
 | `board:read` | Reads the tasks and decisions of the projects it is placed on, to say in a message what it is about: a task's title, what changed of it and the first lines of its description, a comment's and a verdict's first lines, the closing words of a run and for how long one the console ended went unheard, a decision's question, its body, its options, its files and its answer leave the console in a message to someone the console told of it. |
 | `events:console` | Hears HR enabled, disabled or upgraded, the people events, and the boards' events of the projects it is placed on and an agent account standing otherwise, to send them on. |
-| `notifications:read` | Reads, with each of those events, whom the console told of it and under which kind, to send it on to them in Slack and to nobody else, two events of the workspace's among them, that members were told of a plugin's notice and how who is in is checked; and of whoever opens My Slack notifications, or asks `notices` or `notify`, what they chose to be told of in the console, to show what is off there. |
+| `notifications:read` | Reads, with each of those events, whom the console told of it and under which kind, to send it on to them in their messenger and to nobody else, two events of the workspace's among them, that members were told of a plugin's notice and how who is in is checked; and of whoever opens My messenger notifications, or asks `notices` or `notify`, what they chose to be told of in the console, to show what is off there. |
 | `events:plugins` | Hears HR's leave events, to tell them in Slack. |
 | `jobs` | Renews Slack's configuration token, keeps the app's manifest and checks each workspace every hour; sends each person's message of the day within five minutes of their time, and tells of an agent account unheard for half an hour, or running again after that or after its usage limit; matches people every day. |
 | `endpoints` | Takes what Slack sends when someone presses a shortcut or a button, verified with the signing secret, and the return of the app's installation, for whoever holds the messenger role. |
 | `outbound:slack.com` | Calls Slack's Web API with the tokens the console holds: makes and updates the app, renews its token, lists members and channels, opens conversations and forms, posts and edits messages. |
 | `outbound:hooks.slack.com` | Answers the person who pressed a button, through the address Slack gave that press. |
 | `outbound:files.slack.com`, optional | Shows the pictures put on a decision in the message that asks it, and those that came with a comment, a verdict or a run's closing words in the message that says them, to whom the console told of it, in their direct message, from a copy Slack keeps in the workspace and shares in no conversation. |
-| `outbound:discord.com`, optional | Calls Discord's API with the bot's token the console holds, for everything on [discord](discord.md), and asks Discord once whose a person's sign-in is. Off, nothing of Discord is asked. |
+| `outbound:discord.com`, optional | Calls Discord's API with the bot's token the console holds, for everything on [discord](discord.md), and asks Discord once whose a person's sign-in is. Sends a member told at Discord what the console told them of, its pictures with it. Off, nothing of Discord is asked and nobody is told there. |
 | `people:accounts`, optional | Tells the console which Slack account is which member's, as the matching by work email found it, in the workspaces an administrator of the console accepted. An agent account's wake from Slack says by it which member wrote and whether one of its supervisors did, whose own word there it takes as an instruction: turn it on where the Slack workspace's addresses are held as surely as a sign-in to the console. Off, the messenger says nothing and works as before. |
 | `plugins:hr`, optional | Reads HR's kinds of leave, a person's balance and their own upcoming leave, and requests or cancels leave for the person who used the form; with HR's role `hr` granted to it (the manifest's `grants`), reads each request whole, its line and its reason, for its thread. |
 
@@ -120,12 +120,14 @@ One app, and so one of each of the others, whatever the workspaces.
 Under Operations:
 
 - Connection (the steps that connect Slack, the workspaces with their default and the way to take each away, the projects told in another than the default where there are several, how the app stands, HR, a test; under them Discord's part), Routes, People and Activity, each for the role `messenger`.
-- My Slack notifications, for every member: which of what the console tells them reaches them in Slack, at once or daily and when, where they are told, and the way to the console's own settings of what they are told at all.
-- My Discord account, for every member while `outbound:discord.com` is on (`capability`): their account linked, their role in each server, and the way into one they are not in.
+- My messenger notifications, for every member: which of what the console tells them reaches them in a messenger, in which of the two where they have an account in both, at once or daily and when, the accounts they are told by, and the way to the console's own settings of what they are told at all; where Discord is on and theirs is not linked, the way to link it.
+- My Discord account, for every member while `outbound:discord.com` is on (`capability`): their account linked, their role in each server, the way into one they are not in, and the way to choose whether they are told there.
 
 No page on a project, and no widget.
 
 ## Notices
 
-Two, both for the role `member` and both kept to `outbound:discord.com`: `discord-account`, which leads a person to My Discord account, and `discord-bot`, which gives an agent account the command `discord-bot`.
-When each stands, and for whom it is over: [discord accounts](discord-accounts.md#ask-whoever-has-not-linked).
+Three, whose words say where each leads:
+
+- `disconnected`, for the console's administrators, one for each connection that broke, which leads to the Connection page: [connection](connection.md#tell-the-administrators-of-a-connection-that-broke).
+- `discord-account` and `discord-bot`, for the role `member` and kept to `outbound:discord.com`: the first leads a person to My Discord account, the second gives an agent account the command `discord-bot`; when each stands, and for whom it is over: [discord accounts](discord-accounts.md#ask-whoever-has-not-linked).

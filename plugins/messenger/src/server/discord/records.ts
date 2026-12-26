@@ -4,7 +4,8 @@
 // that one shape for both would be the looser of the two. One application, read from Discord by
 // its bot's token; the servers its bot is in, each waiting until an administrator of the console
 // accepts it; the links of people and of agent accounts to their accounts at Discord, one each;
-// and what a link begun waits on, a sign-in's return or a bot's mark, forgotten within a day.
+// what a link begun waits on, a sign-in's return or a bot's mark, forgotten within a day; and
+// where each message that asks a decision is, until the decision is answered.
 // Every schema bounds what it holds, since what Discord answers is data from elsewhere.
 //
 // The console's own record routes answer none of them but to an administrator: whoever keeps the
@@ -153,12 +154,33 @@ export const discordProofs = defineCollection("discord-proofs", {
   retention: { days: 1 },
 });
 
+/**
+ * A decision's message sent at once to someone it asks at Discord, as `asked` keeps one in Slack:
+ * where it is, whose account it went to and the pictures it shows by its own files, so that it is
+ * drawn again once the decision is answered, wherever that was, and the record put away then.
+ */
+export const discordAsked = defineCollection("discord-asked", {
+  schema: z.object({
+    decisionId: id,
+    personId: id,
+    userId: snowflake,
+    channelId: snowflake,
+    messageId: snowflake,
+    /** The pictures the message shows: each a file of the decision, and the message's file of it. */
+    shown: z.array(z.object({ fileId: id, copy: z.string().regex(/^[a-z0-9.-]{1,40}$/) })).max(10),
+  }),
+  indexes: ["decisionId"],
+  history: false,
+  retention: { days: 90 },
+});
+
 export const discordCollections = [
   discordApps,
   discordServers,
   discordLinks,
   discordStates,
   discordProofs,
+  discordAsked,
 ];
 
 export type DiscordAppData = z.infer<typeof discordApps.schema>;
@@ -166,3 +188,4 @@ export type DiscordServerData = z.infer<typeof discordServers.schema>;
 export type DiscordLinkData = z.infer<typeof discordLinks.schema>;
 export type DiscordStateData = z.infer<typeof discordStates.schema>;
 export type DiscordProofData = z.infer<typeof discordProofs.schema>;
+export type DiscordAskedData = z.infer<typeof discordAsked.schema>;

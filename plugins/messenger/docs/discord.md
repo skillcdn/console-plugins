@@ -1,7 +1,7 @@
 # Discord
 
 A page of the messenger's design, whose rows are in the [README](../README.md#the-design): the organization's application at Discord, the servers its bot is in and who accepts one, what Discord sends the plugin, what the hour brings, the records and the settings, and how it is set up.
-Whose an account at Discord is, what the console is told of it and the roles it brings are on [discord accounts](discord-accounts.md).
+Whose an account at Discord is, what the console is told of it and the roles it brings are on [discord accounts](discord-accounts.md); what a member is told there and answers there is on [discord messages](discord-messages.md).
 Read it before you change `discord-connect`, `discord-status`, `discord-server`, `discord-choices`, the endpoint `discord`, the Discord part of the job `keep`, a collection or a setting of Discord's, or the Discord part of the Connection page.
 
 ## What the messenger does at Discord, and what it does not
@@ -13,13 +13,14 @@ The messenger does what the organization does once ([ADR-0033](../../../docs/adr
 - It links each member to their account at Discord, and each agent account to its bot, by a proof that one holds both ([ADR-0034](../../../docs/adr/messenger.md); [discord accounts](discord-accounts.md)).
 - With `people:accounts` it tells the console whose each account is, under the messenger `discord`, the server's id as the workspace and the account's id as the account, so that an agent account's wake from Discord says which member wrote and whether one of its supervisors did.
 - It gives each linked account the role its server names, and makes the one channel the agent accounts alone see.
+- It tells a member there what the console told them of, and takes their answer to a decision, where they have no account in Slack or chose Discord over it ([discord messages](discord-messages.md)).
 
 The console asks whose an account is by the server a message came from, which is why each link is said under every accepted server.
 The Discord server id the workspace keeps among its own settings (Services) is where an agent account's bot is added: it is to equal an accepted server's, or the bots stand in a server where nobody is linked.
 The messenger reads it (`services` of `ctx.console.workspace()`), changes nothing by it, and says how it stands.
 
-What the messenger sends, a member's notices, a decision with its buttons, leave and the routes, reaches Slack alone: Discord's part of it is next ([docs/roadmap.md](../../../docs/roadmap.md)).
-Nothing is listened to: Discord's gateway is a socket, which a server module has none of, so the plugin reads no message there, and hears what is typed at its own application alone.
+The routes to a channel and the form that requests leave are Slack's alone: Discord's part of them is next ([docs/roadmap.md](../../../docs/roadmap.md)).
+Nothing is listened to: Discord's gateway is a socket, which a server module has none of, so the plugin reads no message there, and hears what is typed at its own application and pressed in its own messages alone.
 Everything of Discord stands on the optional capability `outbound:discord.com`: off, each command says so and the hour asks nothing.
 
 ## Connect Discord
@@ -93,7 +94,7 @@ Tests: `discord/servers.test.ts`, with "discord-server, the invite"; `discord/ch
 
 ## Answer what Discord sends
 
-Who starts it: Discord, when the application's address is saved; anyone in a server the bot is in, with `/link`.
+Who starts it: Discord, when the application's address is saved; anyone in a server the bot is in, with `/link`; a member, with a button or a form of a message the messenger sent them.
 
 The endpoint `discord`, a webhook's:
 
@@ -101,6 +102,7 @@ The endpoint `discord`, a webhook's:
   One that fails is answered 401 before anything of it is read, which is also how Discord tries the address.
 - Its check of the address (a ping) is answered.
 - `/link` is answered to whoever typed it alone (ephemeral), naming nobody: not linked, the address of My Discord account, since a sign-in begins on the console as oneself; linked, the server's role given now and how it stands.
+- A button pressed and a form sent are answered as [discord messages](discord-messages.md#answer-from-discord-a-decision-told-at-once) says.
 - Anything else is answered that the application has nothing by that name.
 - It answers the request and writes nothing anyone else reads ([ADR-0011](../../../docs/adr/messenger.md)).
 
@@ -127,10 +129,13 @@ The collections, beside Slack's and none of Slack's changed by them:
 - `discord-servers`, one per server: its id and name, `pending`, `connected` or `removed`, who accepted it and when, the two roles, the entrance, the agents' channel and the invite (from data version 6, none until one is named), whether its command is registered, since when it is broken where it is, its last problem, a code as the application's; indexed by server and state.
 - `discord-links`, one per member: the account's id and name, a person's or an agent account's, since when, and the roles it holds by server, each the plugin's giving or someone's by hand; owned by the member, indexed by member and account.
 - `discord-states` and `discord-proofs`: a sign-in begun and a bot's proof asked, no history, forgotten within a day.
+- `discord-asked`: a message that asks a decision at Discord, until the decision is answered: the decision, the person it asks and the account it went to, the conversation and the message, and the pictures it shows, by the decision's file and the message's own; indexed by decision, no history, forgotten 90 days after it was written.
 
 What goes through each door, in the order of the README's [Who reads what](../README.md#who-reads-what):
 
 - The records are an administrator's alone, as Slack's are: `discord-states` holds the key a code is exchanged with, and `discord-links` who has which account, which `discord-people` answers the role and `discord-account` each member of their own.
+- `discord-asked` holds which decision was asked of whom, as `asked` does for Slack.
+- A direct message at Discord carries what one in Slack does, to the account its reader proved is theirs, and its pictures go with it to Discord, which keeps them as that conversation's files.
 - A person named by login in `discord-unlink` is resolved among everyone for the messenger role, as in `match`; a member names nobody but themselves.
 - A server's invite is shown to every member who is a person, on My Discord account and in `discord-account`: whoever keeps the messenger named it for that, Discord answered that it leads into this server, and it opens nothing but the way in that anyone holding it has.
 - The two notices say the same words to everyone, and whom one stands for is shown to that member alone: that they have not linked, which they know.
@@ -167,4 +172,6 @@ Left to see:
 - Whether the marks on a message list a bot's own mark the moment it is left.
 - How Discord orders two roles of one position, where the bot's is one of them, and how its refusal reads there.
 - How `/link` and its answer read in Discord, in each language.
+- A direct message as [discord messages](discord-messages.md) has it: its shape taken, how it and its first line read in Discord and in a phone's notification, its pictures, its buttons and its form, and the message drawn again keeping its pictures.
+- What Discord answers for an account that takes no message of the bot's, and whether a bot that opens many conversations in a day is slowed, as its documentation warns of.
 - The person's notice on the console Discord reaches, from the front page through a real sign-in to the role, and an agent account's notice with `discord-bot`.

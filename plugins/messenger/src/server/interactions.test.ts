@@ -1014,7 +1014,7 @@ describe("an option of a decision told at once", () => {
     const told = saidBack(slack);
     expect(told.map((one) => one.response_type)).toEqual(Array(4).fill("ephemeral"));
     expect(told[0]?.text).toContain("https://console.example.test/decisions");
-    expect(told[1]?.text).toContain("Slack에서 답할 수 없습니다");
+    expect(told[1]?.text).toContain("여기서 답할 수 없습니다");
     expect(told[2]?.text).toContain("답이 전달되지 않았습니다");
     expect(told[3]?.text).toBe(told[2]?.text);
     // Only the one that waits, with an option it has, was put to the console, which refused it.
@@ -1251,7 +1251,7 @@ describe("an answer in one's own words", () => {
     expect(await errorOf(ownSubmission(" \n\t ", null))).toBe("답을 먼저 써 주세요.");
     expect(await errorOf(ownSubmission("Yes", null, at(ANSWERED)))).toBe("이미 답한 결정입니다.");
     expect(await errorOf(ownSubmission("Yes", null, at(GONE)))).toContain(
-      "Slack에서 답할 수 없습니다",
+      "여기서 답할 수 없습니다",
     );
     const notTheirs = await errorOf(ownSubmission("Yes", null, at(NOT_THEIRS)));
     // A form shows its words as they are: the page by its address, never Slack's markup.
@@ -1312,6 +1312,6 @@ describe("an answer in one's own words", () => {
     expect(told[0]?.replace_original).toBe(true);
     expect(told[0]?.blocks?.[0]?.text?.text).toContain("*Lee Jihye 님의 답: Ship it*");
     expect(told[1]?.response_type).toBe("ephemeral");
-    expect(told[1]?.text).toContain("Slack에서 답할 수 없습니다");
+    expect(told[1]?.text).toContain("여기서 답할 수 없습니다");
   });
 });

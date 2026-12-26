@@ -1,0 +1,575 @@
+// A member told at Discord of what the console told them: where they have an account there and
+// none in Slack, or chose it over Slack, and in one of the two alone; in Slack where their account
+// at Discord takes no message; as one message a day; with a decision's options and its pictures,
+// drawn again once the decision is answered; and HR's decisions, which its own thread asks in
+// Slack. What a person wrote is words there, and the message mentions nobody.
+import { PluginRefusal } from "@skillcdn/console/plugin";
+import type { TestContext } from "@skillcdn/console/plugin/testing";
+import { describe, expect, it } from "vitest";
+import type { NoticesView } from "../../shared/contracts.js";
+import { day, notices, notify, onOwnWork } from "../index.js";
+import {
+  answeredBy,
+  brief,
+  CONSOLE,
+  connected,
+  consoleEvent,
+  DISCORD_AGENT_BOT,
+  DISCORD_MINSU,
+  DISCORD_ON,
+  type DiscordCall,
+  type DiscordReply,
+  discordLinked,
+  discordRefusal,
+  discordServerOf,
+  dmOf,
+  type FakePerson,
+  fakeDiscord,
+  fakeSlack,
+  HANA,
+  JIHYE,
+  linked,
+  live,
+  MEMBER_MINSU,
+  MINSU,
+  NOW,
+  type SentWithFiles,
+  type SetupOptions,
+  setup,
+} from "../test-fakes.js";
+
+const PROJECT = { id: "0199d000-0000-7000-8000-0000000000p1", key: "WEB" };
+const DECISION = "0199b000-0000-7000-8000-00000000d009";
+const OPENED = "POST /users/@me/channels";
+const POSTED = "POST /channels/:id/messages";
+const REDRAWN = "PATCH /channels/:id/messages/:id";
+const PNG = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
+/** Discord's own code for an account that takes no direct message. */
+const CLOSED = () => discordRefusal(403, 50007);
+
+const told = (person: { readonly id: string }, kind: string) => ({
+  personId: person.id,
+  kind,
+  woken: false,
+  followed: false,
+});
+const event = (kind: string, data: Record<string, unknown>, whom: ReturnType<typeof told>[]) =>
+  consoleEvent(
+    kind,
+    { actor: brief(HANA), agent: null, told: whom, ...data },
+    { project: PROJECT },
+  );
+const comment = (whom = [told(MINSU, "commented")]) =>
+  event("task.commented", { number: 12, excerpt: "Look at [this](https://evil.example)" }, whom);
+const raised = (whom = [told(MINSU, "decision")]) =>
+  event("decision.raised", { decisionId: DECISION, question: "Ship?" }, whom);
+
+const WAITS = {
+  question: "Ship [now](https://evil.example)?",
+  body: "Why **now** @everyone",
+  answer: null,
+  options: [
+    { id: "1", label: "Yes", key: "yes" },
+    { id: "2", label: "No" },
+  ],
+};
+
+/** Minsu linked at Discord, in Slack too where `slack` says so; a server accepted. */
+async function ready(
+  options: Omit<SetupOptions, "board"> & {
+    readonly inSlack?: boolean;
+    readonly noSlack?: boolean;
+    readonly atDiscord?: boolean;
+    readonly decision?: Record<string, unknown>;
+    readonly file?: (decisionId: string, fileId: string) => unknown;
+    readonly tasks?: (number: number) => Record<string, unknown>;
+  } = {},
+) {
+  const { inSlack = false, noSlack, atDiscord = true, decision, file, tasks, ...around } = options;
+  const made = setup({
+    capabilities: DISCORD_ON,
+    caller: MEMBER_MINSU,
+    ...around,
+    board: {
+      tasks: {
+        get: async (_project, number) => ({
+          id: "0199e000-0000-7000-8000-000000000012",
+          number,
+          title: "Ship *the* page",
+          body: "",
+          state: "in_progress",
+          owner: brief(JIHYE),
+          workers: [brief(MINSU)],
+          ...tasks?.(number),
+        }),
+      },
+      decisions: {
+        get: async () => ({ id: DECISION, plugin: null, ...WAITS, ...decision }),
+        file: async (decisionId, fileId) => file?.(decisionId, fileId) ?? null,
+      },
+    },
+  });
+  if (noSlack !== true) {
+    await connected(made.ctx);
+  }
+  if (inSlack) {
+    await linked(made.ctx, MINSU, "U0MINSU01");
+  }
+  await discordServerOf(made.ctx);
+  if (atDiscord) {
+    await discordLinked(made.ctx, MINSU, DISCORD_MINSU);
+  }
+  return { ...made, hook: made.ctx.as(CONSOLE) };
+}
+
+interface Component {
+  readonly type: number;
+  readonly content?: string;
+  readonly components?: readonly { readonly custom_id: string; readonly label: string }[];
+  readonly items?: readonly unknown[];
+}
+const messageIn = (call: DiscordCall | undefined) => {
+  const body = call?.body as { payload?: unknown } | undefined;
+  return (body?.payload ?? body) as {
+    readonly flags: number;
+    readonly components: readonly Component[];
+    readonly allowed_mentions: unknown;
+    readonly attachments?: unknown;
+  };
+};
+const textsOf = (call: DiscordCall | undefined) =>
+  messageIn(call).components.flatMap((one) => (one.content === undefined ? [] : [one.content]));
+const buttonsOf = (call: DiscordCall | undefined) =>
+  messageIn(call).components.flatMap((one) => one.components ?? []);
+const notesOf = (ctx: TestContext) =>
+  ctx.all("deliveries").map((record) => `${record.data.outcome} ${record.data.note}`);
+
+describe("a member told at Discord", () => {
+  it("is sent a direct message where they have no account in Slack, no workspace connected at all, what a person wrote as words", async () => {
+    for (const noSlack of [false, true]) {
+      const { hook, discord, slack, ctx } = await ready({ noSlack });
+      await onOwnWork(hook, comment());
+      expect(discord.of(OPENED).map((call) => call.body)).toEqual([
+        { recipient_id: DISCORD_MINSU },
+      ]);
+      const sent = discord.of(POSTED);
+      expect(sent.map((call) => call.ids[0])).toEqual([dmOf(DISCORD_MINSU)]);
+      expect(sent[0]?.secrets).toEqual([{ name: "discordBotToken", as: "authorization:Bot" }]);
+      expect(messageIn(sent[0])).toMatchObject({ flags: 32768, allowed_mentions: { parse: [] } });
+      expect(textsOf(sent[0])).toEqual([
+        "**새 댓글** · Park Hana\n[WEB-12 Ship \\*the\\* page](https://console.example.test/projects/WEB/tasks/12)\n> Look at \\[this\\](https://evil.example)",
+        "-# [여기로 받을 알림 정하기](https://console.example.test/plugins/messenger/notifications)",
+      ]);
+      expect(buttonsOf(sent[0])).toEqual([
+        { type: 2, style: 2, label: "댓글 알림 비활성화", custom_id: "notice-off commented" },
+      ]);
+      expect(slack.of("chat.postMessage")).toHaveLength(0);
+      expect(notesOf(ctx)).toEqual(["sent told:1"]);
+    }
+  });
+
+  it("is told in Slack where they have an account in both, and at Discord once they chose it, never in both", async () => {
+    const { hook, discord, slack, ctx } = await ready({ inSlack: true });
+    expect(await notices.run(ctx, {})).toMatchObject({
+      to: "slack",
+      discordOn: true,
+      discord: { name: MINSU.name },
+    });
+    await onOwnWork(hook, comment());
+    expect([slack.of("chat.postMessage").length, discord.of(POSTED).length]).toEqual([1, 0]);
+    const chosen = await notify.run(ctx, { to: "discord" });
+    expect(chosen.text).toContain("그때그때 Discord로 보냅니다");
+    expect((chosen.data as NoticesView).to).toBe("discord");
+    await onOwnWork(hook, comment());
+    expect([slack.of("chat.postMessage").length, discord.of(POSTED).length]).toEqual([1, 1]);
+    // What else is chosen since keeps it, and the defaults are Slack's again.
+    await notify.run(ctx, { off: ["moved"] });
+    expect(((await notices.run(ctx, {})) as NoticesView).to).toBe("discord");
+    await notify.run(ctx, { reset: true });
+    await onOwnWork(hook, comment());
+    expect([slack.of("chat.postMessage").length, discord.of(POSTED).length]).toEqual([2, 1]);
+  });
+
+  it("chooses a messenger only where they have an account in it, and changes nothing else of it", async () => {
+    const { ctx } = await ready({ inSlack: true, atDiscord: false });
+    await expect(notify.run(ctx, { to: "discord", off: ["moved"] })).rejects.toThrow(
+      "아직 Discord로 보낼 수 없습니다",
+    );
+    expect(ctx.all("preferences")).toHaveLength(0);
+    const only = await ready();
+    await expect(notify.run(only.ctx, { to: "slack" })).rejects.toThrow(
+      "Slack으로 보낼 수 없습니다",
+    );
+    expect(await notices.run(only.ctx, {})).toMatchObject({ to: "discord", accounts: [] });
+  });
+
+  it("says that nothing reaches whoever has an account in neither", async () => {
+    const { ctx, hook } = await ready({ atDiscord: false });
+    expect((await notify.run(ctx, { cadence: "daily" })).text).toContain(
+      "메신저에 연결된 내 계정이 없어",
+    );
+    await notify.run(ctx, { cadence: "now" });
+    await onOwnWork(hook, comment());
+    expect(notesOf(ctx)).toEqual(["skipped unreached"]);
+  });
+
+  it.each([
+    ["Discord is off", { capabilities: undefined }, {}],
+    ["the endpoint is not set, where a press would go nowhere", {}, { endpointSet: false }],
+    ["the bot's token was refused", {}, { problem: "token_refused" }],
+    ["no bot token is set", {}, { problem: "no_token" }],
+  ])("is told in Slack, whatever they chose, while %s", async (_what, options, app) => {
+    const { hook, ctx, discord, slack } = await ready({ inSlack: true });
+    await notify.run(ctx, { to: "discord" });
+    const record = ctx.all("discord-apps")[0];
+    await hook.records("discord-apps").update(record?.id ?? "", app);
+    const off = "capabilities" in options;
+    if (off) {
+      Object.assign(hook.plugin, { capabilities: [] });
+    }
+    await onOwnWork(hook, comment());
+    expect(discord.of(OPENED)).toHaveLength(0);
+    expect(slack.of("chat.postMessage")).toHaveLength(1);
+  });
+
+  it("is told nothing at Discord while no server is accepted, nor an agent account by its bot", async () => {
+    const { hook, ctx, discord } = await ready({ noSlack: true });
+    const server = ctx.all("discord-servers")[0];
+    await hook.records("discord-servers").update(server?.id ?? "", { state: "pending" });
+    await onOwnWork(hook, comment());
+    expect(notesOf(ctx)).toEqual(["skipped not_connected"]);
+    const bot: FakePerson = { ...HANA, kind: "agent" };
+    const agents = await ready({ people: [MINSU, bot] });
+    await discordLinked(agents.ctx, bot, DISCORD_AGENT_BOT);
+    await onOwnWork(agents.hook, comment([told(bot, "commented")]));
+    expect([...discord.of(OPENED), ...agents.discord.of(OPENED)]).toHaveLength(0);
+  });
+
+  it("is told in Slack where their account at Discord takes no message, and counted as not reached with no other", async () => {
+    const closed = () => fakeDiscord({ [POSTED]: CLOSED });
+    const both = await ready({ inSlack: true, discord: closed() });
+    await notify.run(both.ctx, { to: "discord" });
+    await onOwnWork(both.hook, comment());
+    expect(both.slack.of("chat.postMessage")).toHaveLength(1);
+    expect(notesOf(both.ctx)).toEqual(["sent told:1"]);
+    const only = await ready({ discord: closed() });
+    await onOwnWork(only.hook, comment());
+    expect(notesOf(only.ctx)).toEqual(["skipped unreached"]);
+  });
+
+  it("falls to Slack where Discord takes no message at all, and fails the delivery, to be tried again, with no other way", async () => {
+    const out = () => fakeDiscord({ [OPENED]: () => discordRefusal(401, 0) });
+    const both = await ready({ inSlack: true, discord: out() });
+    await notify.run(both.ctx, { to: "discord" });
+    await onOwnWork(both.hook, comment());
+    expect(both.slack.of("chat.postMessage")).toHaveLength(1);
+    const only = await ready({ discord: out() });
+    await expect(onOwnWork(only.hook, comment())).rejects.toThrow();
+    expect(notesOf(only.ctx)).toEqual(["failed discord:401"]);
+  });
+
+  it("is tried again where Discord fails or asks to wait, and tells nobody twice", async () => {
+    let reply: DiscordReply | null = { status: 429, body: { retry_after: 3 } };
+    const { hook, ctx, discord } = await ready({
+      discord: fakeDiscord({ [POSTED]: () => reply ?? { body: { id: "700000000000000001" } } }),
+    });
+    const heard = comment();
+    await expect(onOwnWork(hook, heard)).rejects.toMatchObject({
+      code: "rate_limited",
+      data: { retryAfterMs: 3000 },
+    });
+    expect(notesOf(ctx)).toEqual(["failed rate_limited"]);
+    reply = discordRefusal(500, 0);
+    await expect(onOwnWork(hook, heard)).rejects.toThrow();
+    reply = null;
+    await onOwnWork(hook, heard);
+    await onOwnWork(hook, heard);
+    expect(notesOf(ctx)).toEqual(["sent told:1"]);
+    expect(discord.of(POSTED)).toHaveLength(3);
+  });
+});
+
+describe("a decision asked at Discord", () => {
+  it("is asked whole, a button for each option and one's own words, and kept by where it is", async () => {
+    const { hook, discord, ctx } = await ready();
+    await onOwnWork(hook, raised());
+    const [sent] = discord.of(POSTED);
+    expect(textsOf(sent).slice(0, 2)).toEqual([
+      `**내 답을 기다리는 결정** · Park Hana\n[Ship \\[now\\](https:\u200B//evil.example)?](https://console.example.test/decisions/${DECISION})`,
+      "Why **now** @everyone",
+    ]);
+    expect(buttonsOf(sent).map((one) => [one.custom_id, one.label])).toEqual([
+      [`decide-1 ${DECISION} 1`, "Yes"],
+      [`decide-2 ${DECISION} 2`, "No"],
+      [`answer-own ${DECISION}`, "직접 답하기"],
+    ]);
+    expect(live(ctx, "discord-asked").map((record) => record.data)).toEqual([
+      {
+        decisionId: DECISION,
+        personId: MINSU.id,
+        userId: DISCORD_MINSU,
+        channelId: dmOf(DISCORD_MINSU),
+        messageId: "700000000000000001",
+        shown: [],
+      },
+    ]);
+  });
+
+  const file = (id: string, name: string, contentType = "image/png") => ({
+    id: `0199f000-0000-7000-8000-0000000000${id}`,
+    file: { name, size: 11, contentType, sha256: "a" },
+  });
+  const SHOT = file("f1", "화면 (최종).png");
+  const PLAN = file("f2", "plan.pdf", "application/pdf");
+  const pictures = {
+    decision: { body: "See\n\n![Screen](화면 (최종).png)\n\nend", files: [SHOT, PLAN] },
+    file: (_decisionId: string, fileId: string) =>
+      fileId === SHOT.id ? { id: fileId, ...SHOT.file, bytes: PNG } : null,
+  };
+
+  it("carries the decision's pictures as files of its own, each in its place, by a name of the plugin's own, and nothing to Slack's hosts", async () => {
+    const { hook, discord, slack, ctx } = await ready(pictures);
+    await onOwnWork(hook, raised());
+    const [sent] = discord.of(POSTED);
+    const { files } = (sent?.body ?? {}) as SentWithFiles;
+    expect(files).toEqual([
+      {
+        field: "files[0]",
+        name: "picture-1.png",
+        type: "image/png",
+        bytes: Buffer.from(PNG).toString("latin1"),
+      },
+    ]);
+    const message = messageIn(sent);
+    expect(message.attachments).toEqual([
+      { id: 0, filename: "picture-1.png", description: "화면 (최종).png" },
+    ]);
+    expect(message.components.filter((one) => one.type === 12)).toEqual([
+      {
+        type: 12,
+        items: [
+          {
+            media: { url: "attachment://picture-1.png" },
+            description: expect.stringMatching(/Screen|화면/),
+          },
+        ],
+      },
+    ]);
+    // What it does not carry it names.
+    expect(textsOf(sent).join("\n")).toContain("파일: plan.pdf");
+    expect(slack.calls).toHaveLength(0);
+    expect(live(ctx, "discord-asked")[0]?.data.shown).toEqual([
+      { fileId: SHOT.id, copy: "picture-1.png" },
+    ]);
+  });
+
+  it("goes without its pictures, which it names, where Discord does not take them", async () => {
+    let tried = 0;
+    const { hook, discord, ctx } = await ready({
+      ...pictures,
+      discord: fakeDiscord({
+        [POSTED]: () => {
+          tried += 1;
+          return tried === 1 ? discordRefusal(413, 40005) : { body: { id: "700000000000000009" } };
+        },
+      }),
+    });
+    await onOwnWork(hook, raised());
+    const last = discord.of(POSTED).at(-1);
+    expect(messageIn(last).attachments).toBeUndefined();
+    expect(textsOf(last).join("\n")).toContain("화면 (최종).png");
+    expect(live(ctx, "discord-asked")[0]?.data.shown).toEqual([]);
+  });
+
+  it("is drawn again with the answer in place of its buttons, its pictures kept, and nothing of it kept after", async () => {
+    let answer: unknown = null;
+    const { hook, discord, ctx } = await ready({
+      ...pictures,
+      decision: {
+        ...pictures.decision,
+        get answer() {
+          return answer;
+        },
+      },
+    });
+    await onOwnWork(hook, raised());
+    answer = answeredBy(JIHYE, "1");
+    const answered = event("decision.answered", { decisionId: DECISION, option: "Yes" }, []);
+    await onOwnWork(hook, answered);
+    const [again] = discord.of(REDRAWN);
+    expect(again?.ids).toEqual([dmOf(DISCORD_MINSU), "700000000000000001"]);
+    // By name, where Slack's message mentions them.
+    expect(textsOf(again)[0]).toContain("**Lee Jihye 님의 답: Yes**");
+    expect(buttonsOf(again)).toEqual([]);
+    expect(messageIn(again).attachments).toBeUndefined();
+    expect(JSON.stringify(messageIn(again).components)).toContain("attachment://picture-1.png");
+    expect(live(ctx, "discord-asked")).toEqual([]);
+    await onOwnWork(hook, answered);
+    expect(discord.of(REDRAWN)).toHaveLength(1);
+  });
+
+  it("says nothing more of it to an account its reader dropped since, or changed for another", async () => {
+    let answer: unknown = null;
+    const { hook, discord, ctx } = await ready({
+      decision: {
+        get answer() {
+          return answer;
+        },
+      },
+    });
+    await onOwnWork(hook, raised());
+    for (const record of live(ctx, "discord-links")) {
+      await hook.records("discord-links").archive(record.id);
+    }
+    await discordLinked(ctx, MINSU, "600000000000000009");
+    answer = answeredBy(JIHYE, "1");
+    await onOwnWork(hook, event("decision.answered", { decisionId: DECISION, option: "Yes" }, []));
+    expect(discord.of(REDRAWN)).toHaveLength(0);
+    expect(live(ctx, "discord-asked")).toEqual([]);
+  });
+
+  it("is drawn at the next try where Discord asks to wait, and left as it is where its message is gone", async () => {
+    let answer: unknown = null;
+    let reply: DiscordReply = { status: 429, body: { retry_after: 1 } };
+    const { hook, ctx, discord } = await ready({
+      discord: fakeDiscord({ [REDRAWN]: () => reply }),
+      decision: {
+        get answer() {
+          return answer;
+        },
+      },
+    });
+    await onOwnWork(hook, raised());
+    answer = answeredBy(JIHYE, "1");
+    const answered = event("decision.answered", { decisionId: DECISION, option: "Yes" }, []);
+    await expect(onOwnWork(hook, answered)).rejects.toMatchObject({ code: "rate_limited" });
+    expect(live(ctx, "discord-asked")).toHaveLength(1);
+    reply = discordRefusal(404, 10008);
+    await onOwnWork(hook, answered);
+    expect(discord.of(REDRAWN)).toHaveLength(2);
+    expect(live(ctx, "discord-asked")).toEqual([]);
+  });
+});
+
+describe("HR's decision", () => {
+  const ofHr = () => ({ ...raised(), plugin: "hr" });
+  const decision = { plugin: "hr" };
+
+  it("is asked at Discord of whoever is told there, whom HR's thread in Slack does not hold", async () => {
+    const { hook, discord, ctx } = await ready({ decision });
+    await onOwnWork(hook, ofHr());
+    expect(buttonsOf(discord.of(POSTED)[0]).map((one) => one.custom_id)).toEqual([
+      `decide-1 ${DECISION} 1`,
+      `decide-2 ${DECISION} 2`,
+      `answer-own ${DECISION}`,
+    ]);
+    expect(notesOf(ctx)).toEqual(["sent told:1"]);
+  });
+
+  it("is left to its thread for whoever is told in Slack, and is no miss of anyone's", async () => {
+    const { hook, discord, slack, ctx } = await ready({ decision, inSlack: true });
+    await onOwnWork(hook, ofHr());
+    expect([...slack.of("chat.postMessage"), ...discord.of(POSTED)]).toHaveLength(0);
+    expect(ctx.all("deliveries")).toHaveLength(0);
+    // Nor is it kept for the day's message of whoever chose one.
+    await notify.run(ctx, { cadence: "daily" });
+    await onOwnWork(hook, ofHr());
+    expect(ctx.all("waiting")).toHaveLength(0);
+  });
+
+  it("put to someone by hand is a line in Slack, whose buttons are its thread's, and whole at Discord", async () => {
+    const inSlack = await ready({ decision, inSlack: true });
+    await onOwnWork(inSlack.hook, raised());
+    const blocks = String(inSlack.slack.of("chat.postMessage")[0]?.params.blocks);
+    expect(blocks).not.toContain("decide-");
+    expect(blocks).toContain("notice-off");
+    const there = await ready({ decision });
+    await onOwnWork(there.hook, raised());
+    expect(buttonsOf(there.discord.of(POSTED)[0])).toHaveLength(3);
+  });
+
+  it("answered is told at Discord to whoever asked for it", async () => {
+    const answered = event(
+      "decision.answered",
+      { decisionId: DECISION, question: "Leave?", option: "Approve" },
+      [told(MINSU, "answered")],
+    );
+    const there = await ready({ decision });
+    await onOwnWork(there.hook, answered);
+    expect(textsOf(there.discord.of(POSTED)[0])[0]).toContain("> Approve");
+    const inSlack = await ready({ decision, inSlack: true });
+    await onOwnWork(inSlack.hook, answered);
+    expect(inSlack.slack.of("chat.postMessage")).toHaveLength(0);
+  });
+});
+
+describe("the message of the day at Discord", () => {
+  it("goes there once at its time, as many things as one message holds and the rest as a count", async () => {
+    const { hook, ctx, discord, slack } = await ready({
+      inSlack: true,
+      tasks: (number) => ({ title: `${number} ${"long_title ".repeat(17)}`.trim() }),
+    });
+    await notify.run(ctx, { to: "discord", cadence: "daily", at: "09:00" });
+    for (let number = 1; number <= 18; number += 1) {
+      await onOwnWork(
+        hook,
+        event("task.commented", { number, excerpt: "words_".repeat(30) }, [
+          told(MINSU, "commented"),
+        ]),
+      );
+    }
+    // Yesterday's went: today's is due.
+    const record = ctx.all("preferences")[0];
+    await hook.records("preferences").update(record?.id ?? "", { sentOn: "2026-11-08" });
+    await day.run(hook);
+    const [sent] = discord.of(POSTED);
+    const texts = textsOf(sent);
+    expect(texts[0]).toBe("**오늘의 알림 18건**");
+    const count = Number(/나머지 (\d+)건/.exec(texts.join("\n"))?.[1]);
+    expect(count).toBeGreaterThan(0);
+    // A title, the things, the count and the way to the page.
+    expect(texts).toHaveLength(1 + (18 - count) + 2);
+    expect(texts.join("").length).toBeLessThanOrEqual(4000);
+    expect(texts.join("")).not.toContain("…\n…");
+    expect(slack.of("chat.postMessage")).toHaveLength(0);
+    expect(live(ctx, "waiting")).toEqual([]);
+    await day.run(hook);
+    expect(discord.of(POSTED)).toHaveLength(1);
+  });
+
+  it("goes in Slack where the account at Discord takes none, and waits for the next run where Discord fails", async () => {
+    let reply: DiscordReply = discordRefusal(500, 0);
+    const slack = fakeSlack();
+    const { hook, ctx } = await ready({
+      inSlack: true,
+      slack,
+      discord: fakeDiscord({ [POSTED]: () => reply }),
+    });
+    await notify.run(ctx, { to: "discord", cadence: "daily", at: "09:00" });
+    await onOwnWork(hook, comment());
+    const record = ctx.all("preferences")[0];
+    await hook.records("preferences").update(record?.id ?? "", { sentOn: "2026-11-08" });
+    await day.run(hook);
+    expect(slack.of("chat.postMessage")).toHaveLength(0);
+    expect(live(ctx, "waiting")).toHaveLength(1);
+    reply = CLOSED();
+    await day.run(hook);
+    expect(slack.of("chat.postMessage")).toHaveLength(1);
+    expect(live(ctx, "waiting")).toEqual([]);
+  });
+});
+
+describe("a call the console ends", () => {
+  it("before Discord answered is no word of Discord's: the delivery is tried again", async () => {
+    const made = await ready({
+      discord: fakeDiscord({
+        [POSTED]: () => {
+          throw new PluginRefusal("plugin.timeout", "Discord did not answer in time");
+        },
+      }),
+      now: () => NOW,
+    });
+    await expect(onOwnWork(made.hook, comment())).rejects.toThrow();
+    expect(notesOf(made.ctx)).toEqual(["failed console:plugin.timeout"]);
+  });
+});

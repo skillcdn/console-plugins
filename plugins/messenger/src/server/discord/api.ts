@@ -1,5 +1,6 @@
 // Discord's HTTP API over the console's `ctx.fetch`: a route of https://discord.com/api/v10, its
-// body as JSON or, for a token, a form, the bot's token put in by the console as
+// body as JSON, with a message's files beside it where it has any, or, for a token, a form, the
+// bot's token put in by the console as
 // `Authorization: Bot`, and the answer read as JSON. The plugin never holds a token: the console
 // places the bot's and the application's secret from the settings, and seals a person's from the
 // answer that hands it over. Nothing is listened to: Discord's gateway is a socket, which a server
@@ -82,6 +83,14 @@ export function isTokenGone(error: unknown): boolean {
   return error instanceof DiscordError && error.status === 401;
 }
 
+/**
+ * Whether an account takes no message of the bot's: it closed its direct messages, blocked the bot
+ * or shares no server with it, which Discord refuses as forbidden whichever it is, or is gone.
+ */
+export function isClosed(error: unknown): boolean {
+  return error instanceof DiscordError && (error.status === 403 || error.code === UNKNOWN_USER);
+}
+
 /** Whether what a call named is not there for the bot: gone, or out of its reach. */
 export function isGone(error: unknown): boolean {
   return (
@@ -90,10 +99,19 @@ export function isGone(error: unknown): boolean {
   );
 }
 
+/** A file a message carries, by the name the message finds it by. */
+export interface DiscordFile {
+  readonly name: string;
+  readonly contentType: string;
+  readonly bytes: Uint8Array;
+}
+
 export interface DiscordCallOptions {
   /** The bot's token unless said: `none` for a token's exchange, a key for a person's own token. */
   readonly auth?: "bot" | "none" | { readonly user: string };
   readonly json?: unknown;
+  /** The files that go beside the JSON, the message's own, in the order it names them. */
+  readonly files?: readonly DiscordFile[];
   /** A form's fields, which is how Discord takes a token's exchange. */
   readonly form?: Readonly<Record<string, string>>;
   readonly query?: Readonly<Record<string, string>>;
@@ -116,6 +134,61 @@ function tokenOf(auth: NonNullable<DiscordCallOptions["auth"]>): SecretUse[] {
   return auth === "bot"
     ? [{ name: BOT_TOKEN, as: "authorization:Bot" }]
     : [{ name: USER_TOKEN, key: auth.user, as: "bearer" }];
+}
+
+/** Letters and marks a header's value takes as they are: a file's name of this plugin's own. */
+const FILE_NAME = /^[A-Za-z0-9._-]{1,100}$/;
+
+/** The JSON of a call and its files as one body, each file a part Discord finds by its place. */
+function multipart(
+  json: unknown,
+  files: readonly DiscordFile[],
+): { readonly type: string; readonly body: Uint8Array } {
+  const boundary = `console-${crypto.randomUUID()}`;
+  const text = new TextEncoder();
+  const parts: Uint8Array[] = [
+    text.encode(
+      `--${boundary}\r\ncontent-disposition: form-data; name="payload_json"\r\ncontent-type: application/json\r\n\r\n${JSON.stringify(json)}\r\n`,
+    ),
+  ];
+  files.forEach((file, index) => {
+    if (!FILE_NAME.test(file.name)) {
+      throw new PluginError("invalid", "a file's name is letters, digits, dots and dashes");
+    }
+    parts.push(
+      text.encode(
+        `--${boundary}\r\ncontent-disposition: form-data; name="files[${index}]"; filename="${file.name}"\r\ncontent-type: ${file.contentType}\r\n\r\n`,
+      ),
+      file.bytes,
+      text.encode("\r\n"),
+    );
+  });
+  parts.push(text.encode(`--${boundary}--\r\n`));
+  const body = new Uint8Array(parts.reduce((sum, part) => sum + part.length, 0));
+  let at = 0;
+  for (const part of parts) {
+    body.set(part, at);
+    at += part.length;
+  }
+  return { type: `multipart/form-data; boundary=${boundary}`, body };
+}
+
+/** What a call carries, and what it says that is: a form, JSON alone or with files, or nothing. */
+function carriedBy(
+  options: DiscordCallOptions,
+): { readonly type: string; readonly body: string | Uint8Array } | null {
+  if (options.form !== undefined) {
+    return {
+      type: "application/x-www-form-urlencoded",
+      body: new URLSearchParams(options.form).toString(),
+    };
+  }
+  if (options.json === undefined) {
+    return null;
+  }
+  return options.files === undefined || options.files.length === 0
+    ? { type: "application/json", body: JSON.stringify(options.json) }
+    : multipart(options.json, options.files);
 }
 
 /** The seconds a 429 asks to wait, from its body, else its header; five where it says none. */
@@ -141,25 +214,15 @@ export async function discordCall(
   const secrets = [...tokenOf(options.auth ?? "bot"), ...(options.secrets ?? [])];
   const query =
     options.query === undefined ? "" : `?${new URLSearchParams(options.query).toString()}`;
-  const body =
-    options.form !== undefined
-      ? new URLSearchParams(options.form).toString()
-      : options.json === undefined
-        ? undefined
-        : JSON.stringify(options.json);
+  const carried = carriedBy(options);
   const init: PluginFetchInit = {
     method,
     headers: {
       accept: "application/json",
       "user-agent": USER_AGENT,
-      ...(body === undefined
-        ? {}
-        : {
-            "content-type":
-              options.form === undefined ? "application/json" : "application/x-www-form-urlencoded",
-          }),
+      ...(carried === null ? {} : { "content-type": carried.type }),
     },
-    ...(body === undefined ? {} : { body }),
+    ...(carried === null ? {} : { body: carried.body }),
     ...(secrets.length === 0 ? {} : { secrets }),
     ...(options.seal === undefined ? {} : { seal: options.seal }),
     ...(options.withhold === undefined ? {} : { withhold: [...options.withhold] }),

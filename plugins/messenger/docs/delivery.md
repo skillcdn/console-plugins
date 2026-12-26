@@ -8,8 +8,8 @@ Read it before you change how a hook keeps an event in `deliveries`, what it doe
 Each hook keeps the event's id in `deliveries` and passes over one it has told, and reads the thread before it writes, so that a step asked or a channel told is not asked or told again.
 A try that fails part way, Slack asking to wait or the console ending a call, keeps what it told for the try that follows: on the thread, a step once it is asked there, each direct message of it as it is sent and each channel's post as it is made; and on its failed line (`told`) whom a notice was sent on to, or that a leave event's line was said in its request's thread.
 The try that follows asks directly those of a step the first did not reach, finding each one asked by the conversation Slack opens with them, and nobody twice; a step closed is asked of nobody.
-The messages of a decision answered are drawn again so too: each one drawn has its record in `asked` put away, and the try that follows draws those left ([decisions](decisions.md#once-it-is-answered)).
-Slack asking to wait is told to the console as `retryAfterMs`, so that the hook's next try waits that long.
+The messages of a decision answered are drawn again so too: each one drawn has its record in `asked`, or in `discord-asked`, put away, and the try that follows draws those left ([decisions](decisions.md#once-it-is-answered)).
+Slack or Discord asking to wait is told to the console as `retryAfterMs`, so that the hook's next try waits that long.
 A decision's address is never written where someone it does not reach reads it, since a group conversation holds the requester too and a channel holds everyone: the buttons answer, and the link is to each reader's own decisions on the console.
 
 ## See what was sent

@@ -13,6 +13,10 @@ export function languageOf(tag: string | null | undefined): Language {
   return (LANGUAGES as readonly string[]).includes(primary) ? (primary as Language) : "en";
 }
 
+/** The messengers a member can be told in, Slack first: where they have both, it tells them unless they chose. */
+export const MESSENGERS = ["slack", "discord"] as const;
+export type Messenger = (typeof MESSENGERS)[number];
+
 /** What a route carries to a channel: a producer's kind, by the producer's key. */
 export const ROUTE_KINDS = ["hr:leave-approved"] as const;
 export type RouteKind = (typeof ROUTE_KINDS)[number];
@@ -265,7 +269,7 @@ export type Outcome = "sent" | "skipped" | "failed";
  * What a delivery line says, as a code the page says in its reader's language, any detail after
  * a colon: sent on (`told:<how many>`), told (`thread`, `next_step`, `approved:<posts>`, ...),
  * passed over (`unreached`, `not_connected`, `no_grant`, `outside:<version>`, ...), or failed
- * (`slack:<code>`, `console:<code>`, `rate_limited`).
+ * (`slack:<code>`, `discord:<code>`, `console:<code>`, `rate_limited`).
  */
 export const NOTES = [
   "told",
@@ -289,6 +293,7 @@ export const NOTES = [
   "no_grant",
   "hidden",
   "slack",
+  "discord",
   "console",
   "rate_limited",
   "failed",
@@ -338,7 +343,7 @@ export type NoticeKind = (typeof NOTICE_KINDS)[number];
 export const ADMINISTRATORS_KIND = "workspace" satisfies NoticeKind;
 
 /**
- * What a member turns off for Slack beside a kind: the tasks whose notifications they turned on
+ * What a member turns off here beside a kind: the tasks whose notifications they turned on
  * themselves in the console, which tell them of everything on them whatever their kinds.
  */
 export const FOLLOWED = "followed";
@@ -369,10 +374,10 @@ export const CONSOLE_NOTIFICATIONS_PATH = "/settings/notifications";
 export const CADENCES = ["now", "daily"] as const;
 export type Cadence = (typeof CADENCES)[number];
 
-/** A member's own choice of what reaches them in Slack, as the page and their agent read it. */
+/** A member's own choice of what reaches them in a messenger, as the page and their agent read it. */
 export interface NoticesView {
   /**
-   * Of what the console tells them, what is sent on to Slack: each kind, and the tasks they
+   * Of what the console tells them, what is sent on: each kind, and the tasks they
    * turned on themselves. A kind off in the console tells them nothing, whatever stands here.
    */
   readonly kinds: Readonly<Record<NoticeChoice, boolean>>;
@@ -396,8 +401,13 @@ export interface NoticesView {
   readonly agentAccount: boolean;
   /** Whether they administer the console, whom alone it tells how who is in is checked. */
   readonly administrator: boolean;
-  /** The workspaces they have an account in, where they are told. */
+  /** The Slack workspaces they have an account in. */
   readonly accounts: readonly { readonly teamId: string; readonly teamName: string | null }[];
+  /** Whether the messenger writes to people at Discord here, and their account it writes to. */
+  readonly discordOn: boolean;
+  readonly discord: { readonly name: string } | null;
+  /** The messenger they are told in as they stand, chosen or not; null with no account in either. */
+  readonly to: Messenger | null;
   /** Lines waiting for the day's message. */
   readonly waiting: number;
 }

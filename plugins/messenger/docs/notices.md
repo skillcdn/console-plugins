@@ -1,7 +1,8 @@
 # Notices
 
 A page of the messenger's design, whose rows are in the [README](../README.md#the-design): what the console told a member of, sent on to them in a direct message, by its kind, at once or in the day's message, what each member chooses of it, and where a project is told.
-Read it before you change `notices.ts`, the hooks on the boards' events, the job `day`, `notify`, `notices`, `project-notices` or the page My Slack notifications; a decision's message is on [decisions](decisions.md), an agent account unheard or stopped by its usage limit on [agent accounts](agent-accounts.md).
+In which messenger, and how a message reads at Discord, is on [discord messages](discord-messages.md); what this page says of Slack's markup and of its files is Slack's.
+Read it before you change `notices.ts`, the hooks on the boards' events, the job `day`, `notify`, `notices`, `project-notices` or the page My messenger notifications; a decision's message is on [decisions](decisions.md), an agent account unheard or stopped by its usage limit on [agent accounts](agent-accounts.md).
 
 ## Send on to a member what the console told them of
 
@@ -15,7 +16,7 @@ The hooks `console:task.created`, `console:task.updated`, `console:task.moved`, 
 - The list read as data, each entry held to its shape and to a kind the messenger has words for, a hundred at most, nobody where an event carries none.
 - A kind the messenger has no words for, one a later console tells under, read as what the event itself says where that is true whoever reads it: a task changed, moved, commented or put away is sent on as that, and turned off as that.
   A task given, a decision and an agent account say what their reader is to the thing, which such a kind does not, so those are sent on to nobody.
-- The event sent on to each of them and to nobody else, never to one the console woke itself (`woken`), an agent account, and not what the member keeps out of Slack.
+- The event sent on to each of them and to nobody else, never to one the console woke itself (`woken`), an agent account, and not what the member chose not to be sent.
 
 Who is told is not worked out here: no owner, worker, decider or manager is read for it, and whoever made the change, a project turned off and a task's bell are the console's, already in the list ([ADR-0017](../../../docs/adr/messenger.md)).
 
@@ -42,7 +43,7 @@ The day's message says none of what a message sent at once says beyond the line.
 
 The task is read once for its name (`tasks.get`).
 What a message sent at once asks of a decision that waits, and how it is drawn again once the decision is answered, is on [decisions](decisions.md#a-decision-that-waits-asked-in-a-message-sent-at-once).
-HR's decisions are left to their request's thread, an answer's decision read for the plugin that raised it (`decisions.get`), since the event names whoever carried the answer.
+HR's decisions are left to their request's thread in Slack, and asked as any other of whoever is told at Discord, an answer's decision read for the plugin that raised it (`decisions.get`), since the event names whoever carried the answer.
 
 ### A run the console ended
 
@@ -100,7 +101,8 @@ In a direct message in their language, or for someone the console knows no langu
 No sentence puts a name before a particle, so the Korean reads as written.
 Where blocks are not read, a notification, the same in one sentence, what happened first.
 
-In the workspace the project is told in where they have an account there, else the default, else another they have one in; a link to the page, and a button that turns off, for Slack, what let the message through, but on a decision asked with its options, whose buttons are its answers alone ([ADR-0023](../../../docs/adr/messenger-messages.md)); or kept for the day's message.
+Where Slack tells them ([discord messages](discord-messages.md#which-messenger-tells-a-member)), in the workspace the project is told in where they have an account there, else the default, else another they have one in.
+A message sent at once has a link to the page, and a button that turns off what let it through, but on a decision asked with its options, whose buttons are its answers alone ([ADR-0023](../../../docs/adr/messenger-messages.md)).
 Each event sent once, by its id in `deliveries`, kept by whom it was sent to, so that a retry tells nobody twice.
 
 Tests: `notices.test.ts`, "a task's events", "a run the console ended", "decisions and agent accounts", "a comment that names its reader", "a kind the messenger has no words for", "what a plugin has to say to members", "how who is in is checked", "what a message sent at once says beyond its line", "a decision's files and pictures",
@@ -122,15 +124,16 @@ The job `day`:
 
 Tests: "the message of the day".
 
-## Choose what of it reaches one in Slack
+## Choose what of it reaches one
 
-Who starts it: every member (`defaultRole`), on My Slack notifications or through their agent.
+Who starts it: every member (`defaultRole`), on My messenger notifications or through their agent.
 
 - The command `notify`, which reads back what is kept out and says of a kind turned on here that it is off in the console:
-  - a kind of the console's kept out of Slack or sent on again, by the console's names;
+  - a kind of the console's not sent on, or sent on again, by the console's names;
   - `followed`, the tasks whose bell they turned on themselves, which tell them of everything on them whatever their kinds, kept out or sent on by that one word;
+  - in which messenger, `slack` or `discord`, where they have an account in both ([discord messages](discord-messages.md#which-messenger-tells-a-member));
   - at once or daily and when, as `HH:MM` of the workspace's zone;
-  - the defaults again.
+  - the defaults again: everything, as it happens, in Slack where they have an account in both.
 - The query `notices`, with the console's own settings of the caller read in their call (`ctx.console.notifications.settings`: the kinds, the projects turned off, whether their own agents count; none where the console does not say) and whether they are an agent account, to which nothing is sent.
 - Each the caller's own, as a person or through their agent, refused to the console itself.
 - Whoever never chose is sent everything the console tells them, as it happens, which for a person who chose nothing in the console is their agent accounts, the decisions addressed to them, the tasks up for their verdict, with the verdict on their own, a comment that names them, what a plugin has to say to them and, for an administrator, how who is in is checked.

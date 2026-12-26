@@ -60,6 +60,9 @@ function begunOf(data: unknown): Begun | null {
 
 type Server = DiscordAccountView["servers"][number];
 
+/** The page that chooses what of the console's notifications is sent on, where and when. */
+const NOTIFICATIONS_PAGE = "/plugins/messenger/notifications";
+
 /** The press that opens a server's invite, where whoever keeps the messenger named one. */
 function joinPress(at: Page, server: Server): HTMLButtonElement | null {
   const url = server.inviteUrl;
@@ -224,6 +227,16 @@ function build(at: Page, view: DiscordAccountView): HTMLElement[] {
           ),
     ),
   );
+  // An agent account is told nothing in a messenger: the console wakes it itself.
+  if (!view.agentAccount) {
+    parts.push(
+      panel(
+        w.told,
+        muted(w.toldHint),
+        toolbar(button(w.toldPress, () => frame.navigate(NOTIFICATIONS_PAGE), "secondary", true)),
+      ),
+    );
+  }
   return parts;
 }
 

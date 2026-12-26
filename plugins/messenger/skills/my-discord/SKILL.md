@@ -14,6 +14,7 @@ skillcdn:
 
 The console's messenger keeps which account at Discord is whose.
 A linked account is told to the console, so that an agent account woken from Discord knows which member wrote and whether one of its supervisors did, and it is given the role the organization's server names.
+A person who linked theirs is also told there of what the console tells them, where they have no account in Slack or chose Discord over it: the skill `my-notifications`.
 A link is made only by proving that one holds both accounts: nobody is linked by a name, and nobody links another.
 
 ## Commands

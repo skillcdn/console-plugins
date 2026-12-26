@@ -1,6 +1,6 @@
 # Decisions: the messenger
 
-How people are told outside the console: the one plugin every notification leaves through, what a request from a messenger may do, the Slack workspaces and who accepts one, whose an account is, Discord beside Slack and how an account there is proven, and who is told of what.
+How people are told outside the console: the one plugin every notification leaves through, what a request from a messenger may do, the Slack workspaces and who accepts one, whose an account is, Discord beside Slack, how an account there is proven and which of the two tells someone, and who is told of what.
 What a message says and carries is in [messenger-messages.md](messenger-messages.md), and what every plugin owes the plugins that read it in [plugins.md](plugins.md).
 How these pages are kept is in [README.md](README.md).
 
@@ -65,7 +65,7 @@ An agent account's own bot, its token and what it writes stay with the console a
 Why: Discord makes no application from a manifest and gives a server module no socket; an id there is a number, a server holds no token and an account is proven where Slack's is matched, so one shape for both would be the looser of the two.
 Rejected: one set of collections with a field for the messenger, which changes every record and reader of Slack's for a shape neither fits; a plugin of Discord's own, against the one plugin every notification leaves through (ADR-0008);
 the gateway held open from a job, a socket a module has none of; a bot of the plugin's speaking for the agent accounts, whose words would then be the plugin's and not each agent's own.
-Open: what the messenger sends at Discord, a member's notices, a decision with its buttons and the routes, and through which messenger someone linked in both is told.
+Open: the routes and the form that requests leave, which Discord has a part of its own for.
 Spec: [messenger's discord.md](../../plugins/messenger/docs/discord.md), "Connect Discord" and "Accept a Discord server the bot is in".
 
 ## ADR-0034: An account at Discord is linked by proving one holds it, never matched
@@ -78,16 +78,26 @@ Rejected: matching by the address a sign-in answers, which its holder wrote and 
 a code typed in a channel, which needs the plugin to read messages; a command by which whoever keeps the messenger links an account by hand, making any account a supervisor's (ADR-0021); a role taken as it is named, by which linking would hand out the keeping of a server.
 Spec: [messenger's discord-accounts.md](../../plugins/messenger/docs/discord-accounts.md), "Link one's account at Discord" and "Link an agent account's own bot at Discord"; [discord.md](../../plugins/messenger/docs/discord.md), "Accept a Discord server the bot is in".
 
+## ADR-0035: A member is told in one messenger, Slack where they have both, and chooses Discord themselves
+
+What the console told a member goes to them in one messenger and never in both: the one they have an account in, Slack where they have both, Discord where they chose it over Slack.
+The choice is the member's own, beside what reaches them and when (ADR-0017), and nobody else's to make; where Discord takes no message for them, Slack tells them after all.
+A message is written once, in Slack's blocks, and read from there into Discord's shape.
+Why: a decision asked in two places is answered in one and stands open in the other, and a thing told twice teaches people to read neither; Slack was there first, so nobody who links an account at Discord finds their messages moved.
+Rejected: both at once, as said; the messenger an account was linked in last, by which linking for a role in a server would move someone's notifications; one messenger for the whole organization, a setting of an administrator's over what each reads;
+each kind sent where it is chosen, a table of kinds by messengers nobody asked for; a second writer of messages for Discord, by which the two would come to say different things.
+Spec: [messenger's discord-messages.md](../../plugins/messenger/docs/discord-messages.md), "Which messenger tells a member" and "How a message reads at Discord".
+
 ## ADR-0015, ADR-0017: The console decides who is told, and the messenger sends it on as each member chooses
 
 The console decides who is told of what happens on the board ([the console's ADR-0157](https://github.com/skillcdn/console/blob/main/docs/adr/decisions-and-notifications.md)).
 With `notifications:read` the messenger sends each event on in a direct message to whom the console told it and to nobody else, under the kind it told them, never to an agent account the console woke itself.
-A member chooses in the messenger which of it reaches them in Slack: each of the console's kinds, the tasks whose bell they turned on themselves, at once or in one message a day.
+A member chooses in the messenger which of it reaches them: each of the console's kinds, the tasks whose bell they turned on themselves, at once or in one message a day.
 The choice is the messenger's own record, offered on a page every member has and through a command their agent uses; it never tells a member of more than the console does, and writes none of the console's settings.
 Why: who an event concerns is read from the board once, and a carrier with rules of its own tells an agent account twice and keeps one setting in two places; what is worth a message differs from person to person.
 Rejected: a followed task sent by the kinds chosen here, which sends part of a task the member asked to hear everything of, or whatever is chosen here, which leaves no way to keep it out; a capability the messenger may go without, a page that chooses nothing;
 the app's Home tab in Slack as the place to choose, where no agent chooses and Slack draws what the console's parts draw.
-Spec: [messenger's notices.md](../../plugins/messenger/docs/notices.md), "Send on to a member what the console told them of" and "Choose what of it reaches one in Slack".
+Spec: [messenger's notices.md](../../plugins/messenger/docs/notices.md), "Send on to a member what the console told them of" and "Choose what of it reaches one".
 
 ## ADR-0018: The messenger has no page on a project, and its Connection page says where each project is told
 

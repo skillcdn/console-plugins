@@ -12,7 +12,14 @@
 // are kept to carry the messages, and are not the keeper's to read (ADR-0019). A member reads their
 // own choice and what waits for them, and an administrator, as everywhere, every record.
 import { defineCollection, z } from "@skillcdn/console/plugin";
-import { CADENCES, LANGUAGES, NOTICE_KINDS, ROUTE_AS, ROUTE_KINDS } from "../shared/contracts.js";
+import {
+  CADENCES,
+  LANGUAGES,
+  MESSENGERS,
+  NOTICE_KINDS,
+  ROUTE_AS,
+  ROUTE_KINDS,
+} from "../shared/contracts.js";
 import { MEMBER } from "./access.js";
 import { discordCollections } from "./discord/records.js";
 
@@ -226,16 +233,16 @@ export const deliveries = defineCollection("deliveries", {
 });
 
 /**
- * What a member chose of what reaches them in Slack (ADR-0017), one record each, theirs: of what
- * the console tells them, what is not sent on, and at once or once a day and when. Who is told of
- * what, a project turned off and whether their own agents count are the console's to keep, and
- * none of them is here.
+ * What a member chose of what reaches them in a messenger (ADR-0017), one record each, theirs: of
+ * what the console tells them, what is not sent on, at once or once a day and when, and where. Who
+ * is told of what, a project turned off and whether their own agents count are the console's to
+ * keep, and none of them is here.
  */
 export const preferences = defineCollection("preferences", {
   schema: z.object({
     personId: id,
     /**
-     * What is not sent on to Slack: kinds of the console's notifications, by its names, and
+     * What is not sent on: kinds of the console's notifications, by its names, and
      * `followed` for the tasks they turned on themselves. Words and no enumeration, so that a
      * record outlives a kind the console drops; what is no choice is read past.
      */
@@ -248,6 +255,11 @@ export const preferences = defineCollection("preferences", {
       .string()
       .regex(/^\d{4}-\d{2}-\d{2}$/)
       .nullable(),
+    /**
+     * Which messenger they are told in where they have an account in both; left out or null of
+     * whoever chose none, whom Slack tells.
+     */
+    to: z.enum(MESSENGERS).nullable().optional(),
   }),
   indexes: ["personId", "cadence"],
   owner: "personId",

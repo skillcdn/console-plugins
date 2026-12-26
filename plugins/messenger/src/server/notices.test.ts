@@ -2938,7 +2938,7 @@ describe("notify and notices", () => {
     const said = await notify.run(ctx, { off: ["followed", "moved"] });
     // The answer reads back what is kept out, for an agent that chose it.
     expect(said.text).toBe(
-      "콘솔이 알려 주는 것을 Slack으로 그때그때 보냅니다. Slack으로 보내지 않는 것: 상태 변경, 직접 활성화한 작업.",
+      "콘솔이 알려 주는 것을 그때그때 Slack으로 보냅니다. 보내지 않는 것: 상태 변경, 직접 활성화한 작업.",
     );
     const after = (await notices.run(ctx, {})) as NoticesView;
     expect(after).toMatchObject({ chosen: true, kinds: { moved: false, followed: false } });
@@ -2950,6 +2950,8 @@ describe("notify and notices", () => {
       cadence: "now",
       at: "09:00",
       sentOn: null,
+      // Which messenger, where they have an account in two: never chosen.
+      to: null,
     });
     await notify.run(ctx, { on: ["moved"] });
     expect(((await notices.run(ctx, {})) as NoticesView).kinds).toMatchObject({
@@ -2957,7 +2959,7 @@ describe("notify and notices", () => {
       followed: false,
     });
     const reset = await notify.run(ctx, { reset: true });
-    expect(reset.text).toContain("Slack으로 보내지 않는 것: 없음.");
+    expect(reset.text).toContain("보내지 않는 것: 없음.");
     expect(((await notices.run(ctx, {})) as NoticesView).kinds.followed).toBe(true);
   });
 
@@ -3018,7 +3020,7 @@ describe("notify and notices", () => {
     });
     expect(((await notices.run(ctx, {})) as NoticesView).agentAccount).toBe(true);
     const said = await notify.run(ctx, { on: ["moved"] });
-    expect(said.text).toContain("에이전트 계정에는 Slack으로 보내지 않습니다.");
+    expect(said.text).toContain("에이전트 계정에는 메신저로 보내지 않습니다.");
   });
 
   it("refuses a time that is none, a kind both on and off, the console itself, and whoever holds no role", async () => {
@@ -3095,6 +3097,7 @@ describe("a choice kept before data version 4", () => {
       cadence: "now",
       at: "08:30",
       sentOn: "2026-11-08",
+      to: null,
     });
     expect(slack.calls).toHaveLength(0);
   });
@@ -3162,7 +3165,7 @@ describe("the button of a message", () => {
     const said = slack.of("response_url")[0]?.json as { text: string; response_type: string };
     expect(said.response_type).toBe("ephemeral");
     // Off for Slack alone, which the words say: the console's own list still has it.
-    expect(said.text).toContain("이제 댓글 알림을 Slack으로 보내지 않습니다.");
+    expect(said.text).toContain("이제 댓글 알림을 여기로 보내지 않습니다.");
     // A value that is no kind changes nothing and says nothing.
     await slackEndpoint.run(
       ctx,

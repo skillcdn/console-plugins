@@ -7,6 +7,7 @@ import type {
   FixedSecretName,
   HrState,
   MatchState,
+  Messenger,
   NoteCode,
   NoticeChoice,
   NoticeGroup,
@@ -262,7 +263,8 @@ export interface Words {
   readonly notifications: {
     readonly title: string;
     readonly lead: string;
-    readonly noAccount: Note;
+    /** With no account in either: what links one, in Slack alone and where Discord is on too. */
+    readonly noAccount: Note & { readonly bodyDiscord: string };
     readonly choose: string;
     readonly chooseHint: string;
     readonly chooseHintOff: string;
@@ -278,12 +280,17 @@ export interface Words {
     readonly save: string;
     /** The console's own settings, where what one is told at all is chosen. */
     readonly where: string;
-    readonly workspace: string;
-    readonly nowhere: string;
-    readonly whereHint: string;
+    readonly whereHint: Readonly<Record<Messenger, string>>;
+    /** The messenger one is told in, where one has an account in both. */
+    readonly messenger: string;
+    readonly messengerHint: string;
+    /** The way to the page that links one's account at Discord, where one has none. */
+    readonly linkDiscord: string;
+    readonly linkDiscordHint: string;
     readonly waiting: (count: string) => string;
     readonly defaults: string;
-    readonly defaultsHint: string;
+    /** What the defaults are, Slack among them where one has an account in both. */
+    readonly defaultsHint: (both: boolean) => string;
     readonly reset: string;
   };
   /** A member's own account at Discord. */
@@ -303,6 +310,10 @@ export interface Words {
     readonly linkedAt: string;
     readonly servers: string;
     readonly noServers: string;
+    /** That what the console tells one can be read there, and the way to choose it. */
+    readonly told: string;
+    readonly toldHint: string;
+    readonly toldPress: string;
     readonly standing: Readonly<Record<"given" | "waiting" | "blocked" | "none", string>>;
     readonly standingHint: Readonly<Record<"waiting" | "blocked" | "none", string>>;
     readonly join: (server: string) => string;
@@ -515,7 +526,7 @@ const EN: Words = {
     }),
     discord: {
       title: "Discord",
-      lead: "The organization's own application at Discord: the servers its bot is in, whose account there is whose, and the role a linked account is given. Notifications still go to Slack alone.",
+      lead: "The organization's own application at Discord: the servers its bot is in, whose account there is whose, and the role a linked account is given. A member who links theirs can be told there of what the console tells them; channels are told in Slack alone.",
       steps: {
         token: "The bot's token",
         application: "The application",
@@ -689,15 +700,17 @@ const EN: Words = {
     },
   },
   notifications: {
-    title: "My Slack notifications",
-    lead: "Which of what the console tells you reaches you in Slack too, and when. Your agent chooses the same with notify.",
+    title: "My messenger notifications",
+    lead: "Which of what the console tells you reaches you in a messenger too, where and when. Your agent chooses the same with notify.",
     noAccount: {
-      title: "No Slack account of yours is matched",
-      body: "None is matched in a workspace the app is in, so nothing reaches you yet: the address in Slack is the one the console knows for you.",
+      title: "No account of yours is linked",
+      body: "Nothing reaches you yet: no account of yours is matched in a Slack workspace the app is in. The address in Slack has to be the one the console knows for you.",
+      bodyDiscord:
+        "Nothing reaches you yet. Link your account at Discord, or use the address the console knows for you in a Slack workspace the app is in.",
     },
     choose: "What, and when",
     chooseHint:
-      "What is off in the console stays off in Slack. Turn it on in its notification settings, or by a task's bell.",
+      "What is off in the console stays off here. Turn it on in its notification settings, or by a task's bell.",
     chooseHintOff:
       "What is dimmed is off in the console. Turn it on in its notification settings, or by a task's bell.",
     offThere: "Off in the console",
@@ -734,13 +747,19 @@ const EN: Words = {
     atHint: (zone) => `In the workspace's time zone, ${zone}, within a few minutes after.`,
     save: "Save",
     where: "Where",
-    workspace: "Workspace",
-    nowhere: "Nowhere yet.",
-    whereHint:
-      "In a direct message, in the workspace the project is told in where you have an account there, else the default.",
+    whereHint: {
+      slack:
+        "You are told in Slack, in a direct message: in the workspace the project is told in where you have an account there, else the default.",
+      discord: "You are told at Discord, in a direct message from the console's bot.",
+    },
+    messenger: "Messenger",
+    messengerHint: "You have an account in both. You are told in one of them, never in both.",
+    linkDiscord: "Link my Discord account",
+    linkDiscordHint: "With your account at Discord linked, you can be told there instead.",
     waiting: (count) => `${count} waiting for the day's message.`,
     defaults: "Back to the defaults",
-    defaultsHint: "Everything the console tells you, as it happens.",
+    defaultsHint: (both) =>
+      `Everything the console tells you, as it happens${both ? ", in Slack" : ""}.`,
     reset: "Reset",
   },
   discord: {
@@ -752,7 +771,7 @@ const EN: Words = {
     },
     link: "Link your account",
     linkWhy:
-      "Once linked, agent accounts know that it is you who writes to them at Discord, and each server gives you its role. Your agent does the same with discord-link.",
+      "Once linked, agent accounts know that it is you who writes to them at Discord, each server gives you its role, and what the console tells you can reach you there. Your agent does the same with discord-link.",
     linkHint:
       "You sign in at Discord and approve. The console is told which account is yours, by its id and its name, and nothing else of it is read or kept; the role each server names for linked people is then given to it.",
     connect: "Connect my Discord account",
@@ -765,6 +784,10 @@ const EN: Words = {
     linkedAt: "Linked",
     servers: "Servers",
     noServers: "No server is connected yet.",
+    told: "Notifications",
+    toldHint:
+      "What the console tells you can reach you here in a direct message. With an account in Slack too, you are told there unless you choose Discord.",
+    toldPress: "Choose where I am told",
     standing: {
       given: "Role given",
       waiting: "Waiting",
@@ -828,7 +851,7 @@ const EN: Words = {
     },
     notes: {
       told: (count) => (count === "1" ? "Sent on to 1 person." : `Sent on to ${count} people.`),
-      unreached: () => "Nobody the console told of it takes it in Slack.",
+      unreached: () => "Nobody the console told of it takes it in a messenger.",
       thread: (passed) => `The conversation is begun and the step asked.${passedOver.en(passed)}`,
       nobody: () => "Nobody of this request is in Slack.",
       next_step: (passed) => `The step is closed and the next asked.${passedOver.en(passed)}`,
@@ -842,14 +865,15 @@ const EN: Words = {
       kept: () => "The leave kept is said in the thread.",
       no_thread: () => "Nothing was told of this request before.",
       not_leave: () => "Not an event the messenger tells.",
-      not_connected: () => "Slack is not connected.",
+      not_connected: () => "No messenger is connected.",
       no_capability: () => "HR's api is not turned on for the messenger.",
       outside: (version) => `HR ${version} is not a version the messenger reads.`,
       no_grant: () => "The messenger holds no role in HR to read the request.",
       hidden: () => "HR does not show the messenger the request.",
       slack: (code) => `Slack refused: ${code}.`,
+      discord: (code) => `Discord refused: ${code}.`,
       console: (code) => `The console refused: ${code}.`,
-      rate_limited: () => "Slack asked to wait; the console tries again.",
+      rate_limited: () => "The messenger was asked to wait; the console tries again.",
       failed: () => "Something went wrong.",
     },
   },
@@ -1019,7 +1043,7 @@ const KO: Words = {
     }),
     discord: {
       title: "Discord",
-      lead: "조직의 Discord 애플리케이션입니다. 봇이 들어가 있는 서버, 어느 계정이 누구 것인지, 연결된 계정에 주는 역할을 관리합니다. 알림은 아직 Slack으로만 보냅니다.",
+      lead: "조직의 Discord 애플리케이션입니다. 봇이 들어가 있는 서버, 어느 계정이 누구 것인지, 연결된 계정에 주는 역할을 관리합니다. 계정을 연결한 구성원은 콘솔 알림을 Discord DM으로 받을 수 있습니다. 채널 알림은 아직 Slack으로만 보냅니다.",
       steps: {
         token: "봇 토큰",
         application: "애플리케이션",
@@ -1191,15 +1215,17 @@ const KO: Words = {
     },
   },
   notifications: {
-    title: "내 Slack 알림",
-    lead: "콘솔이 알려 주는 것 가운데 무엇을 언제 Slack으로도 받을지 정합니다. 내 에이전트도 notify로 똑같이 정할 수 있습니다.",
+    title: "내 메신저 알림",
+    lead: "콘솔이 알려 주는 것 가운데 무엇을 언제, 어느 메신저로 받을지 정합니다. 내 에이전트도 notify로 똑같이 정할 수 있습니다.",
     noAccount: {
-      title: "연결된 내 Slack 계정이 없습니다",
-      body: "앱이 설치된 워크스페이스에 내 계정이 연결되어 있지 않아 아직 아무것도 받지 못합니다. Slack의 이메일이 콘솔에 있는 내 이메일과 같아야 합니다.",
+      title: "연결된 내 계정이 없습니다",
+      body: "앱이 설치된 Slack 워크스페이스에 내 계정이 연결되어 있지 않아 아직 아무것도 받지 못합니다. Slack의 이메일이 콘솔에 있는 내 이메일과 같아야 합니다.",
+      bodyDiscord:
+        "아직 아무것도 받지 못합니다. Discord 계정을 연결하거나, 앱이 설치된 Slack 워크스페이스에서 콘솔에 있는 내 이메일을 쓰세요.",
     },
     choose: "무엇을, 언제",
     chooseHint:
-      "콘솔에서 비활성화된 알림은 Slack으로도 오지 않습니다. 콘솔 알림 설정이나 작업의 종에서 활성화할 수 있습니다.",
+      "콘솔에서 비활성화된 알림은 메신저로도 오지 않습니다. 콘솔 알림 설정이나 작업의 종에서 활성화할 수 있습니다.",
     chooseHintOff:
       "흐리게 보이는 알림은 콘솔에서 비활성화되어 있습니다. 콘솔 알림 설정이나 작업의 종에서 활성화할 수 있습니다.",
     offThere: "콘솔에서 비활성화됨",
@@ -1236,13 +1262,19 @@ const KO: Words = {
     atHint: (zone) => `워크스페이스 시간대(${zone}) 기준이며, 그 시각부터 몇 분 안에 보냅니다.`,
     save: "저장",
     where: "받는 곳",
-    workspace: "워크스페이스",
-    nowhere: "아직 없음.",
-    whereHint:
-      "DM으로 받습니다. 프로젝트를 알리는 워크스페이스에 내 계정이 있으면 그곳에서, 없으면 기본 워크스페이스에서 받습니다.",
+    whereHint: {
+      slack:
+        "Slack DM으로 받습니다. 프로젝트를 알리는 워크스페이스에 내 계정이 있으면 그곳에서, 없으면 기본 워크스페이스에서 받습니다.",
+      discord: "Discord에서 콘솔의 봇이 보내는 DM으로 받습니다.",
+    },
+    messenger: "메신저",
+    messengerHint: "두 메신저에 모두 계정이 있습니다. 둘 중 고른 한 곳으로만 보냅니다.",
+    linkDiscord: "Discord 계정 연결하기",
+    linkDiscordHint: "Discord 계정을 연결하면 Discord로 받을 수도 있습니다.",
     waiting: (count) => `하루 알림을 기다리는 것 ${count}건.`,
     defaults: "기본값으로",
-    defaultsHint: "콘솔이 알려 주는 것을 모두, 그때그때 받습니다.",
+    defaultsHint: (both) =>
+      `콘솔이 알려 주는 것을 모두, 그때그때${both ? " Slack으로" : ""} 받습니다.`,
     reset: "되돌리기",
   },
   discord: {
@@ -1254,7 +1286,7 @@ const KO: Words = {
     },
     link: "계정 연결",
     linkWhy:
-      "연결하면 에이전트 계정이 Discord에서 글을 쓴 사람이 나인지 알 수 있고, 서버마다 정해진 역할을 받습니다. 내 에이전트도 discord-link로 똑같이 할 수 있습니다.",
+      "연결하면 에이전트 계정이 Discord에서 글을 쓴 사람이 나인지 알 수 있고, 서버마다 정해진 역할을 받으며, 콘솔 알림도 Discord로 받을 수 있습니다. 내 에이전트도 discord-link로 똑같이 할 수 있습니다.",
     linkHint:
       "Discord에 로그인해 승인하면 콘솔이 어느 계정이 내 것인지 ID와 이름만 기억하고, 다른 정보는 읽거나 보관하지 않습니다. 그런 다음 서버마다 연결된 사람에게 주기로 한 역할을 받습니다.",
     connect: "내 Discord 계정 연결",
@@ -1267,6 +1299,10 @@ const KO: Words = {
     linkedAt: "연결한 때",
     servers: "서버",
     noServers: "아직 연결된 서버가 없습니다.",
+    told: "알림",
+    toldHint:
+      "콘솔이 알려 주는 것을 Discord DM으로 받을 수 있습니다. Slack에도 계정이 있으면 Slack으로 보내며, Discord를 고르면 이쪽으로 보냅니다.",
+    toldPress: "알림 받을 곳 정하기",
     standing: {
       given: "역할 받음",
       waiting: "대기 중",
@@ -1329,7 +1365,7 @@ const KO: Words = {
     },
     notes: {
       told: (count) => `${count}명에게 전달했습니다.`,
-      unreached: () => "콘솔이 알린 사람 가운데 Slack으로 받는 사람이 없습니다.",
+      unreached: () => "콘솔이 알린 사람 가운데 메신저로 받는 사람이 없습니다.",
       thread: (passed) => `대화를 열고 결재를 요청했습니다.${passedOver.ko(passed)}`,
       nobody: () => "이 신청에 관련된 사람이 Slack에 없습니다.",
       next_step: (passed) => `결재 단계를 닫고 다음 단계를 요청했습니다.${passedOver.ko(passed)}`,
@@ -1343,14 +1379,15 @@ const KO: Words = {
       kept: () => "휴가 유지를 스레드에 알렸습니다.",
       no_thread: () => "이 신청은 전에 알린 것이 없습니다.",
       not_leave: () => "메신저가 알리는 알림이 아닙니다.",
-      not_connected: () => "Slack이 연결되지 않았습니다.",
+      not_connected: () => "연결된 메신저가 없습니다.",
       no_capability: () => "메신저에 HR의 api가 활성화되어 있지 않습니다.",
       outside: (version) => `메신저가 읽지 않는 HR 버전입니다(${version}).`,
       no_grant: () => "메신저에 신청을 읽을 HR 역할이 없습니다.",
       hidden: () => "HR이 메신저에게 이 신청을 보여 주지 않습니다.",
       slack: (code) => `Slack이 거절했습니다: ${code}.`,
+      discord: (code) => `Discord가 거절했습니다: ${code}.`,
       console: (code) => `콘솔이 거절했습니다: ${code}.`,
-      rate_limited: () => "Slack이 기다려 달라고 해서 콘솔이 다시 시도합니다.",
+      rate_limited: () => "기다려 달라는 응답을 받아 콘솔이 다시 시도합니다.",
       failed: () => "문제가 생겼습니다.",
     },
   },

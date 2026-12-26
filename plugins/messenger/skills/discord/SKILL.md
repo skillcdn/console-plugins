@@ -12,9 +12,10 @@ skillcdn:
 ---
 # Keeping Discord
 
-The messenger's part at Discord is whose each account is: it links each member to their account there and each agent account to its bot, tells the console, and gives each the role its server names.
+The messenger's part at Discord begins with whose each account is: it links each member to their account there and each agent account to its bot, tells the console, and gives each the role its server names.
+A member who linked theirs is then told there, in a direct message, of what the console tells them, where they have no account in Slack or chose Discord (the skill `my-notifications`), and answers a decision with its buttons.
 An agent account's own bot, its token and what it reads and writes at Discord are the console's and its runner's, never the messenger's.
-What the messenger sends, notices, decisions and leave, goes to Slack alone as yet.
+Channels are told, and leave is requested, in Slack alone as yet.
 Whoever holds the role `messenger` keeps this; a server is accepted by an administrator of the console alone.
 
 ## Commands
@@ -75,6 +76,8 @@ An id is Discord's own number, 17 to 20 digits: `discord-status` lists the serve
 - `discord-status` lists something under `broken`: nothing works there until somebody acts, and the console's administrators are warned of it on their front page.
   Of the application (`token`), the bot's token was reset or removed: an administrator pastes the current one, then `discord-connect`.
   Of a server (`removed`), the bot was put out of it at Discord: add it again with the link and accept it again (`waiting` until then), or `--leave` it where it was given up on purpose, which ends the warning.
+- A linked person gets nothing at Discord: `notices`, run by them or their agent, says where they are told (`to`), which is Slack where they have an account there and never chose.
+  Nothing goes to Discord until the bot's token is taken, the Interactions Endpoint URL is set and a server is accepted, which `discord-status` says; and Discord takes no message for someone who closed their direct messages to the server or left it.
 - A server nobody knows waits: say its name to an administrator, and `--leave` it on their word; disconnected or left waiting, it stays listed.
 
 ## Rules
@@ -82,4 +85,4 @@ An id is Discord's own number, 17 to 20 digits: `discord-status` lists the serve
 - Never ask for a token or a secret in chat, never repeat one, never put one in a report: an administrator pastes it into the console, and the plugin never reads it.
 - Accept a server only for an administrator who said it is the organization's: an accepted server's accounts are taken by agent accounts for who wrote to them.
 - Name only a role that opens channels; what such a role sees at Discord is for whoever keeps the server to say there.
-- Nothing here sends a message to people, and Discord is never called around the plugin.
+- No command here sends a message to people, and Discord is never called around the plugin.
