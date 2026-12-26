@@ -120,8 +120,8 @@ export interface DiscordWords {
     readonly cancelOf: (what: string) => string;
     readonly seeOnConsole: string;
     readonly again: string;
-    readonly dayHint: string;
-    readonly noDay: (written: string) => string;
+    readonly dayHint: (day: string) => string;
+    readonly noDay: (written: string, day: string) => string;
     readonly wholeDay: string;
     readonly requested: (deciders: string | null) => string;
     readonly approved: string;
@@ -306,7 +306,7 @@ const EN: DiscordWords = {
         : role === "none"
           ? "Your account here is linked to the console. This server names no role for it."
           : "Your account here is linked to the console, but this server's role could not be given yet: whoever keeps the server looks at the bot's role.",
-    leaveHere: "Type `/time-off` here to request time off, or to cancel yours.",
+    leaveHere: "Type **/time-off** here to request time off, or to cancel yours.",
   },
   leave: {
     choose: "Choose a kind to request:",
@@ -315,9 +315,9 @@ const EN: DiscordWords = {
     cancelOf: (what) => `Cancel: ${what}`,
     seeOnConsole: "My time off on the console",
     again: "Back to my time off",
-    dayHint: "Year, month and day, as in 2026-11-20.",
-    noDay: (written) =>
-      `${written} is no day: write the year, the month and the day, as in 2026-11-20.`,
+    dayHint: (day) => `Year, month and day, as in ${day}.`,
+    noDay: (written, day) =>
+      `${written} is no day: write the year, the month and the day, as in ${day}.`,
     wholeDay: "The whole day",
     requested: (deciders) =>
       deciders === null ? "Requested." : `Requested. It waits for ${deciders} to decide.`,
@@ -505,7 +505,7 @@ const KO: DiscordWords = {
         : role === "none"
           ? "이 계정은 콘솔과 연결되어 있습니다. 이 서버에는 지정된 역할이 없습니다."
           : "이 계정은 콘솔과 연결되어 있지만 이 서버의 역할을 아직 주지 못했습니다. 서버 담당이 봇의 역할을 확인해야 합니다.",
-    leaveHere: "여기서 `/휴가`를 입력해 휴가를 신청하거나 취소할 수 있습니다.",
+    leaveHere: "여기서 **/휴가**를 입력해 휴가를 신청하거나 취소할 수 있습니다.",
   },
   leave: {
     choose: "신청할 휴가를 고르세요.",
@@ -514,8 +514,8 @@ const KO: DiscordWords = {
     cancelOf: (what) => `취소: ${what}`,
     seeOnConsole: "콘솔에서 내 휴가 보기",
     again: "내 휴가로 돌아가기",
-    dayHint: "연-월-일로 적으세요. 예: 2026-11-20",
-    noDay: (written) => `${asTopic(written)} 날짜가 아닙니다. 2026-11-20처럼 연-월-일로 적으세요.`,
+    dayHint: (day) => `연-월-일로 적으세요. 예: ${day}`,
+    noDay: (written, day) => `${asTopic(written)} 날짜가 아닙니다. 연-월-일로 적으세요. 예: ${day}`,
     wholeDay: "하루 종일",
     requested: (deciders) =>
       deciders === null

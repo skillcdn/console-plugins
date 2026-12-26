@@ -653,9 +653,7 @@ describe("one's upcoming leave, and its cancellation", () => {
     expect(decision.submit?.text).toBe("취소하기");
     expect(decision.close?.text).toBe("돌아가기");
     expect(decision.blocks[0]?.text?.text).toContain("*연차*");
-    expect(decision.blocks[1]?.elements?.[0]?.text).toBe(
-      "누르면 Lee Jihye 님의 결재를 거쳐 취소됩니다.",
-    );
+    expect(decision.blocks[1]?.elements?.[0]?.text).toBe("Lee Jihye 님의 결재를 거쳐 취소됩니다.");
     expect(blockOf(decision, "reason")?.optional).toBe(true);
     expect(hr.calls.find((call) => call.name === "request-view")).toEqual({
       as: MINSU.id,
@@ -664,7 +662,7 @@ describe("one's upcoming leave, and its cancellation", () => {
     });
     await send(ctx, cancelPress(leaveId(2)));
     expect(viewOf(slack.of("views.push")[1]).blocks[1]?.elements?.[0]?.text).toBe(
-      "누르면 바로 취소됩니다.",
+      "바로 취소됩니다.",
     );
     await send(ctx, cancelPress(leaveId(3)));
     const cannot = viewOf(slack.of("views.push")[2]);

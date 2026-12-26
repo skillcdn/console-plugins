@@ -1348,7 +1348,7 @@ const KO: Words = {
     noServers: "아직 연결된 서버가 없습니다.",
     leave: "휴가",
     leaveHint:
-      "서버에서 `/휴가`를 입력해 휴가를 신청하거나 취소합니다. 영어 화면에서는 `/time-off`입니다. 답은 나에게만 보입니다.",
+      "서버에서 /휴가를 입력해 휴가를 신청하거나 취소합니다. Discord를 영어로 쓰면 /time-off입니다. 답은 나에게만 보입니다.",
     told: "알림",
     toldHint:
       "콘솔이 알려 주는 것을 Discord DM으로 받을 수 있습니다. Slack에도 계정이 있으면 Slack으로 보내며, Discord를 고르면 이쪽으로 보냅니다.",

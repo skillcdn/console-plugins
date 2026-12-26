@@ -412,7 +412,7 @@ describe("one's leave, cancelled", () => {
     const form = await answerTo(ctx, pressed(`leave-cancel ${REQUEST}`));
     expect(form.data).toMatchObject({ custom_id: `leave-drop ${REQUEST}`, title: "휴가 취소" });
     expect(fieldsOf(form)[0]?.content).toBe(
-      "**연차** · 11월 20일 (금) · 승인됨\n누르면 Lee Jihye 님의 결재를 거쳐 취소됩니다.",
+      "**연차** · 11월 20일 (금) · 승인됨\nLee Jihye 님의 결재를 거쳐 취소됩니다.",
     );
     const answer = await answerTo(ctx, filled(`leave-drop ${REQUEST}`, { reason: "Changed" }));
     expect(hr.calls.at(-1)).toEqual({
@@ -578,7 +578,7 @@ describe("the command in a server's list", () => {
   it("is named by /link to a person, once the server has it", async () => {
     const { ctx } = await ready();
     const link = { ...typed(), data: { name: "link" } };
-    expect((await answerTo(ctx, link)).data.content).toContain("`/휴가`");
+    expect((await answerTo(ctx, link)).data.content).toContain("**/휴가**");
     await ctx
       .records("discord-servers")
       .update(live(ctx, "discord-servers")[0]?.id ?? "", { leaveCommand: false });

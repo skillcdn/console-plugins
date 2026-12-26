@@ -189,7 +189,7 @@ function formOf(
       lines: "one",
       atMost: 20,
       required: true,
-      hint: words.dayHint,
+      hint: words.dayHint(today),
       value: before.from ?? today,
     }),
     textField("to", form.to, {
@@ -312,7 +312,8 @@ async function onSend(
   };
   const wrong = from === null ? written.from : to === null && written.to !== "" ? written.to : null;
   if (from === null || wrong !== null) {
-    return refused(words.noDay(clean(wrong ?? "", 20)));
+    // A day to write one like, of any clock: HR's own today is with the form.
+    return refused(words.noDay(clean(wrong ?? "", 20), ctx.now().toISOString().slice(0, 10)));
   }
   const read = leaveInputFrom({ kind: key, from, to, part, reason }, holder.language);
   if (!read.ok) {
