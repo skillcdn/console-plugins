@@ -1,5 +1,38 @@
 # @skillcdn/console-plugin-messenger
 
+## 0.18.0
+
+### Minor Changes
+
+- [`a41dac5`](https://github.com/skillcdn/console-plugins/commit/a41dac5a39802e4e951745a3379496a6f2e722f7) Thanks [@samo-lucid](https://github.com/samo-lucid)! - Approved leave can be told in a Discord channel, and whoever asked for leave is told at Discord what became of it.
+  
+  - **Channels.** The Routes page lists the channels of each accepted Discord server beside Slack's, and `route <channel id>` takes one, the agents' channel aside. The line says who is out and when and mentions the person, by the same rules as in Slack, and is struck through once the leave is cancelled. It is told only of someone who linked their account and is in that server.
+  - **A channel everyone reads is asked about.** A Discord server may hold people the console does not know, so a channel that everyone in it reads is refused until whoever adds the route says that they may read who is on leave (a box on the page, `--open` on the command). A channel opened to everyone later is told nothing until then, and Activity says so.
+  - **What became of a request.** A member told at Discord hears that their leave was approved, rejected with its note, sent back or cancelled, and that a step of it was approved, with who decided, and nothing of what they did themselves, which it knows of a cancellation from HR 0.11.4. It follows their choice for answers to what they asked, at once or in the day's message. In Slack the request's thread says it, as before.
+  
+  The bot must see a channel and may write in it: allow it to at Discord where a channel is missing from the list. Nothing is told anywhere until a route is added.
+
+- [`22c1a83`](https://github.com/skillcdn/console-plugins/commit/22c1a831ed3e786a0a0f0dcc721a8f1e9087eed2) Thanks [@samo-lucid](https://github.com/samo-lucid)! - Leave can be requested and cancelled from Discord. Where HR is on, each accepted server has a second command beside `/link`: `/time-off`, `/휴가` for whoever uses Discord in Korean.
+  
+  - **What it answers, to whoever typed it alone.** What they have left, their upcoming leave with a button that cancels each, and a button for each kind of leave. A kind opens its form: the days, a part of a day and a reason, as HR takes them for that kind. Discord's forms have no calendar, so a day is written, such as `2026-12-28`.
+  - **By HR's rules, as from Slack.** It is made for the person whose linked account typed it. What HR refuses is said with what they wrote and a button that opens the form again. The request is decided, told and shown on HR's page as any other.
+  - **Named where people look.** My Discord account says the command to whoever is linked, and so does the answer to `/link`.
+  
+  Nothing to do after installing: an accepted server gets the command within the hour, and loses it while HR is off.
+
+- [`747f8e7`](https://github.com/skillcdn/console-plugins/commit/747f8e778fde57e94a88cf1184a29018dc1a4d68) Thanks [@samo-lucid](https://github.com/samo-lucid)! - A direct message at Discord mentions whom its words name, as in Slack: its reader, and whoever is in a server the reader is in too, an agent account by its bot. That is whomever a comment or a verdict calls with `@`, the reviewer and the workers a change names, and, in the day's message, who did each thing.
+  
+  - **By name, still.** Everyone in the first line, which a phone's notification shows and where a mention would be a number; and whoever has linked no account, or is in no server of the reader's, whom Discord's app may not know. A server counts once it names a role for linked people or for agent accounts.
+  - **Nobody is rung.** The message is its reader's alone. Its reader does see which account at Discord is that person's, which My Discord account now says before anyone links.
+
+- [`360d5b8`](https://github.com/skillcdn/console-plugins/commit/360d5b86744bd03f8b9d8f4c5e9ad8b8bd7ac342) Thanks [@samo-lucid](https://github.com/samo-lucid)! - A direct message in Slack mentions everyone it names who has an account in its workspace, not only whoever did what it tells: the reviewer and the workers a change names, and whomever a comment or a verdict calls with `@`. A name in code or inside a link stays as it was written, and nobody but the message's reader is told by it.
+
+### Patch Changes
+
+- [`5ea954c`](https://github.com/skillcdn/console-plugins/commit/5ea954cb3398a97065340909543c37a58b19c035) Thanks [@samo-lucid](https://github.com/samo-lucid)! - A phone's notification of a direct message at Discord says what the message is about. It showed the app's name and nothing under it.
+  
+  What happened, who did it and the thing's name are now the message's own text, in plain words a notification can show; the rest stands in a card under it, pictures in their place, and "Open on the console" is a button. A decision that waits has a blue edge until it is answered. Messages sent before keep the look they were sent in, and are still drawn again with their answer.
+
 ## 0.17.0
 
 ### Minor Changes

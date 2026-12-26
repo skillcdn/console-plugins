@@ -1,5 +1,11 @@
 # @skillcdn/console-plugin-hr
 
+## 0.11.4
+
+### Patch Changes
+
+- [`6fc9f0b`](https://github.com/skillcdn/console-plugins/commit/6fc9f0be64ca086c927d61b7ff09b71c7f15a5d5) Thanks [@samo-lucid](https://github.com/samo-lucid)! - A request says who cancelled it at once, its person or HR: `cancelledBy` in what `request-view` and `requests` answer, and `null` where a decision cancelled it. A plugin that tells people of leave can leave out what they did themselves; nothing on HR's own pages changes.
+
 ## 0.11.3
 
 ### Patch Changes
