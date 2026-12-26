@@ -60,6 +60,26 @@ describe("cancel", () => {
     ]);
   });
 
+  it("says who cancelled it at once, its person or HR, and nobody where a decision did", async () => {
+    const theBoard = board();
+    const ctx = await korea(theBoard);
+    const waiting = idIn(await request.run(ctx.as(ALICE), { from: "2026-11-20" }));
+    expect((await viewAs(ctx, HR, waiting)).cancelledBy).toBeNull();
+    await cancel.run(ctx.as(ALICE), { id: waiting });
+    expect((await viewAs(ctx, HR, waiting)).cancelledBy?.id).toBe(personOf(ALICE).id);
+    const byHr = await approvedBy(ctx, theBoard, "2026-11-10");
+    await cancel.run(ctx.as(HR), { id: byHr });
+    expect((await viewAs(ctx, ALICE, byHr)).cancelledBy?.id).toBe(personOf(HR).id);
+    await annualCancelling(ctx, { cancel: "decision" });
+    const decided = await approvedBy(ctx, theBoard, "2026-11-12");
+    const asked = await cancel.run(ctx.as(ALICE), { id: decided });
+    theBoard.answer(asked.waiting ?? "", "approve", MANAGER);
+    await answered(ctx, asked.waiting ?? "");
+    const view = await viewAs(ctx, ALICE, decided);
+    expect(view.request.state).toBe("cancelled");
+    expect(view.cancelledBy).toBeNull();
+  });
+
   it("gives the days back when approved leave that has not begun is cancelled freely", async () => {
     const theBoard = board();
     const ctx = await korea(theBoard);

@@ -345,6 +345,12 @@ function viewOf(
       data.decidedBy === null || !named(data.decidedBy)
         ? null
         : briefOf(data.decidedBy, directoryMap, null),
+    // The last write of a cancelled request is its cancellation: a command's, whoever ran it, or
+    // the hook's or the daily job's on a decision's answer, which the console says is nobody's.
+    cancelledBy:
+      data.state !== "cancelled" || record.updatedBy === null || !named(record.updatedBy)
+        ? null
+        : briefOf(record.updatedBy, directoryMap, null),
     line: stepViews(data.steps, directoryMap, open, named),
     asked: asked.filter(named).map((id) => briefOf(id, directoryMap, null)),
     mine: asked.includes(actor.id),

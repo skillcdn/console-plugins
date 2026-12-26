@@ -479,6 +479,8 @@ export interface RequestView {
   readonly recordedBy: PersonBrief | null;
   /** Who decided it, once someone has. */
   readonly decidedBy: PersonBrief | null;
+  /** Who cancelled it at once, its person or HR; nobody where a decision did, or it stands. */
+  readonly cancelledBy: PersonBrief | null;
   readonly line: readonly StepView[];
   /** Whom the decision it waits for is addressed to; nobody once nothing waits. */
   readonly asked: readonly PersonBrief[];

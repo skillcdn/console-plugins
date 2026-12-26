@@ -17,6 +17,7 @@ import {
   api,
   balance,
   calendar,
+  cancel,
   configQuery,
   configure,
   enroll,
@@ -169,6 +170,13 @@ describe("a console that keeps its people apart", () => {
     const whole = (await requestView.run(ctx.as(BOB), { id })) as RequestView;
     expect(whole.line[0]?.deciders.map((person) => person.login)).toEqual(["minho"]);
     expect(whole.asked.map((person) => person.login)).toEqual(["minho"]);
+    // Nor who cancelled it, where that is someone he is not shown.
+    await cancel.run(ctx.as(HR), { id });
+    const cancelled = (await requestView.run(ctx.as(BOB), { id })) as RequestView;
+    expect(cancelled).toMatchObject({ request: { state: "cancelled" }, cancelledBy: null });
+    apart.seen = new Set([idOf(BOB), idOf(ALICE), idOf(HR)]);
+    const byHr = (await requestView.run(ctx.as(BOB), { id })) as RequestView;
+    expect(byHr.cancelledBy?.id).toBe(idOf(HR));
   });
 
   it("names who decides to whoever the request is for, shown to them or not", async () => {

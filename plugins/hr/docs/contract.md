@@ -71,6 +71,7 @@ A plugin calling as itself holds the roles granted to it here, and the default `
   - `request`, its kind, days, part, reason where the caller may read it, state, `late`, `rule`, `note`, the ids of its decisions, `requestedAt`, `requestedVia`, `decidedAt`;
   - `recordedBy`;
   - `decidedBy`;
+  - `cancelledBy`, who cancelled it at once, its person or HR, so that whoever tells of it tells nobody what they did themselves; `null` where a decision cancelled it, or nothing did;
   - `line`, each step's deciders, mode, approvals and state;
   - `asked`, whom the decision it waits for is addressed to;
   - `mine`;
@@ -80,7 +81,7 @@ A plugin calling as itself holds the roles granted to it here, and the default `
   - `cancelDeciders`, whom that decision would ask first.
 
 A day is `YYYY-MM-DD`, a day the calendar has; `personId` is the console's id of a person, and in a call made for a person one the console shows that person, as a login given to a command is: any other is `unknown_person`.
-Whoever reads a request only because HR opened the balances to everyone reads, of its `line`, `asked`, `recordedBy` and `decidedBy`, the people the console shows them, a step standing with nobody named where it shows none; whoever the request is for, its person, those above them, whoever its line asks and HR, reads every name.
+Whoever reads a request only because HR opened the balances to everyone reads, of its `line`, `asked`, `recordedBy`, `decidedBy` and `cancelledBy`, the people the console shows them, a step standing with nobody named where it shows none; whoever the request is for, its person, those above them, whoever its line asks and HR, reads every name.
 A refusal is the command's or the query's, `plugin.hr.<code>`, in the caller's language.
 
 ## Decisions
