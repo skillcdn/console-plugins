@@ -47,7 +47,7 @@ The kinds are the console's own, by its names:
 `commented` (a comment on a task of yours),
 `archived` (a task of yours put away),
 `decision` (a decision waits for your answer),
-`answered` (a decision you raised was answered),
+`answered` (a decision you raised was answered, and at Discord what became of leave you asked for),
 `agent` (an agent account that reports to you stopped, was refused or failed, has not been heard from for half an hour, reached its usage limit, with when that resets and, where its product said, in which window, 5-hour or weekly, or runs again; or it raised a decision for you),
 `plugin` (what a plugin has to say to you on the console's front page, an account to link say: its name, and the link to where it is seen to),
 `workspace` (for an administrator: the organization at GitHub or the Google Workspace directory is not read or not connected, so who is in is not checked, or it is read again).

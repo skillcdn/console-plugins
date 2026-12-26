@@ -15,7 +15,7 @@ skillcdn:
 The messenger's part at Discord begins with whose each account is: it links each member to their account there and each agent account to its bot, tells the console, and gives each the role its server names.
 A member who linked theirs is then told there, in a direct message, of what the console tells them, where they have no account in Slack or chose Discord (the skill `my-notifications`), and answers a decision with its buttons.
 An agent account's own bot, its token and what it reads and writes at Discord are the console's and its runner's, never the messenger's.
-Channels are told, and leave is requested, in Slack alone as yet.
+Whoever asked for leave is told there what became of it, and a channel of a server is told of approved leave where a route says so; leave is requested in Slack alone as yet.
 Whoever holds the role `messenger` keeps this; a server is accepted by an administrator of the console alone.
 
 ## Commands
@@ -34,6 +34,8 @@ Whoever holds the role `messenger` keeps this; a server is accepted by an admini
 | Take the bot out of a server that waits | `console plugin messenger discord-server <server id> --leave` |
 | See who is linked and how their roles stand, and who is asked to link and has not (`unlinked`) | `console plugin messenger discord-people [--limit <n>]` |
 | Drop someone's link | `console plugin messenger discord-unlink --person <login>` |
+| List a server's channels a route may name, each with whether everyone in the server reads it (`private` is false then) | `console plugin messenger channels --workspace <server id>` |
+| Tell a channel of approved leave | `console plugin messenger route <channel id> [--language en|ko] [--open]` |
 
 An id is Discord's own number, 17 to 20 digits: `discord-status` lists the servers' and `discord-choices` a server's roles and channels, so never ask a person to look one up.
 
@@ -66,6 +68,16 @@ An id is Discord's own number, 17 to 20 digits: `discord-status` lists the serve
 8. **The people.**
    Each member links their own account, on the page My Discord account or through their agent, and each agent account its bot: the skill `my-discord` says how.
    Nobody is linked by a name or an address, and nobody links another.
+
+## Telling a channel of leave
+
+A Discord server lets in whoever holds an invite, people the console does not know among them, so choose the channel with the person:
+
+- `channels --workspace <server id>` lists where the bot can write; one missing is one the bot does not see or may not write in, which is mended at Discord.
+- One that everyone in the server reads is refused (`open_channel`): say so, name one only their people see, and add `--open` only where the person says that everyone there may read who is on leave.
+- One opened to everyone since is told nothing more, which `activity` says beside the channel's name (`open_channel`): close it again at Discord, or write the route again with `--open`.
+- A line says who is out and when, the person mentioned, under the app's name alone (`--as` is Slack's), and only of someone who linked their account and is in that server.
+- `routes` lists the routes of both messengers and `unroute <id>` takes one away.
 
 ## When something is not as expected
 

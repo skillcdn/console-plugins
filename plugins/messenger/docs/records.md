@@ -39,7 +39,7 @@ What goes through each, and why, in the table's order:
 
 - Records of `apps`: the app, and the states of the installation links good now, which let whoever has one install it; `status` answers what the role needs.
 - Records of `connections`: who connected each workspace and who installed it; `status` answers what the role needs, the projects told there by id, which says nothing of one the keeper may not see, and by name those they may.
-- Records of `routes`: the query `routes` answers them.
+- Records of `routes`: the query `routes` answers them, Discord's among them.
 - Records of `links`: who has which Slack account; the query `people` answers what the role needs.
 - What the console is told of an account, with `people:accounts`: which Slack account, by Slack's ids for the workspace and the account, is which member's: the console answers an agent account who wrote a message that woke it, and records each change as an event of the workspace under the messenger's name; no name, picture or address goes with it.
 - Records of `threads`: who asked for leave, who decides it and how it ended, which HR shows to them and to HR.
@@ -54,7 +54,7 @@ What goes through each, and why, in the table's order:
   among everyone for whoever holds `messenger` by a grant of their own, a team's or a private project's, or as an administrator, since the role matches the whole directory and the query `people` names it whole; in their own view for anyone else, `messenger` granted to everyone among them.
   It answers whether that person is matched, and nothing of their account.
 - The query `activity`: when, of which kind, how it went and why, of every project.
-- The queries `status`, `people`, `routes`, `channels`: the connection; the members by name, who is matched and why the others are not, no address among it; the routes; the channels the app sees.
+- The queries `status`, `people`, `routes`, `channels`: the connection; the members by name, who is matched and why the others are not, no address among it; the routes; the channels the app sees, in Slack and at Discord.
 - The queries `notices`, `project-notices`: one's own choice, and what one chose to be told of in the console, which nobody else's call reads; the workspace a project one may see is told in.
 - The events: the messenger emits none.
 - A direct message: what the console told them, and what of the thing they read on the console: a task's changes, the names of whoever was put on it or taken off, its description's changed lines and its first lines, its priority, due day and state, a comment's or a verdict's first lines, a run's closing words, for how many hours a run of theirs the console ended went unheard, an answer's note;
@@ -64,6 +64,7 @@ What goes through each, and why, in the table's order:
   shown in the message from a copy Slack keeps in the workspace and shares in no conversation, or, a decision's WebP and any Slack would not show there, after it as files of the conversation.
 - A request's conversation in Slack: the request, its reason and what was answered; to whom the line asks outside the conversation, the same in a direct message of their own.
 - A channel of a route: who is out and when, only where HR's calendar shows leave to everyone; the kind only where HR shows it to colleagues; never the reason or who recorded it.
+  At Discord one that everyone in the server reads, whoever the console does not know among them, only where whoever wrote the route said so, asked again before each telling.
 
 ## Roles
 
@@ -86,15 +87,15 @@ Each as the administrator reads it:
 | `board:read` | Reads the tasks and decisions of the projects it is placed on, to say in a message what it is about: a task's title, what changed of it and the first lines of its description, a comment's and a verdict's first lines, the closing words of a run and for how long one the console ended went unheard, a decision's question, its body, its options, its files and its answer leave the console in a message to someone the console told of it. |
 | `events:console` | Hears HR enabled, disabled or upgraded, the people events, and the boards' events of the projects it is placed on and an agent account standing otherwise, to send them on. |
 | `notifications:read` | Reads, with each of those events, whom the console told of it and under which kind, to send it on to them in their messenger and to nobody else, two events of the workspace's among them, that members were told of a plugin's notice and how who is in is checked; and of whoever opens My messenger notifications, or asks `notices` or `notify`, what they chose to be told of in the console, to show what is off there. |
-| `events:plugins` | Hears HR's leave events, to tell them in Slack. |
+| `events:plugins` | Hears HR's leave events, to tell them in Slack and at Discord. |
 | `jobs` | Renews Slack's configuration token, keeps the app's manifest and checks each workspace every hour; sends each person's message of the day within five minutes of their time, and tells of an agent account unheard for half an hour, or running again after that or after its usage limit; matches people every day. |
 | `endpoints` | Takes what Slack sends when someone presses a shortcut or a button, verified with the signing secret, and the return of the app's installation, for whoever holds the messenger role. |
 | `outbound:slack.com` | Calls Slack's Web API with the tokens the console holds: makes and updates the app, renews its token, lists members and channels, opens conversations and forms, posts and edits messages. |
 | `outbound:hooks.slack.com` | Answers the person who pressed a button, through the address Slack gave that press. |
 | `outbound:files.slack.com`, optional | Shows the pictures put on a decision in the message that asks it, and those that came with a comment, a verdict or a run's closing words in the message that says them, to whom the console told of it, in their direct message, from a copy Slack keeps in the workspace and shares in no conversation. |
-| `outbound:discord.com`, optional | Calls Discord's API with the bot's token the console holds, for everything on [discord](discord.md), and asks Discord once whose a person's sign-in is. Sends a member told at Discord what the console told them of, its pictures with it. Off, nothing of Discord is asked and nobody is told there. |
+| `outbound:discord.com`, optional | Calls Discord's API with the bot's token the console holds, for everything on [discord](discord.md), and asks Discord once whose a person's sign-in is. Sends a member told at Discord what the console told them of, its pictures with it, and a channel of an accepted server what a route sends there. Off, nothing of Discord is asked and nobody is told there. |
 | `people:accounts`, optional | Tells the console which Slack account is which member's, as the matching by work email found it, in the workspaces an administrator of the console accepted. An agent account's wake from Slack says by it which member wrote and whether one of its supervisors did, whose own word there it takes as an instruction: turn it on where the Slack workspace's addresses are held as surely as a sign-in to the console. Off, the messenger says nothing and works as before. |
-| `plugins:hr`, optional | Reads HR's kinds of leave, a person's balance and their own upcoming leave, and requests or cancels leave for the person who used the form; with HR's role `hr` granted to it (the manifest's `grants`), reads each request whole, its line and its reason, for its thread. |
+| `plugins:hr`, optional | Reads HR's kinds of leave, a person's balance and their own upcoming leave, and requests or cancels leave for the person who used the form; with HR's role `hr` granted to it (the manifest's `grants`), reads each request whole, its line and its reason, for its thread, for whoever asked and for the channels. |
 
 - `people:accounts` says an account at Discord too, as its proof wrote it ([discord accounts](discord-accounts.md#tell-the-console-whose-each-discord-account-is)).
 - `outbound:files.slack.com`: a decision's WebP, which a message cannot show, and a picture Slack would not show in it, come after it, where Slack keeps them as files of that conversation.

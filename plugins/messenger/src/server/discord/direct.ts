@@ -23,7 +23,13 @@ import {
 } from "./api.js";
 import { componentsMessage, type DiscordMessage, messageOf } from "./message.js";
 import { type DiscordAskedData, discordAsked } from "./records.js";
-import { connectedServers, type DiscordLinkRecord, discordAppOf, linkOfPerson } from "./store.js";
+import {
+  connectedServers,
+  type DiscordAppRecord,
+  type DiscordLinkRecord,
+  discordAppOf,
+  linkOfPerson,
+} from "./store.js";
 
 export type DiscordAskedRecord = PluginRecord<DiscordAskedData>;
 
@@ -40,15 +46,14 @@ const ASKED_AT_MOST = 100;
 
 /** Whether a direct message can be sent at Discord at all, and what is pressed in it is heard. */
 export async function discordSends(ctx: PluginContext): Promise<boolean> {
-  if (!discordOn(ctx)) {
-    return false;
-  }
-  const app = await discordAppOf(ctx);
-  return (
-    app?.data.endpointSet === true &&
-    !isTokenProblem(app.data.problem) &&
-    (await connectedServers(ctx)).length > 0
-  );
+  const app = await writerOf(ctx);
+  return app?.data.endpointSet === true && (await connectedServers(ctx)).length > 0;
+}
+
+/** The application whose bot can write at Discord now: Discord is on, and its token was taken. */
+export async function writerOf(ctx: PluginContext): Promise<DiscordAppRecord | null> {
+  const app = discordOn(ctx) ? await discordAppOf(ctx) : null;
+  return app === null || isTokenProblem(app.data.problem) ? null : app;
 }
 
 /** The account a person linked to themselves; an agent account's bot is no reader's. */
@@ -61,10 +66,10 @@ export async function accountOf(
 }
 
 /** What a line of the log says of a failure. */
-const wordOf = (error: unknown): string | null =>
+export const wordOf = (error: unknown): string | null =>
   error instanceof DiscordError ? error.word : codeOf(error);
 
-const idOf = (answer: unknown): string => {
+export const idOf = (answer: unknown): string => {
   const id = (answer as { readonly id?: unknown } | null)?.id;
   if (!isSnowflake(id)) {
     throw new PluginError("failed", "Discord did not say what it made");

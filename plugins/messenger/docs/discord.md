@@ -19,7 +19,7 @@ The console asks whose an account is by the server a message came from, which is
 The Discord server id the workspace keeps among its own settings (Services) is where an agent account's bot is added: it is to equal an accepted server's, or the bots stand in a server where nobody is linked.
 The messenger reads it (`services` of `ctx.console.workspace()`), changes nothing by it, and says how it stands.
 
-The routes to a channel and the form that requests leave are Slack's alone: Discord's part of them is next ([docs/roadmap.md](../../../docs/roadmap.md)).
+It tells a server's channels what a route sends there, and whoever asked for leave what became of it ([routes and leave](routes-and-leave.md)); the form that requests leave is Slack's alone, and Discord's is next ([docs/roadmap.md](../../../docs/roadmap.md)).
 Nothing is listened to: Discord's gateway is a socket, which a server module has none of, so the plugin reads no message there, and hears what is typed at its own application and pressed in its own messages alone.
 Everything of Discord stands on the optional capability `outbound:discord.com`: off, each command says so and the hour asks nothing.
 
@@ -130,11 +130,13 @@ The collections, beside Slack's and none of Slack's changed by them:
 - `discord-links`, one per member: the account's id and name, a person's or an agent account's, since when, and the roles it holds by server, each the plugin's giving or someone's by hand; owned by the member, indexed by member and account.
 - `discord-states` and `discord-proofs`: a sign-in begun and a bot's proof asked, no history, forgotten within a day.
 - `discord-asked`: a message that asks a decision at Discord, until the decision is answered: the decision, the person it asks and the account it went to, the conversation and the message, and the pictures it shows, by the decision's file and the message's own; indexed by decision, no history, forgotten 90 days after it was written.
+- `discord-routes`: the kind, the server, the channel's id and name, the language, and whether it was said that everyone in the server may read it; indexed by kind, channel and server.
+- `discord-posts`: a line written in a channel, of which thing, about whose account and in which language, to be struck through; indexed by thing, no history, forgotten after 400 days.
 
 What goes through each door, in the order of the README's [Who reads what](../README.md#who-reads-what):
 
 - The records are an administrator's alone, as Slack's are: `discord-states` holds the key a code is exchanged with, and `discord-links` who has which account, which `discord-people` answers the role and `discord-account` each member of their own.
-- `discord-asked` holds which decision was asked of whom, as `asked` does for Slack.
+- `discord-asked` holds which decision was asked of whom, as `asked` does for Slack, `discord-routes` what the query `routes` answers, and `discord-posts` whose leave a channel was told of.
 - A direct message at Discord carries what one in Slack does, to the account its reader proved is theirs, and its pictures go with it to Discord, which keeps them as that conversation's files.
 - A person named by login in `discord-unlink` is resolved among everyone for the messenger role, as in `match`; a member names nobody but themselves.
 - A server's invite is shown to every member who is a person, on My Discord account and in `discord-account`: whoever keeps the messenger named it for that, Discord answered that it leads into this server, and it opens nothing but the way in that anyone holding it has.
@@ -184,3 +186,4 @@ Left to see:
 - What Discord answers for a person who closed their direct messages or blocked the bot, and whether a bot that opens many conversations in a day is slowed, as its documentation warns of.
 - Whether the app writes by name a member of the reader's server it has shown them nothing of yet, whom a card mentions.
 - An agent account's notice on a console Discord reaches, with `discord-bot`.
+- A line of approved leave in a server's channel, with its mention, and the line struck through; and what became of a request, said to whoever asked.

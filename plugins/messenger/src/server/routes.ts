@@ -1,7 +1,9 @@
 // Routes: which kind of which plugin goes to which channel, in which language, under whose name
 // (ADR-0008, point 2). The producer emits its events and decides nothing of this; whoever keeps
 // the messenger does. A route names a channel by its id, checked with Slack when it is written,
-// so that a private channel the app is not in is refused before anything is sent there.
+// so that a private channel the app is not in is refused before anything is sent there. An id of
+// Discord's is a number, where Slack's is letters: one command writes a route in either, and
+// Discord's part of it is its own (discord/channels.ts).
 import {
   arg,
   defineCommand,
@@ -20,6 +22,14 @@ import {
 } from "../shared/contracts.js";
 import { ROLE, requireRole } from "./access.js";
 import { routes } from "./collections.js";
+import { isSnowflake } from "./discord/api.js";
+import {
+  channelsAtDiscord,
+  onlyServer,
+  routesAtDiscord,
+  routeToDiscord,
+  unrouteAtDiscord,
+} from "./discord/channels.js";
 import { chosenWorkspace } from "./matching.js";
 import { workspaceLanguage } from "./people.js";
 import { bot, refusalOf, SlackError, slack } from "./slack/api.js";
@@ -66,10 +76,10 @@ const channelsPage = z.object({
 /** At most this many pages of channels are listed: a thousand channels. */
 const CHANNEL_PAGES = 5;
 
-/** A workspace's argument: the one a channel is in. */
+/** A workspace's argument: the one a channel is in, or the server where the channel is Discord's. */
 const workspace = arg.text({
   about:
-    "the workspace the channel is in (T0123ABCD), as status lists them; needed where the app is in several",
+    "the workspace the channel is in (T0123ABCD), as status lists them, needed where the app is in several; at Discord the server's id",
   optional: true,
   max: 40,
 });
@@ -81,6 +91,7 @@ function viewOf(
 ): RouteView {
   return {
     id,
+    messenger: "slack",
     kind: data.kind,
     teamId: data.teamId,
     teamName: names.get(data.teamId) ?? null,
@@ -89,6 +100,7 @@ function viewOf(
     channelName: data.channelName,
     language: data.language,
     as: data.as,
+    open: false,
   };
 }
 
@@ -103,10 +115,11 @@ async function teamNames(ctx: PluginContext): Promise<Map<string, string | null>
 }
 
 export const route = defineCommand({
-  about: "Sends a kind of event to a Slack channel, in a language, under a name.",
+  about: "Sends a kind of event to a channel in Slack or at Discord, in a language, under a name.",
   args: {
     channel: arg.text({
-      about: "the channel's id in Slack (C0123ABCD), as the query channels lists it",
+      about:
+        "the channel's id, as the query channels lists it: Slack's (C0123ABCD), or Discord's, a number",
       positional: true,
       max: 40,
     }),
@@ -120,15 +133,29 @@ export const route = defineCommand({
     }),
     as: arg.enum(ROUTE_AS, {
       about:
-        "under whose name: the person's, where their account is matched (person), or the app's (app); person unless said",
+        "under whose name: the person's, where their account is matched (person), or the app's (app); person unless said, and the app's alone at Discord",
       optional: true,
     }),
     workspace,
+    open: arg.boolean({
+      about: "at Discord, everyone in the server reads the channel, and may read this",
+      optional: true,
+    }),
   },
   roles: [ROLE],
   async run(ctx, args) {
     requireRole(ctx);
     const words = serverWords(ctx.language);
+    if (isSnowflake(args.channel)) {
+      return routeToDiscord(ctx, {
+        channel: args.channel,
+        kind: args.kind ?? "hr:leave-approved",
+        language: args.language,
+        as: args.as,
+        server: args.workspace,
+        open: args.open === true,
+      });
+    }
     const connection = await chosenWorkspace(ctx, args.workspace);
     const teamId = connection.data.teamId;
     if (!/^[CG][A-Z0-9]{2,40}$/.test(args.channel)) {
@@ -192,11 +219,12 @@ export const unroute = defineCommand({
     requireRole(ctx);
     const words = serverWords(ctx.language);
     const found = await ctx.records(routes).get(args.id);
-    if (found === null || found.archivedAt !== null) {
+    if (found !== null && found.archivedAt === null) {
+      await ctx.records(routes).archive(found.id);
+    } else if (!(await unrouteAtDiscord(ctx, args.id))) {
       throw new PluginError("unknown_route", words.refused.unknownRoute);
     }
-    await ctx.records(routes).archive(found.id);
-    return { text: words.said.routeRemoved(found.id), data: { id: found.id } };
+    return { text: words.said.routeRemoved(args.id), data: { id: args.id } };
   },
 });
 
@@ -207,12 +235,15 @@ export const routesQuery = defineQuery({
     requireRole(ctx);
     const page = await ctx.records(routes).list({ limit: 200, order: { field: "kind" } });
     const names = await teamNames(ctx);
-    return page.items.map((record) => viewOf(record.id, record.data, names));
+    return [
+      ...page.items.map((record) => viewOf(record.id, record.data, names)),
+      ...(await routesAtDiscord(ctx)),
+    ];
   },
 });
 
 export const channels = defineQuery({
-  about: "A workspace's channels a route may name: the public ones, and the private the app is in.",
+  about: "The channels a route may name, of a Slack workspace or a Discord server.",
   args: {
     search: arg.text({
       about: "only the channels whose name holds these words",
@@ -224,6 +255,14 @@ export const channels = defineQuery({
   roles: [ROLE],
   async run(ctx, args): Promise<ChannelView[]> {
     requireRole(ctx);
+    const words = (args.search ?? "").trim().toLowerCase();
+    const named = (channel: ChannelView) => channel.name.toLowerCase().includes(words);
+    // Where none is named and Slack is connected nowhere, the one Discord server is meant.
+    const server =
+      args.workspace ?? ((await connectionsOf(ctx)).length > 0 ? null : await onlyServer(ctx));
+    if (server !== null && isSnowflake(server)) {
+      return (await channelsAtDiscord(ctx, server)).filter(named);
+    }
     const teamId = (await chosenWorkspace(ctx, args.workspace)).data.teamId;
     const found: ChannelView[] = [];
     let cursor: string | undefined;
@@ -250,6 +289,7 @@ export const channels = defineQuery({
               name: parsed.data.name ?? parsed.data.id,
               private: parsed.data.is_private === true,
               member: parsed.data.is_member === true,
+              category: null,
             });
           }
         }
@@ -261,9 +301,8 @@ export const channels = defineQuery({
     } catch (error) {
       throw refusalOf(ctx, error);
     }
-    const words = (args.search ?? "").trim().toLowerCase();
     return found
-      .filter((channel) => words.length === 0 || channel.name.toLowerCase().includes(words))
+      .filter(named)
       .filter((channel) => !channel.private || channel.member)
       .sort((a, b) => a.name.localeCompare(b.name));
   },

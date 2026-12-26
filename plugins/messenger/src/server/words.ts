@@ -6,6 +6,7 @@
 // own Korean does.
 import { asObject, asSubject, asWay } from "@skillcdn/console/plugin";
 import type { BrokenView, Language, NoticeChoice } from "../shared/contracts.js";
+import type { LeaveOutcome } from "./integrations/hr/contract.js";
 
 /** The parts of a day as hr spells them, in the words a message says them in. */
 export type PartWord = "none" | "am" | "pm" | "q1" | "q2" | "q3" | "q4";
@@ -239,6 +240,8 @@ export interface ServerWords {
       readonly archived: string;
       readonly decision: string;
       readonly answered: string;
+      /** What became of a leave the reader asked for, or of its cancellation. */
+      readonly leave: Readonly<Record<LeaveOutcome, string>>;
       readonly agent: (state: string) => string;
       /** What a plugin has to say to the reader, the plugin by its key, or none where it is not kept. */
       readonly plugin: (key: string | null) => string;
@@ -637,6 +640,14 @@ const EN: ServerWords = {
       archived: "Put away",
       decision: "A decision waits for your answer",
       answered: "Your question was answered",
+      leave: {
+        advanced: "Leave: a step approved, the next one asked",
+        approved: "Leave approved",
+        rejected: "Leave rejected",
+        returned: "Leave sent back to you",
+        cancelled: "Leave cancelled",
+        kept: "Cancellation rejected, the leave stands",
+      },
       agent: (state) => `Your agent account ${state}`,
       plugin: (key) => (key === null ? "From a plugin" : `From the plugin ${key}`),
       directory: {
@@ -1051,6 +1062,14 @@ const KO: ServerWords = {
       archived: "보관된 작업",
       decision: "내 답을 기다리는 결정",
       answered: "내 질문에 답변",
+      leave: {
+        advanced: "휴가 결재 한 단계 승인, 다음 결재 중",
+        approved: "휴가 승인",
+        rejected: "휴가 반려",
+        returned: "휴가 보완 요청",
+        cancelled: "휴가 취소",
+        kept: "휴가 취소 반려, 휴가 유지",
+      },
       agent: (state) => `에이전트 계정이 ${state}`,
       plugin: (key) => (key === null ? "플러그인 알림" : `플러그인 ${key}의 알림`),
       directory: {

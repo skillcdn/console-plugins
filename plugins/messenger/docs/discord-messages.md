@@ -31,7 +31,7 @@ Any other refusal fails the delivery, as Slack's does ([delivery](delivery.md#a-
 
 HR's decisions, which HR's request asks in its own thread in Slack, are asked at Discord as any other decision is, with their options as buttons.
 The thread is the request's own conversation, so that a decider with an account in both who chose Discord is in it still and is asked there too; an answer given in either is drawn in both.
-A channel of a route and the form that requests leave are Slack's alone as yet ([docs/roadmap.md](../../../docs/roadmap.md)).
+What became of a request is said at Discord to whoever asked ([routes and leave](routes-and-leave.md#tell-whoever-asked-at-discord)).
 
 Tests: `discord/direct.test.ts`, "a member told at Discord", "HR's decision" and "the message of the day at Discord"; `notices.test.ts`, "notify and notices".
 

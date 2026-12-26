@@ -1,9 +1,9 @@
 // What a server at Discord holds that the plugin names: its roles, its text channels, and what the
-// plugin's bot may do among them. One reading for two uses, what a role or a channel is refused
-// for when someone names it (servers.ts) and what a page offers to choose from (choices.ts), so
-// that a choice offered is one the command takes. A role is given only where it manages nothing
-// and stands below the bot's own, as Discord asks of whoever gives one; a channel is named only
-// where the bot sees it and writes in it. Nothing here writes at Discord.
+// plugin's bot may do among them. One reading for every use, what a role or a channel is refused
+// for when someone names it (servers.ts, channels.ts) and what a page offers to choose from
+// (choices.ts), so that a choice offered is one the command takes. A role is given only where it
+// manages nothing and stands below the bot's own, as Discord asks of whoever gives one; a channel
+// is named only where the bot sees it and writes in it. Nothing here writes at Discord.
 import { type PluginContext, z } from "@skillcdn/console/plugin";
 import { discord, isGone, isSnowflake, route } from "./api.js";
 import { snowflake } from "./records.js";
@@ -106,6 +106,7 @@ const overwrite = z.object({
 const channel = z.object({
   id: snowflake,
   type: z.number().int(),
+  guild_id: snowflake.optional(),
   name: z.string().optional(),
   position: z.number().int().optional(),
   parent_id: z.string().nullish(),
@@ -134,6 +135,24 @@ export async function channelsOfGuild(
   guildId: string,
 ): Promise<GuildChannel[]> {
   return entries(channel, await discord(ctx, "GET", route`/guilds/${guildId}/channels`));
+}
+
+/** One channel, with the server it is in; none where the bot does not see it, or it is no server's. */
+export async function channelOf(
+  ctx: PluginContext,
+  channelId: string,
+): Promise<(GuildChannel & { readonly guild_id: string }) | null> {
+  try {
+    const read = channel.safeParse(await discord(ctx, "GET", route`/channels/${channelId}`));
+    return read.success && read.data.guild_id !== undefined
+      ? { ...read.data, guild_id: read.data.guild_id }
+      : null;
+  } catch (error) {
+    if (isGone(error)) {
+      return null;
+    }
+    throw error;
+  }
 }
 
 /** The roles an account holds in a server, by their ids; none at all where it has not joined it. */
@@ -248,6 +267,16 @@ export function channelRefused(one: GuildChannel, bot: BotInGuild): "unseen" | "
     return "unseen";
   }
   return (may & BIT.sendMessages) === 0n ? "silent" : null;
+}
+
+/** Whether everyone in a server reads a channel: whoever joins it, with no role but everyone's. */
+export function readByEveryone(
+  one: GuildChannel,
+  roles: readonly GuildRole[],
+  guildId: string,
+): boolean {
+  const anyone = botInGuild(guildId, "", new Set(), roles);
+  return (mayIn(one, anyone) & BIT.viewChannel) !== 0n;
 }
 
 /** The channels as Discord shows them: those in no category first, then each category's, in order. */

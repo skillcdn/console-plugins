@@ -26,6 +26,7 @@ import {
   PluginError,
   type PluginHookEvent,
   type PluginRecord,
+  satisfiesRange,
   z,
 } from "@skillcdn/console/plugin";
 import {
@@ -88,7 +89,16 @@ import {
 import { fits } from "./discord/message.js";
 import { discordAsked } from "./discord/records.js";
 import { accountsBeside, type DiscordLinkRecord } from "./discord/store.js";
-import { HR, refusalCode } from "./integrations/hr/contract.js";
+import {
+  HR,
+  HR_VERSIONS,
+  hrGranted,
+  hrOf,
+  LEAVE_OUTCOMES,
+  type LeaveOutcome,
+  MY_LEAVE,
+  refusalCode,
+} from "./integrations/hr/contract.js";
 import { languageOfPerson } from "./people.js";
 import {
   type FileRef,
@@ -1164,6 +1174,9 @@ interface Entry {
 
 type NoticeWords = ReturnType<typeof serverWords>["notice"];
 
+/** What a line answered is, in its `from`, where it says what became of a leave (`to`). */
+const LEAVE = "leave";
+
 /** A happening with nothing in it, for each kind to fill what it has. */
 const NOTHING: Omit<Happened, "title"> = {
   ref: null,
@@ -1231,7 +1244,13 @@ function factsOf(words: NoticeWords, lines: readonly Line[]): string[] {
   if (of("decision").length > 0) {
     facts.push(words.facts.decision);
   }
-  if (of("answered").length > 0) {
+  const answers = of("answered");
+  const leave = answers.findLast((what) => what.from === LEAVE);
+  if (leave !== undefined) {
+    const outcome = LEAVE_OUTCOMES.find((known) => known === leave.to);
+    facts.push(outcome === undefined ? words.facts.answered : words.facts.leave[outcome]);
+  }
+  if (answers.some((what) => what.from !== LEAVE)) {
     facts.push(words.facts.answered);
   }
   const stands = of("agent").at(-1)?.to ?? null;
@@ -1640,6 +1659,9 @@ async function noticesOfBoard(
   // decision is read for the plugin that raised it.
   const read = answered ? await ctx.console.decisions.get(decisionId) : null;
   const ofHr = answered ? read?.plugin === HR : event.plugin === HR;
+  if (answered && ofHr && (await leaveIsTold(ctx))) {
+    return [];
+  }
   // An answer's note, said under the option in a message sent at once.
   const note = noteOf((read?.answer as { readonly note?: unknown } | null | undefined)?.note);
   const answerDetail = note === undefined ? undefined : async () => ({ note });
@@ -1681,6 +1703,69 @@ async function noticesOfBoard(
         ]
       : [];
   });
+}
+
+/**
+ * Whether HR's own events say what became of a leave to whoever asked (`tellOfLeave`), which an
+ * answer to one step does not: then the answer is not sent on besides. Where HR shows the
+ * messenger no request, the answer is all there is to say.
+ */
+async function leaveIsTold(ctx: PluginContext): Promise<boolean> {
+  const hr = await hrOf(ctx);
+  return hr !== null && satisfiesRange(hr.version, HR_VERSIONS) && hrGranted(ctx);
+}
+
+/** What became of a leave, for whoever asked for it. */
+export interface LeaveNews {
+  readonly personId: string;
+  readonly outcome: LeaveOutcome;
+  /** Who decided it, where HR names someone. */
+  readonly by: { readonly id: string; readonly name: string } | null;
+  readonly note: string | null;
+  /** The leave in a few words: its kind and its days. */
+  readonly titleIn: (language: Language) => string;
+}
+
+/**
+ * Tells whoever asked for a leave what became of it, as the answer to what they asked and by the
+ * same choice of theirs, where they are told at Discord: in Slack the request's thread says it.
+ * Whether they were told, or it waits for their day's message.
+ */
+export async function tellOfLeave(ctx: PluginContext, news: LeaveNews): Promise<boolean> {
+  const reach = await reachOf(ctx);
+  if (!reach.discord) {
+    return false;
+  }
+  const workspace = await ctx.console.workspace();
+  const titleIn = (language: Language) => clean(news.titleIn(language), 200);
+  const note = noteOf(news.note);
+  const { told } = await tellChosen(
+    ctx,
+    {
+      personId: news.personId,
+      ofHr: true,
+      under: "answered",
+      followed: false,
+      kind: "answered",
+      projectId: null,
+      url: workspace.url === null ? null : `${workspace.url}${MY_LEAVE}`,
+      what: {
+        ...NOTHING,
+        title: titleIn("en"),
+        from: LEAVE,
+        to: news.outcome,
+        actor: news.by?.name ?? null,
+        ...(news.by === null ? {} : { actorId: news.by.id }),
+      },
+      titleIn,
+      ...(note === undefined ? {} : { detail: async () => ({ note }) }),
+    },
+    reach,
+    workspace.url,
+    workspace.timeZone,
+    await fallbackLanguageOf(ctx, workspace),
+  );
+  return told;
 }
 
 /** A plugin's key and a page's, as the console spells a key: all an address here is made of. */
@@ -2665,7 +2750,8 @@ export function dayBlocks(
     const { what, url, at, text } = record.data;
     const kind = lineKind(record.data.kind);
     // A decision is one thing by its address, asked and answered; an agent account by its name;
-    // a directory by its provider; a plugin's notice by the plugin and its name.
+    // a directory by its provider; a plugin's notice by the plugin and its name; a leave by its
+    // kind and days, its page being every leave's.
     const key =
       what === undefined
         ? `line:${record.id}`
@@ -2677,7 +2763,9 @@ export function dayBlocks(
               ? `directory:${what.from ?? ""}`
               : kind === "plugin"
                 ? `plugin:${what.from ?? ""}:${what.title}`
-                : `decision:${url ?? what.title}`;
+                : what.from === LEAVE
+                  ? `leave:${what.title}`
+                  : `decision:${url ?? what.title}`;
     const thing = things.get(key) ?? { url, lines: [], at, said: null };
     if (what === undefined) {
       thing.said = text;

@@ -4,13 +4,15 @@
 // that one shape for both would be the looser of the two. One application, read from Discord by
 // its bot's token; the servers its bot is in, each waiting until an administrator of the console
 // accepts it; the links of people and of agent accounts to their accounts at Discord, one each;
-// what a link begun waits on, a sign-in's return or a bot's mark, forgotten within a day; and
-// where each message that asks a decision is, until the decision is answered.
+// what a link begun waits on, a sign-in's return or a bot's mark, forgotten within a day; where
+// each message that asks a decision is, until the decision is answered; and the routes to a
+// channel of a server, with what each posted, to be struck through once the thing is taken back.
 // Every schema bounds what it holds, since what Discord answers is data from elsewhere.
 //
 // The console's own record routes answer none of them but to an administrator: whoever keeps the
 // messenger and every member read what is theirs to read through the queries.
 import { defineCollection, z } from "@skillcdn/console/plugin";
+import { LANGUAGES, ROUTE_KINDS } from "../../shared/contracts.js";
 
 /** An id of Discord's: a number of 17 to 20 digits, kept as text, and nothing else goes into an address. */
 export const snowflake = z.string().regex(/^\d{17,20}$/);
@@ -174,6 +176,43 @@ export const discordAsked = defineCollection("discord-asked", {
   retention: { days: 90 },
 });
 
+/**
+ * A route to a channel of a server, beside `routes` for Slack's. What stands there is the
+ * application's own, under its name: a bot writes under nobody else's.
+ */
+export const discordRoutes = defineCollection("discord-routes", {
+  schema: z.object({
+    kind: z.enum(ROUTE_KINDS),
+    guildId: snowflake,
+    channelId: snowflake,
+    channelName: z.string().min(1).max(200),
+    language: z.enum(LANGUAGES),
+    /**
+     * Whether whoever wrote the route said that everyone in the server may read what goes there. A
+     * channel they all read is told only where it was said, as it stands when it is told.
+     */
+    open: z.boolean(),
+  }),
+  indexes: ["kind", "channelId", "guildId"],
+});
+
+/** What a route posted about one thing, each once: where it is, and whom it mentions. */
+export const discordPosts = defineCollection("discord-posts", {
+  schema: z.object({
+    /** The producer, by key, and the thing it told of, as a thread names them. */
+    plugin: z.string().min(1).max(32),
+    thing: id,
+    routeId: id,
+    channelId: snowflake,
+    messageId: snowflake,
+    userId: snowflake,
+    language: z.enum(LANGUAGES),
+  }),
+  indexes: ["thing"],
+  history: false,
+  retention: { days: 400 },
+});
+
 export const discordCollections = [
   discordApps,
   discordServers,
@@ -181,6 +220,8 @@ export const discordCollections = [
   discordStates,
   discordProofs,
   discordAsked,
+  discordRoutes,
+  discordPosts,
 ];
 
 export type DiscordAppData = z.infer<typeof discordApps.schema>;
@@ -189,3 +230,5 @@ export type DiscordLinkData = z.infer<typeof discordLinks.schema>;
 export type DiscordStateData = z.infer<typeof discordStates.schema>;
 export type DiscordProofData = z.infer<typeof discordProofs.schema>;
 export type DiscordAskedData = z.infer<typeof discordAsked.schema>;
+export type DiscordRouteData = z.infer<typeof discordRoutes.schema>;
+export type DiscordPostData = z.infer<typeof discordPosts.schema>;

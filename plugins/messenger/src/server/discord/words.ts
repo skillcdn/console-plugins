@@ -3,7 +3,7 @@
 // what a server's keeper reads of a problem; and what Discord shows, the proof asked of a bot in
 // the workspace's language and an answer to `/link` in the language Discord says its reader reads.
 // A Korean sentence that carries a name takes its particle from the console's helpers.
-import { asObject, asSubject } from "@skillcdn/console/plugin";
+import { asObject, asSubject, asTopic } from "@skillcdn/console/plugin";
 import type { DiscordStep } from "../../shared/contracts.js";
 import type { AppProblem, ServerProblem } from "./records.js";
 import type { RoleStanding } from "./roles.js";
@@ -33,6 +33,9 @@ export interface DiscordWords {
     readonly rolesAlike: string;
     readonly notTextChannel: (id: string) => string;
     readonly channelSilent: string;
+    readonly unknownChannel: (id: string) => string;
+    readonly openChannel: (name: string) => string;
+    readonly appOnly: string;
     readonly noAgentRole: string;
     readonly waitsAlready: (name: string) => string;
     readonly stillConnected: (name: string) => string;
@@ -144,6 +147,11 @@ const EN: DiscordWords = {
     notTextChannel: (id) => `${id} is no text channel of that server the bot can see.`,
     channelSilent:
       "The bot may not write in that channel: allow it to there at Discord, or name another.",
+    unknownChannel: (id) =>
+      `The bot sees no text channel ${id} there: name one by its id, of a server an administrator accepted.`,
+    openChannel: (name) =>
+      `Everyone in the server reads #${name}, those the console does not know among them: say --open where they may all read who is on leave, or name a channel only your people see.`,
+    appOnly: "At Discord a channel is told under the app's name alone: leave --as out.",
     noAgentRole:
       "The server names no role for agent accounts yet: say one with --agent-role first.",
     waitsAlready: (name) =>
@@ -316,6 +324,11 @@ const KO: DiscordWords = {
     notTextChannel: (id) => `${asSubject(id)} 그 서버에서 봇이 볼 수 있는 텍스트 채널이 아닙니다.`,
     channelSilent:
       "봇이 글을 쓸 수 없는 채널입니다. Discord에서 봇에게 권한을 주거나 다른 채널을 지정하세요.",
+    unknownChannel: (id) =>
+      `봇이 볼 수 있는 텍스트 채널 중에 ${asSubject(id)} 없습니다. 관리자가 수락한 서버의 채널을 ID로 지정하세요.`,
+    openChannel: (name) =>
+      `${asTopic(`#${name}`)} 서버에 있는 모두가 읽는 채널이라, 콘솔이 모르는 사람도 볼 수 있습니다. 누가 쉬는지 모두가 읽어도 되면 --open을 붙이고, 아니면 구성원만 보는 채널을 지정하세요.`,
+    appOnly: "Discord 채널에는 앱 이름으로만 올릴 수 있습니다. --as를 빼세요.",
     noAgentRole: "이 서버에 에이전트 계정용 역할이 아직 없습니다. 먼저 --agent-role로 지정하세요.",
     waitsAlready: (name) =>
       `${asSubject(name)} 아직 수락되지 않아 연결 해제할 것이 없습니다. 봇을 내보내려면 --leave를 쓰세요.`,

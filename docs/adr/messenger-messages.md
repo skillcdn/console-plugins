@@ -50,6 +50,15 @@ Rejected: a choice on the route or in the messenger's settings, by which whoever
 telling where an older HR does not say, which tells what HR may keep.
 Spec: [messenger's routes-and-leave.md](../../plugins/messenger/docs/routes-and-leave.md), "Tell the channels of approved leave"; [hr's contract.md](../../plugins/hr/docs/contract.md), "Calls"; [conventions.md](../guide/conventions.md), "Who reads what".
 
+## ADR-0037: At Discord a request has no thread, and an open channel is told only where someone said so
+
+What HR says of one request goes at Discord to each person alone: a decision to whoever answers it, what became of the request to whoever asked, each in a direct message.
+A route to a channel that everyone in the server reads is refused until whoever writes it says that they may all read it, and the channel is asked again before each telling, so that one opened since is told nothing.
+Why: a Slack workspace is an organization's own, where a Discord server lets in whoever holds an invite, and whoever keeps it reads every channel and private thread in it; a leave and its reason are the person's and their deciders'.
+Rejected: a private thread for each request, which the server's administrators read; a group conversation, which a bot opens for nobody; an open channel told with a warning beside it, since what a channel was told is not taken back;
+refusing an open channel whatever is said, which leaves a server that is the organization's alone without the channel its people read.
+Spec: [messenger's routes-and-leave.md](../../plugins/messenger/docs/routes-and-leave.md), "Say which kinds go to which channel", "Tell whoever asked, at Discord" and "Tell the channels of approved leave".
+
 ## ADR-0023: A message that asks a decision carries its answers, and no button that turns its kind off
 
 A message of a member's own work carries a button that turns off, for Slack, what let it through, answered within the press (ADR-0011), and a link to the page that chooses.

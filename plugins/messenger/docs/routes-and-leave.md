@@ -1,7 +1,7 @@
 # Routes and leave
 
-A page of the messenger's design, whose rows are in the [README](../README.md#the-design): the routes of a plugin's events to channels, and HR's leave in Slack, its shortcut and forms, the thread of a request, the channels told of approved leave, and what the messenger reads of HR.
-Read it before you change `route`, `unroute`, `routes`, `channels`, the Routes page, the endpoint `slack` where it serves leave, the hooks on HR's events or the module `src/server/integrations/hr/`.
+A page of the messenger's design, whose rows are in the [README](../README.md#the-design): the routes of a plugin's events to channels in Slack and at Discord, and HR's leave: its shortcut and forms in Slack, the thread of a request, whoever asked told at Discord, the channels told of approved leave, and what the messenger reads of HR.
+Read it before you change `route`, `unroute`, `routes`, `channels`, the Routes page, the endpoint `slack` where it serves leave, the hooks on HR's events, `src/server/discord/channels.ts` or the module `src/server/integrations/hr/`.
 
 ## Say which kinds go to which channel
 
@@ -11,11 +11,20 @@ Who starts it: the messenger role, on the Routes page.
 
 - The command `route`: a channel of the workspace named, which is needed where the app is in several, checked with `conversations.info` there:
   a private one the app is not in refused, and one shared with another organization in Slack, or being shared, refused (`shared_channel`) and not listed ([ADR-0026](../../../docs/adr/messenger-messages.md)); the channel reading the workspace's language unless said, else that of whoever adds the route.
-- The command `unroute`.
-- The query `routes`: each with its workspace and whether the app is installed there now.
-- The query `channels`: of a workspace.
+- The command `unroute`, of either messenger's.
+- The query `routes`: each with its messenger, its workspace or server and whether the app is installed there, or the server accepted, now.
+- The query `channels`: of a workspace, or of a Discord server by its id; with none named, the default workspace's, or where Slack is connected nowhere the one server's.
 
-Tests: `routes.test.ts`.
+A channel whose id is a number is Discord's, and the same command writes its route ([ADR-0037](../../../docs/adr/messenger-messages.md)):
+
+- It is asked of Discord and refused where the bot sees no such text channel (`unknown_channel`), its server is none the messenger knows (`unknown_server`) or waits for an administrator (`not_accepted`), or the bot may not write in it (`channel_silent`).
+- One that everyone in the server reads, by the permissions its overwrites leave to everyone's role, is refused (`open_channel`) until whoever writes the route says that they may (`--open`, or the box the page shows then), since a server lets in people the console does not know.
+- It is told under the app's name alone, a bot writing under no other: `--as person` is refused (`app_only`).
+- `channels` lists the text channels the bot sees and writes in, as Discord orders them, each with its category and whether everyone reads it (`private` where not), and never the agents' channel.
+
+On the Routes page workspaces and servers are one choice, shown where there are several, and the rest of the form follows what is chosen.
+
+Tests: `routes.test.ts`; `discord/channels.test.ts`, "a route to a channel at Discord" and "the channels of a server".
 
 ## The leave shortcut
 
@@ -82,6 +91,22 @@ The hooks `plugin:hr:leave-requested` and the seven after it, in one workspace: 
 
 Tests: `thread.test.ts`, "a request", "the steps", "the end of a request", "how many a request asks in Slack"; `ui.test.ts`, "a delivery's note of a step asked".
 
+## Tell whoever asked, at Discord
+
+Who starts it: the console, on HR's events.
+
+A request has no thread at Discord, where whoever keeps a server could read it ([ADR-0037](../../../docs/adr/messenger-messages.md)): a decision of it is asked in a direct message as any other is ([discord messages](discord-messages.md#which-messenger-tells-a-member)), and what became of it is said to whoever asked, in theirs, where they are told at Discord.
+
+- A step approved with the next one asked, the leave approved, rejected, sent back or cancelled, and a cancellation rejected: each in its own words, with its kind and days, who decided it where HR names someone, the note of a rejection or of one sent back, and the way to their own leave on HR's page; never their own reason.
+- It is an answer to what they asked, and follows their choice of those (`answered`), at once or in the day's message ([notices](notices.md#choose-what-of-it-reaches-one)).
+- The console's own notice of an HR decision answered is not sent on besides, where HR answers the messenger: it says a step was answered, and nothing of a request with several.
+- Nothing is said of what they did themselves, nor of leave recorded for them that asked nobody.
+- Whoever is told in Slack reads it in the request's thread, and not here.
+
+The delivery's line counts them (`told:1`) where no channel and no thread was written to, and says `nothing_there` where nobody was to be told.
+
+Tests: `discord/leave-told.test.ts`.
+
 ## Tell the channels of approved leave
 
 And strike it through when cancelled.
@@ -97,7 +122,13 @@ The routes of `hr:leave-approved` of the workspaces the app is installed in, eac
 A post already made stays as it was written.
 One cancelled after HR's setting changed is struck through as the setting is then, its kind said or left out as HR shows it at the cancellation.
 
-Tests: "the end of a request".
+At Discord by the same rules, under the app's name:
+
+- Told only of someone whose own account is linked there and who is in that server, whom it mentions and rings, and nobody else (`allowed_mentions`).
+- The channel is asked again first: one that everyone in the server came to read since is told nothing unless the route says they may (`open_channel` on the delivery's line), and one gone, closed to the bot or of a server nobody accepts any more, the same.
+- Each post is kept (`discord-posts`), so that a try again posts nowhere twice, and a cancellation strikes it through, ringing nobody, though its route was taken away since; one deleted there is done with.
+
+Tests: "the end of a request"; `discord/channels.test.ts`, "approved leave in a channel at Discord" and "cancelled leave in a channel at Discord".
 
 ## HR, as the messenger reads it
 

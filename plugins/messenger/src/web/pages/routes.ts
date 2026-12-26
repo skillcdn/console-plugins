@@ -1,24 +1,28 @@
-// The routes page: which kind goes to which channel of which workspace, in which language and under
-// whose name, with the way to take one away, and a form that adds one, its channels listed from
-// Slack for the workspace chosen.
+// The routes page: which kind goes to which channel of which workspace or Discord server, in which
+// language and under whose name, with the way to take one away, and a form that adds one, its
+// channels listed from Slack or Discord for the place chosen. A channel at Discord that everyone in
+// the server reads is saved only once it is said, in the form, that they may.
 import type { PluginFrame } from "@skillcdn/console/plugin/web";
 import {
   type ChannelView,
+  type DiscordStatus,
   LANGUAGES,
   type Language,
   languageOf,
+  type Messenger,
   ROUTE_AS,
   ROUTE_KINDS,
   type RouteAs,
   type RouteKind,
   type RouteView,
   type StatusReport,
-  type WorkspaceView,
 } from "../../shared/contracts.js";
 import {
   actions,
   button,
   callout,
+  check,
+  clear,
   columns,
   empty,
   errorBlock,
@@ -45,11 +49,45 @@ import {
 } from "../ui.js";
 import type { Words } from "../words.js";
 
+const MESSENGERS: Readonly<Record<Messenger, string>> = { slack: "Slack", discord: "Discord" };
+
+/** Where a route may go: a Slack workspace, or a Discord server an administrator accepted. */
+interface Place {
+  readonly id: string;
+  readonly name: string;
+  readonly messenger: Messenger;
+}
+
+function placesOf(status: StatusReport, discord: DiscordStatus | null): Place[] {
+  return [
+    ...status.workspaces.map(({ teamId, teamName }) => ({
+      id: teamId,
+      name: teamName ?? teamId,
+      messenger: "slack" as const,
+    })),
+    ...(discord?.servers ?? [])
+      .filter((server) => server.state === "connected")
+      .map(({ guildId, name }) => ({
+        id: guildId,
+        name: name ?? guildId,
+        messenger: "discord" as const,
+      })),
+  ];
+}
+
+/** A place where both messengers have some: two may go by one name. */
+const placeIn = (name: string, messenger: Messenger): string =>
+  `${name} · ${MESSENGERS[messenger]}`;
+
+const bothIn = (where: readonly { readonly messenger: Messenger }[]): boolean =>
+  new Set(where.map((one) => one.messenger)).size > 1;
+
 function routeRows(
   frame: PluginFrame,
   words: Words,
   routes: readonly RouteView[],
-  withWorkspace: boolean,
+  withPlace: boolean,
+  both: boolean,
 ): HTMLTableRowElement[] {
   const w = words.routes;
   return routes.map((route) => {
@@ -64,13 +102,12 @@ function routeRows(
     );
     const cellContent = document.createElement("span");
     cellContent.append(remove, status);
-    const where = route.connected
-      ? (route.teamName ?? route.teamId)
-      : `${route.teamName ?? route.teamId} (${w.workspaceGone})`;
+    const place = route.teamName ?? route.teamId;
+    const where = both ? placeIn(place, route.messenger) : place;
     return row([
       w.kinds[route.kind],
       `#${route.channelName}`,
-      ...(withWorkspace ? [where] : []),
+      ...(withPlace ? [route.connected ? where : `${where} (${w.placeGone})`] : []),
       words.languages[route.language],
       w.asNames[route.as],
       cellContent,
@@ -82,14 +119,20 @@ function addForm(
   frame: PluginFrame,
   words: Words,
   language: Language,
-  workspaces: readonly WorkspaceView[],
+  places: readonly Place[],
 ): HTMLElement {
-  const connected = workspaces.length > 0;
-  const workspace = select(
-    workspaces.map((found) => ({ value: found.teamId, label: found.teamName ?? found.teamId })),
-    workspaces[0]?.teamId,
-  );
   const w = words.routes;
+  const connected = places.length > 0;
+  const both = bothIn(places);
+  const where = select(
+    places.map((place) => ({
+      value: place.id,
+      label: both ? placeIn(place.name, place.messenger) : place.name,
+    })),
+    places[0]?.id,
+  );
+  const chosen = () => places.find((place) => place.id === where.value) ?? null;
+  const atDiscord = () => chosen()?.messenger === "discord";
   const kind = select(
     ROUTE_KINDS.map((value) => ({ value, label: w.kinds[value] })),
     ROUTE_KINDS[0],
@@ -98,40 +141,71 @@ function addForm(
   kind.addEventListener("change", () => {
     kindHint.textContent = w.kindHints[kind.value as RouteKind] ?? "";
   });
-  const channel = select([{ value: "", label: connected ? w.channelPick : w.connectFirst }], "");
-  channel.disabled = true;
   const said = statusLine("add");
-  // The channels are Slack's to list, of the workspace chosen: before Slack is connected there are
-  // none to ask for.
+  let channel = select([]);
+  let channelRow: HTMLElement = field(w.channel, channel);
+  let channels: readonly ChannelView[] = [];
+  // Everyone in a Discord server reads a channel nobody closed to them, whoever the console does
+  // not know among them: that they may read of someone's leave is said by a person, of this channel.
+  const open = () =>
+    atDiscord() && channels.some((one) => one.id === channel.value && !one.private);
+  let mayRead = check(w.openMay, false);
+  let warning = callout(w.open.title, w.open.body, "warning", mayRead.node);
+  const drawWarning = () => {
+    mayRead = check(w.openMay, false);
+    const next = callout(w.open.title, w.open.body, "warning", mayRead.node);
+    next.hidden = !open();
+    warning.replaceWith(next);
+    warning = next;
+  };
+  const drawChannels = (first: string) => {
+    channel = select(
+      [
+        { value: "", label: first },
+        ...channels.map((found) => ({
+          value: found.id,
+          label: `#${found.name}${
+            atDiscord()
+              ? found.private
+                ? ""
+                : ` (${w.channelOpen})`
+              : found.private
+                ? ` (${w.channelPrivate})`
+                : ""
+          }`,
+          ...(found.category === null ? {} : { group: found.category }),
+        })),
+      ],
+      "",
+    );
+    channel.disabled = channels.length === 0;
+    channel.addEventListener("change", drawWarning);
+    const next = field(w.channel, channel, atDiscord() ? w.channelMissing : undefined);
+    channelRow.replaceWith(next);
+    channelRow = next;
+    drawWarning();
+  };
+  // The channels are the messenger's to list, of the place chosen: before one is connected there
+  // are none to ask for.
   const listChannels = () => {
-    channel.disabled = true;
+    const asked = where.value;
+    channels = [];
+    drawChannels(w.channelPick);
     void frame
-      .query("channels", { workspace: workspace.value })
+      .query("channels", { workspace: asked })
       .then((answer) => {
-        const channels = answer as readonly ChannelView[];
-        channel.replaceChildren();
-        const first = document.createElement("option");
-        first.value = "";
-        first.textContent = channels.length === 0 ? w.noChannels : w.channelPick;
-        channel.append(first);
-        for (const found of channels) {
-          const option = document.createElement("option");
-          option.value = found.id;
-          option.textContent = found.private
-            ? `#${found.name} (${w.channelPrivate})`
-            : `#${found.name}`;
-          channel.append(option);
+        // Another place may have been chosen while this one's were read.
+        if (where.value === asked) {
+          channels = answer as readonly ChannelView[];
+          drawChannels(channels.length === 0 ? w.noChannels : w.channelPick);
         }
-        channel.disabled = channels.length === 0;
       })
       .catch((error: unknown) => {
-        say(said, errorText(error, words), "error");
+        if (where.value === asked) {
+          say(said, errorText(error, words), "error");
+        }
       });
   };
-  if (connected) {
-    listChannels();
-    workspace.addEventListener("change", listChannels);
-  }
   const languages = pills<Language>(
     LANGUAGES.map((value) => ({ value, label: words.languages[value] })),
     language,
@@ -142,16 +216,36 @@ function addForm(
     "person",
     w.as,
   );
+  // A bot writes at Discord under its own name alone, so that there is nothing to choose there.
+  const asChosen = group(w.as, as.node);
+  const asBot = group(w.as, muted(w.asAtDiscord));
+  const drawPlace = () => {
+    asChosen.hidden = atDiscord();
+    asBot.hidden = !atDiscord();
+  };
+  drawPlace();
+  if (connected) {
+    listChannels();
+    where.addEventListener("change", () => {
+      clear(said);
+      drawPlace();
+      listChannels();
+    });
+  } else {
+    drawChannels(w.connectFirst);
+  }
   const submit = submitButton(w.save);
-  // Before Slack is connected, the form shows what a route is, and saves nothing.
+  // Before a messenger is connected, the form shows what a route is, and saves nothing.
   submit.disabled = !connected;
   const node = form(
     field(w.kind, kind),
     kindHint,
-    ...(workspaces.length > 1 ? [field(w.workspace, workspace)] : []),
-    field(w.channel, channel),
+    ...(places.length > 1 ? [field(both || atDiscord() ? w.place : w.workspace, where)] : []),
+    channelRow,
+    warning,
     group(w.language, languages.node),
-    group(w.as, as.node),
+    asChosen,
+    asBot,
     actions(submit),
     said,
   );
@@ -160,12 +254,16 @@ function addForm(
       say(said, w.channelPick, "error");
       return;
     }
+    if (open() && !mayRead.checked()) {
+      say(said, w.openFirst, "error");
+      return;
+    }
     await runCommand(frame, submit, said, words, "route", {
-      workspace: workspace.value,
+      workspace: where.value,
       channel: channel.value,
       kind: kind.value,
       language: languages.value(),
-      as: as.value(),
+      ...(atDiscord() ? { open: open() } : { as: as.value() }),
     });
   });
   return panel(w.add, node);
@@ -182,10 +280,13 @@ export async function renderRoutes(
   const draw = sequenced(async (fresh) => {
     let routes: readonly RouteView[];
     let status: StatusReport;
+    let discord: DiscordStatus | null;
     try {
-      [routes, status] = await Promise.all([
+      [routes, status, discord] = await Promise.all([
         frame.query("routes") as Promise<readonly RouteView[]>,
         frame.query("status") as Promise<StatusReport>,
+        // Slack's routes are kept without it: what is wrong at Discord is the Connection page's.
+        (frame.query("discord-status") as Promise<DiscordStatus>).catch(() => null),
       ]);
     } catch (error) {
       node.replaceChildren(errorBlock(error, words));
@@ -194,16 +295,19 @@ export async function renderRoutes(
     if (!fresh()) {
       return;
     }
-    const connected = status.workspaces.length > 0;
-    // The workspace of each route is said where there is more than one to tell apart.
-    const withWorkspace = status.workspaces.length > 1 || routes.some((route) => !route.connected);
+    const places = placesOf(status, discord);
+    // Where each route goes is said where there is more than one place to tell apart.
+    const withPlace = places.length > 1 || routes.some((route) => !route.connected);
+    const both = bothIn([...places, ...routes]);
     const parts: HTMLElement[] = [pageHead(w.title, w.lead)];
-    // The routes there are lead, under the note that Slack is not connected, as every page's note
+    // The routes there are lead, under the note that no messenger is connected, as every page's note
     // stands at the top of its main column; the form that adds one stands beside them.
     parts.push(
       columns(
         [
-          ...(connected ? [] : [callout(w.notConnected.title, w.notConnected.body, "warning")]),
+          ...(places.length > 0
+            ? []
+            : [callout(w.notConnected.title, w.notConnected.body, "warning")]),
           panel(
             w.list,
             routes.length === 0
@@ -212,12 +316,18 @@ export async function renderRoutes(
                   [
                     w.kind,
                     w.channel,
-                    ...(withWorkspace ? [w.workspace] : []),
+                    ...(withPlace
+                      ? [
+                          routes.some((one) => one.messenger === "discord") || both
+                            ? w.place
+                            : w.workspace,
+                        ]
+                      : []),
                     w.language,
                     w.as,
                     "",
                   ],
-                  routeRows(frame, words, routes, withWorkspace),
+                  routeRows(frame, words, routes, withPlace, both),
                 ),
           ),
         ],
@@ -226,7 +336,7 @@ export async function renderRoutes(
             frame,
             words,
             status.workspaceLanguage ?? languageOf(frame.context.language),
-            status.workspaces,
+            places,
           ),
         ],
       ),

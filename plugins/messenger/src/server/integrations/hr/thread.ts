@@ -9,6 +9,9 @@
 // workspace (ADR-0014): the one the request was made in, else the first the person has an account
 // in, the default first; a decider who has no account there is asked directly in a workspace they
 // have one in; a channel is told only of someone who has an account in its workspace.
+// At Discord a request has no thread, which whoever keeps a server could read: there a decision is
+// asked and what became of the request is said in a direct message (`notices.ts`), and the
+// channels a route names there are told as Slack's are (`discord/channels.ts`).
 import {
   type HookHandler,
   type OtherPlugin,
@@ -26,6 +29,14 @@ import {
   type ThreadData,
   threads,
 } from "../../collections.js";
+import { DiscordError } from "../../discord/api.js";
+import {
+  strikeInChannels,
+  type ToldThere,
+  tellChannels as tellThere,
+} from "../../discord/channels.js";
+import { discordSends } from "../../discord/direct.js";
+import { tellOfLeave } from "../../notices.js";
 import { languageOfPerson } from "../../people.js";
 import { channelNow, sharedOutside } from "../../routes.js";
 import { bot, isTokenGone, SlackError, slack, textOf } from "../../slack/api.js";
@@ -61,6 +72,7 @@ import {
   hrGranted,
   hrOf,
   type LeaveKind,
+  type LeaveOutcome,
   nameIn,
   type RequestView,
   readKinds,
@@ -657,6 +669,21 @@ function lastApprover(view: RequestView): HrPerson | null {
   return done.at(-1)?.approvedBy.at(-1) ?? view.decidedBy;
 }
 
+/** Who is out and when, the person as they are named where it is said, as a message's markup. */
+function outLine(telling: Telling, language: Language, name: string): string {
+  const kind = telling.view.typeShown === true ? safe(kindNameOf(telling, language)) : null;
+  return serverWords(language).channel.theirs(name, safe(spanText(telling, language)), kind);
+}
+
+/** An approved leave as the channels at Discord are told of it, by the same rules as Slack's. */
+const outThere = (telling: Telling): ToldThere => ({
+  kind: "hr:leave-approved",
+  plugin: HR,
+  thing: telling.view.id,
+  personId: telling.view.person.id,
+  line: (language, name) => outLine(telling, language, name),
+});
+
 /**
  * The line a channel reads of an approved leave, in the route's language and under its name. A
  * channel is colleagues, so the kind is said only where HR shows it to them (ADR-0020), and who
@@ -679,11 +706,7 @@ function channelLine(
         }
       : {
           // Mentioned in the channel, which tells them their leave was told there.
-          markup: words.channel.theirs(
-            named(telling, person, data.teamId),
-            safe(span),
-            kind === null ? null : safe(kind),
-          ),
+          markup: outLine(telling, data.language, named(telling, person, data.teamId)),
           text: words.channel.theirs(clean(nameOf(person), 200), span, kind),
         };
   const blocks: Block[] = [section(struck ? strike(said.markup) : said.markup)];
@@ -842,10 +865,12 @@ async function tell(telling: Telling, event: LeaveEvent): Promise<string> {
         return "approved_unshown";
       }
       const told = await tellChannels(telling, thread);
+      const there = await tellThere(ctx, outThere(telling));
       await ctx.records(threads).update(told.thread.id, { state: "approved" });
-      return told.failed.length > 0
-        ? `approved_partly:${told.failed.join(", ")}`
-        : `approved:${told.thread.data.posts.length}`;
+      const failed = [...told.failed, ...there.failed];
+      return failed.length > 0
+        ? `approved_partly:${failed.join(", ")}`
+        : `approved:${told.thread.data.posts.length + there.done}`;
     }
     case "leave-rejected":
     case "leave-returned": {
@@ -938,11 +963,13 @@ async function tell(telling: Telling, event: LeaveEvent): Promise<string> {
           refused.push(`${name}: ${error.code}`);
         }
       }
-      await ctx.records(threads).update(closed.id, { state: "cancelled" });
       const struck = closed.data.posts.length - refused.length;
+      const there = await strikeInChannels(ctx, outThere(telling));
+      refused.push(...there.failed);
+      await ctx.records(threads).update(closed.id, { state: "cancelled" });
       return refused.length > 0
         ? `cancelled_partly:${refused.join(", ")}`
-        : `cancelled:${struck + (closed.data.rootTs === null ? 0 : 1)}`;
+        : `cancelled:${struck + there.done + (closed.data.rootTs === null ? 0 : 1)}`;
     }
     case "leave-kept": {
       const thread = await threadOf(ctx, view.id);
@@ -958,6 +985,68 @@ async function tell(telling: Telling, event: LeaveEvent): Promise<string> {
   }
 }
 
+/** What a telling answers of an event nothing was said of: nobody of it in Slack, or no thread. */
+const UNSAID = new Set(["nobody", "no_thread", "unshown"]);
+/** What it answers where channels hold it, whichever messenger they are in. */
+const IN_CHANNELS = /^(approved|cancelled)(_partly:|:[1-9])/;
+
+/**
+ * How an event went, for its delivery's line: as the telling says it, but for one that said
+ * nothing, or that speaks of a thread where Slack is connected nowhere and there is none. Of such a
+ * one, what went is what its person was told at Discord, if they were.
+ */
+function wentAs(
+  note: string,
+  told: boolean,
+  inSlack: boolean,
+): readonly ["sent" | "skipped", string] {
+  if (IN_CHANNELS.test(note) || (inSlack && !UNSAID.has(note))) {
+    return ["sent", note];
+  }
+  if (told) {
+    return ["sent", "told:1"];
+  }
+  return ["skipped", inSlack ? note : note.endsWith("unshown") ? "unshown" : "nothing_there"];
+}
+
+/** What each event comes to for whoever asked; none of what they did themselves, or waits yet. */
+const OUTCOMES: Readonly<Partial<Record<LeaveEvent, LeaveOutcome>>> = {
+  "leave-advanced": "advanced",
+  "leave-approved": "approved",
+  "leave-rejected": "rejected",
+  "leave-returned": "returned",
+  "leave-cancelled": "cancelled",
+  "leave-kept": "kept",
+};
+
+/**
+ * Tells whoever asked for the leave what became of it, where they are told at Discord, whose
+ * thread in Slack says it to them otherwise; whether they were told. Leave recorded as approved
+ * asked nobody anything, and its person is told nothing of it, as in Slack.
+ */
+async function tellPerson(telling: Telling, event: LeaveEvent): Promise<boolean> {
+  const { ctx, view } = telling;
+  const outcome = OUTCOMES[event];
+  if (outcome === undefined || (outcome === "approved" && view.request.decisionId === null)) {
+    return false;
+  }
+  const by =
+    outcome === "advanced"
+      ? lastApprover(view)
+      : outcome === "approved"
+        ? (view.decidedBy ?? lastApprover(view))
+        : outcome === "rejected" || outcome === "returned"
+          ? view.decidedBy
+          : null;
+  return tellOfLeave(ctx, {
+    personId: view.person.id,
+    outcome,
+    by: by === null ? null : { id: by.id, name: clean(nameOf(by), 200) },
+    note: outcome === "rejected" || outcome === "returned" ? view.request.note : null,
+    titleIn: (language) => `${kindNameOf(telling, language)}, ${spanText(telling, language)}`,
+  });
+}
+
 function eventOf(kind: string): LeaveEvent | null {
   const name = kind.startsWith(`plugin:${HR}:`) ? kind.slice(`plugin:${HR}:`.length) : kind;
   return (LEAVE_EVENTS as readonly string[]).includes(name) ? (name as LeaveEvent) : null;
@@ -970,6 +1059,9 @@ function eventOf(kind: string): LeaveEvent | null {
 function describe(error: unknown): string {
   if (error instanceof SlackError) {
     return `slack:${error.code}`;
+  }
+  if (error instanceof DiscordError) {
+    return `discord:${error.word}`;
   }
   const code = refusalCode(error);
   if (code === "rate_limited") {
@@ -1009,7 +1101,7 @@ export async function onLeaveEvent(ctx: PluginContext, event: PluginHookEvent): 
     return;
   }
   const connected = await connectionsOf(ctx);
-  if (connected.length === 0) {
+  if (connected.length === 0 && !(await discordSends(ctx))) {
     await deliver(ctx, event, "skipped", "not_connected", requestId);
     return;
   }
@@ -1068,9 +1160,9 @@ export async function onLeaveEvent(ctx: PluginContext, event: PluginHookEvent): 
         : ((await appOf(ctx))?.data.language ?? "en"),
     };
     const note = await tell(telling, leaveEvent);
-    // Nobody of it in Slack, or the end of what was never told there: nothing was sent.
-    const unsaid = note === "nobody" || note === "no_thread" || note === "unshown";
-    await deliver(ctx, event, unsaid ? "skipped" : "sent", note, requestId);
+    const told = await tellPerson(telling, leaveEvent);
+    const [outcome, line] = wentAs(note, told, connected.length > 0);
+    await deliver(ctx, event, outcome, line, requestId);
   } catch (error) {
     await deliver(ctx, event, "failed", describe(error), requestId, said);
     throw error;

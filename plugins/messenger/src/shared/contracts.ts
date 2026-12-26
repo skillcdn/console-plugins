@@ -211,23 +211,33 @@ export interface StatusReport {
 
 export interface RouteView {
   readonly id: string;
+  readonly messenger: Messenger;
   readonly kind: RouteKind;
-  /** The workspace the channel is in, and whether the app is installed there now. */
+  /**
+   * The Slack workspace or the Discord server the channel is in, and whether the app is installed
+   * there, or an administrator's acceptance of the server stands, now.
+   */
   readonly teamId: string;
   readonly teamName: string | null;
   readonly connected: boolean;
   readonly channelId: string;
   readonly channelName: string;
   readonly language: Language;
+  /** At Discord the app's always: a bot writes there under nobody else's name. */
   readonly as: RouteAs;
+  /** Whether it was said that everyone in the server may read it, of a channel at Discord. */
+  readonly open: boolean;
 }
 
 export interface ChannelView {
   readonly id: string;
   readonly name: string;
+  /** In Slack a private channel; at Discord one that not everyone in the server reads. */
   readonly private: boolean;
   /** Whether the app is in it: a private channel takes posts only then, a public one always. */
   readonly member: boolean;
+  /** The category it stands under at Discord; null in Slack, and where it stands under none. */
+  readonly category: string | null;
 }
 
 /**
@@ -279,6 +289,8 @@ export const NOTES = [
   "next_step",
   "approved",
   "approved_partly",
+  "approved_unshown",
+  "unshown",
   "rejected",
   "returned",
   "cancel_asked",
@@ -286,6 +298,7 @@ export const NOTES = [
   "cancelled_partly",
   "kept",
   "no_thread",
+  "nothing_there",
   "not_leave",
   "not_connected",
   "no_capability",

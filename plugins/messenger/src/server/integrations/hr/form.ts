@@ -14,6 +14,7 @@ import { type ServerWords, serverWords } from "../../words.js";
 import {
   type BalanceReport,
   type LeaveKind,
+  MY_LEAVE,
   nameIn,
   PARTS,
   type Part,
@@ -191,8 +192,6 @@ export const CANCEL_FORM = "leave-cancel";
 export const CANCEL_PRESS = "cancel";
 /** How many of one's upcoming leave the form lists, the nearest first. */
 const UPCOMING_AT_MOST = 5;
-/** HR's page of one's own leave, where every request is. */
-const MY_LEAVE = "/plugins/hr/leave";
 
 /** One leave in a line: its kind, its days, where it stands. */
 function leaveLine(request: RequestView, kinds: readonly LeaveKind[], language: string): string {

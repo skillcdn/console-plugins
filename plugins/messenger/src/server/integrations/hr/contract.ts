@@ -22,6 +22,19 @@ export const HR_VERSIONS = ">=0.11.0 <0.12.0";
 /** The role the messenger asks of HR, to read a request whole for its thread. */
 export const HR_ROLE = "hr";
 export const HR_CAPABILITY = `plugins:${HR}`;
+/** HR's page of one's own leave on the console, where every request is. */
+export const MY_LEAVE = "/plugins/hr/leave";
+
+/** What can become of a leave one asked for, as whoever asked is told of it. */
+export const LEAVE_OUTCOMES = [
+  "advanced",
+  "approved",
+  "rejected",
+  "returned",
+  "cancelled",
+  "kept",
+] as const;
+export type LeaveOutcome = (typeof LEAVE_OUTCOMES)[number];
 
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const personBrief = z.object({

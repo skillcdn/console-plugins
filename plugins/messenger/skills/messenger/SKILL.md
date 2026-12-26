@@ -29,8 +29,8 @@ One app is installed in each Slack workspace that takes it, so that a console ho
 | Uninstall the app from one workspace; or from all and delete it, to start again | `console plugin messenger disconnect [--workspace <id>]` |
 | Match people to their Slack accounts by email now: everyone, or one person | `console plugin messenger match [--person <login>] [--workspace <id>]` |
 | See who is matched, and why the others are not | `console plugin messenger people [--state no_email|no_account|not_checked|matched] [--workspace <id>] [--limit <n>]` |
-| List a workspace's channels a route may name | `console plugin messenger channels [--search "<words>"] [--workspace <id>]` |
-| Send a kind of event to a channel | `console plugin messenger route <channel> [--kind hr:leave-approved] [--language en|ko] [--as person|app] [--workspace <id>]` |
+| List the channels a route may name, of a Slack workspace or, by its server id, of Discord | `console plugin messenger channels [--search "<words>"] [--workspace <id>]` |
+| Send a kind of event to a channel | `console plugin messenger route <channel> [--kind hr:leave-approved] [--language en|ko] [--as person|app] [--workspace <id>] [--open]` |
 | List the routes | `console plugin messenger routes` |
 | Take a route away | `console plugin messenger unroute <id>` |
 | Read what was sent, passed over or failed | `console plugin messenger activity [--outcome sent|skipped|failed] [--limit <n>]` |
@@ -74,6 +74,7 @@ One app is installed in each Slack workspace that takes it, so that a console ho
    `channels` lists the channels; `route <channel>` sends approved leave there.
    A private channel takes posts only once someone invites the app to it in Slack.
    A channel shared with another organization in Slack is refused (`shared_channel`), and one shared since its route was written is passed over, which `activity` says.
+   A channel of a Discord server is named the same way, by its own id: the skill `discord` says what is different there.
 
 ## Several workspaces
 
@@ -103,11 +104,11 @@ Each workspace's routes and accounts come back when the app is installed there a
 
 ## When a message did not go out
 
-- `activity --outcome failed` says what Slack or the console answered, and `activity --outcome skipped` why an event was passed over: Slack not connected, HR's api off, the role not granted, nobody in Slack to tell.
+- `activity --outcome failed` says what Slack or the console answered, and `activity --outcome skipped` why an event was passed over: Slack not connected, HR's api off, the role not granted, nobody in Slack or at Discord to tell.
   A line says when, of which kind, how it went and why, and never whose it was, which project's or what it was about: whoever keeps the messenger need not see them.
   Which task or decision one failed on is an administrator's to look up (`console plugin messenger records deliveries`).
 - Someone gets nothing: `people` says whether they are matched, and in which workspaces; a person with no email in the console, or with another address in Slack, is not.
-  A channel is told only of people with an account in its workspace.
+  A channel is told only of people with an account in its workspace, or linked at Discord and in its server, and only of leave HR's calendar shows to everyone.
 - Someone gets nothing of their own work, their tasks, decisions or agent accounts: the messenger sends on only what the console told them of, so the kind is on in the console's own settings first, which are theirs (`console notify`, or a task's bell), and not kept out of Slack by them (`console plugin messenger notices`, theirs too).
   A person who chose nothing in the console is told of their agent accounts, the decisions addressed to them and the tasks up for their verdict, with the verdict on their own.
   An agent account is sent nothing here: the console wakes it itself.

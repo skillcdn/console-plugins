@@ -39,6 +39,7 @@ import {
   threads,
 } from "./collections.js";
 import { brokenInSlack, keepDisconnected } from "./disconnected.js";
+import { discordRoutes } from "./discord/records.js";
 import { type Chosen, chosenOf, handleOf, manifestRefusal } from "./identity.js";
 import { HR, HR_ROLE, HR_VERSIONS, hrState, refusalCode } from "./integrations/hr/contract.js";
 import { chosenWorkspace, namedWorkspace, withoutEmail, workspaceArg } from "./matching.js";
@@ -1056,7 +1057,9 @@ export const status = defineQuery({
       installUntil = latest.until;
     }
     const hr = await hrState(ctx);
-    const routeCount = await ctx.records(routes).aggregate({ count: true });
+    const routeCounts = await Promise.all(
+      [routes, discordRoutes].map((kept) => ctx.records(kept.name).aggregate({ count: true })),
+    );
     const failed = await ctx.records(deliveries).aggregate({
       where: {
         outcome: "failed",
@@ -1069,7 +1072,7 @@ export const status = defineQuery({
       .filter((grant) => grant.plugin === HR)
       .map((grant) => grant.role);
     const noEmail = await withoutEmail(ctx).catch(() => 0);
-    const routeTotal = routeCount[0]?.count ?? 0;
+    const routeTotal = routeCounts.reduce((sum, [found]) => sum + (found?.count ?? 0), 0);
     const next = nextStep({
       address: addressState(workspace.url) === "ok",
       token: secrets.slackConfigToken.set,

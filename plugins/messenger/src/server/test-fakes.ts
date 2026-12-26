@@ -568,6 +568,8 @@ export const CATEGORY = "400000000000000003";
 export const SECRET_CHANNEL = "400000000000000004";
 export const NEWS_CHANNEL = "400000000000000005";
 export const VOICE_CHANNEL = "400000000000000006";
+/** A channel the organization's people alone see, the bot among them; in no list unless given. */
+export const TEAM_CHANNEL = "400000000000000007";
 /** What the plugin's bot is let in with: to see and write, to make channels and to give roles. */
 const BOT_MAY = String((1n << 10n) | (1n << 11n) | (1n << 4n) | (1n << 28n));
 /** Minsu's account at Discord, and the bot of the tests' agent account. */
@@ -682,7 +684,11 @@ function partsOf(body: Uint8Array, type: string): SentWithFiles {
 /** A Discord for a test: the routes it gives, the usual answers for the rest, every call kept. */
 export function fakeDiscord(
   given: Readonly<Record<string, (call: DiscordCall) => DiscordReply>> = {},
-  options: { readonly sealed?: Readonly<Record<string, SealOutcome>> } = {},
+  options: {
+    readonly sealed?: Readonly<Record<string, SealOutcome>>;
+    /** Whether the server has the channel its people alone see (`TEAM_CHANNEL`). */
+    readonly team?: boolean;
+  } = {},
 ) {
   const calls: DiscordCall[] = [];
   let counter = 0;
@@ -712,6 +718,29 @@ export function fakeDiscord(
     permission_overwrites: [],
     ...more,
   });
+  const channelsOf = (everyone: string) => [
+    { id: CATEGORY, type: 4, name: "Work", position: 0 },
+    channel(NEWS_CHANNEL, "news", 1, {
+      // Everyone reads it, and nobody writes there but whoever is let to.
+      permission_overwrites: [{ id: everyone, type: 0, allow: "0", deny: "2048" }],
+    }),
+    channel(SECRET_CHANNEL, "secret", 2, {
+      permission_overwrites: [{ id: everyone, type: 0, allow: "0", deny: "1024" }],
+    }),
+    channel(VOICE_CHANNEL, "standup", 3, { type: 2 }),
+    channel(ENTRANCE, "general", 0, { parent_id: null }),
+    ...(options.team === true
+      ? [
+          channel(TEAM_CHANNEL, "team", 4, {
+            permission_overwrites: [
+              { id: everyone, type: 0, allow: "0", deny: "1024" },
+              { id: MEMBER_ROLE, type: 0, allow: "1024", deny: "0" },
+              { id: DISCORD_BOT, type: 1, allow: "3072", deny: "0" },
+            ],
+          }),
+        ]
+      : []),
+  ];
   const usual: Record<string, (call: DiscordCall) => DiscordReply> = {
     "GET /applications/@me": () => ({
       body: {
@@ -745,23 +774,7 @@ export function fakeDiscord(
         role(HIGH_ROLE, "founders", "1024", 6),
       ],
     }),
-    "GET /guilds/:id/channels": (call) => {
-      const everyone = call.ids[0] ?? GUILD;
-      return {
-        body: [
-          { id: CATEGORY, type: 4, name: "Work", position: 0 },
-          channel(NEWS_CHANNEL, "news", 1, {
-            // Everyone reads it, and nobody writes there but whoever is let to.
-            permission_overwrites: [{ id: everyone, type: 0, allow: "0", deny: "2048" }],
-          }),
-          channel(SECRET_CHANNEL, "secret", 2, {
-            permission_overwrites: [{ id: everyone, type: 0, allow: "0", deny: "1024" }],
-          }),
-          channel(VOICE_CHANNEL, "standup", 3, { type: 2 }),
-          channel(ENTRANCE, "general", 0, { parent_id: null }),
-        ],
-      };
-    },
+    "GET /guilds/:id/channels": (call) => ({ body: channelsOf(call.ids[0] ?? GUILD) }),
     "GET /guilds/:id/members/:id": (call) => ({
       body: { user: { id: call.ids[1] }, roles: [...holding(call.ids[1] ?? "", call.ids[0])] },
     }),
@@ -771,7 +784,13 @@ export function fakeDiscord(
     "PUT /applications/:id/guilds/:id/commands": () => ({ body: [] }),
     "PUT /guilds/:id/members/:id/roles/:id": () => ({ status: 204 }),
     "DELETE /guilds/:id/members/:id/roles/:id": () => ({ status: 204 }),
-    "GET /channels/:id": (call) => ({ body: { id: call.ids[0], type: 0, guild_id: GUILD } }),
+    "GET /channels/:id": (call) => ({
+      body: channelsOf(GUILD).find((one) => one.id === call.ids[0]) ?? {
+        id: call.ids[0],
+        type: 0,
+        guild_id: GUILD,
+      },
+    }),
     "POST /guilds/:id/channels": (call) => ({
       body: { id: AGENTS_CHANNEL, type: 0, guild_id: call.ids[0] },
     }),

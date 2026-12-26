@@ -210,18 +210,27 @@ export interface Words {
     readonly kind: string;
     readonly channel: string;
     readonly workspace: string;
-    readonly workspaceGone: string;
+    /** Over a Slack workspace and a Discord server alike. */
+    readonly place: string;
+    readonly placeGone: string;
     readonly language: string;
     readonly as: string;
     readonly kinds: Readonly<Record<RouteKind, string>>;
     readonly kindHints: Readonly<Record<RouteKind, string>>;
     readonly asNames: Readonly<Record<RouteAs, string>>;
     readonly asHints: Readonly<Record<RouteAs, string>>;
+    readonly asAtDiscord: string;
     readonly remove: string;
     readonly add: string;
     readonly save: string;
     readonly channelPick: string;
     readonly channelPrivate: string;
+    /** Of a channel at Discord, that everyone in the server reads it. */
+    readonly channelOpen: string;
+    readonly channelMissing: string;
+    readonly open: Note;
+    readonly openMay: string;
+    readonly openFirst: string;
     readonly noChannels: string;
     readonly connectFirst: string;
     readonly saved: string;
@@ -620,15 +629,16 @@ const EN: Words = {
     title: "Routes",
     lead: "Which events go to which channel, in which language, under whose name.",
     notConnected: {
-      title: "Connect Slack first",
-      body: "A route names a channel of a workspace.",
+      title: "Connect Slack or Discord first",
+      body: "A route names a channel of a Slack workspace or of a Discord server.",
     },
     list: "Routes",
     none: "No route yet: nothing goes to a channel.",
     kind: "What",
     channel: "Channel",
     workspace: "Workspace",
-    workspaceGone: "Not installed now",
+    place: "Workspace or server",
+    placeGone: "Not connected now",
     language: "Language",
     as: "Under whose name",
     kinds: { "hr:leave-approved": "Leave, once approved" },
@@ -642,13 +652,23 @@ const EN: Words = {
         "In the person's name and picture, under the app's mark; the app's, naming them, where their account is not matched.",
       app: "Always the app's, naming the person.",
     },
+    asAtDiscord:
+      "The app's: a bot writes at Discord under no other name. The person is mentioned, and leave is told only of someone who linked an account and is in the server.",
     remove: "Remove",
     add: "Add a route",
     save: "Save the route",
     channelPick: "Choose a channel",
     channelPrivate: "private",
-    noChannels: "Slack lists no channel the app can post to.",
-    connectFirst: "Connect Slack to choose a channel",
+    channelOpen: "everyone reads it",
+    channelMissing: "A channel missing here is one the bot does not see or write in at Discord.",
+    open: {
+      title: "Everyone in the server reads this channel",
+      body: "Those the console does not know among them. A channel only your people see keeps who is on leave to them.",
+    },
+    openMay: "Everyone there may read who is on leave",
+    openFirst: "Say that everyone in the server may read it, or choose another channel.",
+    noChannels: "There is no channel the app can post to.",
+    connectFirst: "Connect Slack or Discord to choose a channel",
     saved: "Saved.",
   },
   people: {
@@ -856,8 +876,13 @@ const EN: Words = {
       thread: (passed) => `The conversation is begun and the step asked.${passedOver.en(passed)}`,
       nobody: () => "Nobody of this request is in Slack.",
       next_step: (passed) => `The step is closed and the next asked.${passedOver.en(passed)}`,
-      approved: (posts) => `Said in the thread; ${posts} channel posts.`,
-      approved_partly: (channels) => `Said in the thread; not posted to ${channels}.`,
+      approved: (posts) =>
+        `Said in the request's thread where it has one; ${posts === "1" ? "1 channel post" : `${posts} channel posts`}.`,
+      approved_partly: (channels) =>
+        `Said in the request's thread where it has one; not posted to ${channels}.`,
+      approved_unshown: () =>
+        "Said in the thread; no channel is told, since HR's calendar does not show it to everyone.",
+      unshown: () => "No channel is told: HR's calendar does not show it to everyone.",
       rejected: () => "The rejection is said in the thread.",
       returned: () => "The request sent back is said in the thread.",
       cancel_asked: (passed) => `The cancellation is asked in the thread.${passedOver.en(passed)}`,
@@ -865,6 +890,8 @@ const EN: Words = {
       cancelled_partly: (channels) => `Struck through; not in ${channels}.`,
       kept: () => "The leave kept is said in the thread.",
       no_thread: () => "Nothing was told of this request before.",
+      nothing_there: () =>
+        "Nothing to say of it at Discord: what waits for an answer is asked as a decision of its own.",
       not_leave: () => "Not an event the messenger tells.",
       not_connected: () => "No messenger is connected.",
       no_capability: () => "HR's api is not turned on for the messenger.",
@@ -1137,15 +1164,16 @@ const KO: Words = {
     title: "채널 알림",
     lead: "어떤 알림을 어느 채널에, 어느 언어로, 누구 이름으로 보낼지 정합니다.",
     notConnected: {
-      title: "먼저 Slack을 연결하세요",
-      body: "경로는 워크스페이스의 채널을 가리킵니다.",
+      title: "먼저 Slack이나 Discord를 연결하세요",
+      body: "경로는 Slack 워크스페이스나 Discord 서버의 채널을 가리킵니다.",
     },
     list: "경로",
     none: "아직 경로가 없어 채널로 가는 알림이 없습니다.",
     kind: "알림",
     channel: "채널",
     workspace: "워크스페이스",
-    workspaceGone: "지금은 설치되지 않음",
+    place: "워크스페이스·서버",
+    placeGone: "지금은 연결되지 않음",
     language: "언어",
     as: "누구 이름으로",
     kinds: { "hr:leave-approved": "승인된 휴가" },
@@ -1159,13 +1187,24 @@ const KO: Words = {
         "당사자의 이름과 사진으로, 앱 표시와 함께 올립니다. 계정이 연결되지 않은 사람은 앱 이름으로 올리고 본문에 이름을 적습니다.",
       app: "항상 앱 이름으로 올리고 본문에 이름을 적습니다.",
     },
+    asAtDiscord:
+      "앱 이름으로 올립니다. Discord의 봇은 다른 이름으로 글을 쓸 수 없습니다. 당사자는 본문에서 멘션하고, 계정을 연결하고 서버에 있는 사람의 휴가만 알립니다.",
     remove: "삭제",
     add: "경로 추가",
     save: "경로 저장",
     channelPick: "채널 선택",
     channelPrivate: "비공개",
+    channelOpen: "서버 전체 공개",
+    channelMissing:
+      "찾는 채널이 없으면 Discord에서 봇이 그 채널을 보고 글을 쓸 수 있게 허용하세요.",
+    open: {
+      title: "서버에 있는 모두가 읽는 채널입니다",
+      body: "콘솔이 모르는 사람도 볼 수 있습니다. 누가 쉬는지 구성원에게만 알리려면 구성원만 보는 채널을 고르세요.",
+    },
+    openMay: "누가 쉬는지 서버의 모두가 읽어도 됩니다",
+    openFirst: "서버의 모두가 읽어도 되는지 확인해 체크하거나, 다른 채널을 고르세요.",
     noChannels: "앱이 글을 올릴 수 있는 채널이 없습니다.",
-    connectFirst: "Slack을 연결하면 채널을 고를 수 있습니다",
+    connectFirst: "Slack이나 Discord를 연결하면 채널을 고를 수 있습니다",
     saved: "저장했습니다.",
   },
   people: {
@@ -1371,8 +1410,11 @@ const KO: Words = {
       thread: (passed) => `대화를 열고 결재를 요청했습니다.${passedOver.ko(passed)}`,
       nobody: () => "이 신청에 관련된 사람이 Slack에 없습니다.",
       next_step: (passed) => `결재 단계를 닫고 다음 단계를 요청했습니다.${passedOver.ko(passed)}`,
-      approved: (posts) => `스레드에 알리고 채널에 ${posts}건 올렸습니다.`,
-      approved_partly: (channels) => `스레드에 알렸지만 ${channels}에는 올리지 못했습니다.`,
+      approved: (posts) => `스레드가 있으면 알리고, 채널에 ${posts}건 올렸습니다.`,
+      approved_partly: (channels) => `스레드가 있으면 알렸지만, ${channels}에는 올리지 못했습니다.`,
+      approved_unshown: () =>
+        "스레드에 알렸습니다. HR 캘린더가 모두에게 보이지 않는 휴가라 채널에는 알리지 않습니다.",
+      unshown: () => "HR 캘린더가 모두에게 보이지 않는 휴가라 채널에 알리지 않습니다.",
       rejected: () => "반려를 스레드에 알렸습니다.",
       returned: () => "보완 요청을 스레드에 알렸습니다.",
       cancel_asked: (passed) => `취소 결재를 스레드에서 요청했습니다.${passedOver.ko(passed)}`,
@@ -1380,6 +1422,7 @@ const KO: Words = {
       cancelled_partly: (channels) => `취소선을 그었지만 ${channels}에는 긋지 못했습니다.`,
       kept: () => "휴가 유지를 스레드에 알렸습니다.",
       no_thread: () => "이 신청은 전에 알린 것이 없습니다.",
+      nothing_there: () => "Discord에 따로 알릴 것이 없습니다. 결재는 결정 알림으로 따로 갑니다.",
       not_leave: () => "메신저가 알리는 알림이 아닙니다.",
       not_connected: () => "연결된 메신저가 없습니다.",
       no_capability: () => "메신저에 HR의 api가 활성화되어 있지 않습니다.",
