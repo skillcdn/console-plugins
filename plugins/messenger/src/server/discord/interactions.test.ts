@@ -273,6 +273,7 @@ describe("/link", () => {
 
 describe("what is pressed in a message", () => {
   const DECISION = "0199b000-0000-7000-8000-00000000d009";
+  const ASKED_AT = `${PUBLIC_URL}/decisions/${DECISION}`;
   const MESSAGE = "700000000000000001";
   const DM = "900000000000000001";
   const WAITS = {
@@ -371,7 +372,7 @@ describe("what is pressed in a message", () => {
     ]);
     expect(bodyOf(answer).type).toBe(7);
     expect(drawnIn(answer)).toContain(
-      `**내 답: Yes**\n[Ship \\[it\\](https:\u200B//evil.example)?](${PUBLIC_URL}/decisions/${DECISION})`,
+      `**내 답: Yes**\n[Ship](${ASKED_AT}) \\[[it](${ASKED_AT})\\][(https:\u200B//evil.example)?](${ASKED_AT})`,
     );
     expect(bodyOf(answer).data.components?.every((one) => one.type === 10)).toBe(true);
     // Within the answer: nothing is asked of Discord while it waits three seconds.
@@ -419,7 +420,7 @@ describe("what is pressed in a message", () => {
     expect(opened.type).toBe(9);
     expect(opened.data.custom_id).toBe(`answer-own ${DECISION}`);
     expect(opened.data.components?.map((one) => one.component?.custom_id ?? one.content)).toEqual([
-      "**Ship \\[it\\](https://evil.example)?**",
+      "**Ship \\[it\\]\\(https://evil.example)?**",
       "own",
       "note",
     ]);

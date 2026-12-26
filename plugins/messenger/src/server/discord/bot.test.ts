@@ -303,7 +303,8 @@ describe("discord-bot", () => {
     await discordServerOf(ctx);
     await begin(ctx);
     const body = discord.of(POSTED)[0]?.body as { content: string; allowed_mentions: unknown };
-    expect(body.content).toContain("@everyone");
+    // Nothing in the name is drawn as Discord's own either: not a call, not a mark.
+    expect(body.content).toContain("\\@everyone \\<@&500000000000000003\\> \\*\\*Nuri\\*\\*");
     expect(body.allowed_mentions).toEqual({ parse: [] });
   });
 

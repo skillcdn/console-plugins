@@ -24,6 +24,7 @@ import type {
   PersonBrief,
 } from "../../shared/contracts.js";
 import { callerPerson, MEMBER, ROLE, requireRole } from "../access.js";
+import { safe } from "../slack/blocks.js";
 import { serverWords } from "../words.js";
 import { sayLink } from "./accounts.js";
 import {
@@ -40,6 +41,7 @@ import {
   UNKNOWN_USER,
 } from "./api.js";
 import { discordEndpoints } from "./app.js";
+import { wordsOf } from "./message.js";
 import { askedOf, sayLinked, sayUnlinked } from "./notices.js";
 import {
   type DiscordLinkData,
@@ -569,11 +571,12 @@ export const discordBot = defineCommand({
         await discord(ctx, "POST", route`/channels/${channelId}/messages`, {
           json: {
             content: discordWords((await ctx.console.workspace()).language).proof(
-              person.name ?? person.login,
+              wordsOf(safe(person.name ?? person.login)),
               botId,
               PROOF_MARK,
             ),
-            // The message names the bot and wakes nobody: no mention in it is one.
+            // The message names the bot and wakes nobody: no mention in it is one, and the
+            // account's name is drawn as words.
             allowed_mentions: { parse: [] },
           },
         }),

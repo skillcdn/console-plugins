@@ -28,6 +28,21 @@ describe("words at Discord", () => {
       "[See https:\u200B//b.example](https://a.example/1)",
     ],
     [
+      "a link's words that hold marks, each run between them a link and the marks words",
+      link("https://a.example/1", "WEB-12 Ship *the* page"),
+      "[WEB-12 Ship](https://a.example/1) \\*[the](https://a.example/1)\\* [page](https://a.example/1)",
+    ],
+    [
+      "a link's words that begin with a mark, and none of what is no word",
+      link("https://a.example/1", "[Bug] 3~5일 @everyone?!"),
+      "\\[[Bug](https://a.example/1)\\] [3](https://a.example/1)\\~[5일](https://a.example/1) \\@[everyone?!](https://a.example/1)",
+    ],
+    [
+      "a link of marks alone, by its address",
+      link("https://a.example/1", "** !"),
+      "\\*\\* ! <https://a.example/1>",
+    ],
+    [
       "a moment, for each reader's own clock",
       "<!date^1766700000^{date_short} {time}|Dec 26, 09:00>",
       "<t:1766700000:f>",
@@ -63,12 +78,13 @@ describe("words at Discord", () => {
   });
 
   it.each([
-    ["a link", "[free](https://evil.example)", "\\[free\\](https://evil.example)"],
+    ["a link", "[free](https://evil.example)", "\\[free\\]\\(https://evil.example)"],
     [
       "a mention of everyone, whom the message rings nobody of",
       "@everyone <@600000000000000001>",
-      "@everyone \\<@600000000000000001\\>",
+      "\\@everyone \\<@600000000000000001\\>",
     ],
+    ["a call to whoever is there, and no address", "@here a@b.example", "\\@here a@b.example"],
     ["a heading", "# loud", "\\# loud"],
     ["small print", "-# small", "\\-# small"],
     ["a list", "- one", "\\- one"],
@@ -87,9 +103,33 @@ describe("words at Discord", () => {
         "## Plan **now**\n\n- first *one*\n  - [x] done\n1. count\n\n[doc](https://a.example/d) `code`\n> said",
       ),
     ).toBe(
-      "**Plan now**\n\n• first *one*\n    ✅ done\n1. count\n\n[doc](https://a.example/d) `code`\n> said",
+      "**Plan now**\n• first *one*\n    ✅ done\n1. count\n\n[doc](https://a.example/d) `code`\n> said",
     );
     expect(body("![HUD](hud.png) and [x](javascript:alert)")).toBe("\\[picture: HUD\\] and x");
+  });
+
+  it("links a title's words a few times at most, the rest as words", () => {
+    const said = wordsOf(link("https://a.example", "a_b_c_d_e_f_g_h"));
+    expect(said.split("](https://a.example)")).toHaveLength(7);
+    expect(said.endsWith("[f](https://a.example)\\_g\\_h")).toBe(true);
+    // What follows the last of them gives it no other address.
+    expect(wordsOf(link("https://a.example", "a_b_c_d_e_f](https://evil.example)"))).toMatch(
+      /\[f\]\(https:\/\/a\.example\)\\\]\\\(https:\/\/evil\.example\)$/,
+    );
+  });
+
+  it("lets no word after a link end it anew, its address another's", () => {
+    // Discord takes a `]` into a link's words where another follows, up to the last before a `(`.
+    expect(wordsOf(`${link("https://a.example", "WEB-12")}\n&gt; so](https://evil.example)`)).toBe(
+      "[WEB-12](https://a.example)\n\\> so\\]\\(https://evil.example)",
+    );
+  });
+
+  it("puts what stands under a heading right under it, and keeps every other empty line", () => {
+    expect(body("one\n\n## Two\n\nthree **four**\n\n**five** six\n\nseven")).toBe(
+      "one\n\n**Two**\nthree **four**\n\n**five** six\n\nseven",
+    );
+    expect(body("```\n*a*\n\nb\n```")).toBe("```\n*a*\n\nb\n```");
   });
 });
 

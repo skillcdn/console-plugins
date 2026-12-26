@@ -14,6 +14,8 @@ const COMPONENTS = 1 << 15;
 /** What the texts of one message come to at most. */
 export const TEXT_AT_MOST = 4000;
 const LABEL_AT_MOST = 80;
+/** How many links the words of one come to at most: each says the address again. */
+const LINKS_AT_MOST = 6;
 const BUTTONS_A_ROW = 5;
 /** Discord's kinds of component, and of button. */
 const ROW = 1;
@@ -48,7 +50,15 @@ const FENCE = /(?:^|\n)```\n([\s\S]*?)\n```(?=\n|$)/g;
 const TOKEN = /`([^`\n]+)`|<([^<>\n]+)>|https?:\/\/[^\s<>|`]*[^\s<>|`*_~.,:;!?"')\]]/g;
 const MOMENT = /^!date\^(\d{1,12})\^/;
 const ADDRESS = /^(https?:\/\/[^|\s]+)(?:\|([\s\S]*))?$/;
-const MARKS = /[\\*_~`|[\]<>]/g;
+/**
+ * What Discord would read in words: its marks, a call to everyone or to whoever is there, which it
+ * draws as one though it rings nobody, and the `(` that would give a link before it a new address.
+ */
+const MARKS = /[\\*_~`|[\]<>]|@(?=everyone|here)|(?<=\])\(/g;
+/** The marks between two runs of a link's words, with the spaces around them. */
+const BETWEEN = /(\s*(?:(?:[\\*_~`|[\]<>]|@(?=everyone|here))\s*)+)/;
+/** A heading and the empty lines under it: Discord draws each as high as a line of words. */
+const HEADING_GAP = /^(\*[^*\n]+\*)\n(?:[ \t]*\n)+/gm;
 /** What begins a heading, a small line or a list where a line begins with it. */
 const LINE_START = /^(\s*)([#+-])/;
 
@@ -77,13 +87,30 @@ const plainOf = (markup: string): string =>
 const escaped = (text: string): string => text.replace(MARKS, "\\$&");
 
 /**
- * An address as the end of a link holds it, and its words: Discord ends the address at a bracket,
- * and draws no link whose words hold an address of their own.
+ * A link. Discord draws the backslash before a mark in a link's words, where it draws none
+ * elsewhere, so the marks stand outside: each run of words between them is a link of its own. It
+ * ends an address at a bracket, and draws no link whose words hold an address of their own.
  */
-const linkOf = (url: string, words: string): string =>
-  `[${escaped(words).replaceAll("://", ":\u200B//")}](${url
-    .replaceAll("(", "%28")
-    .replaceAll(")", "%29")})`;
+function linkOf(url: string, words: string): string {
+  const address = url.replaceAll("(", "%28").replaceAll(")", "%29");
+  let links = 0;
+  const said = words
+    .split(BETWEEN)
+    .map((part, at) => {
+      if (at % 2 === 1) {
+        return part.replace(/\S/g, "\\$&");
+      }
+      // A run of no letter is no link, and neither is one past the last: words, their `(` escaped
+      // where the mark before them is a `]`.
+      if (links === LINKS_AT_MOST || !/[\p{L}\p{N}]/u.test(part)) {
+        return part.replace(/^\(/, "\\(");
+      }
+      links += 1;
+      return `[${part.replaceAll("://", ":\u200B//")}](${address})`;
+    })
+    .join("");
+  return links === 0 ? `${said} <${url}>` : said;
+}
 
 /** One thing in angle brackets, as Slack's markup writes a moment, a link and an address. */
 function bracketed(inner: string): string {
@@ -135,7 +162,7 @@ export function wordsOf(markup: string): string {
   let from = 0;
   const lines = (text: string) => {
     if (text.length > 0) {
-      out.push(text.split("\n").map(lineOf).join("\n"));
+      out.push(text.replace(HEADING_GAP, "$1\n").split("\n").map(lineOf).join("\n"));
     }
   };
   for (const fence of said.matchAll(FENCE)) {

@@ -40,6 +40,7 @@ import {
 
 const PROJECT = { id: "0199d000-0000-7000-8000-0000000000p1", key: "WEB" };
 const DECISION = "0199b000-0000-7000-8000-00000000d009";
+const ASKED_AT = `https://console.example.test/decisions/${DECISION}`;
 const OPENED = "POST /users/@me/channels";
 const POSTED = "POST /channels/:id/messages";
 const REDRAWN = "PATCH /channels/:id/messages/:id";
@@ -157,7 +158,7 @@ describe("a member told at Discord", () => {
       expect(sent[0]?.secrets).toEqual([{ name: "discordBotToken", as: "authorization:Bot" }]);
       expect(messageIn(sent[0])).toMatchObject({ flags: 32768, allowed_mentions: { parse: [] } });
       expect(textsOf(sent[0])).toEqual([
-        "**새 댓글** · Park Hana\n[WEB-12 Ship \\*the\\* page](https://console.example.test/projects/WEB/tasks/12)\n> Look at \\[this\\](https://evil.example)",
+        "**새 댓글** · Park Hana\n[WEB-12 Ship](https://console.example.test/projects/WEB/tasks/12) \\*[the](https://console.example.test/projects/WEB/tasks/12)\\* [page](https://console.example.test/projects/WEB/tasks/12)\n> Look at \\[this\\]\\(https://evil.example)",
         "-# [여기로 받을 알림 정하기](https://console.example.test/plugins/messenger/notifications)",
       ]);
       expect(buttonsOf(sent[0])).toEqual([
@@ -336,8 +337,8 @@ describe("a decision asked at Discord", () => {
     await onOwnWork(hook, raised());
     const [sent] = discord.of(POSTED);
     expect(textsOf(sent).slice(0, 2)).toEqual([
-      `**내 답을 기다리는 결정** · Park Hana\n[Ship \\[now\\](https:\u200B//evil.example)?](https://console.example.test/decisions/${DECISION})`,
-      "Why **now** @everyone",
+      `**내 답을 기다리는 결정** · Park Hana\n[Ship](${ASKED_AT}) \\[[now](${ASKED_AT})\\][(https:\u200B//evil.example)?](${ASKED_AT})`,
+      "Why **now** \\@everyone",
     ]);
     expect(buttonsOf(sent).map((one) => [one.custom_id, one.label])).toEqual([
       [`decide-1 ${DECISION} 1`, "Yes"],

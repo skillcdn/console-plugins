@@ -42,6 +42,8 @@ A message is written once, for Slack ([notices](notices.md#how-a-message-reads))
 - A direct message from the application's bot (`POST /users/@me/channels`, then `POST /channels/<id>/messages`), made of Discord's components alone: a text for each section, small text for a line of context, and the buttons in rows of five.
 - Its bold, italics, struck words, code, quotes and links are written as Discord writes them, and a moment is one Discord shows in each reader's own time zone.
   Every other word is escaped, so that nothing a person wrote is a heading, a spoiler, a list or a link of Discord's, and no link hides an address behind another.
+- A link's words are linked between their marks, six runs at most: Discord draws the backslash before a mark inside a link, and none outside it.
+  `@everyone` and `@here` are drawn as words, and what stands under a heading stands right under it.
 - It mentions nobody (`allowed_mentions`), and whoever did it is said by name.
 - 4,000 characters at most, Discord's bound: the longest text is cut at the end of a line, and the title's link leads to the rest.
   The day's message says as many things as go in whole, and the rest as a count.

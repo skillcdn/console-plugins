@@ -167,6 +167,7 @@ On 2026-12-26 a review asked the same server of an invite: one that never expire
 The same review ran a console 0.8.2 of its own with the plugin from `main` and a stand-in for Discord: the person's notice stood for whoever had not linked once a sign-in could be begun, was told once, was over for someone the moment they linked, stood again without a second telling once they dropped the link, and stayed closed for whoever closed it.
 The same day an agent's own bot sent that server, in a channel, what this module writes ([discord messages](discord-messages.md)): a comment, a decision with a picture and four buttons, and the decision drawn again.
 Each was taken as written; drawn again with neither a file nor `attachments`, the message kept its picture, byte for byte; and `@everyone` called nobody, though the bot might have.
+A person then read the three in Discord on a computer: the texts, lists, quotes, pictures and buttons were drawn as meant, but a mark in a link's words showed its backslash and `@everyone` looked like a call, which the module has since written otherwise.
 A direct message to an account that takes none was refused with 400 and `50007`.
 Left to see:
 
@@ -175,6 +176,6 @@ Left to see:
 - Whether the marks on a message list a bot's own mark the moment it is left.
 - How Discord orders two roles of one position, where the bot's is one of them, and how its refusal reads there.
 - How `/link` and its answer read in Discord, in each language.
-- How a direct message and its first line read in Discord, on a phone and in its notification, and its buttons and its form pressed there.
+- How a direct message reads on a phone and in its notification, and its buttons and its form pressed; and a title with marks, as it is written since.
 - What Discord answers for a person who closed their direct messages or blocked the bot, and whether a bot that opens many conversations in a day is slowed, as its documentation warns of.
 - The person's notice on the console Discord reaches, from the front page through a real sign-in to the role, and an agent account's notice with `discord-bot`.
