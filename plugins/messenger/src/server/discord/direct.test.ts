@@ -2,13 +2,14 @@
 // none in Slack, or chose it over Slack, and in one of the two alone; in Slack where their account
 // at Discord takes no message; as one message a day; with a decision's options and its pictures,
 // drawn again once the decision is answered; and HR's decisions, which its own thread asks in
-// Slack. What a person wrote is words there, and the message mentions nobody but its reader.
+// Slack. What a person wrote is words there, and whom the message mentions is rung by nothing.
 import { PluginRefusal } from "@skillcdn/console/plugin";
 import type { TestContext } from "@skillcdn/console/plugin/testing";
 import { describe, expect, it } from "vitest";
 import type { NoticesView } from "../../shared/contracts.js";
 import { day, notices, notify, onOwnWork } from "../index.js";
 import {
+  AGENT_ROLE,
   answeredBy,
   brief,
   CONSOLE,
@@ -26,13 +27,17 @@ import {
   type FakePerson,
   fakeDiscord,
   fakeSlack,
+  GUILD,
   HANA,
   JIHYE,
   linked,
   live,
   MEMBER_MINSU,
+  MEMBER_ROLE,
   MINSU,
   NOW,
+  NURI,
+  OTHER_GUILD,
   type SentWithFiles,
   type SetupOptions,
   setup,
@@ -191,30 +196,50 @@ describe("a member told at Discord", () => {
     }
   });
 
-  it("mentions its reader where a comment names them, and says everyone else by name, their account linked or not", async () => {
-    const body = "@minsu and @jihye, look. @hana too";
+  it("mentions its reader and whoever is in a server of theirs where a comment names them, an agent's bot too, and says anyone else by name", async () => {
+    const body = "@minsu and @jihye, look. @hana too, and @nuri";
     const at = (as: string, id: string) => ({ id, as, at: [body.indexOf(`@${as}`)] });
     const id = "0199c000-0000-7000-8000-0000000000c1";
     const { hook, discord, ctx } = await ready({
       comments: {
         id,
         body,
-        mentions: [at("minsu", MINSU.id), at("jihye", JIHYE.id), at("hana", HANA.id)],
+        mentions: [
+          at("minsu", MINSU.id),
+          at("jihye", JIHYE.id),
+          at("hana", HANA.id),
+          at("nuri", NURI.id),
+        ],
       },
     });
-    await discordLinked(ctx, HANA, "600000000000000003");
-    await discordLinked(ctx, { ...JIHYE, kind: "agent" }, "600000000000000004");
-    const said = event("task.commented", { number: 12, commentId: id, excerpt: body }, [
-      told(MINSU, "mentioned"),
-    ]);
-    await onOwnWork(hook, said);
+    const here = { given: [{ guildId: GUILD, roleId: MEMBER_ROLE }] };
+    const elsewhere = { given: [{ guildId: OTHER_GUILD, roleId: MEMBER_ROLE }] };
+    const [reader] = ctx.all("discord-links");
+    await ctx.records("discord-links").update(reader?.id ?? "", here);
+    await discordLinked(ctx, HANA, "600000000000000003", here);
+    await discordLinked(ctx, { ...NURI, kind: "agent" }, "600000000000000004", {
+      given: [{ guildId: GUILD, roleId: AGENT_ROLE, byHand: true }],
+    });
+    await discordLinked(ctx, JIHYE, "600000000000000005", elsewhere);
+    const said = () =>
+      event("task.commented", { number: 12, commentId: id, excerpt: body }, [
+        told(MINSU, "mentioned"),
+      ]);
+    await onOwnWork(hook, said());
     const [sent] = discord.of(POSTED);
-    // Discord's app writes the mention of an account it has not met as a number.
+    // Discord's app writes the mention of an account it has not met as a number, and a phone's
+    // notification, which shows the first line, that of anyone.
     expect(textsOf(sent)).toEqual([
       "나를 부른 댓글 · Park Hana\nWEB-12 Ship *\u200Athe* page",
-      `<@${DISCORD_MINSU}> and @jihye, look. @hana too`,
+      `<@${DISCORD_MINSU}> and @jihye, look. <@600000000000000003> too, and <@600000000000000004>`,
     ]);
     expect(messageIn(sent).allowed_mentions).toEqual({ parse: [] });
+    // Its reader in no server the plugin knows of: nobody is known to be met there.
+    await ctx.records("discord-links").update(reader?.id ?? "", { given: [] });
+    await onOwnWork(hook, said());
+    expect(textsOf(discord.of(POSTED)[1])[1]).toBe(
+      `<@${DISCORD_MINSU}> and @jihye, look. @hana too, and @nuri`,
+    );
   });
 
   it("is told in Slack where they have an account in both, and at Discord once they chose it, never in both", async () => {
@@ -702,6 +727,21 @@ describe("the message of the day at Discord", () => {
     expect(live(ctx, "waiting")).toEqual([]);
     await day.run(hook);
     expect(discord.of(POSTED)).toHaveLength(1);
+  });
+
+  it("mentions who did each thing where they are in a server of its reader's, under its first line", async () => {
+    const { hook, ctx, discord } = await ready();
+    const here = { given: [{ guildId: GUILD, roleId: MEMBER_ROLE }] };
+    await ctx.records("discord-links").update(ctx.all("discord-links")[0]?.id ?? "", here);
+    await discordLinked(ctx, HANA, "600000000000000003", here);
+    await notify.run(ctx, { cadence: "daily", at: "09:00" });
+    await onOwnWork(hook, comment());
+    const record = ctx.all("preferences")[0];
+    await hook.records("preferences").update(record?.id ?? "", { sentOn: "2026-11-08" });
+    await day.run(hook);
+    const [first, card] = textsOf(discord.of(POSTED)[0]);
+    expect(first).toBe("오늘의 알림 1건");
+    expect(card).toContain("**새 댓글** · <@600000000000000003>\n");
   });
 
   it("goes in Slack where the account at Discord takes none, and waits for the next run where Discord fails", async () => {

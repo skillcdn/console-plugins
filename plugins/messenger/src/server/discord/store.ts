@@ -100,6 +100,35 @@ export async function linkOfPerson(
   return (await ctx.records(discordLinks).list({ where: { personId }, limit: 1 })).items[0] ?? null;
 }
 
+/**
+ * The accounts at Discord, by whose each is, that a message to a reader may mention: the reader's
+ * own, and of those it names the ones in a server the reader is in too, an agent account's bot
+ * among them. Discord's app says such an account by its name and one it has not met by a number.
+ * Who is in a server is read from the roles given there, so that nothing is asked of Discord: a
+ * server that names no role says nobody is in it.
+ */
+export async function accountsBeside(
+  ctx: PluginContext,
+  reader: DiscordLinkRecord,
+  personIds: readonly (string | undefined)[],
+): Promise<Map<string, string>> {
+  const found = new Map([[reader.data.personId, reader.data.userId]]);
+  const servers = new Set(reader.data.given.map(({ guildId }) => guildId));
+  const wanted = [...new Set(personIds)].filter((id): id is string => id !== undefined);
+  for (let from = 0; from < wanted.length && servers.size > 0; from += 100) {
+    const { items } = await ctx.records(discordLinks).list({
+      where: { personId: { in: wanted.slice(from, from + 100) } },
+      limit: 200,
+    });
+    for (const { data } of items) {
+      if (data.given.some(({ guildId }) => servers.has(guildId))) {
+        found.set(data.personId, data.userId);
+      }
+    }
+  }
+  return found;
+}
+
 /** The live links to an account at Discord: one, but where two were written at one moment. */
 export async function linksOfUser(
   ctx: PluginContext,

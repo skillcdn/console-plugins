@@ -182,4 +182,5 @@ Left to see:
 - How Discord orders two roles of one position, where the bot's is one of them, and how its refusal reads there.
 - How `/link` and its answer read in Discord in English.
 - What Discord answers for a person who closed their direct messages or blocked the bot, and whether a bot that opens many conversations in a day is slowed, as its documentation warns of.
+- Whether the app writes by name a member of the reader's server it has shown them nothing of yet, whom a card mentions.
 - An agent account's notice on a console Discord reaches, with `discord-bot`.

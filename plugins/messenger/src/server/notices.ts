@@ -87,7 +87,7 @@ import {
 } from "./discord/direct.js";
 import { fits } from "./discord/message.js";
 import { discordAsked } from "./discord/records.js";
-import type { DiscordLinkRecord } from "./discord/store.js";
+import { accountsBeside, type DiscordLinkRecord } from "./discord/store.js";
 import { HR, refusalCode } from "./integrations/hr/contract.js";
 import { languageOfPerson } from "./people.js";
 import {
@@ -1386,7 +1386,7 @@ function whoOf(words: NoticeWords, lines: readonly Line[], say: (actor: Named) =
 
 /**
  * The accounts in a workspace of those a message names, read once for it; nobody's in no
- * workspace, as at Discord, where they are said by name.
+ * workspace, as at Discord, whose accounts are read apart (`accountsBeside`).
  */
 async function membersIn(
   ctx: PluginContext,
@@ -2253,9 +2253,9 @@ async function tellChosen(
       personId: notice.personId,
       decisionId: notice.choices?.decisionId ?? null,
       pictures: picturesWith(notice, detail),
-      // An app of Discord's writes the mention of an account it has not met as a number, and a
-      // notification that of anyone: the reader alone is mentioned, and under the first line.
-      draw: drawn(notice, new Map(), new Map([[notice.personId, way.discord.data.userId]])),
+      // The first line is what a phone's notification shows, and there the mention of anyone but
+      // the two in the conversation is a number: it says everyone by name.
+      draw: drawn(notice, new Map(), await accountsBeside(ctx, way.discord, idsNamed(detail))),
       open: serverWords(language).notice.open,
     });
     if (sent === "sent") {
@@ -2735,10 +2735,11 @@ async function sendDay(
     dayBlocks(language, kept, workspace.url, workspace.timeZone, members, most);
   if (way.first === "discord" && way.discord !== null) {
     let most = DAY_THINGS_AT_MOST;
-    let blocks = drawn(new Map(), most).blocks;
+    const members = await accountsBeside(ctx, way.discord, actors);
+    let blocks = drawn(members, most).blocks;
     while (most > 1 && !fits(blocks)) {
       most -= 1;
-      blocks = drawn(new Map(), most).blocks;
+      blocks = drawn(members, most).blocks;
     }
     const sent = await sendDirect(ctx, pictureBox(), way.discord, {
       personId,

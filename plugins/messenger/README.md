@@ -99,6 +99,7 @@ What goes through each door, and why, is with [the records](docs/records.md#what
 | The queries `notices`, `project-notices`, `discord-account` | `member` |
 | The events | nobody |
 | A direct message | whom the console told of the event |
+| Whose an account in Slack or at Discord is, by its mention | whoever is sent a message that names that person, in a workspace or a server both are in |
 | A request's conversation in Slack | the person, and whoever its line asks |
 | A Discord server's invite | every member who is a person, as the role `messenger` named it |
 | The notices `discord-account` and `discord-bot` | each member of themselves alone, and they say nothing of anyone |

@@ -47,7 +47,7 @@ interface Card {
   readonly color?: number;
 }
 
-/** Nobody is rung by a mention: the one a message mentions is its reader. */
+/** Nobody is rung by whom a message mentions. */
 const NOBODY = { parse: [] } as const;
 
 export interface DiscordMessage {

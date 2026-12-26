@@ -774,7 +774,7 @@ const EN: Words = {
     linkWhy:
       "Once linked, agent accounts know that it is you who writes to them at Discord, each server gives you its role, and what the console tells you can reach you there. Your agent does the same with discord-link.",
     linkHint:
-      "You sign in at Discord and approve. The console is told which account is yours, by its id and its name, and nothing else of it is read or kept; the role each server names for linked people is then given to it.",
+      "You sign in at Discord and approve. The console is told which account is yours, by its id and its name, and nothing else of it is read or kept; the role each server names for linked people is then given to it. Members who are in a server with you see this account mentioned where a message of theirs from the console names you.",
     connect: "Connect my Discord account",
     approve: "Approve at Discord",
     approveHint: (until) =>
@@ -1290,7 +1290,7 @@ const KO: Words = {
     linkWhy:
       "연결하면 에이전트 계정이 Discord에서 글을 쓴 사람이 나인지 알 수 있고, 서버마다 정해진 역할을 받으며, 콘솔 알림도 Discord로 받을 수 있습니다. 내 에이전트도 discord-link로 똑같이 할 수 있습니다.",
     linkHint:
-      "Discord에 로그인해 승인하면 콘솔이 어느 계정이 내 것인지 ID와 이름만 기억하고, 다른 정보는 읽거나 보관하지 않습니다. 그런 다음 서버마다 연결된 사람에게 주기로 한 역할을 받습니다.",
+      "Discord에 로그인해 승인하면 콘솔이 어느 계정이 내 것인지 ID와 이름만 기억하고, 다른 정보는 읽거나 보관하지 않습니다. 그런 다음 서버마다 연결된 사람에게 주기로 한 역할을 받습니다. 같은 서버에 있는 구성원이 받는 콘솔 알림에 내 이름이 나오면 이 계정으로 태그됩니다.",
     connect: "내 Discord 계정 연결",
     approve: "Discord에서 승인하기",
     approveHint: (until) =>
