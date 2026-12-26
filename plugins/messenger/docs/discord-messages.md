@@ -39,13 +39,21 @@ Tests: `discord/direct.test.ts`, "a member told at Discord", "HR's decision" and
 
 A message is written once, for Slack ([notices](notices.md#how-a-message-reads)), and read from there into Discord's own shape (`messageOf`), so that both say the same:
 
-- A direct message from the application's bot (`POST /users/@me/channels`, then `POST /channels/<id>/messages`), made of Discord's components alone: a text for each section, small text for a line of context, and the buttons in rows of five.
-- Its bold, italics, struck words, code, quotes and links are written as Discord writes them, and a moment is one Discord shows in each reader's own time zone.
+- A direct message from the application's bot (`POST /users/@me/channels`, then `POST /channels/<id>/messages`), in three parts ([ADR-0036](../../../docs/adr/messenger-messages.md)): a text of its own, the cards under it, and its buttons.
+- **Its own text** (`content`) is what happened, who did it, the thing by its name and the line quoted under it.
+  A phone's notification shows this and nothing else, each character as it was typed, so it is plain words: no bold, no link, everyone by name, a moment in the words that stand for it, and what a person wrote kept from being a mark by a space nobody sees.
+  Only an underscore at a word's edge is escaped, which no space keeps from being one.
+- **The cards** (`embeds`) hold the rest: the words that follow each other in one, a line of context as small text, a picture at the foot of the card of the words before it.
+  Ten at most; past them the words go on in the last.
+  While a decision waits for its answer its cards have an edge in Discord's own blue, and no other message's do.
+- **The buttons** stand in rows of five: a decision's answers first, and under them the ways to the console, which open an address; in any other message all in one row.
+  "Open on the console" leads where the thing's name leads in Slack, and a last line that is one link, where to choose what comes here or to read the rest, is a button too.
+- In a card bold, italics, struck words, code, quotes and links are written as Discord writes them, and a moment is one Discord shows in each reader's own time zone.
   Every other word is escaped, so that nothing a person wrote is a heading, a spoiler, a list or a link of Discord's, and no link hides an address behind another.
-- A link's words are linked between their marks, six runs at most: Discord draws the backslash before a mark inside a link, and none outside it.
+- A link's words in a card are linked between their marks, six runs at most: Discord draws the backslash before a mark inside a link, and none outside it.
   `@everyone` and `@here` are drawn as words, and what stands under a heading stands right under it.
-- It mentions nobody (`allowed_mentions`), and whoever did it is said by name.
-- 4,000 characters at most, Discord's bound: the longest text is cut at the end of a line, and the title's link leads to the rest.
+- It mentions nobody (`allowed_mentions`), and says everyone by name.
+- 2,000 characters of its own text at most, 4,096 in a card and 6,000 in all of them, Discord's bounds: the longest is cut at the end of a line, and the button to the console leads to the rest.
   The day's message says as many things as go in whole, and the rest as a count.
 - The pictures of a decision, a comment, a verdict and a run's closing words are files of the message, shown where the words place them, each the preview the console draws as for Slack ([decisions](decisions.md#its-pictures)), a GIF and a WebP of a decision's among them.
   They go to `discord.com` with the message, so they ask nothing of `outbound:files.slack.com`.
@@ -75,6 +83,7 @@ Tests: `discord/interactions.test.ts`, "what is pressed in a message".
 Each message that asks a decision is kept in `discord-asked` until `console:decision.answered`, which draws it again as in Slack ([decisions](decisions.md#once-it-is-answered)) and puts its record away:
 
 - Only while the account it went to is its reader's still: one they dropped or changed for another learns nothing more.
+- 0.17.0 sent its messages as components alone, which Discord lets none leave: such a one is drawn again as that (`componentsMessage`), told by its flags as one of its buttons is pressed, and else by Discord's refusal (400) of any other shape.
 - A message Discord refuses to change is left as it is, and a press draws it then; one it asks to wait for, or that nobody answered, keeps its record and fails the delivery, so that the next try draws it.
 - Its pictures stay, being its own files.
 

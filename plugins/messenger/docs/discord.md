@@ -169,13 +169,16 @@ The same day an agent's own bot sent that server, in a channel, what this module
 Each was taken as written; drawn again with neither a file nor `attachments`, the message kept its picture, byte for byte; and `@everyone` called nobody, though the bot might have.
 A person then read the three in Discord on a computer: the texts, lists, quotes, pictures and buttons were drawn as meant, but a mark in a link's words showed its backslash and `@everyone` looked like a call, which the module has since written otherwise.
 A direct message to an account that takes none was refused with 400 and `50007`.
+0.17.0 then met the server on a console Discord reaches: from the front page's notice a person signed in, was linked and given the server's role, and was sent a comment, three decisions with a picture among them, and a review.
+On a computer and a phone each read as written, a title with marks too; a button, the form and an answer given on the console drew the decision again, and `/link` answered in Korean, to them alone.
+The phone's notification of each said the application's name and nothing under it: Discord shows a message's own text there, as it was typed, and those had none ([ADR-0036](../../../docs/adr/messenger-messages.md)).
+The agent's bot then sent what the module writes since, and the phone's notification said it as written, marks and all, a decision's picture beside its words: a decision drawn again kept the picture in its card, a message of components alone refused a text with 400 and `50035`,
+and of the accounts a direct message mentions Discord named none but the two in the conversation (`mentions`), whatever `allowed_mentions` allowed and though one was in the same server, and the phone's notification wrote that one's mention as a number.
 Left to see:
 
-- Someone's sign-in, from My Discord account to the link.
-- A role given to a linked account, and taken back.
+- A role taken back from an account whose link was dropped.
 - Whether the marks on a message list a bot's own mark the moment it is left.
 - How Discord orders two roles of one position, where the bot's is one of them, and how its refusal reads there.
-- How `/link` and its answer read in Discord, in each language.
-- How a direct message reads on a phone and in its notification, and its buttons and its form pressed; and a title with marks, as it is written since.
+- How `/link` and its answer read in Discord in English.
 - What Discord answers for a person who closed their direct messages or blocked the bot, and whether a bot that opens many conversations in a day is slowed, as its documentation warns of.
-- The person's notice on the console Discord reaches, from the front page through a real sign-in to the role, and an agent account's notice with `discord-bot`.
+- An agent account's notice on a console Discord reaches, with `discord-bot`.

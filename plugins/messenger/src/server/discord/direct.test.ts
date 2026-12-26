@@ -123,25 +123,32 @@ async function ready(
   return { ...made, hook: made.ctx.as(CONSOLE) };
 }
 
-interface Component {
-  readonly type: number;
-  readonly content?: string;
-  readonly components?: readonly { readonly custom_id: string; readonly label: string }[];
-  readonly items?: readonly unknown[];
+interface Row {
+  readonly components: readonly {
+    readonly custom_id?: string;
+    readonly label: string;
+    readonly url?: string;
+  }[];
 }
 const messageIn = (call: DiscordCall | undefined) => {
   const body = call?.body as { payload?: unknown } | undefined;
   return (body?.payload ?? body) as {
-    readonly flags: number;
-    readonly components: readonly Component[];
+    readonly content: string;
+    readonly embeds: readonly { readonly description?: string; readonly image?: unknown }[];
+    readonly components: readonly Row[];
     readonly allowed_mentions: unknown;
     readonly attachments?: unknown;
   };
 };
-const textsOf = (call: DiscordCall | undefined) =>
-  messageIn(call).components.flatMap((one) => (one.content === undefined ? [] : [one.content]));
+const textsOf = (call: DiscordCall | undefined) => [
+  messageIn(call).content,
+  ...messageIn(call).embeds.map((card) => card.description ?? ""),
+];
 const buttonsOf = (call: DiscordCall | undefined) =>
-  messageIn(call).components.flatMap((one) => one.components ?? []);
+  messageIn(call).components.flatMap((row) => row.components);
+/** What is pressed, but for the buttons that open an address. */
+const pressesOf = (call: DiscordCall | undefined) =>
+  buttonsOf(call).filter((one) => one.url === undefined);
 const notesOf = (ctx: TestContext) =>
   ctx.all("deliveries").map((record) => `${record.data.outcome} ${record.data.note}`);
 
@@ -156,12 +163,24 @@ describe("a member told at Discord", () => {
       const sent = discord.of(POSTED);
       expect(sent.map((call) => call.ids[0])).toEqual([dmOf(DISCORD_MINSU)]);
       expect(sent[0]?.secrets).toEqual([{ name: "discordBotToken", as: "authorization:Bot" }]);
-      expect(messageIn(sent[0])).toMatchObject({ flags: 32768, allowed_mentions: { parse: [] } });
+      expect(messageIn(sent[0])).not.toHaveProperty("flags");
+      expect(messageIn(sent[0]).allowed_mentions).toEqual({ parse: [] });
       expect(textsOf(sent[0])).toEqual([
-        "**새 댓글** · Park Hana\n[WEB-12 Ship](https://console.example.test/projects/WEB/tasks/12) \\*[the](https://console.example.test/projects/WEB/tasks/12)\\* [page](https://console.example.test/projects/WEB/tasks/12)\n> Look at \\[this\\]\\(https://evil.example)",
-        "-# [여기로 받을 알림 정하기](https://console.example.test/plugins/messenger/notifications)",
+        "새 댓글 · Park Hana\nWEB-12 Ship *\u200Athe* page\n> Look at [this]\u200B(https:\u200B//evil.example)",
       ]);
       expect(buttonsOf(sent[0])).toEqual([
+        {
+          type: 2,
+          style: 5,
+          label: "콘솔에서 열기",
+          url: "https://console.example.test/projects/WEB/tasks/12",
+        },
+        {
+          type: 2,
+          style: 5,
+          label: "여기로 받을 알림 정하기",
+          url: "https://console.example.test/plugins/messenger/notifications",
+        },
         { type: 2, style: 2, label: "댓글 알림 비활성화", custom_id: "notice-off commented" },
       ]);
       expect(slack.of("chat.postMessage")).toHaveLength(0);
@@ -336,11 +355,15 @@ describe("a decision asked at Discord", () => {
     const { hook, discord, ctx } = await ready();
     await onOwnWork(hook, raised());
     const [sent] = discord.of(POSTED);
-    expect(textsOf(sent).slice(0, 2)).toEqual([
-      `**내 답을 기다리는 결정** · Park Hana\n[Ship](${ASKED_AT}) \\[[now](${ASKED_AT})\\][(https:\u200B//evil.example)?](${ASKED_AT})`,
+    expect(textsOf(sent)).toEqual([
+      "내 답을 기다리는 결정 · Park Hana\nShip [now]\u200B(https:\u200B//evil.example)?",
       "Why **now** \\@everyone",
     ]);
-    expect(buttonsOf(sent).map((one) => [one.custom_id, one.label])).toEqual([
+    expect(buttonsOf(sent).filter((one) => one.url !== undefined)).toEqual([
+      expect.objectContaining({ label: "콘솔에서 열기", url: ASKED_AT }),
+      expect.objectContaining({ label: "여기로 받을 알림 정하기" }),
+    ]);
+    expect(pressesOf(sent).map((one) => [one.custom_id, one.label])).toEqual([
       [`decide-1 ${DECISION} 1`, "Yes"],
       [`decide-2 ${DECISION} 2`, "No"],
       [`answer-own ${DECISION}`, "직접 답하기"],
@@ -386,16 +409,9 @@ describe("a decision asked at Discord", () => {
     expect(message.attachments).toEqual([
       { id: 0, filename: "picture-1.png", description: "화면 (최종).png" },
     ]);
-    expect(message.components.filter((one) => one.type === 12)).toEqual([
-      {
-        type: 12,
-        items: [
-          {
-            media: { url: "attachment://picture-1.png" },
-            description: expect.stringMatching(/Screen|화면/),
-          },
-        ],
-      },
+    expect(message.embeds.map((card) => card.image)).toEqual([
+      { url: "attachment://picture-1.png" },
+      undefined,
     ]);
     // What it does not carry it names.
     expect(textsOf(sent).join("\n")).toContain("파일: plan.pdf");
@@ -461,14 +477,63 @@ describe("a decision asked at Discord", () => {
     await onOwnWork(hook, answered);
     const [again] = discord.of(REDRAWN);
     expect(again?.ids).toEqual([dmOf(DISCORD_MINSU), "700000000000000001"]);
-    // By name, where Slack's message mentions them.
-    expect(textsOf(again)[0]).toContain("**Lee Jihye 님의 답: Yes**");
-    expect(buttonsOf(again)).toEqual([]);
+    // By name: whoever answered has no account at Discord.
+    expect(textsOf(again)[0]).toMatch(/^Lee Jihye 님의 답: Yes\n/);
+    expect(pressesOf(again)).toEqual([]);
     expect(messageIn(again).attachments).toBeUndefined();
-    expect(JSON.stringify(messageIn(again).components)).toContain("attachment://picture-1.png");
+    expect(messageIn(again).embeds[0]?.image).toEqual({ url: "attachment://picture-1.png" });
     expect(live(ctx, "discord-asked")).toEqual([]);
     await onOwnWork(hook, answered);
     expect(discord.of(REDRAWN)).toHaveLength(1);
+  });
+
+  it("is drawn again as components alone where it was sent so, which Discord lets no message leave", async () => {
+    let answer: unknown = null;
+    let refused = 0;
+    const { hook, discord, ctx } = await ready({
+      ...pictures,
+      discord: fakeDiscord({
+        [REDRAWN]: () => {
+          refused += 1;
+          return refused === 1 ? discordRefusal(400, 50035) : {};
+        },
+      }),
+      decision: {
+        ...pictures.decision,
+        get answer() {
+          return answer;
+        },
+      },
+    });
+    await onOwnWork(hook, raised());
+    answer = answeredBy(JIHYE, "1");
+    await onOwnWork(hook, event("decision.answered", { decisionId: DECISION, option: "Yes" }, []));
+    const drawn = discord.of(REDRAWN).map(messageIn);
+    expect(drawn.map((message) => "content" in message)).toEqual([true, false]);
+    expect(drawn[1]).toMatchObject({ flags: 32768, allowed_mentions: { parse: [] } });
+    const parts = JSON.stringify(drawn[1]?.components);
+    expect(parts).toContain("**Lee Jihye 님의 답: Yes**");
+    expect(parts).toContain("attachment://picture-1.png");
+    expect(live(ctx, "discord-asked")).toEqual([]);
+  });
+
+  it("says by name whoever answered, their account linked or not", async () => {
+    let answer: unknown = null;
+    const theirs = "600000000000000003";
+    const { hook, discord, ctx } = await ready({
+      decision: {
+        get answer() {
+          return answer;
+        },
+      },
+    });
+    await discordLinked(ctx, JIHYE, theirs);
+    await onOwnWork(hook, raised());
+    answer = answeredBy(JIHYE, "1");
+    await onOwnWork(hook, event("decision.answered", { decisionId: DECISION, option: "Yes" }, []));
+    // A phone's notification shows the first line, where a mention would be a number.
+    expect(messageIn(discord.of(REDRAWN)[0]).content).toMatch(/^Lee Jihye 님의 답: Yes\n/);
+    expect(JSON.stringify(discord.of(REDRAWN)[0]?.body)).not.toContain(theirs);
   });
 
   it("says nothing more of it to an account its reader dropped since, or changed for another", async () => {
@@ -521,7 +586,7 @@ describe("HR's decision", () => {
   it("is asked at Discord of whoever is told there, whom HR's thread in Slack does not hold", async () => {
     const { hook, discord, ctx } = await ready({ decision });
     await onOwnWork(hook, ofHr());
-    expect(buttonsOf(discord.of(POSTED)[0]).map((one) => one.custom_id)).toEqual([
+    expect(pressesOf(discord.of(POSTED)[0]).map((one) => one.custom_id)).toEqual([
       `decide-1 ${DECISION} 1`,
       `decide-2 ${DECISION} 2`,
       `answer-own ${DECISION}`,
@@ -533,7 +598,7 @@ describe("HR's decision", () => {
     const { hook, discord, slack, ctx } = await ready({ decision, inSlack: true });
     await notify.run(ctx, { to: "discord" });
     await onOwnWork(hook, ofHr());
-    expect(buttonsOf(discord.of(POSTED)[0])).toHaveLength(3);
+    expect(pressesOf(discord.of(POSTED)[0])).toHaveLength(3);
     expect(slack.of("chat.postMessage")).toHaveLength(0);
   });
 
@@ -556,7 +621,7 @@ describe("HR's decision", () => {
     expect(blocks).toContain("notice-off");
     const there = await ready({ decision });
     await onOwnWork(there.hook, raised());
-    expect(buttonsOf(there.discord.of(POSTED)[0])).toHaveLength(3);
+    expect(pressesOf(there.discord.of(POSTED)[0])).toHaveLength(3);
   });
 
   it("answered is told at Discord to whoever asked for it", async () => {
@@ -595,12 +660,14 @@ describe("the message of the day at Discord", () => {
     await day.run(hook);
     const [sent] = discord.of(POSTED);
     const texts = textsOf(sent);
-    expect(texts[0]).toBe("**오늘의 알림 18건**");
+    expect(texts[0]).toBe("오늘의 알림 18건");
     const count = Number(/나머지 (\d+)건/.exec(texts.join("\n"))?.[1]);
     expect(count).toBeGreaterThan(0);
-    // A title, the things, the count and the way to the page.
-    expect(texts).toHaveLength(1 + (18 - count) + 2);
-    expect(texts.join("").length).toBeLessThanOrEqual(4000);
+    // The things and the count in one card, and the way to the page a button.
+    expect(texts).toHaveLength(2);
+    expect(texts[1]?.split("**새 댓글**")).toHaveLength(1 + (18 - count));
+    expect(texts[1]?.length).toBeLessThanOrEqual(4096);
+    expect(buttonsOf(sent).map((one) => one.label)).toEqual(["여기로 받을 알림 정하기"]);
     expect(texts.join("")).not.toContain("…\n…");
     expect(slack.of("chat.postMessage")).toHaveLength(0);
     expect(live(ctx, "waiting")).toEqual([]);

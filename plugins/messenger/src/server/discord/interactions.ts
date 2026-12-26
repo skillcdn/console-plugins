@@ -36,7 +36,7 @@ import { clean, safe, link as slackLink } from "../slack/blocks.js";
 import { serverWords } from "../words.js";
 import { codeOf, DiscordError } from "./api.js";
 import { askedAtDiscord } from "./direct.js";
-import { messageOf, wordsOf } from "./message.js";
+import { componentsMessage, isOfComponents, messageOf, wordsOf } from "./message.js";
 import { snowflake } from "./records.js";
 import { bringRoles, standingOf } from "./roles.js";
 import { LINK_COMMAND } from "./servers.js";
@@ -70,7 +70,7 @@ const interaction = z.object({
   member: z.object({ user: z.object({ id: snowflake }) }).nullish(),
   user: z.object({ id: snowflake }).nullish(),
   /** The message pressed in, and the one a form was opened from. */
-  message: z.object({ id: snowflake }).nullish(),
+  message: z.object({ id: snowflake, flags: z.number().int().optional() }).nullish(),
   data: z
     .object({
       name: z.string().max(100).optional(),
@@ -150,15 +150,17 @@ async function presserOf(ctx: PluginContext, pressed: Interaction): Promise<Pres
 /**
  * The message pressed in, drawn again with the decision's answer in place of its buttons, as the
  * answer to the press: the one just given, or the one it had, which says why the press did
- * nothing. `kept` is where the message is kept, for the pictures it shows.
+ * nothing. `kept` is where the message is kept, for the pictures it shows; one sent as components
+ * alone is drawn as that again.
  */
 async function redrawn(
   ctx: PluginContext,
   decisionId: string,
   answered: Exclude<Answered, { readonly kind: "no_option" }>,
   presser: Presser,
-  kept: Awaited<ReturnType<typeof keptOf>>,
+  pressed: Interaction,
 ): Promise<EndpointResponse> {
+  const kept = await keptOf(ctx, decisionId, presser, pressed);
   const drawn = await answeredMessage(
     ctx,
     decisionId,
@@ -168,9 +170,13 @@ async function redrawn(
     kept,
     answered.kind === "given" ? { label: answered.label } : undefined,
   );
-  return drawn === null
-    ? reply(serverWords(presser.language).press.answered)
-    : { status: 200, headers: JSON_TYPE, body: { type: REDRAWN, data: messageOf(drawn.blocks) } };
+  if (drawn === null) {
+    return reply(serverWords(presser.language).press.answered);
+  }
+  const data = isOfComponents(pressed.message?.flags)
+    ? componentsMessage(drawn.blocks)
+    : messageOf(drawn.blocks, serverWords(presser.language).notice.open);
+  return { status: 200, headers: JSON_TYPE, body: { type: REDRAWN, data } };
 }
 
 /** The pictures the message pressed in shows, where it is one kept of the presser's. */
@@ -238,12 +244,11 @@ async function onPress(
   if (!DECISION.test(value) || rest.length > 0) {
     return null;
   }
-  const kept = await keptOf(ctx, value, presser, pressed);
   if (action === ANSWER_OWN) {
     const decision = await readDecision(ctx, value);
     return decision.answer === null
       ? formOf(presser.language, value, decision.question)
-      : redrawn(ctx, value, { kind: "already", decision }, presser, kept);
+      : redrawn(ctx, value, { kind: "already", decision }, presser, pressed);
   }
   if (!action.startsWith(DECIDE) || !OPTION_ID.test(optionId)) {
     return null;
@@ -251,7 +256,7 @@ async function onPress(
   const answered = await answerWith(ctx, value, optionId, presser.personId);
   return answered.kind === "no_option"
     ? reply(serverWords(presser.language).press.failed)
-    : redrawn(ctx, value, answered, presser, kept);
+    : redrawn(ctx, value, answered, presser, pressed);
 }
 
 /** The form of an answer in one's own words, sent: answered for the presser, or said why not. */
@@ -274,9 +279,8 @@ async function onForm(
   if ("refused" in own) {
     return reply(serverWords(presser.language).notice.own[own.refused]);
   }
-  const kept = await keptOf(ctx, decisionId, presser, sent);
   const answered = await answerOwn(ctx, decisionId, own, presser.personId);
-  return redrawn(ctx, decisionId, answered, presser, kept);
+  return redrawn(ctx, decisionId, answered, presser, sent);
 }
 
 /** What is pressed or sent in a message: heard from whoever linked the account it came from. */

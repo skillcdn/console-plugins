@@ -23,14 +23,14 @@ This page says that a thing is there or is not yet; the document each line links
 | Item | Where it stands |
 |---|---|
 | **The pages folded into the console's parts** | A plugin's look is the console's parts, and a class of the plugin's only places them ([ADR-0013](adr/plugins.md)). Left: what `hr` and `messenger` still draw, listed in each one's `src/web/drawn.json`, folded at each page's next design pass, with a part proposed to the console where it has none. |
-| **The messenger at a real Discord server** | Discord's side is written from Discord's documentation and tried against the tests' own Discord. Left: what the messenger lists as [not seen yet](../plugins/messenger/docs/discord.md#not-seen-at-a-real-discord-yet), on the first console Discord reaches that runs it. |
+| **The messenger at a real Discord server** | A member's sign-in, their role, their messages and their answers are seen at a real server. Left: what the messenger lists as [not seen yet](../plugins/messenger/docs/discord.md#not-seen-at-a-real-discord-yet), on a console Discord reaches. |
 | **The messenger on a real Slack workspace** | What can only be seen by pressing in Slack is measured on the first console Slack reaches that runs the plugin. Left: what the messenger lists as [not measured yet](../plugins/messenger/docs/deployment.md#not-measured-yet), from an edited message keeping its name and picture to a second workspace installing the app. |
 
 ## Next
 
 | Item | What it is |
 |---|---|
-| **Channels and leave, at Discord** | The routes of each plugin's events to a Discord channel, and leave requested and cancelled from Discord, for someone linked there as for someone matched in Slack. Waits for a member's direct messages seen at a real server ([discord messages](../plugins/messenger/docs/discord-messages.md)). |
+| **Channels and leave, at Discord** | The routes of each plugin's events to a Discord channel, and leave requested and cancelled from Discord, for someone linked there as for someone matched in Slack. A member's direct messages came first ([discord messages](../plugins/messenger/docs/discord-messages.md)). |
 | **Attendance in `hr`** | Working days, absences, check-in and check-out, then the people's records, in the same plugin: a day as one record or a schema of its own is decided at its design checkpoint, by its volume against the records' quota ([hr's README](../plugins/hr/README.md#not-yet)). |
 | **`crm`** | CRM (고객 관리), under Customers: customers, contacts and deals as records with search, the follow-ups as tasks on an optional board project, a pipeline page and a widget of what is due. Designed with the person before any code. |
 | **`finance`** | Finance (재무), under Money: expenses, invoices and budgets as records, approvals as decisions, a monthly close as a job that writes a page, the figures from the records, and a schema of its own (`storage:sql`) only where the design shows the figures need one. |

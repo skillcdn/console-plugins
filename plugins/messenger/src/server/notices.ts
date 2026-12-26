@@ -1144,7 +1144,7 @@ async function drawAnswered(
       if (drawn === null) {
         return;
       }
-      await drawAgain(ctx, record, drawn.blocks);
+      await drawAgain(ctx, record, drawn.blocks, serverWords(language).notice.open);
     }
     await ctx.records(discordAsked).archive(record.id);
   }
@@ -2252,6 +2252,7 @@ async function tellChosen(
       decisionId: notice.choices?.decisionId ?? null,
       pictures: picturesWith(notice, detail),
       draw: drawn(notice, new Map()),
+      open: serverWords(language).notice.open,
     });
     if (sent === "sent") {
       return { told: true };
@@ -2299,7 +2300,7 @@ async function inSlack(
   ctx: PluginContext,
   box: PictureBox,
   account: LinkRecord,
-  message: Direct & { readonly text: string },
+  message: Omit<Direct, "open"> & { readonly text: string },
 ): Promise<{ readonly told: true; readonly share?: Share }> {
   const { pictures } = message;
   let shown =
@@ -2740,6 +2741,7 @@ async function sendDay(
       decisionId: null,
       pictures: null,
       draw: () => blocks,
+      open: serverWords(language).notice.open,
     });
     if (sent === "sent") {
       return;

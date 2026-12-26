@@ -350,12 +350,12 @@ describe("what is pressed in a message", () => {
         readonly type: number;
         readonly content?: string;
         readonly component?: { readonly custom_id: string };
+        readonly components?: readonly { readonly url?: string }[];
       }[];
     };
   };
   const bodyOf = (answer: Awaited<ReturnType<typeof sent>>) => answer.body as unknown as Drawn;
-  const drawnIn = (answer: Awaited<ReturnType<typeof sent>>) =>
-    (bodyOf(answer).data.components ?? []).map((one) => one.content ?? "").join("\n");
+  const drawnIn = (answer: Awaited<ReturnType<typeof sent>>) => bodyOf(answer).data.content;
   const alone = (answer: Awaited<ReturnType<typeof sent>>) => {
     expect(answer).toMatchObject({
       status: 200,
@@ -371,10 +371,13 @@ describe("what is pressed in a message", () => {
       { decisionId: DECISION, answer: { optionKey: "yes" }, for: MINSU.id },
     ]);
     expect(bodyOf(answer).type).toBe(7);
-    expect(drawnIn(answer)).toContain(
-      `**내 답: Yes**\n[Ship](${ASKED_AT}) \\[[it](${ASKED_AT})\\][(https:\u200B//evil.example)?](${ASKED_AT})`,
-    );
-    expect(bodyOf(answer).data.components?.every((one) => one.type === 10)).toBe(true);
+    expect(drawnIn(answer)).toBe("내 답: Yes\nShip [it]\u200B(https:\u200B//evil.example)?");
+    // What was pressed is gone, and the ways to the console stay.
+    const left = bodyOf(answer).data.components?.flatMap((row) => row.components ?? []);
+    expect(left?.map((one) => one.url)).toEqual([
+      ASKED_AT,
+      "https://console.example.test/plugins/messenger/notifications",
+    ]);
     // Within the answer: nothing is asked of Discord while it waits three seconds.
     expect(discord.calls).toHaveLength(0);
     await sent(ctx, press(`decide-2 ${DECISION} 2`));
@@ -388,10 +391,19 @@ describe("what is pressed in a message", () => {
     for (const pressed of [`decide-1 ${DECISION} 1`, `answer-own ${DECISION}`]) {
       const answer = await sent(ctx, press(pressed));
       expect(bodyOf(answer).type).toBe(7);
-      expect(drawnIn(answer)).toContain("**Boss 님의 답: No**");
+      expect(drawnIn(answer)).toContain("Boss 님의 답: No\n");
     }
     expect(bodyOf(await sent(ctx, form("Mine"))).type).toBe(7);
     expect(answered).toEqual([]);
+  });
+
+  it("draws one sent as components alone as that again, by the message's own flags", async () => {
+    const { ctx } = await ready();
+    const message = { id: MESSAGE, flags: 32768 };
+    const answer = await sent(ctx, press(`decide-1 ${DECISION} 1`, { message }));
+    const { type, data } = bodyOf(answer);
+    expect([type, data.flags, data.content]).toEqual([7, 32768, undefined]);
+    expect(data.components?.[0]?.content).toContain("**내 답: Yes**");
   });
 
   it("keeps the pictures the message shows, those of the presser's own message alone", async () => {
@@ -433,7 +445,7 @@ describe("what is pressed in a message", () => {
       },
     ]);
     expect(bodyOf(answer).type).toBe(7);
-    expect(drawnIn(answer)).toContain("**내 답: Next week**");
+    expect(drawnIn(answer)).toContain("내 답: Next week\n");
   });
 
   it("says in words why a form answers nothing", async () => {

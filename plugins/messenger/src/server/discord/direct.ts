@@ -21,7 +21,7 @@ import {
   isTokenGone,
   route,
 } from "./api.js";
-import { messageOf } from "./message.js";
+import { componentsMessage, type DiscordMessage, messageOf } from "./message.js";
 import { type DiscordAskedData, discordAsked } from "./records.js";
 import { connectedServers, type DiscordLinkRecord, discordAppOf, linkOfPerson } from "./store.js";
 
@@ -75,13 +75,13 @@ const idOf = (answer: unknown): string => {
 async function posted(
   ctx: PluginContext,
   channelId: string,
-  blocks: readonly Block[],
+  message: DiscordMessage,
   pictures: readonly Carried[],
 ): Promise<string> {
   return idOf(
     await discord(ctx, "POST", route`/channels/${channelId}/messages`, {
       json: {
-        ...messageOf(blocks),
+        ...message,
         ...(pictures.length === 0
           ? {}
           : {
@@ -108,6 +108,8 @@ export interface Direct {
   readonly decisionId: string | null;
   readonly pictures: Pictures | null;
   readonly draw: (shown: readonly Shown[]) => readonly Block[];
+  /** What the button to its thing on the console says, in the reader's language. */
+  readonly open: string;
 }
 
 /**
@@ -129,16 +131,17 @@ export async function sendDirect(
     );
     let pictures =
       message.pictures === null ? [] : await carriedPictures(ctx, box, message.pictures);
+    const drawn = (shown: readonly Shown[]) => messageOf(message.draw(shown), message.open);
     let messageId: string;
     try {
-      messageId = await posted(ctx, channelId, message.draw(pictures), pictures);
+      messageId = await posted(ctx, channelId, drawn(pictures), pictures);
     } catch (error) {
       if (pictures.length === 0 || !refusesFiles(error)) {
         throw error;
       }
       ctx.log.warn("a message's pictures were not taken by Discord", { code: wordOf(error) });
       pictures = [];
-      messageId = await posted(ctx, channelId, message.draw(pictures), pictures);
+      messageId = await posted(ctx, channelId, drawn(pictures), pictures);
     }
     if (message.decisionId !== null) {
       await ctx.records(discordAsked).create({
@@ -179,17 +182,24 @@ export async function askedAtDiscord(
 /**
  * A message drawn again in its place, its files left as they are. One Discord refuses, the message
  * gone among them, is left; one it asks to wait for, or that nobody answered, is thrown, so that
- * the next try draws it.
+ * the next try draws it. One sent as components alone takes nothing else (`componentsMessage`),
+ * which Discord says by refusing it, and is drawn as that.
  */
 export async function drawAgain(
   ctx: PluginContext,
   record: DiscordAskedRecord,
   blocks: readonly Block[],
+  open: string,
 ): Promise<void> {
   const { channelId, messageId } = record.data;
+  const draw = (json: unknown) =>
+    discord(ctx, "PATCH", route`/channels/${channelId}/messages/${messageId}`, { json });
   try {
-    await discord(ctx, "PATCH", route`/channels/${channelId}/messages/${messageId}`, {
-      json: messageOf(blocks),
+    await draw(messageOf(blocks, open)).catch((error: unknown) => {
+      if (error instanceof DiscordError && error.status === 400) {
+        return draw(componentsMessage(blocks));
+      }
+      throw error;
     });
   } catch (error) {
     ctx.log.warn("an answered decision's message at Discord was not drawn again", {

@@ -25,6 +25,16 @@ Why: a mention reads as the person Slack knows, by the name people use there and
 Rejected: mentioning in direct messages alone, where it tells nobody, since a conversation and a channel read people as people too; a setting on each route for it, a choice nobody asked for; names looked for in a comment's words here, a second reading of whom an `@` calls beside the console's.
 Spec: [messenger's routes-and-leave.md](../../plugins/messenger/docs/routes-and-leave.md), "Tell a request's thread"; [notices.md](../../plugins/messenger/docs/notices.md), "How a message reads".
 
+## ADR-0036: A message at Discord says what it is about as text of its own, and the rest in cards
+
+A message at Discord is a text of its own, what it is about in plain words and everyone in it by name, then cards (embeds) with the rest, then its buttons, the ways to the console among them.
+What a person wrote in that text is kept from being a mark of Discord's by spaces nobody sees, and escaped in the cards alone.
+A message sent before as components alone is drawn again as that, which Discord lets none leave.
+Why: a phone's notification shows a message's own text and nothing else of it, each character as it was typed; so a message without one is announced as nothing, and a link, a bold word or a backslash in it is read as its characters.
+Discord hands over the names of the accounts in a conversation alone, its reader and the bot, so that a mention of anyone else is a number there.
+Rejected: components alone, which place every word and picture but have no text; the title a link in the text, whose address the notification spells out; the text sent first and the rest edited in, which marks every message as edited; the text escaped as the cards are, since the notification shows each backslash; a mention in it, as said.
+Spec: [messenger's discord-messages.md](../../plugins/messenger/docs/discord-messages.md), "How a message reads at Discord".
+
 ## ADR-0020, ADR-0026: A channel is told of leave only what HR shows everyone, by HR's own settings
 
 What colleagues read of a leave is HR's to decide wherever they read it: HR's view of a request says whether its calendar shows the leave to everyone and whether colleagues may read its kind, and the messenger takes no setting of its own for either.

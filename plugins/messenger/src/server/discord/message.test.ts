@@ -1,10 +1,19 @@
-// A message written for Slack, said at Discord: what the plugin wrote in Slack's markup in
-// Discord's, every word a person wrote as words and nothing more, the buttons by what they carry,
-// and the whole held to what one message of Discord's takes.
+// A message written for Slack, said at Discord: what it is about as plain words, which a phone's
+// notification shows as they are, the rest in cards in Discord's own markup, every word a person
+// wrote as words and nothing more, the buttons by what they carry, and the whole held to what one
+// message of Discord's takes.
 import { describe, expect, it } from "vitest";
 import { type Block, context, link, plain, safe, section } from "../slack/blocks.js";
 import { markupOf } from "../slack/markdown.js";
-import { fits, messageOf, TEXT_AT_MOST, wordsOf } from "./message.js";
+import {
+  CARD_AT_MOST,
+  CARDS_AT_MOST,
+  componentsMessage,
+  fits,
+  isOfComponents,
+  messageOf,
+  wordsOf,
+} from "./message.js";
 
 const picture = (name: string) => `[picture: ${name}]`;
 /** Markdown written on the console, by way of Slack's markup, as every message's body goes. */
@@ -133,57 +142,250 @@ describe("words at Discord", () => {
   });
 });
 
-describe("a message at Discord", () => {
-  const button = (action: string, value: string, text = "Yes", more: object = {}): Block => ({
-    type: "button",
-    action_id: action,
-    value,
-    text: plain(text),
-    ...more,
-  });
+const button = (action: string, value: string, text = "Yes", more: object = {}): Block => ({
+  type: "button",
+  action_id: action,
+  value,
+  text: plain(text),
+  ...more,
+});
+const image = (id: string, alt: string): Block => ({
+  type: "image",
+  slack_file: { id },
+  alt_text: alt,
+  title: plain(alt),
+});
+const said = (blocks: readonly Block[]) => messageOf(blocks, "Open");
+/** A message's own text, of the block it is about. */
+const textOf = (markup: string) => said([section(markup)]).content;
+/** What a person wrote that Discord reads as a mark, found as Discord finds it, escapes aside. */
+const READ_AS_MARK =
+  /\*\S[^*]*\S?\*|\|\||~~|`|\]\(|:\/\/|<[@#:!/\w]|@everyone|@here|^\s*(?:-#|#{1,3}\s|>\s|[-*+]\s)/m;
 
-  it("is components alone, mentions nobody, and has a row for five buttons", () => {
-    const rows: Block = {
-      type: "actions",
-      elements: [1, 2, 3, 4, 5, 6].map((at) => button(`decide-${at}`, `d ${at}`)),
-    };
-    const message = messageOf([
-      section("*What*"),
-      context("small", link("https://a.example", "x")),
-      rows,
+describe("what a message at Discord is about", () => {
+  it("is plain words, as a notification shows them, its links buttons under it", () => {
+    const message = said([
+      section(
+        `*New comment* · ${safe("Hana_K")}\n${link("https://a.example/t/12", "WEB-12 Ship *the* page")} _soft_\n> See \`npm_run\` at <!date^1766700000^{time}|Dec 26, 09:00> &lt;b&gt;`,
+      ),
     ]);
-    expect(message.flags).toBe(32768);
-    expect(message.allowed_mentions).toEqual({ parse: [] });
-    expect(message.components.slice(0, 2)).toEqual([
-      { type: 10, content: "**What**" },
-      { type: 10, content: "-# small\n-# [x](https://a.example)" },
-    ]);
-    expect(message.components.slice(2)).toEqual([
+    expect(message.content).toBe(
+      "New comment · Hana_K\nWEB-12 Ship *\u200Athe* page soft\n> See npm_run at Dec 26, 09:00 <\u200Bb>",
+    );
+    expect(message.embeds).toEqual([]);
+    expect(message.components).toEqual([
       {
         type: 1,
-        components: Array.from({ length: 5 }, (_, at) =>
-          expect.objectContaining({ custom_id: `decide-${at + 1} d ${at + 1}` }),
-        ),
+        components: [{ type: 2, style: 5, label: "Open", url: "https://a.example/t/12" }],
+      },
+    ]);
+    expect(message.allowed_mentions).toEqual({ parse: [] });
+  });
+
+  it.each([
+    "[free](https://evil.example)",
+    "](https://evil.example)",
+    "@everyone and @here",
+    "<@600000000000000009> <#600000000000000009> <:x:600000000000000009> </link:600000000000000009>",
+    "<t:1766700000:R>",
+    "# loud",
+    "-# small",
+    "- one",
+    "+ one",
+    "* one",
+    "> said",
+    ">>> said",
+    "||look|| |||look|||",
+    "~~gone~~",
+    "`code` ```code```",
+    "**loud** ***loud*** *l*",
+    "\\*loud\\* \\\\*loud\\\\*",
+  ])("leaves nothing of %j for Discord to read, and no backslash of its own to see", (written) => {
+    const slashes = (text: string) => text.split("\\").length;
+    for (const markup of [link("https://a.example", written), `x\n${safe(written)}`]) {
+      const content = textOf(markup);
+      expect(content).not.toMatch(READ_AS_MARK);
+      expect(slashes(content)).toBe(slashes(written));
+    }
+  });
+
+  it("escapes an underscore only where Discord would read it, at a word's edge", () => {
+    expect(textOf(link("https://a.example", "snake_case __init__ _x"))).toBe(
+      "snake_case \\_\\_init\\_\\_ \\_x",
+    );
+  });
+
+  it("lets no words of two people make a mark between them", () => {
+    expect(textOf(`${link("https://a.example", "[x]")}${safe("(https://evil.example)")}`)).toBe(
+      "[x]\u200B(https:\u200B//evil.example)",
+    );
+  });
+
+  it("is held to what a message's own text takes", () => {
+    const long = [section("word ".repeat(590)), section("x")];
+    expect(fits(long)).toBe(false);
+    expect(said(long).content.length).toBeLessThanOrEqual(2000);
+    expect(said(long).content).toMatch(/word\n…$/);
+  });
+});
+
+describe("what stands under it", () => {
+  const rows = (count: number): Block => ({
+    type: "actions",
+    elements: Array.from({ length: count }, (_, at) => button(`decide-${at + 1}`, `d ${at + 1}`)),
+  });
+  const choose = context(link("https://a.example/choose", "Choose"));
+
+  it("is a card of what it says, and where it waits for an answer the card has an edge and the ways out a row of their own", () => {
+    const message = said([
+      section(link("https://a.example", "What")),
+      section("*Why*"),
+      context("small", link("https://b.example", "x")),
+      rows(6),
+      choose,
+    ]);
+    expect(message.embeds).toEqual([
+      { description: "**Why**\n-# small\n-# [x](https://b.example)", color: 0x5865f2 },
+    ]);
+    expect(message.components).toEqual([
+      {
+        type: 1,
+        components: Array.from({ length: 5 }, (_, at) => ({
+          type: 2,
+          style: 2,
+          label: "Yes",
+          custom_id: `decide-${at + 1} d ${at + 1}`,
+        })),
       },
       { type: 1, components: [{ type: 2, style: 2, label: "Yes", custom_id: "decide-6 d 6" }] },
+      {
+        type: 1,
+        components: [
+          { type: 2, style: 5, label: "Open", url: "https://a.example" },
+          { type: 2, style: 5, label: "Choose", url: "https://a.example/choose" },
+        ],
+      },
     ]);
   });
 
-  it("puts pictures that follow each other in one gallery, each by the message's own file", () => {
-    const image = (id: string, alt: string): Block => ({
-      type: "image",
-      slack_file: { id },
-      alt_text: alt,
-      title: plain(alt),
-    });
+  it("puts the one button of a message that asks nothing beside the ways out, and gives its card no edge", () => {
+    const message = said([
+      section(link("https://a.example", "What")),
+      section("Why"),
+      choose,
+      { type: "actions", elements: [button("notice-off", "moved", "Off")] },
+    ]);
+    expect(message.embeds).toEqual([{ description: "Why" }]);
+    expect(message.components).toEqual([
+      {
+        type: 1,
+        components: [
+          expect.objectContaining({ label: "Open" }),
+          expect.objectContaining({ label: "Choose" }),
+          { type: 2, style: 2, label: "Off", custom_id: "notice-off moved" },
+        ],
+      },
+    ]);
+  });
+
+  it("says a way out once, by its own words, and keeps in the card a link that more follows", () => {
+    const more = context(link("https://a.example", "Read on"));
+    const links = (blocks: readonly Block[]) =>
+      said(blocks).components.flatMap((row) =>
+        (row.components as { label: string }[]).map(({ label }) => label),
+      );
+    const title = section(link("https://a.example", "What"));
+    expect(links([title, section("cut…"), more])).toEqual(["Read on"]);
+    expect(links([title, more, section("after")])).toEqual(["Open"]);
+    expect(said([title, more, section("after")]).embeds).toEqual([
+      { description: "-# [Read on](https://a.example)\n\nafter" },
+    ]);
+    // Discord opens no address longer than it takes from a button.
+    const far = `https://a.example/${"x".repeat(500)}`;
+    const message = said([section(link(far, "What")), context(link(far, "Read on"))]);
+    expect(message.components).toEqual([]);
+    expect(message.embeds).toEqual([{ description: `-# [Read on](${far})` }]);
+  });
+
+  it("puts each picture at the foot of the card of the words before it, by the message's own file", () => {
     expect(
-      messageOf([
+      said([
+        section("What"),
+        section("one"),
         image("picture-1.png", "a"),
         image("picture-2.jpg", "b"),
-        section("x"),
+        section("two"),
         image("picture-3.gif", "c"),
-      ]).components,
+        section("end"),
+      ]).embeds,
     ).toEqual([
+      { description: "one", image: { url: "attachment://picture-1.png" } },
+      { image: { url: "attachment://picture-2.jpg" } },
+      { description: "two", image: { url: "attachment://picture-3.gif" } },
+      { description: "end" },
+    ]);
+  });
+
+  it("keeps every word past the last card a message takes", () => {
+    const many = Array.from({ length: 12 }, (_, at) => [
+      section(`words ${at}`),
+      image(`picture-${at}.png`, "a"),
+    ]).flat();
+    const { embeds } = said([section("What"), ...many]);
+    expect(embeds).toHaveLength(10);
+    expect(embeds[9]?.description).toBe("words 9\n\nwords 10\n\nwords 11");
+  });
+
+  it("is held to what cards take, each and together: the longest cut at a line's end, the rest whole", () => {
+    // Every mark is written with a backslash before it, so that words grow on their way.
+    const long = (lines: number) =>
+      section(
+        safe(Array.from({ length: lines }, (_, at) => `${at} ${"_*".repeat(23)}`).join("\n")),
+      );
+    const blocks = [
+      section("What"),
+      long(60),
+      image("picture-1.png", "a"),
+      section("short"),
+      image("picture-2.png", "b"),
+      long(30),
+    ];
+    expect(fits(blocks)).toBe(false);
+    expect(fits([section("What"), long(30)])).toBe(true);
+    const words = said(blocks).embeds.map((card) => card.description ?? "");
+    expect(words[0]?.length).toBeLessThanOrEqual(CARD_AT_MOST);
+    expect(words[0]).toMatch(/\\_\\\*\n…$/);
+    expect(words[1]).toBe("short");
+    const all = words.reduce((sum, text) => sum + text.length, 0);
+    expect(all).toBeLessThanOrEqual(CARDS_AT_MOST);
+    expect(all).toBeGreaterThan(CARDS_AT_MOST - 400);
+  });
+
+  it("closes a block of code it cuts", () => {
+    const { embeds } = said([
+      section("What"),
+      section("a".repeat(2000)),
+      section(`\`\`\`\n${"line of code\n".repeat(200)}\n\`\`\``),
+    ]);
+    const cut = String(embeds[0]?.description);
+    expect(cut.split("```")).toHaveLength(3);
+    expect(cut.endsWith("```\n…")).toBe(true);
+  });
+});
+
+describe("a message sent as components alone, drawn again", () => {
+  it("is components alone again, its pictures in a gallery, held to what one takes", () => {
+    const message = componentsMessage([
+      section("*What*"),
+      image("picture-1.png", "a"),
+      image("picture-2.jpg", "b"),
+      context("small", link("https://a.example", "x")),
+      { type: "actions", elements: [button("notice-off", "moved", "Off")] },
+    ]);
+    expect(isOfComponents(message.flags)).toBe(true);
+    expect(message.allowed_mentions).toEqual({ parse: [] });
+    expect(message.components).toEqual([
+      { type: 10, content: "**What**" },
       {
         type: 12,
         items: [
@@ -191,34 +393,17 @@ describe("a message at Discord", () => {
           { media: { url: "attachment://picture-2.jpg" }, description: "b" },
         ],
       },
-      { type: 10, content: "x" },
-      { type: 12, items: [{ media: { url: "attachment://picture-3.gif" }, description: "c" }] },
+      { type: 10, content: "-# small\n-# [x](https://a.example)" },
+      { type: 1, components: [{ type: 2, style: 2, label: "Off", custom_id: "notice-off moved" }] },
     ]);
-  });
-
-  it("holds its texts to what one message takes: the longest cut at a line's end, the rest whole", () => {
-    // Every mark is written with a backslash before it, so that words grow on their way.
-    const long = Array.from({ length: 60 }, (_, at) => `${at} ${"_*".repeat(23)}`).join("\n");
-    const blocks = [section("*Question*"), section(safe(long)), context("way out")];
-    expect(fits(blocks)).toBe(false);
-    const texts = messageOf(blocks).components.map((one) => String(one.content));
-    expect(texts.reduce((sum, text) => sum + text.length, 0)).toBeLessThanOrEqual(TEXT_AT_MOST);
-    expect(texts[0]).toBe("**Question**");
-    expect(texts[2]).toBe("-# way out");
-    expect(texts[1]).toMatch(/\\_\\\*\n…$/);
-    expect(texts[1]?.length).toBeGreaterThan(3000);
-  });
-
-  it("closes a block of code it cuts, and cuts one long line at a word", () => {
-    const code = messageOf([
-      section("a".repeat(1500)),
-      section("b".repeat(1500)),
-      section(`\`\`\`\n${"line of code\n".repeat(200)}\n\`\`\``),
+    const long = componentsMessage([
+      section("Q"),
+      section("a ".repeat(1400)),
+      section("b ".repeat(1400)),
     ]);
-    const cut = String(code.components[2]?.content);
-    expect(cut.split("```")).toHaveLength(3);
-    expect(cut.endsWith("```\n…")).toBe(true);
-    const words = messageOf([section(`${"word ".repeat(590)}`), section("y ".repeat(1400))]);
-    expect(String(words.components[0]?.content)).toMatch(/word\n…$/);
+    const texts = long.components.map((one) => String(one.content));
+    expect(texts[0]).toBe("Q");
+    expect(texts.reduce((sum, text) => sum + text.length, 0)).toBeLessThanOrEqual(4000);
+    expect([isOfComponents(undefined), isOfComponents(64)]).toEqual([false, false]);
   });
 });
