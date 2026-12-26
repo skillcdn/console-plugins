@@ -16,11 +16,13 @@ Spec: [messenger's routes-and-leave.md](../../plugins/messenger/docs/routes-and-
 
 ## ADR-0024: A person a message names is mentioned where they have an account in its workspace
 
-Wherever a message names a person, they are mentioned where they have an account in the workspace the message is in, and named by the console's name where they have none there: in a direct message of a member's own work and the day's message, in a request's conversation and its thread, in a direct message asking a decider, and in a channel told of leave.
+Wherever a message names a person, they are mentioned where they have an account in the workspace the message is in, and named by the console's name where they have none there.
+That is whoever did what it tells, the reviewer and the workers a change names, and whoever a comment calls, where the console says it does and nowhere else in what a person wrote;
+in every direct message, a request's conversation and its thread, and a channel told of leave.
 A mention tells whoever it names where they read the conversation, which was chosen: nobody in a direct message that is another's, and the person mentioned in a request's conversation and a channel.
 An agent account is named and never mentioned where a mention would reach it, and where blocks are not read a notification says the name, never a mention's markup.
 Why: a mention reads as the person Slack knows, by the name people use there and a click from their profile, where a plain name is text; the console wakes an agent account itself, and a mention would wake it again.
-Rejected: mentioning in direct messages alone, where it tells nobody, since a conversation and a channel read people as people too; a setting on each route for it, a choice nobody asked for.
+Rejected: mentioning in direct messages alone, where it tells nobody, since a conversation and a channel read people as people too; a setting on each route for it, a choice nobody asked for; names looked for in a comment's words here, a second reading of whom an `@` calls beside the console's.
 Spec: [messenger's routes-and-leave.md](../../plugins/messenger/docs/routes-and-leave.md), "Tell a request's thread"; [notices.md](../../plugins/messenger/docs/notices.md), "How a message reads".
 
 ## ADR-0020, ADR-0026: A channel is told of leave only what HR shows everyone, by HR's own settings

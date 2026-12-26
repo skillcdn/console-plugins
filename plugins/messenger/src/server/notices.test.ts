@@ -2550,6 +2550,70 @@ describe("a comment that names its reader", () => {
     expect(textsOf(toJihye).at(-1)).toBe("commented");
   });
 
+  it("tags whoever its words name where they have an account in the message's workspace, and leaves the rest as written", async () => {
+    const body = "@minsu, ask @Lee  Jihye or @hana. `@minsu` is code, and @minsu again";
+    const mentions = [
+      {
+        id: MINSU.id,
+        login: "minsu",
+        name: "Kim Minsu",
+        handle: null,
+        as: "minsu",
+        at: [0, body.lastIndexOf("@minsu")],
+      },
+      {
+        id: JIHYE.id,
+        login: "jihye",
+        name: "Lee Jihye",
+        handle: null,
+        as: "Lee Jihye",
+        at: [body.indexOf("@Lee")],
+      },
+      {
+        id: HANA.id,
+        login: "hana",
+        name: "Park Hana",
+        handle: null,
+        as: "hana",
+        at: [body.indexOf("@hana")],
+      },
+    ];
+    const { hook, slack } = await ready({ comment: () => ({ id: COMMENT, body, mentions }) });
+    const named = event(
+      "task.commented",
+      { taskId: task().id, number: 12, commentId: COMMENT, excerpt: body },
+      [told(MINSU, "mentioned")],
+    );
+    await onOwnWork(hook, named);
+    const call = slack.of("chat.postMessage")[0];
+    expect(textsOf(call)[1]).toBe(
+      "<@U0MINSU01>, ask <@U0JIHYE01> or @hana. `@minsu` is code, and <@U0MINSU01> again",
+    );
+    // A notification says who, and never a tag's markup.
+    expect(call?.params.text).toContain("@minsu, ask @Lee Jihye");
+    expect(call?.params.text).not.toContain("<@");
+  });
+
+  it.each<[string, unknown]>([
+    ["no list", "everyone"],
+    ["a place that is not where its words are", [{ id: MINSU.id, as: "minsu", at: [3] }]],
+    ["words that are not there", [{ id: MINSU.id, as: "min.u", at: [0] }]],
+    ["an id that is none", [{ id: "<!channel>", as: "minsu", at: [0] }]],
+    ["a place past its end", [{ id: MINSU.id, as: "minsu", at: [9_000] }]],
+    ["a place that is no number", [{ id: MINSU.id, as: "minsu", at: ["0"] }]],
+  ])("says a comment as it was written where whom it names is %s", async (_what, mentions) => {
+    const { hook, slack } = await ready({
+      comment: () => ({ id: COMMENT, body: "@minsu look", mentions }),
+    });
+    await onOwnWork(
+      hook,
+      event("task.commented", { taskId: task().id, number: 12, commentId: COMMENT }, [
+        told(MINSU, "mentioned"),
+      ]),
+    );
+    expect(textsOf(slack.of("chat.postMessage")[0])[1]).toBe("@minsu look");
+  });
+
   it("says the words of a verdict that name someone the same way", async () => {
     const { hook, slack } = await ready({
       comment: () => ({ id: COMMENT, body: "Passed. @jihye please announce it." }),
@@ -3220,8 +3284,8 @@ describe("what a message sent at once says beyond its line", () => {
         "*우선순위*: 보통 → 긴급",
         "*마감*: 12월 20일 → 2027년 1월 3일",
         "*카테고리*: 없음 → 디자인",
-        "*검토자*: 없음 → Lee Jihye",
-        "*작업자*: +Lee Jihye, −Kim Minsu",
+        "*검토자*: 없음 → <@U0JIHYE01>",
+        "*작업자*: +<@U0JIHYE01>, −<@U0MINSU01>",
       ].join("\n"),
     );
     // The lines taken out and put in, in a block of code that nothing written ends early.

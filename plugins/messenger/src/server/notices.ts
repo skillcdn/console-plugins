@@ -67,6 +67,10 @@ import {
   type Detail,
   detailBlocks,
   excerptOf,
+  idsNamed,
+  type Members,
+  type Named,
+  namedMarkup,
   noteOf,
   SAID,
   summaryOf,
@@ -108,7 +112,6 @@ import {
   context,
   fallback,
   link,
-  mention,
   plain,
   safe,
   section,
@@ -1022,7 +1025,7 @@ export async function answeredMessage(
     const name = nameOf(by) ?? "";
     const members = await membersIn(ctx, [by.id], reader.teamId);
     said = {
-      markup: words.decide.theirs(actorMarkup(members, { name, id: by.id }), safe(option)),
+      markup: words.decide.theirs(namedMarkup(members, { name, id: by.id }), safe(option)),
       text: words.decide.theirs(name, option),
     };
   }
@@ -1354,21 +1357,9 @@ function hintOf(
   }`;
 }
 
-/** Someone who did something to a thing: their name, and the console's id of them where kept. */
-interface Actor {
-  readonly name: string;
-  readonly id: string | null;
-}
-
-/**
- * The Slack account, in the workspace a message is in, of each person who did what it tells, by
- * the console's id of them: those who have one there.
- */
-type Members = ReadonlyMap<string, string>;
-
 /** Who did what happened to a thing, each once by name, the first id kept for each. */
-function actorsOf(lines: readonly Line[]): Actor[] {
-  const found = new Map<string, Actor>();
+function actorsOf(lines: readonly Line[]): Named[] {
+  const found = new Map<string, Named>();
   for (const { what } of lines) {
     if (what.actor === null) {
       continue;
@@ -1382,7 +1373,7 @@ function actorsOf(lines: readonly Line[]): Actor[] {
 }
 
 /** Who did what happened to a thing, each as `say` puts them: one or two, more as the first and a count. */
-function whoOf(words: NoticeWords, lines: readonly Line[], say: (actor: Actor) => string): string {
+function whoOf(words: NoticeWords, lines: readonly Line[], say: (actor: Named) => string): string {
   const actors = actorsOf(lines);
   const [first] = actors;
   if (first === undefined) {
@@ -1394,18 +1385,8 @@ function whoOf(words: NoticeWords, lines: readonly Line[], say: (actor: Actor) =
 }
 
 /**
- * Someone who did something, as a message's markup says them: mentioned where they have an
- * account in its workspace, which Slack writes by the name it knows them by and which tells them
- * nothing, the message being someone else's, else by name.
- */
-function actorMarkup(members: Members, actor: Actor): string {
-  const member = actor.id === null ? undefined : members.get(actor.id);
-  return member === undefined ? safe(actor.name) : mention(member);
-}
-
-/**
- * The accounts in a workspace of those who did what a message tells, read once for it; nobody's
- * in no workspace, as at Discord, where a mention in a message of one's own names nobody better.
+ * The accounts in a workspace of those a message names, read once for it; nobody's in no
+ * workspace, as at Discord, where they are said by name.
  */
 async function membersIn(
   ctx: PluginContext,
@@ -1438,7 +1419,7 @@ function labelOf(words: NoticeWords, { kind, what }: Line): string {
 
 /**
  * A thing as Slack's markup, to be read at a glance: what happened in bold, and who did it,
- * mentioned where they have an account in the message's workspace; under it the thing, its name
+ * tagged where they have an account where the message is read; under it the thing, its name
  * the link to it on the console, and what to look at where an agent account stands so; under that
  * what was said, a comment's words or an agent account's own, quoted, the last few of them.
  */
@@ -1450,7 +1431,7 @@ function entryMarkup(
   members: Members,
 ): string {
   const words = serverWords(language).notice;
-  const who = whoOf(words, entry.lines, (actor) => actorMarkup(members, actor));
+  const who = whoOf(words, entry.lines, (actor) => namedMarkup(members, actor));
   const facts = safe(factsOf(words, entry.lines).join(" · "));
   const last = entry.lines.at(-1);
   const label = last === undefined ? "" : labelOf(words, last);
@@ -2139,6 +2120,7 @@ function noticeBlocks(
           detail,
           notice.url,
           Number(clockIn(now, timeZone).day.slice(0, 4)),
+          members,
           shown,
         )),
     ...(choices === undefined ? [] : bodyBlocks(words, choices.body, notice.url, shown)),
@@ -2261,6 +2243,7 @@ async function tellChosen(
     return { told: true };
   }
   const detail = notice.detail === undefined ? null : await notice.detail();
+  const named = [notice.what.actorId, ...idsNamed(detail)];
   const drawn = (said: Notice, members: Members) => (shown: readonly Shown[]) =>
     noticeBlocks(language, said, origin, timeZone, members, detail, ctx.now(), shown);
   if (way.first === "discord" && way.discord !== null) {
@@ -2284,7 +2267,7 @@ async function tellChosen(
   // A decision of HR's put to someone by hand is answered in HR's thread: here it is a line.
   const { choices, ...line } = notice;
   const said: Notice = choices?.ofHr === true ? line : notice;
-  const members = await membersIn(ctx, [notice.what.actorId], account.data.teamId);
+  const members = await membersIn(ctx, named, account.data.teamId);
   return inSlack(ctx, box, account, {
     personId: notice.personId,
     decisionId: said.choices?.decisionId ?? null,
@@ -2742,6 +2725,7 @@ async function sendDay(
   language: Language,
   workspace: { readonly url: string | null; readonly timeZone: string },
 ): Promise<void> {
+  const actors = kept.map((record) => record.data.what?.actorId);
   const drawn = (members: Members, most?: number) =>
     dayBlocks(language, kept, workspace.url, workspace.timeZone, members, most);
   if (way.first === "discord" && way.discord !== null) {
@@ -2768,7 +2752,6 @@ async function sendDay(
     return;
   }
   const { teamId } = way.slack.data;
-  const actors = kept.map((record) => record.data.what?.actorId);
   const { title, blocks } = drawn(await membersIn(ctx, actors, teamId));
   await directly(ctx, way.slack, fallback(title), blocks);
 }

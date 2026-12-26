@@ -95,6 +95,7 @@ The log says whose pictures a line is of: "a comment's pictures were not shown i
 In a direct message in their language, or for someone the console knows no language of in the workspace's where an administrator set one, else the app's, read at a glance:
 
 - What happened first, in a few words in bold, then who did it, mentioned where they have an account in the message's workspace, which tells them nothing in a message that is not theirs, else by name ([ADR-0024](../../../docs/adr/messenger-messages.md)).
+  So is whoever else it names: the reviewer and the workers of a change, and whom the words of a comment or a verdict call with `@`, by where the console says they do (`mentions`: the words are held to stand there, and a name in code or in a link's words stays as it was written).
 - Under it the thing by its name, a task's key and number before its title, which is the link to it on the console (a task's page, a decision's own address, which reaches them), and what to look at where an agent account is unheard, or when its limit resets where that stopped it.
 - Under that a comment's words, an answer's option or an agent account's own, quoted.
 

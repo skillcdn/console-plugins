@@ -3,12 +3,20 @@
 // heading in bold, a list with its bullets, a table a row a line, and a picture by its name, since
 // a message cannot show a file of the console's: but a picture on a line of its own that the
 // message shows itself, from a copy in Slack, is a line of its own marked for it, which the message
-// puts the picture in place of. Every word is escaped first, as everything a
+// puts the picture in place of; and a call to someone, which a messenger they have an account in tags
+// them by. Every word is escaped first, as everything a
 // person writes is here (`safe`): Slack reads `<`, `>` and `&` as the start of a mention, a link or
 // a broadcast, so the only markup Slack reads is what this module writes. A link is kept where it
 // leads to an http(s) address, and is its words alone otherwise. What it writes is held to a
 // length, cut at the end of a line.
 import { safe } from "./blocks.js";
+
+/** A call in the body, from its `@` to its end, and the markup that tags whom it calls. */
+export interface Call {
+  readonly at: number;
+  readonly end: number;
+  readonly markup: string;
+}
 
 export interface MarkupWords {
   /** A picture of the body, by its words or else its file's name. */
@@ -18,6 +26,8 @@ export interface MarkupWords {
    * where it is and its words; null where it is named as any other.
    */
   readonly shown?: (source: string, words: string) => string | null;
+  /** The calls to say as tags, where they stand as words of the text; every other is as written. */
+  readonly calls?: readonly Call[];
 }
 
 /**
@@ -73,6 +83,16 @@ const KEPT: Readonly<Record<string, string>> = { "*": "\u0002", _: "\u0003", "~"
 const WORDISH = /[\p{L}\p{N}]/u;
 const JOIN = "\u200B";
 
+/**
+ * The control characters a call stands as while its line is written, one for each it is told by,
+ * which nothing a person wrote holds once tidied: so that a tag is escaped nowhere and cut nowhere.
+ */
+const CALL_MARKS = [
+  ...Array.from({ length: 0x12 }, (_, at) => String.fromCharCode(0x0e + at)),
+  ...Array.from({ length: 0x20 }, (_, at) => String.fromCharCode(0x80 + at)),
+];
+const CALL_MARK = new RegExp(`[${CALL_MARKS.join("")}]`, "g");
+
 /** The body with its line ends made one, a tab four spaces and control characters taken out. */
 function tidy(markdown: string): string {
   return [...markdown.replace(/\r\n?/g, "\n").replaceAll("\t", "    ")]
@@ -81,6 +101,39 @@ function tidy(markdown: string): string {
       return character === "\n" ? "\n" : code < 32 || (code >= 127 && code < 160) ? " " : character;
     })
     .join("");
+}
+
+/** A body tidied, its calls each a mark, and what a mark is said as: the tag, or the words written. */
+interface Called {
+  readonly body: string;
+  readonly tagged: (text: string) => string;
+  readonly written: (text: string) => string;
+}
+
+function withCalls(markdown: string, calls: readonly Call[]): Called {
+  const marks = new Map<string, { readonly markup: string; readonly words: string }>();
+  const markOf = new Map<string, string>();
+  let body = "";
+  let from = 0;
+  for (const { at, end, markup } of [...calls].sort((a, b) => a.at - b.at)) {
+    if (at < from || end <= at || end > markdown.length) {
+      continue;
+    }
+    const words = tidy(markdown.slice(at, end)).replace(/\s+/g, " ");
+    const mark = markOf.get(`${markup} ${words}`) ?? CALL_MARKS[markOf.size];
+    if (mark === undefined) {
+      continue;
+    }
+    markOf.set(`${markup} ${words}`, mark);
+    marks.set(mark, { markup, words });
+    body += tidy(markdown.slice(from, at)) + mark;
+    from = end;
+  }
+  return {
+    body: body + tidy(markdown.slice(from)),
+    tagged: (text) => text.replace(CALL_MARK, (mark) => marks.get(mark)?.markup ?? ""),
+    written: (text) => text.replace(CALL_MARK, (mark) => marks.get(mark)?.words ?? ""),
+  };
 }
 
 /** An emphasis by its mark, a space of no width where a letter or a digit stands beside it. */
@@ -133,15 +186,19 @@ function pictureName(words: string, source: string): string {
 
 /**
  * A line's words in Slack's markup: the marks it keeps written as Slack writes them, every other
- * word escaped. `plain` drops emphasis, for a line Slack shows in bold already.
+ * word escaped. `plain` drops emphasis, for a line Slack shows in bold already. A call is a tag
+ * among the words, and as it was written in a link's or a picture's, which hold no tag.
  */
-function inline(text: string, words: MarkupWords, plain = false): string {
+function inline(text: string, words: MarkupWords, called: Called, plain = false): string {
+  const said = (part: string) => called.tagged(emphasis(safe(part), plain));
   let out = "";
   let from = 0;
   for (const match of text.matchAll(INLINE)) {
-    out += emphasis(safe(text.slice(from, match.index)), plain);
+    out += said(text.slice(from, match.index));
     from = match.index + match[0].length;
-    const [, code, alt, bracketed, source, label, address, bare] = match;
+    const [, code, alt, bracketed, source, label, address, bare] = match.map((part) =>
+      part === undefined ? undefined : called.written(part),
+    );
     if (code !== undefined) {
       out += `\`${safe(code)}\``;
     } else if (alt !== undefined) {
@@ -156,7 +213,7 @@ function inline(text: string, words: MarkupWords, plain = false): string {
         bare.length <= ADDRESS_AT_MOST ? `<${bare.replaceAll("&", "&amp;")}>` : safe(`<${bare}>`);
     }
   }
-  return out + emphasis(safe(text.slice(from)), plain);
+  return out + said(text.slice(from));
 }
 
 /** A table's row as its cells, the pipes at its ends taken off. */
@@ -175,10 +232,10 @@ function levelOf(indent: string): number {
 }
 
 /** The words of a line Slack's markup cannot hold whole, escaped, as many as `room` takes. */
-function fitted(text: string, room: number): string {
+function fitted(text: string, room: number, called: Called): string {
   let out = "";
   for (const character of text) {
-    const next = safe(character);
+    const next = called.tagged(safe(character));
     if (out.length + next.length > room - 1) {
       break;
     }
@@ -193,10 +250,10 @@ function fitted(text: string, room: number): string {
  * line after it, a code block open then closed, and `cut` says so.
  */
 export function markupOf(markdown: string, words: MarkupWords, max: number): Markup {
+  const called = withCalls(markdown, words.calls ?? []);
+  const inlined = (text: string, plain = false) => inline(text, words, called, plain);
   // A line longer than all the room there is cannot fit: it is read no further than that.
-  const lines = tidy(markdown)
-    .split("\n")
-    .map((line) => line.slice(0, max + 1));
+  const lines = called.body.split("\n").map((line) => line.slice(0, max + 1));
   const out: string[] = [];
   let length = 0;
   let fence: string | undefined;
@@ -211,7 +268,7 @@ export function markupOf(markdown: string, words: MarkupWords, max: number): Mar
     }
     // The first line alone too long is said as far as it goes, in plain words.
     if (out.length === 0 && room > 1) {
-      out.push(fitted(source.trim(), room));
+      out.push(fitted(source.trim(), room, called));
     }
     cut = true;
     return false;
@@ -224,7 +281,7 @@ export function markupOf(markdown: string, words: MarkupWords, max: number): Mar
   };
   /** Each kind of line, said in Slack's markup; whether it fitted. */
   const said = (source: string): boolean => {
-    const alone = PICTURE_ALONE.exec(source);
+    const alone = PICTURE_ALONE.exec(called.written(source));
     const key =
       alone === null ? null : (words.shown?.(whereOf(alone[2], alone[3]), alone[1] ?? "") ?? null);
     if (key !== null) {
@@ -232,7 +289,7 @@ export function markupOf(markdown: string, words: MarkupWords, max: number): Mar
     }
     const heading = HEADING.exec(source);
     if (heading !== null) {
-      const title = inline(heading[1] ?? "", words, true).trim();
+      const title = inlined(heading[1] ?? "", true).trim();
       return title.length === 0 || add(`*${title}*`, source);
     }
     if (RULE.test(source)) {
@@ -240,7 +297,7 @@ export function markupOf(markdown: string, words: MarkupWords, max: number): Mar
     }
     if (QUOTE.test(source)) {
       // Slack draws one level of quote, whatever was nested.
-      return add(`> ${inline(source.replace(/^(?: {0,3}>[ \t]?)+/, ""), words)}`, source);
+      return add(`> ${inlined(source.replace(/^(?: {0,3}>[ \t]?)+/, ""))}`, source);
     }
     const bullet = BULLET.exec(source);
     if (bullet !== null) {
@@ -249,15 +306,15 @@ export function markupOf(markdown: string, words: MarkupWords, max: number): Mar
       // check it draws as one, beside an empty box it leaves as a letter.
       const mark =
         bullet[2] === undefined ? (level === 0 ? "•" : "◦") : bullet[2] === " " ? "⬜" : "✅";
-      return add(`${"    ".repeat(level)}${mark} ${inline(bullet[3] ?? "", words)}`, source);
+      return add(`${"    ".repeat(level)}${mark} ${inlined(bullet[3] ?? "")}`, source);
     }
     const numbered = NUMBERED.exec(source);
     if (numbered !== null) {
       const level = levelOf(numbered[1] ?? "");
       const [, , number, after, rest] = numbered;
-      return add(`${"    ".repeat(level)}${number}${after} ${inline(rest ?? "", words)}`, source);
+      return add(`${"    ".repeat(level)}${number}${after} ${inlined(rest ?? "")}`, source);
     }
-    return add(inline(source.trim(), words), source);
+    return add(inlined(source.trim()), source);
   };
   for (let index = 0; index < lines.length; index += 1) {
     const source = lines[index] ?? "";
@@ -266,7 +323,7 @@ export function markupOf(markdown: string, words: MarkupWords, max: number): Mar
       if (closes !== undefined && closes[0] === fence[0] && closes.length >= fence.length) {
         fence = undefined;
         if (!add("```", source)) break;
-      } else if (!add(safe(source), source)) {
+      } else if (!add(safe(called.written(source)), source)) {
         break;
       }
       continue;
@@ -287,7 +344,7 @@ export function markupOf(markdown: string, words: MarkupWords, max: number): Mar
     // A table: a row of headings and the rule under it, then its rows, a line each.
     if (TABLE_ROW.test(source) && TABLE_RULE.test(lines[index + 1] ?? "")) {
       const heads = cellsOf(source).map((cell) => {
-        const head = inline(cell, words, true);
+        const head = inlined(cell, true);
         return head.length === 0 ? "" : `*${head}*`;
       });
       let fits = add(heads.join(" | "), source);
@@ -296,7 +353,7 @@ export function markupOf(markdown: string, words: MarkupWords, max: number): Mar
         const cells = lines[row] ?? "";
         fits = add(
           cellsOf(cells)
-            .map((cell) => inline(cell, words))
+            .map((cell) => inlined(cell))
             .join(" | "),
           cells,
         );

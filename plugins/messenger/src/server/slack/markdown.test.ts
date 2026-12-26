@@ -20,6 +20,55 @@ describe("a body in Slack's markup", () => {
     expect(said("a \\*not italic\\* b")).toBe("a *not italic* b");
   });
 
+  it("puts a tag in place of a call, among the marks, the particles and the cut around it", () => {
+    const calls = (markdown: string, ...called: readonly string[]) =>
+      called.map((words, at) => {
+        const from = markdown.indexOf(words);
+        return { at: from, end: from + words.length, markup: `<@U${at}>` };
+      });
+    const tagged = (markdown: string, called: readonly string[], max = 2900) =>
+      markupOf(markdown, { ...words, calls: calls(markdown, ...called) }, max).text;
+    expect(tagged("@io님, **@Mira\nFern**께 물어봐요 & go", ["@io", "@Mira\nFern"])).toBe(
+      "<@U0>님, *<@U1>*\u200B께 물어봐요 &amp; go",
+    );
+    expect(tagged("a\r\n\t@io\r\n## @mo\n- @io2", ["@io", "@mo", "@io2"])).toBe(
+      "a\n<@U0>\n*<@U1>*\n• <@U2>",
+    );
+    // Within a link's words and a picture's, and in a picture's address, a call is words.
+    expect(tagged("[ask @io](https://a.example) ![by @mo](x.png)", ["@io", "@mo"])).toBe(
+      "<https://a.example|ask @io> [Picture: by @mo]",
+    );
+    // A tag is whole or not there: a line it does not fit is left out, and the first cut before it.
+    expect(tagged("one\n@io", ["@io"], 8)).toBe("one");
+    expect(tagged("one two @io three", ["@io"], 10)).toBe("one two …");
+    // One outside the words, one inside another and one of no length change nothing.
+    expect(
+      markupOf(
+        "@io <a>",
+        {
+          ...words,
+          calls: [
+            { at: 0, end: 3, markup: "<@U1>" },
+            { at: 1, end: 3, markup: "<@U2>" },
+            { at: 4, end: 4, markup: "<@U3>" },
+            { at: 5, end: 90, markup: "<@U4>" },
+          ],
+        },
+        2900,
+      ).text,
+    ).toBe("<@U1> &lt;a&gt;");
+  });
+
+  it("reads no control character a person wrote as a call", () => {
+    const written = Array.from({ length: 0xa0 }, (_, code) => String.fromCharCode(code)).join("");
+    const text = markupOf(
+      `@io ${written}`,
+      { ...words, calls: [{ at: 0, end: 3, markup: "<@U1>" }] },
+      2900,
+    ).text;
+    expect(text.split("<@U1>")).toHaveLength(2);
+  });
+
   it("keeps an emphasis a Korean particle follows, with a space of no width beside it", () => {
     expect(said("**정책**은 그대로")).toBe("*정책*\u200B은 그대로");
     expect(said("새 **정책**")).toBe("새 *정책*");

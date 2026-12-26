@@ -21,15 +21,50 @@ import {
   type Shown,
   shownAmong,
 } from "./pictures.js";
-import { type Block, clean, context, link, paragraph, safe, section } from "./slack/blocks.js";
-import { type MarkupWords, markupOf } from "./slack/markdown.js";
+import {
+  type Block,
+  clean,
+  context,
+  link,
+  mention,
+  paragraph,
+  safe,
+  section,
+} from "./slack/blocks.js";
+import { type Call, type MarkupWords, markupOf } from "./slack/markdown.js";
 import type { serverWords } from "./words.js";
 
 type NoticeWords = ReturnType<typeof serverWords>["notice"];
 
-/** What a field of a task was or became, as it is said: words, a day, a priority, or none. */
+/** Someone a message names: the console's id of them, none where it said none, and their name. */
+export interface Named {
+  readonly id: string | null;
+  readonly name: string;
+}
+
+/**
+ * The accounts, where a message is read, of those it names, by the console's id of them: in its
+ * workspace in Slack, or at Discord. Whoever has none there is not among them.
+ */
+export type Members = ReadonlyMap<string, string>;
+
+/**
+ * Someone as a message's markup says them (ADR-0024): tagged where they have an account where it
+ * is read, which says them by the name people use there and rings nobody but its reader, else by
+ * name.
+ */
+export function namedMarkup(members: Members, { id, name }: Named): string {
+  const member = id === null ? undefined : members.get(id);
+  return member === undefined ? safe(name) : mention(member);
+}
+
+/** What a field of a task was or became, as it is said: words, a day, a priority, someone, or none. */
 export type FieldValue =
-  { readonly text: string } | { readonly day: string } | { readonly priority: string } | null;
+  | { readonly text: string }
+  | { readonly day: string }
+  | { readonly priority: string }
+  | { readonly person: Named }
+  | null;
 
 /** A short field of a task, what it was and what it became. */
 export interface FieldChange {
@@ -45,14 +80,16 @@ export interface Excerpt {
   readonly chars: number;
   /** The pictures the words came with, a comment's or a run's, for the message to show. */
   readonly pictures?: Pictures;
+  /** Whom a comment's words name, by the console's id, and from where to where in them. */
+  readonly named?: readonly { readonly id: string; readonly at: number; readonly end: number }[];
 }
 
 export interface Detail {
   readonly fields?: readonly FieldChange[];
-  /** Whoever was put on a task and taken off it, by name, and how many more of each. */
+  /** Whoever was put on a task and taken off it, and how many more of each. */
   readonly workers?: {
-    readonly added: readonly string[];
-    readonly removed: readonly string[];
+    readonly added: readonly Named[];
+    readonly removed: readonly Named[];
     readonly more: number;
   };
   /** The description's lines that changed, as `-` and `+` lines, and how many more there are. */
@@ -88,6 +125,9 @@ const READ_AT_MOST = 20_000;
  * message shows, as many as a decision carries.
  */
 const COMMENT_FILES_AT_MOST = 10;
+/** The spellings a comment names people by (its `MAX_COMMENT_MENTIONS`), and the calls read of one. */
+const SPELLINGS_AT_MOST = 50;
+const CALLS_AT_MOST = 100;
 const RUN_ARTIFACTS_AT_MOST = 50;
 export const PICTURES_AT_MOST = 10;
 
@@ -119,19 +159,19 @@ const changesShape = z.object({
     .optional(),
 });
 
-/** A person's name by their id, as the console says it; none for one it does not answer. */
-async function nameOf(ctx: PluginContext, id: string): Promise<string | null> {
+/** A person by their id, by the name the console says; none for one it does not answer. */
+async function namedOf(ctx: PluginContext, id: string): Promise<Named | null> {
   const person = await ctx.console.people.get(id).catch(() => null);
   if (person === null) {
     return null;
   }
   const name = clean(person.name ?? person.login, 100);
-  return name.length > 0 ? name : null;
+  return name.length > 0 ? { id, name } : null;
 }
 
 /**
  * What a change to a task says each field was and became (`changes`), read
- * as data: a field of the wrong shape left out, a day that is no day, a person by their name, a
+ * as data: a field of the wrong shape left out, a day that is no day, a person by their id, a
  * category by the name the workspace gives its key. None where the console says none of it.
  */
 export async function changesOf(
@@ -159,8 +199,8 @@ export async function changesOf(
         return { text: clean(name, 100) };
       }
       case "reviewer": {
-        const name = ID.test(value) ? await nameOf(ctx, value) : null;
-        return name === null ? null : { text: name };
+        const person = ID.test(value) ? await namedOf(ctx, value) : null;
+        return person === null ? null : { person };
       }
       default:
         return { text: clean(value, 200) };
@@ -183,8 +223,8 @@ export async function changesOf(
   const added = idsOf(changes.workers?.added);
   const removed = idsOf(changes.workers?.removed);
   const named = async (ids: readonly string[]) =>
-    (await Promise.all(ids.slice(0, NAMES_AT_MOST).map((id) => nameOf(ctx, id)))).filter(
-      (name): name is string => name !== null,
+    (await Promise.all(ids.slice(0, NAMES_AT_MOST).map((id) => namedOf(ctx, id)))).filter(
+      (person): person is Named => person !== null,
     );
   const workers =
     added.length + removed.length === 0
@@ -301,22 +341,79 @@ function withPictures(words: Excerpt, source: PictureSource, files: readonly Fil
   return files.length === 0 ? words : { ...words, pictures: { source, files } };
 }
 
+/** One spelling a comment names someone by: whom, the words after its `@`, and where each stands. */
+const naming = z.object({
+  id: z.string().regex(ID),
+  as: z.string().min(1).max(200),
+  at: z.array(z.unknown()),
+});
+
+/** Where a call ends whose `@` stands at a place, by its words in any case and any space between. */
+function endOf(body: string, at: number, as: string): number | null {
+  const words = as
+    .trim()
+    .split(/\s+/)
+    .map((word) => word.replace(/[\\^$.*+?()[\]{}|/]/g, "\\$&"));
+  const call = new RegExp(`@${words.join("\\s+")}`, "iuy");
+  call.lastIndex = at;
+  return call.test(body) ? call.lastIndex : null;
+}
+
 /**
- * A comment's words whole, by the id an event names it by, with the pictures among its files;
- * none where it cannot be read.
+ * Whom a comment names and where, as the console kept it when it was written (`mentions`, the
+ * console's ADR-0338), read as data: an entry of another shape is left out, as is a place its words do not
+ * stand at, so that what is tagged is what was written there.
+ */
+function namedIn(mentions: unknown, body: string): NonNullable<Excerpt["named"]> {
+  if (!Array.isArray(mentions)) {
+    return [];
+  }
+  return mentions.slice(0, SPELLINGS_AT_MOST).flatMap((entry: unknown) => {
+    const one = naming.safeParse(entry);
+    return !one.success
+      ? []
+      : one.data.at.slice(0, CALLS_AT_MOST).flatMap((at) => {
+          const end =
+            typeof at === "number" && Number.isInteger(at) && at >= 0
+              ? endOf(body, at, one.data.as)
+              : null;
+          return end === null ? [] : [{ id: one.data.id, at: at as number, end }];
+        });
+  });
+}
+
+/** Everyone a detail names who may have an account to tag, by the console's id of them. */
+export function idsNamed(detail: Detail | null): string[] {
+  const people = [
+    ...(detail?.workers?.added ?? []),
+    ...(detail?.workers?.removed ?? []),
+    ...(detail?.fields ?? [])
+      .flatMap(({ from, to }) => [from, to])
+      .flatMap((value) => (value !== null && "person" in value ? [value.person] : [])),
+    ...(detail?.text?.named ?? []),
+  ];
+  return people.flatMap(({ id }) => (id === null ? [] : [id]));
+}
+
+/**
+ * A comment's words whole, by the id an event names it by, with whom they name and the pictures
+ * among its files; none where it cannot be read.
  */
 export async function commentOf(ctx: PluginContext, id: unknown): Promise<Excerpt | undefined> {
   if (typeof id !== "string" || !ID.test(id)) {
     return undefined;
   }
   try {
-    const comment: { readonly body?: unknown; readonly files?: unknown } | null =
-      await ctx.console.comments.get(id);
+    const comment: {
+      readonly body?: unknown;
+      readonly files?: unknown;
+      readonly mentions?: unknown;
+    } | null = await ctx.console.comments.get(id);
     const words = excerptOf(comment?.body, SAID);
     return words === undefined
       ? undefined
       : withPictures(
-          words,
+          { ...words, named: namedIn(comment?.mentions, words.markdown) },
           { kind: "comment", id },
           picturesAmong(comment?.files, COMMENT_FILES_AT_MOST),
         );
@@ -411,10 +508,14 @@ export function noteOf(note: unknown): string | undefined {
     : `${kept.join("\n")}${lines.length > kept.length ? "\n…" : ""}`;
 }
 
-/** Markdown held to its first lines and characters in Slack's markup, and whether it was cut. */
+/**
+ * Markdown held to its first lines and characters in Slack's markup, whoever it names tagged where
+ * they are among `members`, and whether it was cut.
+ */
 export function excerptMarkup(
   excerpt: Excerpt,
   words: MarkupWords,
+  members: Members,
 ): { readonly text: string; readonly cut: boolean } {
   const lines = excerpt.markdown.split("\n");
   // Blank lines count for nothing: a paragraph's break is no line of what was said.
@@ -431,7 +532,11 @@ export function excerptMarkup(
   }
   const more =
     kept.length < lines.length && lines.slice(kept.length).some((line) => line.trim().length > 0);
-  const { text, cut } = markupOf(kept.join("\n"), words, excerpt.chars);
+  const calls = (excerpt.named ?? []).flatMap(({ id, at, end }): Call[] => {
+    const member = members.get(id);
+    return member === undefined ? [] : [{ at, end, markup: mention(member) }];
+  });
+  const { text, cut } = markupOf(kept.join("\n"), { ...words, calls }, excerpt.chars);
   return { text, cut: cut || more };
 }
 
@@ -441,17 +546,25 @@ function dayWords(words: NoticeWords, day: string, thisYear: number): string {
   return words.detail.day(month, date, year === thisYear ? null : year);
 }
 
-function valueWords(words: NoticeWords, value: FieldValue, thisYear: number): string {
+function valueMarkup(
+  words: NoticeWords,
+  value: FieldValue,
+  thisYear: number,
+  members: Members,
+): string {
   if (value === null) {
-    return words.detail.none;
+    return safe(words.detail.none);
+  }
+  if ("person" in value) {
+    return namedMarkup(members, value.person);
   }
   if ("day" in value) {
-    return dayWords(words, value.day, thisYear);
+    return safe(dayWords(words, value.day, thisYear));
   }
   if ("priority" in value) {
-    return words.detail.priorities[value.priority] ?? value.priority;
+    return safe(words.detail.priorities[value.priority] ?? value.priority);
   }
-  return value.text;
+  return safe(value.text);
 }
 
 /**
@@ -459,13 +572,14 @@ function valueWords(words: NoticeWords, value: FieldValue, thisYear: number): st
  * standing, what its fields were and became, whoever was put on it or taken off, the lines its
  * description changed by in a block of code, the first lines of what was said, with the pictures
  * of it the message shows, each in place of the line that is that picture alone, else after the
- * words, an answer's note.
+ * words, an answer's note. Whoever it names is tagged where they are among `members`.
  */
 export function detailBlocks(
   words: NoticeWords,
   detail: Detail,
   url: string | null,
   thisYear: number,
+  members: Members,
   shown: readonly Shown[] = [],
 ): Block[] {
   const blocks: Block[] = [];
@@ -488,16 +602,22 @@ export function detailBlocks(
   }
   const lines = (detail.fields ?? []).map(
     (change) =>
-      `*${safe(words.detail.labels[change.field] ?? change.field)}*: ${safe(
-        valueWords(words, change.from, thisYear),
-      )} → ${safe(valueWords(words, change.to, thisYear))}`,
+      `*${safe(words.detail.labels[change.field] ?? change.field)}*: ${valueMarkup(
+        words,
+        change.from,
+        thisYear,
+        members,
+      )} → ${valueMarkup(words, change.to, thisYear, members)}`,
   );
   if (detail.workers !== undefined) {
     const { added, removed, more } = detail.workers;
-    const names = [...added.map((name) => `+${name}`), ...removed.map((name) => `−${name}`)];
+    const names = [
+      ...added.map((one) => `+${namedMarkup(members, one)}`),
+      ...removed.map((one) => `−${namedMarkup(members, one)}`),
+    ];
     if (names.length > 0) {
       lines.push(
-        `*${safe(words.detail.labels.workers ?? "")}*: ${safe(names.join(", "))}${
+        `*${safe(words.detail.labels.workers ?? "")}*: ${names.join(", ")}${
           more > 0 ? ` (+${more})` : ""
         }`,
       );
@@ -515,7 +635,7 @@ export function detailBlocks(
   if (detail.text !== undefined) {
     const excerpt = detail.text;
     const said = shownAmong(
-      (place) => excerptMarkup(excerpt, { picture: words.decide.picture, shown: place }),
+      (place) => excerptMarkup(excerpt, { picture: words.decide.picture, shown: place }, members),
       shown,
     );
     blocks.push(...said.blocks);
