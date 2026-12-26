@@ -285,6 +285,24 @@
   ],
   "notices": [
     {
+      "key": "disconnected",
+      "to": "administrators",
+      "tone": "warning",
+      "name": {
+        "en": "A messenger's connection broke",
+        "ko": "메신저 연결이 끊겼습니다"
+      },
+      "description": {
+        "en": "Nothing the console tells people reaches {place} until it is connected again: its token is missing or refused, or the app was removed there.",
+        "ko": "다시 연결하기 전까지 {place}에 아무것도 전하지 못합니다. 토큰이 없거나 거절되었거나, 그곳에서 앱이 제거되었습니다."
+      },
+      "action": {
+        "en": "Connect again",
+        "ko": "다시 연결하기"
+      },
+      "page": "connection"
+    },
+    {
       "key": "discord-account",
       "name": {
         "en": "Link your Discord account",

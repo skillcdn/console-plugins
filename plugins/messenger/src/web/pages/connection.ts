@@ -1,9 +1,10 @@
 // The connection page: the steps that connect Slack, each saying whether it is done and what is
 // left (the console's address, the configuration token, the app, its installation in a workspace),
 // then the workspaces the app is installed in and, where there are several, the one each project is
-// told in (ADR-0014, ADR-0018), how the app stands, what HR is to the messenger, and a test message. Every press runs a command, as an agent would; an installation
-// opens Slack's own page from the press itself, and its link is shown to be handed over. Under
-// Slack's, Discord's part (connection-discord.ts), from a query of its own.
+// told in (ADR-0014, ADR-0018), how the app stands, what HR is to the messenger, and a test
+// message. Every press runs a command, as an agent would; an installation opens Slack's own page
+// from the press itself, and its link is shown to be handed over. Over all of it, what broke
+// (broken.ts); under Slack's, Discord's part (connection-discord.ts), from a query of its own.
 import type { PluginFrame } from "@skillcdn/console/plugin/web";
 import {
   type DiscordStatus,
@@ -49,6 +50,7 @@ import {
   watch,
 } from "../ui.js";
 import type { Words } from "../words.js";
+import { brokenNotes, itemOf } from "./broken.js";
 import { discordFailed, discordPanels, serverLists } from "./connection-discord.js";
 
 const SETTINGS = "/settings/plugins/messenger";
@@ -266,6 +268,7 @@ function build(
   words: Words,
   status: StatusReport,
   discord: readonly HTMLElement[],
+  broken: readonly HTMLElement[],
 ): HTMLElement[] {
   const w = words.connection;
   const when = dateTimeIn(frame.context.language);
@@ -279,6 +282,8 @@ function build(
   const main: HTMLElement[] = [];
   const aside: HTMLElement[] = [];
 
+  // What nothing is sent through until somebody acts, over everything else.
+  main.push(...broken);
   // What is left to set up, the line `status` says to an agent too.
   main.push(callout(status.next === "ready" ? w.ready : w.next, status.text));
 
@@ -578,12 +583,17 @@ export async function renderConnection(
   root.replaceChildren(node);
   // What Discord lists of each server, asked once and kept over the drawings of this page.
   const lists = serverLists(frame);
+  // The connection a notice of the console's front page led to, of those that broke.
+  let opened = itemOf(frame.context.path);
   const draw = sequenced(async (fresh) => {
     let status: StatusReport;
     // Discord's status is asked beside Slack's, and its refusal costs Slack's part nothing.
     const asked = frame.query("discord-status").then(
-      (answer) => discordPanels(frame, words, answer as DiscordStatus, lists),
-      (error: unknown) => [discordFailed(words, error)],
+      (answer) => {
+        const discord = answer as DiscordStatus;
+        return { discord, panels: discordPanels(frame, words, discord, lists) };
+      },
+      (error: unknown) => ({ discord: null, panels: [discordFailed(words, error)] }),
     );
     try {
       status = (await frame.query("status")) as StatusReport;
@@ -591,11 +601,16 @@ export async function renderConnection(
       node.replaceChildren(errorBlock(error, words));
       return;
     }
-    const discord = await asked;
+    const { discord, panels } = await asked;
     if (fresh()) {
-      node.replaceChildren(...build(frame, words, status, discord));
+      const broken = brokenNotes(frame, words, status, discord, opened);
+      node.replaceChildren(...build(frame, words, status, panels, broken));
     }
   });
   await draw();
+  frame.onPath((path) => {
+    opened = itemOf(path);
+    void draw();
+  });
   watch(frame, draw);
 }

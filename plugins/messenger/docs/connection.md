@@ -1,6 +1,6 @@
 # Connection
 
-A page of the messenger's design, whose rows are in the [README](../README.md#the-design): the Slack app, its installation in a workspace, the workspaces and the projects told in each, the status, a test, taking a workspace away, the hourly job that keeps them current, and what whoever keeps the messenger does to set Slack up.
+A page of the messenger's design, whose rows are in the [README](../README.md#the-design): the Slack app, its installation in a workspace, the workspaces and the projects told in each, the status, a test, taking a workspace away, the hourly job that keeps them current, the notice of a connection that broke, and what whoever keeps the messenger does to set Slack up.
 Read it before you change `connect`, `install`, `workspace`, `test`, `disconnect`, `status`, the endpoint `slack-oauth`, the job `keep` or the Connection page; Discord's part of the page and of the job is on [discord](discord.md).
 
 ## Connect Slack
@@ -48,6 +48,7 @@ Who starts it: the messenger role.
 The query `status`:
 
 - The console's address and whether Slack can reach it, each secret as the console says it, the app, its names and icon, each workspace it is installed in with its handle, its people matched and its bot token as the console says it, the projects by name where there are several to tell them in, the newest installation link still good and Slack's page of distribution, HR and the role asked of it.
+- What broke, as [below](#tell-the-administrators-of-a-connection-that-broke) (`broken`).
 - The next thing to do, the first not done of the address, the configuration token, the app, its installation, HR's role, people with no email and a route, as a code and a line in the caller's language (`next`, `text`), which the Connection page says at its top.
 
 Tests: "status".
@@ -79,6 +80,7 @@ It is sent when a workspace is first connected or when a person asks: a check af
 The command `disconnect`:
 
 - With `--workspace`, `apps.uninstall` with that workspace's token, the token forgotten (`ctx.secrets.forget`), its threads archived, since the bot's conversations are not written in again, its routes and accounts kept for the day it is installed there again, the default passed to the workspace connected first.
+- Of a workspace that broke, only its being listed as broken is taken off.
 - Without, every workspace so, then `apps.manifest.delete`, the app forgotten even where the token pasted since cannot delete it (the answer says to delete it on Slack's page).
 
 Tests: "test and disconnect"; "an installation's return".
@@ -92,7 +94,7 @@ The job `keep`:
 - The records of data version 2 brought to 3 where the console did not run the upgrade.
 - The configuration token renewed with its refresh token when its age is unknown or less than four hours are left, both sealed again for twelve hours.
 - The manifest written where its digest differs from the one wanted.
-- Each workspace asked with `auth.test` whether it still has the app, its bot token moved under its id where it was kept from before (`ctx.secrets.move`), one that took the app away forgotten as `disconnect --workspace` does, and the app saying so.
+- Each workspace asked with `auth.test` whether it still has the app, its bot token moved under its id where it was kept from before (`ctx.secrets.move`), one that took the app away forgotten as `disconnect --workspace` does, and kept as broken since then.
 - Where `outbound:files.slack.com` is on, a workspace whose installation does not give `files:write` (the scopes Slack answers `auth.test` with) said to need the app installed again, as its problem on the Connection page.
 
 The workspaces are asked whatever became of the token and the manifest: each is reached with a token of its own, and one that took the app away is not to be missed for as long as the configuration token cannot be renewed.
@@ -104,6 +106,32 @@ The day's matching and the manifest written when HR comes or goes say nothing of
 Discord's part of the hour, where it is on, comes after Slack's: [discord](discord.md#what-the-hour-brings).
 
 Tests: "the hourly job and HR's lifecycle", which ends a renewal, the manifest's writing, a workspace's check and a matching as the console ends a call, asks the workspaces where the renewal is refused, and renews a token said to be gone; "the upgrade of the records".
+
+## Tell the administrators of a connection that broke
+
+Who starts it: the console, which shows a notice on the front page of every administrator and tells them of it once; the plugin says when it stands.
+
+A connection that broke is found by nobody who does not look: what is said on the Connection page is read by whoever keeps the messenger when they open it.
+So the manifest declares one notice, `disconnected`, for the console's administrators, as a warning (the contract's `docs/specs/plugins/notices.md`), and each connection that broke is an item of it.
+
+What is broken is what sends nothing until somebody acts, and nothing else (`disconnected.ts`):
+
+- A Slack workspace whose bot token Slack takes no more, the app removed there or its token revoked, or whose token the console does not hold: `slack-<workspace id>`.
+  `brokenAt` of its record says since when; it stands over the workspace's waiting to be accepted once the app is installed there again, since nothing is sent there until it is.
+- The Discord application whose bot token is missing or refused, while a server is accepted for it: `discord`.
+  One still being set up has nothing to lose, and an hour Discord itself fails says nothing of the token.
+- An accepted Discord server its bot was put out of: `discord-<server id>`.
+
+A call Slack or Discord asks to wait for, one nobody answered, another refusal, the app's configuration token, and a role or a command of a server that went wrong are none of these: they pass by themselves or stop one thing alone, and are said on the Connection page.
+
+- The moment it broke is the notice's `occasion`: found broken every hour it is told once, and broken again it is news to whoever closed the last.
+- It ends once the connection works again, by a check, an installation in a connected workspace or an acceptance, or once somebody gives it up: `disconnect`, or `discord-server --leave`, of one that is broken takes it off the list, with nothing asked of Slack or Discord, which the app is out of already.
+- `status` and `discord-status` list each (`broken`), with why, since when and what brings it back in the reader's language, and the Connection page says them over everything else with the way to act on each.
+  The notice leads there, to the one it is about, which stands first.
+- The console tells of it under the kind `plugin`, which the messenger sends on as it does any other, so that an administrator with an account elsewhere reads it there; to the place that broke nothing goes.
+- A console that refuses the word costs the hour or the command nothing: it is logged by its code and said again with the hour.
+
+Tests: `disconnected.test.ts`; "asks each workspace whether it still has the app".
 
 ## Setting Slack up
 

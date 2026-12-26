@@ -10,6 +10,8 @@ import { arg, defineCommand, type PluginContext, PluginError, z } from "@skillcd
 import type { DiscordServerView } from "../../shared/contracts.js";
 import { administers, callerPerson, ROLE, requireRole } from "../access.js";
 import { saysAccounts } from "../accounts.js";
+import { itemOfServer, keepDisconnected } from "../disconnected.js";
+import { brokenSince } from "../store.js";
 import { answeredForServer, sayAccountsOfServer } from "./accounts.js";
 import {
   codeOf,
@@ -165,6 +167,7 @@ export async function refreshServers(ctx: PluginContext): Promise<void> {
     const gone = await saveServer(ctx, server, {
       ...WAITING,
       state: "removed",
+      brokenAt: now,
     });
     await sayAccountsOfServer(ctx, gone);
   }
@@ -362,7 +365,6 @@ async function openAgentsChannelTo(
   }
 }
 
-/** A server as the status and the page say it. */
 /** The Discord servers the workspace names at most, as far as they are read. */
 const NAMED_AT_MOST = 20;
 
@@ -380,6 +382,7 @@ export async function serversOfWorkspace(ctx: PluginContext): Promise<readonly s
   return [...new Set(ids)].slice(0, NAMED_AT_MOST);
 }
 
+/** A server as the status and the page say it. */
 export async function serverView(
   ctx: PluginContext,
   server: DiscordServerRecord,
@@ -502,7 +505,7 @@ async function disconnected(ctx: PluginContext, server: DiscordServerRecord) {
   if (state !== "connected") {
     throw new PluginError("not_accepted", words.refused.waitsAlready(name));
   }
-  await sayAccountsOfServer(ctx, await saveServer(ctx, server, WAITING));
+  await sayAccountsOfServer(ctx, await saveServer(ctx, server, { ...WAITING, brokenAt: null }));
   const pass = await rolesPass(ctx, ROLE_CALLS_A_COMMAND);
   return {
     text: [
@@ -524,6 +527,11 @@ async function left(ctx: PluginContext, server: DiscordServerRecord) {
   const name = server.data.name ?? guildId;
   if (state === "connected") {
     throw new PluginError("still_connected", words.refused.stillConnected(name));
+  }
+  if (state === "removed") {
+    // The bot is out of it already: it is only listed as broken no more, and keeps what it named.
+    await saveServer(ctx, server, { brokenAt: null });
+    return { text: words.said.forgotten(name), data: { server: guildId, state: "removed" } };
   }
   try {
     await discord(ctx, "DELETE", route`/users/@me/guilds/${guildId}`);
@@ -590,13 +598,18 @@ export const discordServer = defineCommand({
     try {
       let server = await serverOfGuild(ctx, guildId);
       if (args.disconnect === true || args.leave === true) {
-        if (server === null || server.data.state === "removed") {
+        const listed =
+          server !== null &&
+          (server.data.state !== "removed" ||
+            (args.leave === true && brokenSince(server.data) !== null));
+        if (server === null || !listed) {
           throw new PluginError("unknown_server", words.refused.unknownServer(guildId));
         }
         const gone =
           args.disconnect === true ? await disconnected(ctx, server) : await left(ctx, server);
         // The last server that waits again leaves nobody anything to link for.
         await keepLinkNotices(ctx);
+        await keepDisconnected(ctx, [itemOfServer(guildId)]);
         return gone;
       }
 
@@ -659,6 +672,7 @@ export const discordServer = defineCommand({
           acceptedAt: now,
           seenAt: now,
           entranceChannelId: server.data.entranceChannelId ?? system,
+          brokenAt: null,
           commandsAt: null,
           problem: null,
           problemDetail: null,
@@ -710,6 +724,9 @@ export const discordServer = defineCommand({
       // A server accepted, or given a place for agent accounts, is what a link is asked for.
       if (accepting || changes || makes) {
         await keepLinkNotices(ctx);
+      }
+      if (accepting) {
+        await keepDisconnected(ctx);
       }
       const view = await serverView(ctx, server);
       if (said.length === 0) {

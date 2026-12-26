@@ -9,7 +9,7 @@ Data version 6.
 The console's record routes answer them to an administrator, and a member's own choice and what waits for them to that member; whoever keeps the messenger reads the queries ([Who reads what](../README.md#who-reads-what)).
 
 - `apps`, one record: the app's id and client id, the language of the names the app shows, the app's name and its bot's as chosen, the icon chosen, the one Slack took last and why Slack did not take it, whether its manifest holds the shortcut and that manifest's digest, the installation links good now (state, until when, who asked), the last problem, when the configuration token was renewed.
-- `connections`, one per workspace the app was installed in: the workspace's id and name, the bot user and its handle, `pending` until accepted, `connected` or `removed`, whether it is the default, the projects told there by the console's ids, who gave out the link, who installed it in Slack and who accepted it, its last problem, its last matching's counts;
+- `connections`, one per workspace the app was installed in: the workspace's id and name, the bot user and its handle, `pending` until accepted, `connected` or `removed`, whether it is the default, the projects told there by the console's ids, who gave out the link, who installed it in Slack and who accepted it, since when it is broken where it is, its last problem, its last matching's counts;
   indexed by workspace and state.
 - `routes`: the kind, the workspace, the channel's id and name, the language, `person` or `app`;
   indexed by kind, channel and workspace.

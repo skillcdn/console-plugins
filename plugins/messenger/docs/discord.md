@@ -74,6 +74,7 @@ The command `discord-server <id>`, the server's id given in place as `discord-ch
   It follows the role: another named, the channel is opened to that one, then closed to the last.
 - `--disconnect` lets an accepted server wait again: nothing is said of its accounts any more and the roles given there are taken back; the links stand, and the bot is still in it.
 - `--leave` takes the bot out of a server that waits (`DELETE /users/@me/guilds/<id>`), which would be listed again with the hour otherwise; one still connected is refused (`still_connected`), so that its roles are taken back while the bot can.
+  Of an accepted server the bot was put out of, it takes off that it is listed as broken.
 - One command makes twenty role calls at the most and says how many accounts still wait, which the hour gives.
 
 The query `discord-choices <id>`, asked of Discord each time and kept nowhere: what an accepted server may be told to use, by name, since Discord knows only ids and nobody is to look one up.
@@ -86,7 +87,7 @@ The query `discord-choices <id>`, asked of Discord each time and kept nowhere: w
 
 `/link` not registered, for the bot was added without its commands or Discord did not answer, is said on the server and tried again every hour.
 
-A server the bot left is taken away, asked of the server itself before the list is believed; one that waited and went is forgotten; one taken away that the bot is in again waits again, keeping what it named.
+A server the bot left is taken away, asked of the server itself before the list is believed, and where it was accepted the console's administrators are told that it broke ([connection](connection.md#tell-the-administrators-of-a-connection-that-broke)); one that waited and went is forgotten; one taken away that the bot is in again waits again, keeping what it named.
 
 Tests: `discord/servers.test.ts`, with "discord-server, the invite"; `discord/choices.test.ts`; `skills.test.ts`, "takes a Discord server's id in place".
 
@@ -123,7 +124,7 @@ Tests: `discord/keep.test.ts`.
 The collections, beside Slack's and none of Slack's changed by them:
 
 - `discord-apps`, one record: the application's id, public key and name, its bot, whether Discord has the two addresses, who connected it and its last problem, as a code said in the language of whoever reads it.
-- `discord-servers`, one per server: its id and name, `pending`, `connected` or `removed`, who accepted it and when, the two roles, the entrance, the agents' channel and the invite (from data version 6, none until one is named), whether its command is registered, its last problem, a code as the application's; indexed by server and state.
+- `discord-servers`, one per server: its id and name, `pending`, `connected` or `removed`, who accepted it and when, the two roles, the entrance, the agents' channel and the invite (from data version 6, none until one is named), whether its command is registered, since when it is broken where it is, its last problem, a code as the application's; indexed by server and state.
 - `discord-links`, one per member: the account's id and name, a person's or an agent account's, since when, and the roles it holds by server, each the plugin's giving or someone's by hand; owned by the member, indexed by member and account.
 - `discord-states` and `discord-proofs`: a sign-in begun and a bot's proof asked, no history, forgotten within a day.
 

@@ -25,6 +25,7 @@ A row's last cell names the page of [`docs/`](docs/) and the section that says t
 | Accept a workspace that installed the app; say which workspace a project is told in | an administrator of the console accepts; the messenger role says the rest | the command `workspace` | [connection](docs/connection.md#accept-a-workspace-that-installed-the-app) |
 | Send a test; take a workspace away, or everything to start again | the messenger role | the commands `test` and `disconnect` | [connection](docs/connection.md#send-a-test) |
 | Keep the configuration token, the app's manifest and the workspaces current | the console, every hour | the job `keep` | [connection](docs/connection.md#keep-the-configuration-token) |
+| Tell the administrators, on the console's front page, of a connection that broke | the console shows it and tells of it once; the plugin says when it stands, every hour with `keep` and with every command that mends or breaks one | the manifest's notice `disconnected`, `disconnected.ts` with `ctx.console.notices` | [connection](docs/connection.md#tell-the-administrators-of-a-connection-that-broke) |
 | The leave shortcut, present while HR is | the console, when HR is enabled, disabled or upgraded | the hooks `console:plugin.enabled`, `console:plugin.disabled`, `console:plugin.upgraded` | [routes and leave](docs/routes-and-leave.md#the-leave-shortcut) |
 | Match people to their Slack accounts by email | the console, within the hour of a workspace's installation, then every day; the messenger role, with `match` | the job `match`, the command `match`, the hooks `console:person.email_changed`, `console:person.reactivated` and `console:person.deactivated` | [accounts](docs/accounts.md#match-people-to-their-slack-accounts-by-email) |
 | Tell the console whose each Slack account is, where an administrator turned `people:accounts` on | the console, with every matching, every hour, and when a workspace is taken away | `accounts.ts`, with `ctx.console.accounts.put` | [accounts](docs/accounts.md#tell-the-console-whose-each-slack-account-is) |
@@ -97,6 +98,7 @@ What goes through each door, and why, is with [the records](docs/records.md#what
 | A request's conversation in Slack | the person, and whoever its line asks |
 | A Discord server's invite | every member who is a person, as the role `messenger` named it |
 | The notices `discord-account` and `discord-bot` | each member of themselves alone, and they say nothing of anyone |
+| The notice `disconnected` | the administrators of the console: which workspace or server is broken, by its name |
 | A bot's proof in a Discord server's entrance channel | everyone who reads that channel |
 | The agents' channel of a Discord server | whoever holds the server's role for agent accounts |
 | A channel of a route | everyone in the channel, as the role `messenger` chose it, never one shared with another organization in Slack |
@@ -111,6 +113,7 @@ What goes through each door, and why, is with [the records](docs/records.md#what
 | `src/server/index.ts` | The server module: `definePlugin` as its default export; everything exported by name for the tests |
 | `src/server/collections.ts`, `store.ts`, `access.ts`, `people.ts`, `words.ts` | The records and the reads of them; who may do what; the people's languages; the words the module puts in front of people, in English and Korean |
 | `src/server/connection.ts`, `oauth.ts`, `address.ts`, `upgrades.ts` | The connection: the app, its installations and their return, the workspaces, the status, the token renewed and the manifest kept; the records brought from one data version to the next |
+| `src/server/disconnected.ts` | What broke, of Slack's workspaces and of Discord, and the notice that says so to the administrators |
 | `src/server/matching.ts`, `accounts.ts`, `routes.ts`, `activity.ts`, `hooks.ts`, `jobs.ts` | The matching, what the console is told of it, the routes, what was sent, the hooks and the jobs |
 | `src/server/notices.ts` | What the console told a member of, sent on as they choose: whom the console told read from each event, the choice, the message of the day, an agent account long unheard or stopped by its usage limit |
 | `src/server/slack/` | The adapter: Slack's Web API over `ctx.fetch`, the manifest, the signature, the blocks, the payloads, the endpoint |

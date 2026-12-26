@@ -13,6 +13,7 @@ import {
 } from "@skillcdn/console/plugin";
 import { apps, slackId } from "./collections.js";
 import { BOT_TOKEN, CLIENT_SECRET } from "./connection.js";
+import { keepDisconnected } from "./disconnected.js";
 import { handleOf } from "./identity.js";
 import { refusalCode } from "./integrations/hr/contract.js";
 import { SlackError, slackCall, textOf } from "./slack/api.js";
@@ -20,6 +21,7 @@ import {
   type AppRecord,
   acceptedOf,
   appOf,
+  brokenSince,
   connectionOfTeam,
   isMade,
   noteProblem,
@@ -162,9 +164,12 @@ async function completed(
       // Who accepted it stands whoever's link renews its token: of one connected before that was
       // kept, whoever gave out the link of then, and never of this one.
       acceptedBy: stays ? acceptedOf(before?.data) : null,
+      // One that broke is mended by its new token; one that waits is once it is accepted.
+      brokenAt: stays || before === null ? null : brokenSince(before.data),
       ...(stays ? {} : { matchedAt: null }),
     });
     await noteProblem(ctx, null);
+    await keepDisconnected(ctx);
     // The handle Slack made of the bot's name, which the setup page says: `@console2` where taken.
     if (connection.data.botUserId !== null) {
       const handle = await handleOf(ctx, teamId, connection.data.botUserId);

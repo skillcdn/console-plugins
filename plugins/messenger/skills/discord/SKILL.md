@@ -72,8 +72,9 @@ An id is Discord's own number, 17 to 20 digits: `discord-status` lists the serve
   The role follows once their account has joined the server, within the hour or when they type `/link` there, as it does for someone who left the server and came back; where the server's row says the bot may not give the role, its role stands below it at Discord.
 - An agent does not know who wrote to it in Discord: `discord-status` says under each server's `accounts` whether the console is told (`told`), `people:accounts` is off (`off`), or whoever accepted the server administers the console no more (`administrator`), which an administrator mends with `--accept`.
   Then the writer has to be linked, and the workspace's Discord server id has to be that server's.
-- `discord-status` shows a problem on the application: the bot's token was reset or removed, and an administrator pastes the current one.
-- A server is gone from the list: the bot was removed from it at Discord, noticed within the hour; add it again with the link, and accept it again.
+- `discord-status` lists something under `broken`: nothing works there until somebody acts, and the console's administrators are warned of it on their front page.
+  Of the application (`token`), the bot's token was reset or removed: an administrator pastes the current one, then `discord-connect`.
+  Of a server (`removed`), the bot was put out of it at Discord: add it again with the link and accept it again (`waiting` until then), or `--leave` it where it was given up on purpose, which ends the warning.
 - A server nobody knows waits: say its name to an administrator, and `--leave` it on their word; disconnected or left waiting, it stays listed.
 
 ## Rules

@@ -830,18 +830,28 @@ export interface Setup {
 }
 
 /**
- * The console's `notices`, in memory, for a notice that is for everyone: shown or not, and who it
- * is over for by name. Cleared for everyone, it keeps who that was, as the console does: a plugin
+ * The console's `notices`, in memory, for a notice that is for everyone or for the administrators:
+ * shown or not, who it is over for by name, and each item that stands of one that is about several
+ * things, with its occasion and its values. Cleared for everyone, it keeps who that was, as the console does: a plugin
  * that does not say whose link was dropped meanwhile is caught leaving them out once it is shown
  * again.
  */
 export interface FakeNotices {
-  /** Each call as words: `show discord-account`, `clear discord-account <id>,<id>`. */
+  /**
+   * Each call as words: `show discord-account`, `clear discord-account <id>,<id>`, and with an item
+   * `show disconnected/slack-T0123ABCD`.
+   */
   readonly calls: string[];
   /** A code the console refuses every call with while it is set. */
   refuse: string | null;
   /** Whether a notice stands for a member. */
   standsFor(notice: string, personId: string): boolean;
+  /** The items of a notice that stand, each with the occasion and the values it was shown with. */
+  items(notice: string): {
+    readonly item: string;
+    readonly occasion: string | undefined;
+    readonly values: Readonly<Record<string, string | number>>;
+  }[];
 }
 
 /** The console's `accounts`, in memory: what was said, and what the plugin asked of it. */
@@ -852,13 +862,27 @@ export interface FakeAccounts {
   refuse: { account: string; code: string } | null;
 }
 
-/** The notices the manifest declares, by key: the console refuses any other, as the tests' does. */
-const NOTICES_DECLARED: readonly string[] =
+/**
+ * The notices the manifest declares, by key, each with the values its words have room for: the
+ * console refuses any other notice and any other values, as the tests' does.
+ */
+const NOTICES_DECLARED: ReadonlyMap<string, ReadonlySet<string>> = new Map(
   (
     JSON.parse(readFileSync(new URL("../../console-plugin.json", import.meta.url), "utf8")) as {
-      readonly notices?: readonly { readonly key: string }[];
+      readonly notices?: readonly {
+        readonly key: string;
+        readonly description: Readonly<Record<string, string>>;
+      }[];
     }
-  ).notices?.map((one) => one.key) ?? [];
+  ).notices?.map(({ key, description }) => [
+    key,
+    new Set(
+      Object.values(description).flatMap((text) =>
+        [...text.matchAll(/\{([a-z][A-Za-z0-9]*)\}/g)].map((found) => found[1] ?? ""),
+      ),
+    ),
+  ]) ?? [],
+);
 
 /** What a test asks of the console around the plugin; the usual for the rest. */
 export interface SetupOptions {
@@ -926,9 +950,17 @@ export function setup(options: SetupOptions = {}): Setup {
   const hr = options.hr ?? fakeHr();
   const answered: Setup["answered"] = [];
   const accounts: FakeAccounts = { kept: [], calls: [], refuse: null };
-  const standing = new Map<string, { shown: boolean; over: Set<string> }>();
+  type Item = ReturnType<FakeNotices["items"]>[number];
+  const standing = new Map<
+    string,
+    { shown: boolean; over: Set<string>; items: Map<string, Item> }
+  >();
   const standingOf = (notice: string) => {
-    const found = standing.get(notice) ?? { shown: false, over: new Set<string>() };
+    const found = standing.get(notice) ?? {
+      shown: false,
+      over: new Set<string>(),
+      items: new Map<string, Item>(),
+    };
     standing.set(notice, found);
     return found;
   };
@@ -937,21 +969,49 @@ export function setup(options: SetupOptions = {}): Setup {
     refuse: null,
     standsFor: (notice, personId) =>
       standingOf(notice).shown && !standingOf(notice).over.has(personId),
+    items: (notice) => [...standingOf(notice).items.values()],
   };
   const noticed = (
     word: "show" | "clear",
     notice: string,
-    whose: { readonly people?: readonly string[] | undefined } = {},
+    whose: {
+      readonly people?: readonly string[] | undefined;
+      readonly item?: string | undefined;
+      readonly occasion?: string | undefined;
+      readonly values?: Readonly<Record<string, string | number>> | undefined;
+    } = {},
   ): void => {
     if (notices.refuse !== null) {
       throw new PluginRefusal(notices.refuse, "refused");
     }
-    if (!NOTICES_DECLARED.includes(notice)) {
+    const room = NOTICES_DECLARED.get(notice);
+    if (room === undefined) {
       throw new PluginRefusal("plugin.invalid_args", `${notice} is no notice of the manifest`);
     }
     const named = whose.people;
-    notices.calls.push(`${word} ${notice}${named === undefined ? "" : ` ${named.join(",")}`}`);
+    const { item, occasion, values = {} } = whose;
+    if (
+      (item !== undefined && (item.length > 200 || item === "." || item === "..")) ||
+      (occasion !== undefined && occasion.length > 100) ||
+      (word === "show" &&
+        named === undefined &&
+        (Object.keys(values).length !== room.size ||
+          Object.keys(values).some((name) => !room.has(name))))
+    ) {
+      throw new PluginRefusal("plugin.invalid_args", `${notice} is not shown so`);
+    }
+    notices.calls.push(
+      `${word} ${notice}${item === undefined ? "" : `/${item}`}${named === undefined ? "" : ` ${named.join(",")}`}`,
+    );
     const found = standingOf(notice);
+    if (item !== undefined) {
+      if (word === "show") {
+        found.items.set(item, { item, occasion, values });
+      } else {
+        found.items.delete(item);
+      }
+      return;
+    }
     if (named !== undefined) {
       for (const id of named) {
         if (word === "show") {
@@ -964,6 +1024,7 @@ export function setup(options: SetupOptions = {}): Setup {
       found.shown = true;
     } else {
       found.shown = false;
+      found.items.clear();
     }
   };
   const allowed = (): void => {
@@ -1077,7 +1138,11 @@ export function setup(options: SetupOptions = {}): Setup {
         },
       },
       notices: {
-        list: async () => NOTICES_DECLARED.map((key) => ({ key, shown: standingOf(key).shown })),
+        list: async () =>
+          [...NOTICES_DECLARED.keys()].map((key) => ({
+            key,
+            shown: standingOf(key).shown || standingOf(key).items.size > 0,
+          })),
         show: async (notice, shown) => {
           noticed("show", notice, shown);
           return { gaveWay: 0 };

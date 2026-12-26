@@ -5,7 +5,7 @@
 // sentence that carries a name takes its particle from the console's helpers, as the console's
 // own Korean does.
 import { asObject, asSubject, asWay } from "@skillcdn/console/plugin";
-import type { Language, NoticeChoice } from "../shared/contracts.js";
+import type { BrokenView, Language, NoticeChoice } from "../shared/contracts.js";
 
 /** The parts of a day as hr spells them, in the words a message says them in. */
 export type PartWord = "none" | "am" | "pm" | "q1" | "q2" | "q3" | "q4";
@@ -38,7 +38,6 @@ export interface ServerWords {
     readonly botNameRefused: (message: string) => string;
     readonly unknownWorkspace: (team: string) => string;
     readonly workspaceNeeded: string;
-    readonly workspaceGone: (name: string) => string;
     /** A workspace whose installation does not let the app send pictures, a decision's or a comment's. */
     readonly needsFiles: string;
     readonly tooManyWorkspaces: string;
@@ -57,6 +56,8 @@ export interface ServerWords {
     readonly installLink: (url: string) => string;
     readonly distribution: (url: string) => string;
     readonly removed: (name: string) => string;
+    /** A broken workspace taken off the list, which the app is out of already. */
+    readonly forgotten: (name: string) => string;
     readonly workspaceSaved: (name: string, isDefault: boolean, projects: string) => string;
     readonly notices: (kinds: string, when: string) => string;
     readonly noticesOff: (kinds: string) => string;
@@ -82,6 +83,8 @@ export interface ServerWords {
     readonly routeSaved: (id: string, channel: string) => string;
     readonly routeRemoved: (id: string) => string;
   };
+  /** What happened to a workspace nothing can be sent to, and what brings it back. */
+  readonly broken: Readonly<Record<BrokenView["why"], (name: string) => string>>;
   /** What `status` says is left to set up, a line for each step. */
   readonly next: {
     readonly address: string;
@@ -384,8 +387,6 @@ const EN: ServerWords = {
     unknownWorkspace: (team) => `The app is not installed in a workspace ${team}.`,
     workspaceNeeded:
       "The app is installed in several workspaces: name one with --workspace, as status lists them.",
-    workspaceGone: (name) =>
-      `${name} took the app away in Slack, so nothing is told there now: install it there again to bring it back.`,
     needsFiles:
       "The app here may not send pictures yet, a decision's or a comment's: install it in this workspace again, with the link above, so that it may (files:write).",
     tooManyWorkspaces:
@@ -413,6 +414,8 @@ const EN: ServerWords = {
       `To install it in a workspace other than the one it was made in, turn on its distribution once on Slack's page, under Activate Public Distribution: ${url}`,
     removed: (name) =>
       `The app is uninstalled from ${name} and its threads there are closed. Its routes and accounts come back if it is installed there again.`,
+    forgotten: (name) =>
+      `${name} is listed as broken no more. Its channels and accounts come back if the app is installed there again.`,
     workspaceSaved: (name, isDefault, projects) =>
       isDefault
         ? `${name} is the default workspace, told of every project no other names, and of ${projects} named here.`
@@ -449,6 +452,14 @@ const EN: ServerWords = {
     notMatchedOne: (name) => `${name} has no Slack account with their email.`,
     routeSaved: (id, channel) => `Route ${id} sends it to #${channel}.`,
     routeRemoved: (id) => `Route ${id} is removed.`,
+  },
+  broken: {
+    token: (name) =>
+      `The console holds no bot token for ${name}, so nothing can be sent there: install the app there again for a new one.`,
+    removed: (name) =>
+      `Slack takes the bot's token for ${name} no more: the app was removed there, or its token revoked. Install the app there again to bring it back, with its channels and accounts.`,
+    waiting: (name) =>
+      `The app is installed in ${name} again and waits: an administrator of the console accepts it, and what is told there goes on.`,
   },
   next: {
     address:
@@ -782,8 +793,6 @@ const KO: ServerWords = {
     unknownWorkspace: (team) => `앱이 설치된 워크스페이스 중에 ${asSubject(team)} 없습니다.`,
     workspaceNeeded:
       "앱이 여러 워크스페이스에 설치되어 있습니다. status에 나온 대로 --workspace로 하나를 정하세요.",
-    workspaceGone: (name) =>
-      `${name}에서 Slack 앱을 제거해 이제 그곳에는 아무것도 알리지 않습니다. 다시 설치하면 돌아옵니다.`,
     needsFiles:
       "이 워크스페이스의 앱은 아직 결정이나 댓글의 그림을 보낼 수 없습니다. 위의 링크로 이 워크스페이스에 앱을 다시 설치하면 보냅니다(files:write).",
     tooManyWorkspaces:
@@ -811,6 +820,8 @@ const KO: ServerWords = {
       `앱을 만든 워크스페이스가 아닌 곳에 설치하려면, Slack 페이지의 Activate Public Distribution에서 배포를 한 번 활성화하세요: ${url}`,
     removed: (name) =>
       `${name}에서 앱을 제거하고 그곳의 스레드를 닫았습니다. 다시 설치하면 채널 알림과 계정 연결이 돌아옵니다.`,
+    forgotten: (name) =>
+      `끊긴 연결 목록에서 ${asObject(name)} 지웠습니다. 다시 설치하면 채널 알림과 계정 연결이 돌아옵니다.`,
     workspaceSaved: (name, isDefault, projects) =>
       isDefault
         ? `${asSubject(name)} 기본 워크스페이스입니다. 다른 곳에 정하지 않은 모든 프로젝트와, 여기에 정한 프로젝트 ${projects}개를 알립니다.`
@@ -849,6 +860,14 @@ const KO: ServerWords = {
     notMatchedOne: (name) => `${name} 님의 이메일로 된 Slack 계정이 없습니다.`,
     routeSaved: (id, channel) => `경로 ${id}: ${asWay(`#${channel}`)} 보냅니다.`,
     routeRemoved: (id) => `경로 ${asObject(id)} 지웠습니다.`,
+  },
+  broken: {
+    token: (name) =>
+      `콘솔에 ${name}의 봇 토큰이 없어 그곳에 보낼 수 없습니다. 앱을 다시 설치하면 새 토큰을 받습니다.`,
+    removed: (name) =>
+      `Slack이 ${name}의 봇 토큰을 더 이상 받지 않습니다. 그곳에서 앱이 제거되었거나 토큰이 취소되었습니다. 앱을 다시 설치하면 채널 알림과 계정 연결까지 돌아옵니다.`,
+    waiting: (name) =>
+      `${name}에 앱이 다시 설치되어 수락을 기다립니다. 콘솔 관리자가 수락하면 다시 보냅니다.`,
   },
   next: {
     address:

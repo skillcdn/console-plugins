@@ -2,6 +2,7 @@
 // a page drawn again after a command of its own.
 import type { PluginFrame } from "@skillcdn/console/plugin/web";
 import { describe, expect, it, vi } from "vitest";
+import { inOrder, itemOf } from "./pages/broken.js";
 import { DASH, dateTimeIn, faceClass, runCommand, runInPlace, watch } from "./ui.js";
 import { wordsFor } from "./words.js";
 
@@ -151,5 +152,34 @@ describe("a command a page runs", () => {
     await runInPlace(frame, trigger(), status, words, "test");
     expect(drawn).toBe(0);
     expect(status.textContent).toBe("done");
+  });
+});
+
+describe("the connection the page is opened on", () => {
+  it.each([
+    [undefined, null],
+    ["", null],
+    ["/", null],
+    ["/slack-T0TEST01", "slack-T0TEST01"],
+    ["/discord-300000000000000001/more", "discord-300000000000000001"],
+    ["/slack%2DT0TEST01", "slack-T0TEST01"],
+    ["/%E0%A4%A", null],
+  ])("reads the item of %s", (path, item) => {
+    expect(itemOf(path)).toBe(item);
+  });
+
+  it("puts the one it names first, and leaves the others as they broke", () => {
+    const broken = ["slack-A", "discord", "slack-B"].map((item) => ({
+      item,
+      id: null,
+      name: item,
+      since: "2026-11-09T01:00:00.000Z",
+      why: "token" as const,
+      text: "",
+    }));
+    const items = (opened: string | null) => inOrder(broken, opened).map((one) => one.item);
+    expect(items("discord")).toEqual(["discord", "slack-A", "slack-B"]);
+    expect(items(null)).toEqual(["slack-A", "discord", "slack-B"]);
+    expect(items("slack-gone")).toEqual(["slack-A", "discord", "slack-B"]);
   });
 });

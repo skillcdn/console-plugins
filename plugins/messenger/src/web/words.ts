@@ -35,6 +35,16 @@ export interface Words {
     readonly next: string;
     readonly ready: string;
     readonly problem: string;
+    /** A connection that broke, at the top of the page. */
+    readonly broken: {
+      readonly title: (place: string) => string;
+      readonly since: (when: string) => string;
+      readonly install: string;
+      readonly prepare: string;
+      readonly addBot: string;
+      readonly forget: string;
+      readonly forgetSure: string;
+    };
     readonly steps: string;
     readonly address: string;
     readonly addressState: Readonly<Record<AddressState, string>>;
@@ -351,6 +361,15 @@ const EN: Words = {
     next: "Next",
     ready: "Ready",
     problem: "Something went wrong",
+    broken: {
+      title: (place) => `${place} is disconnected`,
+      since: (when) => `Since ${when}.`,
+      install: "Install in Slack again",
+      prepare: "Prepare a link to install it again",
+      addBot: "Add the bot again",
+      forget: "Take it off this page",
+      forgetSure: "Press again to take it off",
+    },
     steps: "Getting connected",
     address: "The console's address",
     addressState: {
@@ -850,6 +869,15 @@ const KO: Words = {
     next: "다음 할 일",
     ready: "준비 완료",
     problem: "문제가 생겼습니다",
+    broken: {
+      title: (place) => `${place} 연결이 끊겼습니다`,
+      since: (when) => `끊긴 때: ${when}.`,
+      install: "Slack에 다시 설치",
+      prepare: "다시 설치할 링크 만들기",
+      addBot: "봇 다시 넣기",
+      forget: "목록에서 지우기",
+      forgetSure: "한 번 더 누르면 지웁니다",
+    },
     steps: "연결하기",
     address: "콘솔 주소",
     addressState: {

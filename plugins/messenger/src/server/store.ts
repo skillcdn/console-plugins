@@ -107,6 +107,10 @@ export function acceptedOf(
       : data.acceptedBy;
 }
 
+/** Since when a connection is broken, or null where it is not: one kept before that was says nothing. */
+export const brokenSince = (data: { readonly brokenAt?: string | null | undefined }) =>
+  data.brokenAt ?? null;
+
 /** Every workspace the app was ever installed in, those it was taken away from too. */
 export async function everyConnection(ctx: PluginContext): Promise<ConnectionRecord[]> {
   const page = await ctx.records(connections).list({ limit: 200 });

@@ -6,6 +6,7 @@
 // what the console keeps of each server's accounts brought to the links; a person's token that a
 // sign-in left behind, should one ever be, forgotten; and who is asked to link said again.
 import { type PluginContext, PluginError } from "@skillcdn/console/plugin";
+import { isTokenProblem } from "../disconnected.js";
 import { isUnanswered, isUnset } from "../slack/api.js";
 import { toVersion6 } from "../upgrades.js";
 import { sayAccountsOfServer } from "./accounts.js";
@@ -59,7 +60,10 @@ export async function keepDiscord(ctx: PluginContext): Promise<void> {
         ? noteDiscordProblem(ctx, app, "no_token")
         : isTokenGone(error)
           ? noteDiscordProblem(ctx, app, "token_refused")
-          : noteDiscordProblem(ctx, app, "failed", code));
+          : // Discord failing says nothing of the token: one it refused is refused still.
+            isTokenProblem(app.data.problem)
+            ? undefined
+            : noteDiscordProblem(ctx, app, "failed", code));
     }
   }
   // What the console keeps is brought to the links whatever Discord answered: said within the hour

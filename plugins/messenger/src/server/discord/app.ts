@@ -15,6 +15,8 @@ import {
 import type { DiscordAppView, DiscordStatus, DiscordStep } from "../../shared/contracts.js";
 import { callerPerson, ROLE, requireRole } from "../access.js";
 import { addressState } from "../address.js";
+import { brokenInDiscord, keepDisconnected } from "../disconnected.js";
+import { brokenSince } from "../store.js";
 import { sayAccountsOfServer } from "./accounts.js";
 import {
   BOT_TOKEN,
@@ -105,10 +107,11 @@ export async function keepApp(ctx: PluginContext, by: string | null): Promise<Di
   }
   if (before.data.applicationId !== data.applicationId) {
     for (const server of await serversOf(ctx)) {
-      if (server.data.state !== "removed") {
+      if (server.data.state !== "removed" || brokenSince(server.data) !== null) {
+        // Nothing of it is broken: whoever keeps the messenger gave the plugin another bot.
         await sayAccountsOfServer(
           ctx,
-          await saveServer(ctx, server, { state: "removed", acceptedBy: null }),
+          await saveServer(ctx, server, { state: "removed", acceptedBy: null, brokenAt: null }),
         );
       }
     }
@@ -245,6 +248,7 @@ export async function discordStatusOf(ctx: PluginContext): Promise<DiscordStatus
     redirectUrl: address === "ok" ? urls.redirect : null,
     installUrl: app === null ? null : installUrlOf(app.data.applicationId),
     servers,
+    broken: await brokenInDiscord(ctx),
     linked: {
       people: links.filter((link) => link.data.kind === "person").length,
       agents: links.filter((link) => link.data.kind === "agent").length,
@@ -265,6 +269,7 @@ export const discordConnect = defineCommand({
       await refreshServers(ctx);
       // The client secret may have been set since, which is what a person's sign-in waits for.
       await keepLinkNotices(ctx);
+      await keepDisconnected(ctx);
       const report = await discordStatusOf(ctx);
       return {
         text: [discordWords(ctx.language).said.connected(app.data.name), report.text].join("\n"),

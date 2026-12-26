@@ -54,11 +54,18 @@ export interface DiscordWords {
   };
   /** What is wrong with the application or in a server, by its code; the detail is Discord's word. */
   readonly problem: Readonly<Record<AppProblem | ServerProblem, (detail: string) => string>>;
+  /** What brings back the application, and an accepted server its bot is in no more. */
+  readonly broken: {
+    readonly token: string;
+    readonly removed: (name: string) => string;
+    readonly waiting: (name: string) => string;
+  };
   readonly said: {
     readonly connected: (name: string) => string;
     readonly accepted: (name: string) => string;
     readonly disconnected: (name: string) => string;
     readonly left: (name: string) => string;
+    readonly forgotten: (name: string) => string;
     readonly serverSaved: (name: string) => string;
     readonly serverStands: (name: string, state: "pending" | "connected") => string;
     readonly rolesLeft: (count: string) => string;
@@ -178,12 +185,21 @@ const EN: DiscordWords = {
     token_refused: () => "Discord does not take the bot token any more.",
     failed: (code) => `The hourly check did not complete (${code}).`,
   },
+  broken: {
+    token:
+      "An administrator puts the bot's token of now into discordBotToken, then the application is read again (`discord-connect`): until then nothing is done at Discord.",
+    removed: (name) =>
+      `The bot is in ${name} no more: add it there again, then an administrator of the console accepts the server.`,
+    waiting: (name) =>
+      `The bot is back in ${name}, which waits: an administrator of the console accepts it, and its accounts and roles go on.`,
+  },
   said: {
     connected: (name) => `Read the application ${name} at Discord.`,
     accepted: (name) => `Accepted ${name}.`,
     disconnected: (name) =>
       `Disconnected ${name}: nothing is said of its accounts any more, and the roles given there are taken back. The bot is still in it, and it waits to be accepted; --leave takes the bot out.`,
     left: (name) => `Took the bot out of ${name}.`,
+    forgotten: (name) => `${name} is listed as broken no more.`,
     serverSaved: (name) => `Saved for ${name}.`,
     serverStands: (name, state) =>
       state === "connected" ? `${name} is connected.` : `${name} waits to be accepted.`,
@@ -341,12 +357,21 @@ const KO: DiscordWords = {
     token_refused: () => "Discord가 봇 토큰을 더 이상 받지 않습니다.",
     failed: (code) => `매시간 점검을 마치지 못했습니다(${code}).`,
   },
+  broken: {
+    token:
+      "관리자가 discordBotToken에 지금의 봇 토큰을 넣고 애플리케이션을 다시 읽으면(`discord-connect`) 돌아옵니다. 그 전에는 Discord에서 아무것도 하지 못합니다.",
+    removed: (name) =>
+      `봇이 ${name} 서버에 없습니다. 봇을 다시 추가하고 콘솔 관리자가 서버를 수락하면 돌아옵니다.`,
+    waiting: (name) =>
+      `봇이 ${name} 서버에 돌아와 수락을 기다립니다. 콘솔 관리자가 수락하면 계정 연결과 역할이 이어집니다.`,
+  },
   said: {
     connected: (name) => `Discord에서 애플리케이션 ${asObject(name)} 읽었습니다.`,
     accepted: (name) => `${asObject(name)} 수락했습니다.`,
     disconnected: (name) =>
       `${asObject(name)} 연결 해제했습니다. 이제 이 서버의 계정을 콘솔에 알리지 않고, 거기서 준 역할은 거둡니다. 봇은 아직 서버에 있고 서버는 다시 수락을 기다립니다. 봇을 내보내려면 --leave를 쓰세요.`,
     left: (name) => `${name}에서 봇을 내보냈습니다.`,
+    forgotten: (name) => `끊긴 연결 목록에서 ${asObject(name)} 지웠습니다.`,
     serverSaved: (name) => `${name}의 설정을 저장했습니다.`,
     serverStands: (name, state) =>
       state === "connected"

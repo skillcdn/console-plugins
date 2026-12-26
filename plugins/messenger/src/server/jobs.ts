@@ -1,6 +1,6 @@
 // What time brings: every hour the records brought to their shape where an upgrade did not run,
 // the configuration token renewed before it expires, the app's manifest written where it differs,
-// each workspace checked that it still has the app, and the people of a workspace installed since
+// each workspace checked that it still has the app, the administrators told of one that has not, and the people of a workspace installed since
 // matched the first time; every day the people matched again in every workspace, so that a new
 // member, a left one or a changed account is caught where no event said so; and every five
 // minutes the message of the day sent to each person who chose one, once their time has come,
@@ -9,6 +9,7 @@
 import type { JobDefinition, PluginContext } from "@skillcdn/console/plugin";
 import { sayAccountsOf, saysAccounts } from "./accounts.js";
 import { keepConnection } from "./connection.js";
+import { keepDisconnected } from "./disconnected.js";
 import { keepDiscord } from "./discord/keep.js";
 import { refusalCode } from "./integrations/hr/contract.js";
 import { matchEveryone } from "./matching.js";
@@ -53,6 +54,8 @@ export const keep: JobDefinition = {
     }
     // Discord's side, where it is on: its application, its servers, its accounts and its roles.
     await keepDiscord(ctx);
+    // What the hour found broken, or working again, is said to the console's administrators.
+    await keepDisconnected(ctx);
   },
 };
 

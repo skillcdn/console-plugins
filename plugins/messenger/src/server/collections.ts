@@ -99,6 +99,13 @@ export const connections = defineCollection("connections", {
      * was kept has none, and whoever gave out the link stands for them.
      */
     acceptedBy: id.nullable().optional(),
+    /**
+     * Since when nothing can be sent there until somebody acts: Slack took the bot's token no more,
+     * or the console holds none for it. Kept until the workspace is connected again, over its
+     * waiting to be accepted, or taken off by whoever keeps the messenger; left out or null of one
+     * that works, and of one someone disconnected.
+     */
+    brokenAt: instant.nullable().optional(),
     problem: z.string().max(500).nullable(),
     problemAt: instant.nullable(),
     matchedAt: instant.nullable(),

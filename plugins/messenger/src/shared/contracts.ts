@@ -80,7 +80,6 @@ export interface AppView {
   readonly rotatedAt: string | null;
 }
 
-/** A workspace the app is installed in, its bot token as the console says it. */
 /** A project as the pages name it. */
 export interface ProjectBrief {
   readonly id: string;
@@ -88,6 +87,26 @@ export interface ProjectBrief {
   readonly name: string;
 }
 
+/**
+ * A connection through which nothing is sent until somebody acts, as the console's administrators
+ * are told of it on their front page: a token missing or refused, or the app or the bot taken away
+ * there. What passes by itself, a call Slack asks to wait for, is none, and neither is what is wrong
+ * with a role or a command.
+ */
+export interface BrokenView {
+  /** Which, as the notice names it and the Connection page opens on it: `slack-T0123ABCD`, `discord`, `discord-<server id>`. */
+  readonly item: string;
+  /** The workspace's or the server's id; null for the Discord application. */
+  readonly id: string | null;
+  readonly name: string;
+  readonly since: string;
+  /** `token` missing or refused; `removed` there; `waiting`, back, for an administrator to accept it. */
+  readonly why: "token" | "removed" | "waiting";
+  /** What happened and what brings it back, in the reader's language. */
+  readonly text: string;
+}
+
+/** A workspace the app is installed in, its bot token as the console says it. */
 export interface WorkspaceView {
   readonly teamId: string;
   readonly teamName: string | null;
@@ -156,6 +175,8 @@ export interface StatusReport {
   readonly app: AppView | null;
   /** The workspaces the app is installed in, the default first. */
   readonly workspaces: readonly WorkspaceView[];
+  /** The workspaces nothing can be sent to until somebody acts, the first to break first. */
+  readonly broken: readonly BrokenView[];
   /**
    * Of the projects the messenger is placed on, those the caller may see, by which what each
    * workspace is told of is named. Where one workspace is connected there is nothing to say of
@@ -494,6 +515,8 @@ export interface DiscordStatus {
   readonly installUrl: string | null;
   /** The servers, the connected first. */
   readonly servers: readonly DiscordServerView[];
+  /** The application, or an accepted server, where nothing works until somebody acts. */
+  readonly broken: readonly BrokenView[];
   /** How many people and how many agent accounts are linked. */
   readonly linked: { readonly people: number; readonly agents: number };
   /**

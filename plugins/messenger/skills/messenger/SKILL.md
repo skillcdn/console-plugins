@@ -87,7 +87,16 @@ The one app is installed in each, through a link of its own:
 - A route names a channel of one workspace, `--workspace` saying which where the app is in several; a channel is told only of people who have an account in its workspace.
 - HR's thread of a request is begun in the workspace the shortcut was pressed in; a decider who has no account there is asked directly in a workspace they have one in.
 - `disconnect --workspace <id>` takes the app out of one workspace: its threads close, its routes and accounts wait for it to be installed there again.
-  A workspace that removes the app in Slack is noticed within the hour and taken away the same, `status` saying so as the app's problem.
+  A workspace that removes the app in Slack is noticed within the hour and taken away the same.
+
+## When a connection broke
+
+A workspace whose bot token is missing or refused sends nothing until somebody acts, so the console warns its administrators on their front page, once each time it breaks.
+`status` lists each under `broken`, with why, since when and what brings it back in `text`: read it to the person, and do what it says.
+
+- `removed` or `token`: `install`, say the link, and wait for someone who may install apps there to open it; `waiting`: an administrator runs `workspace <id> --accept`.
+- Given up on purpose: `disconnect --workspace <id>` takes it off the list, and the warning with it.
+- Discord's are under `broken` of `discord-status`: the skill `discord`.
 
 To start again with a new app, as from a workspace kept for trying the plugin to the organization's own: `disconnect`, paste the configuration tokens of the workspace the new app is to be made in, then `connect` and install it where it is wanted.
 Each workspace's routes and accounts come back when the app is installed there again.
@@ -102,7 +111,7 @@ Each workspace's routes and accounts come back when the app is installed there a
 - Someone gets nothing of their own work, their tasks, decisions or agent accounts: the messenger sends on only what the console told them of, so the kind is on in the console's own settings first, which are theirs (`console notify`, or a task's bell), and not kept out of Slack by them (`console plugin messenger notices`, theirs too).
   A person who chose nothing in the console is told of their agent accounts, the decisions addressed to them and the tasks up for their verdict, with the verdict on their own.
   An agent account is sent nothing here: the console wakes it itself.
-- A workspace says nothing at all: `status` lists the workspaces the app is in, each with its bot token as the console holds it; one missing was taken away, by `disconnect` or in Slack.
+- A workspace says nothing at all: `status` lists the workspaces the app is in, each with its bot token as the console holds it; one missing was taken away by `disconnect`, or is under `broken`.
 - The shortcut is missing in Slack: `status` says whether HR is on for the messenger; the plugin puts the shortcut in the app within the hour once it is.
   People find it by typing its name after `/` in a message box, or in the shortcuts menu.
 - Someone sees no leave to cancel in the form: the form lists only what HR says they may cancel themselves; leave whose first day has gone by, or that their kind leaves to HR, is HR's to cancel on the console.

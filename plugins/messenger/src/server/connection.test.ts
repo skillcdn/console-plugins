@@ -1404,7 +1404,8 @@ describe("the hourly job and HR's lifecycle", () => {
     expect(slack.of("auth.test")[0]?.secrets[0]?.key).toBe(TEAM);
     expect(workspaceOf(ctx, TEAM)?.data.state).toBe("removed");
     expect(await job.secrets.has("slackBotToken", TEAM)).toBe(false);
-    expect(app(ctx)?.problem).toContain("Acme");
+    // It is said of the workspace (disconnected.test.ts), and nothing is wrong with the app.
+    expect(app(ctx)?.problem).toBeNull();
     expect(kept(ctx, "threads")).toBe(0);
     // Slack refusing otherwise is said on the workspace, which stays.
     const busy = setup({

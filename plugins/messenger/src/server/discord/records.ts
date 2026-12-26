@@ -80,6 +80,11 @@ export const discordServers = defineCollection("discord-servers", {
       .string()
       .regex(/^https:\/\/discord\.gg\/[A-Za-z0-9-]{2,64}$/)
       .nullable(),
+    /**
+     * Since when an accepted server's bot is in it no more, though nobody here disconnected it: kept
+     * until it is accepted again or taken off. Left out or null of any other.
+     */
+    brokenAt: instant.nullable().optional(),
     /** When the server's command was last registered. */
     commandsAt: instant.nullable(),
     problem: z.enum(SERVER_PROBLEMS).nullable(),

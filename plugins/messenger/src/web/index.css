@@ -336,6 +336,12 @@
 /* Discord: the servers one under another, each with room around it between the hairlines; and
    what stands side by side in a fact's value, a name beside its id and its badge, wrapping on a
    phone. */
+.pl-messenger-callout-acts {
+  display: grid;
+  gap: var(--sc-space-2);
+  margin-top: var(--sc-space-3);
+}
+
 .pl-messenger-discord-servers {
   display: grid;
   min-width: 0;

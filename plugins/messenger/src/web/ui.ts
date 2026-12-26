@@ -453,12 +453,19 @@ export function callout(
   title: string,
   body?: string,
   tone: "info" | "warning" | "danger" = "info",
+  ...under: HTMLElement[]
 ): HTMLDivElement {
   const node = el("div", `sc-callout callout${tone === "info" ? "" : ` sc-callout-${tone}`}`);
   const text = el("div", "");
   text.append(el("p", "sc-callout-title", title));
   if (body !== undefined) {
     text.append(el("p", "sc-callout-body", body));
+  }
+  if (under.length > 0) {
+    // What may be done about it, in the note itself.
+    const acts = el("div", "callout-acts");
+    acts.append(...under);
+    text.append(acts);
   }
   node.append(text);
   return node;

@@ -38,6 +38,7 @@ import {
   routes,
   threads,
 } from "./collections.js";
+import { brokenInSlack, keepDisconnected } from "./disconnected.js";
 import { type Chosen, chosenOf, handleOf, manifestRefusal } from "./identity.js";
 import { HR, HR_ROLE, HR_VERSIONS, hrState, refusalCode } from "./integrations/hr/contract.js";
 import { chosenWorkspace, namedWorkspace, withoutEmail, workspaceArg } from "./matching.js";
@@ -47,6 +48,7 @@ import {
   bot,
   isTokenGone,
   isUnanswered,
+  isUnset,
   refusalOf,
   SlackError,
   slack,
@@ -58,9 +60,11 @@ import {
   type AppRecord,
   appOf,
   archiveAll,
+  brokenSince,
   type ConnectionRecord,
   connectionOfTeam,
   connectionsOf,
+  everyConnection,
   isMade,
   linkOf,
   linksOfPerson,
@@ -602,6 +606,8 @@ export async function removeWorkspace(
   const removed = await ctx.records(connections).update(connection.id, {
     state: "removed",
     default: false,
+    // Taken away by whoever keeps the messenger, nothing is broken; gone by itself, it is.
+    brokenAt: uninstall ? null : ctx.now().toISOString(),
     problem: null,
     problemAt: null,
   });
@@ -638,11 +644,25 @@ export const disconnect = defineCommand({
     if (args.workspace !== undefined) {
       // A workspace waiting to be accepted is refused the same way: the app is taken out of it.
       const waiting = await connectionOfTeam(ctx, args.workspace.trim().toUpperCase());
+      if (
+        waiting !== null &&
+        waiting.data.state === "removed" &&
+        brokenSince(waiting.data) !== null
+      ) {
+        // The app is out of it already: it is only listed as broken no more.
+        await ctx.records(connections).update(waiting.id, { brokenAt: null });
+        await keepDisconnected(ctx);
+        return {
+          text: words.said.forgotten(waiting.data.teamName ?? waiting.data.teamId),
+          data: { workspace: waiting.data.teamId, state: "removed" },
+        };
+      }
       const connection =
         waiting !== null && waiting.data.state === "pending"
           ? waiting
           : await namedWorkspace(ctx, args.workspace);
       await removeWorkspace(ctx, connection, true);
+      await keepDisconnected(ctx);
       const name = connection.data.teamName ?? connection.data.teamId;
       return {
         text: words.said.removed(name),
@@ -652,6 +672,13 @@ export const disconnect = defineCommand({
     for (const connection of [...(await connectionsOf(ctx)), ...(await pendingOf(ctx))]) {
       await removeWorkspace(ctx, connection, true);
     }
+    for (const connection of await everyConnection(ctx)) {
+      // One that broke has nothing to come back to once the app is given up.
+      if (brokenSince(connection.data) !== null) {
+        await ctx.records(connections).update(connection.id, { brokenAt: null });
+      }
+    }
+    await keepDisconnected(ctx);
     // The app goes as well, so that the next connect makes one with the token pasted then. A
     // token that cannot reach it (one pasted since for another workspace) leaves it to Slack's
     // own page, and the plugin forgets it all the same.
@@ -739,7 +766,9 @@ export const workspace = defineCommand({
           default: first,
           matchedAt: null,
           acceptedBy,
+          brokenAt: null,
         });
+        await keepDisconnected(ctx);
         accepted = words.said.accepted(found.data.teamName ?? found.data.teamId);
       } else if (found?.data.state === "connected" && saysAccounts(ctx) && administers(ctx)) {
         // Accepted already, by someone who need not administer the console: an administrator who
@@ -1074,6 +1103,7 @@ export const status = defineQuery({
       secrets,
       app: app === null ? null : appView(app),
       workspaces: await workspaceViews(ctx, [...connected, ...waiting]),
+      broken: await brokenInSlack(ctx),
       projects: connected.length > 1 ? await projectBriefs(ctx) : [],
       authorizeUrl,
       installUntil,
@@ -1118,7 +1148,8 @@ function needsFiles(ctx: PluginContext, headers: Readonly<Record<string, string>
 /**
  * Whether each workspace still has the app: its bot token, moved under the workspace's key where
  * it was kept from before it was keyed, and Slack's word that the token is good. A workspace that
- * took the app away is forgotten, and the app says so.
+ * took the app away is taken off, and kept as broken since now, as one the console holds no token
+ * for is: the administrators are told of both (disconnected.ts).
  */
 async function keepWorkspaces(ctx: PluginContext): Promise<void> {
   for (const connection of await connectionsOf(ctx)) {
@@ -1128,6 +1159,9 @@ async function keepWorkspaces(ctx: PluginContext): Promise<void> {
     }
     try {
       const checked = await slackCall(ctx, "auth.test", {}, { auth: bot(teamId) });
+      if (brokenSince(connection.data) !== null) {
+        await ctx.records(connections).update(connection.id, { brokenAt: null });
+      }
       await noteTeamProblem(
         ctx,
         connection,
@@ -1137,10 +1171,18 @@ async function keepWorkspaces(ctx: PluginContext): Promise<void> {
       );
     } catch (error) {
       if (isTokenGone(error)) {
-        const name = connection.data.teamName ?? teamId;
         ctx.log.warn("a workspace took the app away", { code: (error as SlackError).code });
         await removeWorkspace(ctx, connection, false);
-        await noteProblem(ctx, serverWords(await appLanguage(ctx)).refused.workspaceGone(name));
+        continue;
+      }
+      if (isUnset(error)) {
+        // Nothing is sent with a token the console does not hold, and none comes back by itself.
+        ctx.log.warn("a workspace has no bot token", { workspace: teamId });
+        await ctx.records(connections).update(connection.id, {
+          brokenAt: brokenSince(connection.data) ?? ctx.now().toISOString(),
+          problem: null,
+          problemAt: null,
+        });
         continue;
       }
       if (error instanceof PluginError && error.code === "rate_limited") {
