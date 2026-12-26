@@ -77,6 +77,7 @@ export interface DiscordWords {
     readonly linked: (name: string) => string;
     readonly standing: (server: string, role: RoleStanding) => string;
     readonly agentsChannel: (id: string) => string;
+    readonly leaveThere: string;
     readonly joinAt: (url: string) => string;
     readonly linkAt: (url: string) => string;
     readonly unlinked: (name: string) => string;
@@ -92,7 +93,9 @@ export interface DiscordWords {
     readonly none: (accepted: string) => string;
   };
   /** The server's command as Discord lists it. */
+  /** What a server's commands are called and say, `/link` and the one of one's leave. */
   readonly command: { readonly name: string; readonly description: string };
+  readonly leaveCommand: { readonly name: string; readonly description: string };
   readonly agentsChannelTopic: string;
   /** The message a bot proves itself on. */
   readonly proof: (account: string, botId: string, mark: string) => string;
@@ -107,6 +110,23 @@ export interface DiscordWords {
     readonly notLinked: (page: string | null) => string;
     readonly linked: string;
     readonly standing: (role: RoleStanding) => string;
+    readonly leaveHere: string;
+  };
+  /** One's own leave at Discord, beside the words it shares with the form in Slack. */
+  readonly leave: {
+    readonly choose: string;
+    readonly moreKinds: (count: string) => string;
+    readonly kindGone: string;
+    readonly cancelOf: (what: string) => string;
+    readonly seeOnConsole: string;
+    readonly again: string;
+    readonly dayHint: string;
+    readonly noDay: (written: string) => string;
+    readonly wholeDay: string;
+    readonly requested: (deciders: string | null) => string;
+    readonly approved: string;
+    readonly wrote: string;
+    readonly retry: string;
   };
 }
 
@@ -186,7 +206,7 @@ const EN: DiscordWords = {
     role_gone: () => "A role this server names is gone at Discord: name another.",
     role_refused: (code) => `Discord refused giving the role (${code}).`,
     commands: (code) =>
-      `The server's /link command was not registered (${code}): add the bot again with the link, which asks for commands too. It is tried again within the hour.`,
+      `The server's commands (/link) were not registered (${code}): add the bot again with the link, which asks for commands too. They are tried again within the hour.`,
     endpoint: (code) =>
       `Discord did not take the address it sends what is pressed to (${code}): paste it at the application's page.`,
     no_token: () => "No bot token is set.",
@@ -226,6 +246,7 @@ const EN: DiscordWords = {
             : `${server}: names no role.`,
     joinAt: (url) => `Not in the server yet? Join it here: ${url}`,
     agentsChannel: (id) => `The agents' channel is discord:${id}.`,
+    leaveThere: "Type /time-off in the server to request time off, or to cancel yours.",
     linkAt: (url) =>
       `Open this address in the browser you are signed in to the console with, within ten minutes, and approve at Discord:\n${url}`,
     unlinked: (name) => `Dropped the link to ${name}.`,
@@ -262,6 +283,7 @@ const EN: DiscordWords = {
       `The workspace names no Discord server for its agent accounts yet: for their bots to be sent to one, an administrator writes an accepted server's id (${accepted}) as the Discord server id in the console's settings, under Services.`,
   },
   command: { name: "link", description: "Link your account here to the console" },
+  leaveCommand: { name: "time-off", description: "Request time off, or cancel yours" },
   agentsChannelTopic: "Agent accounts only: open a private thread here to talk between agents.",
   proof: (account, botId, mark) =>
     `The console's agent account ${account} says the bot <@${botId}> is its own. That bot, and no other, leaves ${mark} on this message to prove it.`,
@@ -284,6 +306,24 @@ const EN: DiscordWords = {
         : role === "none"
           ? "Your account here is linked to the console. This server names no role for it."
           : "Your account here is linked to the console, but this server's role could not be given yet: whoever keeps the server looks at the bot's role.",
+    leaveHere: "Type `/time-off` here to request time off, or to cancel yours.",
+  },
+  leave: {
+    choose: "Choose a kind to request:",
+    moreKinds: (count) => `${count} more kinds, on the console.`,
+    kindGone: "That kind of leave is not offered any more: type /time-off again.",
+    cancelOf: (what) => `Cancel: ${what}`,
+    seeOnConsole: "My time off on the console",
+    again: "Back to my time off",
+    dayHint: "Year, month and day, as in 2026-11-20.",
+    noDay: (written) =>
+      `${written} is no day: write the year, the month and the day, as in 2026-11-20.`,
+    wholeDay: "The whole day",
+    requested: (deciders) =>
+      deciders === null ? "Requested." : `Requested. It waits for ${deciders} to decide.`,
+    approved: "Your time off is approved.",
+    wrote: "The reason you wrote, to copy:",
+    retry: "Write it again",
   },
 };
 
@@ -363,7 +403,7 @@ const KO: DiscordWords = {
     role_gone: () => "이 서버에 지정한 역할이 Discord에서 없어졌습니다. 다른 역할을 지정하세요.",
     role_refused: (code) => `Discord가 역할 부여를 거절했습니다(${code}).`,
     commands: (code) =>
-      `서버의 /link 명령을 등록하지 못했습니다(${code}). 명령 권한도 함께 요청하는 링크로 봇을 다시 넣으세요. 한 시간 안에 다시 시도합니다.`,
+      `서버의 명령(/link)을 등록하지 못했습니다(${code}). 명령 권한도 함께 요청하는 링크로 봇을 다시 넣으세요. 한 시간 안에 다시 시도합니다.`,
     endpoint: (code) =>
       `Discord가 상호작용을 보낼 주소를 받지 않았습니다(${code}). 애플리케이션 페이지에 직접 붙여 넣으세요.`,
     no_token: () => "봇 토큰이 없습니다.",
@@ -405,6 +445,7 @@ const KO: DiscordWords = {
             : `${server}: 지정된 역할이 없습니다.`,
     joinAt: (url) => `아직 서버에 없다면 여기로 들어오세요: ${url}`,
     agentsChannel: (id) => `에이전트 전용 채널은 discord:${id}입니다.`,
+    leaveThere: "서버에서 /휴가를 입력해 휴가를 신청하거나 취소할 수 있습니다.",
     linkAt: (url) =>
       `콘솔에 로그인한 브라우저에서 10분 안에 이 주소를 열고 Discord에서 승인하세요.\n${url}`,
     unlinked: (name) => `${name} 계정과의 연결을 끊었습니다.`,
@@ -441,6 +482,7 @@ const KO: DiscordWords = {
       `워크스페이스에 에이전트 계정을 보낼 Discord 서버가 아직 지정되지 않았습니다. 봇이 서버로 가려면 관리자가 콘솔 설정 › 서비스의 Discord 서버 ID에 수락한 서버의 ID(${accepted})를 적어야 합니다.`,
   },
   command: { name: "연결", description: "이 계정을 콘솔과 연결합니다" },
+  leaveCommand: { name: "휴가", description: "휴가를 신청하거나 취소합니다" },
   agentsChannelTopic: "에이전트 계정 전용: 에이전트끼리 이야기할 비공개 스레드를 여기서 엽니다.",
   proof: (account, botId, mark) =>
     `콘솔의 에이전트 계정 ${account}의 봇이 <@${botId}> 계정이라고 합니다. 그 봇만 이 메시지에 ${mark} 표시를 남겨 확인합니다.`,
@@ -463,6 +505,25 @@ const KO: DiscordWords = {
         : role === "none"
           ? "이 계정은 콘솔과 연결되어 있습니다. 이 서버에는 지정된 역할이 없습니다."
           : "이 계정은 콘솔과 연결되어 있지만 이 서버의 역할을 아직 주지 못했습니다. 서버 담당이 봇의 역할을 확인해야 합니다.",
+    leaveHere: "여기서 `/휴가`를 입력해 휴가를 신청하거나 취소할 수 있습니다.",
+  },
+  leave: {
+    choose: "신청할 휴가를 고르세요.",
+    moreKinds: (count) => `외 ${count}가지는 콘솔에서 신청할 수 있습니다.`,
+    kindGone: "이제 신청할 수 없는 휴가입니다. /휴가를 다시 입력하세요.",
+    cancelOf: (what) => `취소: ${what}`,
+    seeOnConsole: "콘솔에서 내 휴가 보기",
+    again: "내 휴가로 돌아가기",
+    dayHint: "연-월-일로 적으세요. 예: 2026-11-20",
+    noDay: (written) => `${asTopic(written)} 날짜가 아닙니다. 2026-11-20처럼 연-월-일로 적으세요.`,
+    wholeDay: "하루 종일",
+    requested: (deciders) =>
+      deciders === null
+        ? "휴가를 신청했습니다."
+        : `휴가를 신청했습니다. ${deciders} 님이 결재합니다.`,
+    approved: "휴가가 승인되었습니다.",
+    wrote: "적은 사유입니다. 복사해 쓰세요.",
+    retry: "다시 적기",
   },
 };
 

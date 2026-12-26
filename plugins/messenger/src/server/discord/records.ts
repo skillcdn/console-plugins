@@ -88,8 +88,10 @@ export const discordServers = defineCollection("discord-servers", {
      * until it is accepted again or taken off. Left out or null of any other.
      */
     brokenAt: instant.nullable().optional(),
-    /** When the server's command was last registered. */
+    /** When the server's commands were last registered. */
     commandsAt: instant.nullable(),
+    /** Whether the one that opens one's leave was among them, as it is while HR is; left out is no. */
+    leaveCommand: z.boolean().optional(),
     problem: z.enum(SERVER_PROBLEMS).nullable(),
     problemDetail,
     problemAt: instant.nullable(),

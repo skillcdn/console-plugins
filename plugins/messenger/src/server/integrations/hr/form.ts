@@ -1,4 +1,6 @@
-// The leave form in Slack, for the person who pressed the shortcut: what they have left, their
+// The leave form in Slack, and what the form at Discord (`discord/leave.ts`) says as it does: a
+// leave in a line, what is left, what cancelling comes to, and what was filled read into what HR
+// takes. In Slack, for the person who pressed the shortcut: what they have left, their
 // upcoming leave they may cancel, each with a button, then the kinds of leave they may request, the
 // first and the last day, and a part of a day and a reason as the kind chosen takes them, its rules
 // said under it, each read of HR for them. Choosing another kind draws the form again for that
@@ -64,10 +66,10 @@ export function firstKind(kinds: readonly LeaveKind[]): string {
   return kinds.some((kind) => kind.key === ANNUAL) ? ANNUAL : (kinds[0]?.key ?? ANNUAL);
 }
 
-/** What the person has left, a line above the fields, the kinds that keep a balance alone. */
-function balanceLine(data: FormData, words: ServerWords): Block[] {
+/** What the person has left, in the markup messages are written in: the kinds that keep a balance. */
+export function leftOf(data: FormData): string | null {
   if (data.balance?.leave !== true) {
-    return [];
+    return null;
   }
   const left = data.balance.types
     .filter((type) => type.balance !== "none")
@@ -76,14 +78,7 @@ function balanceLine(data: FormData, words: ServerWords): Block[] {
       (type) =>
         `${safe(nameIn(type.name, data.language, type.type))} ${safe(daysOf(type.available, data.language))}`,
     );
-  return left.length === 0
-    ? []
-    : [
-        {
-          type: "context",
-          elements: [{ type: "mrkdwn", text: words.form.left(left.join(" · ")) }],
-        },
-      ];
+  return left.length === 0 ? null : serverWords(data.language).form.left(left.join(" · "));
 }
 
 /** The fields, for the kind chosen: its parts of a day, its rule of a reason, its rules said. */
@@ -161,6 +156,7 @@ export function leaveFormView(data: FormData, chosenKey: string): View {
   const chosen =
     data.kinds.find((kind) => kind.key === chosenKey) ??
     data.kinds.find((kind) => kind.key === firstKind(data.kinds));
+  const left = leftOf(data);
   return {
     type: "modal",
     callback_id: LEAVE_SHORTCUT,
@@ -168,7 +164,7 @@ export function leaveFormView(data: FormData, chosenKey: string): View {
     submit: plain(words.form.submit, 24),
     close: plain(words.form.close, 24),
     blocks: [
-      ...balanceLine(data, words),
+      ...(left === null ? [] : [context(left)]),
       ...upcomingBlocks(data, words),
       ...fields(data, chosen, words),
     ],
@@ -191,13 +187,26 @@ export const CANCEL_FORM = "leave-cancel";
 /** The action of a leave's cancel button in the leave form. */
 export const CANCEL_PRESS = "cancel";
 /** How many of one's upcoming leave the form lists, the nearest first. */
-const UPCOMING_AT_MOST = 5;
+export const UPCOMING_AT_MOST = 5;
+
+/** A leave's kind by its name, by its key where HR no longer answers it. */
+export function kindName(
+  request: RequestView,
+  kinds: readonly LeaveKind[],
+  language: string,
+): string {
+  const kind = kinds.find((item) => item.key === request.request.type);
+  return kind === undefined ? request.request.type : nameIn(kind.name, language, kind.key);
+}
 
 /** One leave in a line: its kind, its days, where it stands. */
-function leaveLine(request: RequestView, kinds: readonly LeaveKind[], language: string): string {
+export function leaveLine(
+  request: RequestView,
+  kinds: readonly LeaveKind[],
+  language: string,
+): string {
   const words = serverWords(language).cancel;
-  const kind = kinds.find((item) => item.key === request.request.type);
-  const name = kind === undefined ? request.request.type : nameIn(kind.name, language, kind.key);
+  const name = kindName(request, kinds, language);
   const span = spanOf(request.request.from, request.request.to, request.request.part, language);
   const state = request.request.state;
   const stands =
@@ -264,6 +273,32 @@ export function cancelMetadataOf(text: string | undefined): CancelMetadata | nul
 }
 
 /**
+ * What cancelling a leave comes to by HR's rules for its reader: at once, or a decision of whom,
+ * said where HR says it; or that it may not be cancelled now.
+ */
+export function cancellingOf(
+  request: RequestView,
+  language: string,
+): { readonly may: boolean; readonly said: string } {
+  const words = serverWords(language).cancel;
+  if (request.cancellable === false || request.cancellation === null) {
+    return { may: false, said: words.cannot };
+  }
+  const deciders = (request.cancelDeciders ?? []).map(nameOfPerson);
+  return {
+    may: true,
+    said:
+      request.cancellation === "now"
+        ? words.now
+        : request.cancellation !== "decision"
+          ? ""
+          : deciders.length === 0
+            ? words.decisionNobody
+            : words.decision(deciders.join(", ")),
+  };
+}
+
+/**
  * The form pushed over the leave form for one leave: the leave, what cancelling it comes to by
  * HR's rules for its reader (at once, or a decision of whom), and a reason; or that it cannot be
  * cancelled now, with nothing to submit.
@@ -276,17 +311,7 @@ export function cancelView(input: {
 }): View {
   const words = serverWords(input.language);
   const { request } = input;
-  const may = request.cancellable !== false && request.cancellation !== null;
-  const deciders = (request.cancelDeciders ?? []).map(nameOfPerson);
-  const outcome = !may
-    ? words.cancel.cannot
-    : request.cancellation === "now"
-      ? words.cancel.now
-      : request.cancellation === "decision"
-        ? deciders.length === 0
-          ? words.cancel.decisionNobody
-          : words.cancel.decision(deciders.join(", "))
-        : "";
+  const { may, said: outcome } = cancellingOf(request, input.language);
   const blocks: Block[] = [section(leaveLine(request, input.kinds, input.language))];
   if (outcome.length > 0) {
     blocks.push(context(safe(outcome)));
@@ -329,7 +354,10 @@ export function cancelledView(language: string, said: string, metadata: CancelMe
   };
 }
 
-function nameOfPerson(person: { readonly login: string; readonly name: string | null }): string {
+export function nameOfPerson(person: {
+  readonly login: string;
+  readonly name: string | null;
+}): string {
   return clean(person.name !== null && person.name.length > 0 ? person.name : person.login, 80);
 }
 
@@ -354,26 +382,30 @@ export function partBlockOf(values: StateValues): string | undefined {
   return Object.keys(values).find((block) => block === "part" || block.startsWith("part-"));
 }
 
-/**
- * The form's fields as HR's `request` takes them, or the fields at fault with what is wrong, by
- * the form's own block ids, as Slack shows an error beside a field.
- */
-export function leaveInputOf(
-  values: StateValues,
+/** A field of the form, by which an error says what it is about. */
+export type LeaveField = "kind" | "from" | "to" | "part" | "reason";
+
+/** What was filled in a form, as it was filled; none where a field was left empty. */
+export interface LeaveFilled {
+  readonly kind: string;
+  readonly from: string;
+  readonly to: string | null;
+  readonly part: string | null;
+  readonly reason: string;
+}
+
+/** What was filled as HR's `request` takes it, or the fields at fault with what is wrong. */
+export function leaveInputFrom(
+  filled: LeaveFilled,
   language: string,
 ):
   | { readonly ok: true; readonly input: LeaveInput }
-  | { readonly ok: false; readonly errors: Readonly<Record<string, string>> } {
+  | { readonly ok: false; readonly errors: Readonly<Partial<Record<LeaveField, string>>> } {
   const words = serverWords(language).form;
-  const type = picked(values, "kind")?.selected_option?.value ?? "";
-  const from = picked(values, "from")?.selected_date ?? "";
-  const to = picked(values, "to")?.selected_date ?? null;
-  const partBlock = partBlockOf(values);
-  const part =
-    partBlock === undefined ? null : (picked(values, partBlock)?.selected_option?.value ?? null);
-  const reason = (picked(values, "reason")?.value ?? "").trim();
-  const errors: Record<string, string> = {};
-  if (!KIND.test(type)) {
+  const { kind, from, to, part } = filled;
+  const reason = filled.reason.trim();
+  const errors: Partial<Record<LeaveField, string>> = {};
+  if (!KIND.test(kind)) {
     errors.kind = words.noKinds;
   }
   if (!DAY.test(from)) {
@@ -382,8 +414,8 @@ export function leaveInputOf(
   if (to !== null && (!DAY.test(to) || (DAY.test(from) && to < from))) {
     errors.to = words.toBeforeFrom;
   }
-  if (partBlock !== undefined && part !== null && !(PARTS as readonly string[]).includes(part)) {
-    errors[partBlock] = words.failed;
+  if (part !== null && !(PARTS as readonly string[]).includes(part)) {
+    errors.part = words.failed;
   }
   if ([...reason].length > 2000) {
     errors.reason = words.failed;
@@ -394,11 +426,48 @@ export function leaveInputOf(
   return {
     ok: true,
     input: {
-      type,
+      type: kind,
       from,
       ...(to === null || to === from ? {} : { to }),
       ...(part === null || part === "none" ? {} : { part: part as Part }),
       ...(reason.length === 0 ? {} : { reason }),
+    },
+  };
+}
+
+/**
+ * The form's fields as HR's `request` takes them, or the fields at fault with what is wrong, by
+ * the form's own block ids, as Slack shows an error beside a field.
+ */
+export function leaveInputOf(
+  values: StateValues,
+  language: string,
+):
+  | { readonly ok: true; readonly input: LeaveInput }
+  | { readonly ok: false; readonly errors: Readonly<Record<string, string>> } {
+  const partBlock = partBlockOf(values);
+  const read = leaveInputFrom(
+    {
+      kind: picked(values, "kind")?.selected_option?.value ?? "",
+      from: picked(values, "from")?.selected_date ?? "",
+      to: picked(values, "to")?.selected_date ?? null,
+      part:
+        partBlock === undefined
+          ? null
+          : (picked(values, partBlock)?.selected_option?.value ?? null),
+      reason: picked(values, "reason")?.value ?? "",
+    },
+    language,
+  );
+  if (read.ok) {
+    return read;
+  }
+  const { part, ...errors } = read.errors;
+  return {
+    ok: false,
+    errors: {
+      ...errors,
+      ...(part === undefined || partBlock === undefined ? {} : { [partBlock]: part }),
     },
   };
 }

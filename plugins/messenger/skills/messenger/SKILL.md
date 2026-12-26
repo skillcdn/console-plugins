@@ -12,7 +12,7 @@ skillcdn:
 ---
 # Keeping the messenger
 
-The messenger carries what the console's plugins have for people to the organization's Slack, and brings back what people do there: for HR, one shortcut, 휴가 in Korean and Time off in English, whose form requests leave and cancels one's upcoming leave, and each approval threaded with the person and whoever decides.
+The messenger carries what the console's plugins have for people to the organization's Slack, and brings back what people do there: for HR, one shortcut, 휴가 in Korean and Time off in English, whose form requests leave and cancels one's upcoming leave, a command of the same name at Discord (`/time-off`), and each approval threaded in Slack with the person and whoever decides.
 Whoever holds the role `messenger` keeps it: the connection, the routes, the matching.
 Everyone else meets it in Slack, or at Discord where the organization uses it and they are told there.
 One app is installed in each Slack workspace that takes it, so that a console holding the projects of several teams tells each in its own workspace.

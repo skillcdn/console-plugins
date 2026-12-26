@@ -320,6 +320,9 @@ export interface Words {
     readonly servers: string;
     readonly noServers: string;
     /** That what the console tells one can be read there, and the way to choose it. */
+    /** Leave asked for with the server's own command. */
+    readonly leave: string;
+    readonly leaveHint: string;
     readonly told: string;
     readonly toldHint: string;
     readonly toldPress: string;
@@ -535,7 +538,7 @@ const EN: Words = {
     }),
     discord: {
       title: "Discord",
-      lead: "The organization's own application at Discord: the servers its bot is in, whose account there is whose, and the role a linked account is given. A member who links theirs can be told there of what the console tells them; channels are told in Slack alone.",
+      lead: "The organization's own application at Discord: the servers its bot is in, whose account there is whose, and the role a linked account is given. A member who links theirs can be told there of what the console tells them; and a route tells a server's channel of approved leave.",
       steps: {
         token: "The bot's token",
         application: "The application",
@@ -805,6 +808,9 @@ const EN: Words = {
     linkedAt: "Linked",
     servers: "Servers",
     noServers: "No server is connected yet.",
+    leave: "Time off",
+    leaveHint:
+      "Type `/time-off` in the server to request time off or to cancel yours. What it answers is shown to you alone.",
     told: "Notifications",
     toldHint:
       "What the console tells you can reach you here in a direct message. With an account in Slack too, you are told there unless you choose Discord.",
@@ -1071,7 +1077,7 @@ const KO: Words = {
     }),
     discord: {
       title: "Discord",
-      lead: "조직의 Discord 애플리케이션입니다. 봇이 들어가 있는 서버, 어느 계정이 누구 것인지, 연결된 계정에 주는 역할을 관리합니다. 계정을 연결한 구성원은 콘솔 알림을 Discord DM으로 받을 수 있습니다. 채널 알림은 아직 Slack으로만 보냅니다.",
+      lead: "조직의 Discord 애플리케이션입니다. 봇이 들어가 있는 서버, 어느 계정이 누구 것인지, 연결된 계정에 주는 역할을 관리합니다. 계정을 연결한 구성원은 콘솔 알림을 Discord DM으로 받을 수 있습니다. 승인된 휴가는 채널 알림에서 고른 서버 채널에 올립니다.",
       steps: {
         token: "봇 토큰",
         application: "애플리케이션",
@@ -1340,6 +1346,9 @@ const KO: Words = {
     linkedAt: "연결한 때",
     servers: "서버",
     noServers: "아직 연결된 서버가 없습니다.",
+    leave: "휴가",
+    leaveHint:
+      "서버에서 `/휴가`를 입력해 휴가를 신청하거나 취소합니다. 영어 화면에서는 `/time-off`입니다. 답은 나에게만 보입니다.",
     told: "알림",
     toldHint:
       "콘솔이 알려 주는 것을 Discord DM으로 받을 수 있습니다. Slack에도 계정이 있으면 Slack으로 보내며, Discord를 고르면 이쪽으로 보냅니다.",

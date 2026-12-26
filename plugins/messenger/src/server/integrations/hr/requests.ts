@@ -3,7 +3,8 @@
 // again for that kind; the submission is HR's `request`, made for them, which HR records as theirs
 // through the messenger. A leave's cancel button pushes a form over it, whose submission is HR's
 // `cancel` for them, at once or by a decision as HR's rules say, the form below drawn again when
-// the person closes the pushed one and Slack says so (`view_closed`). Nothing anyone else reads is
+// the person closes the pushed one and Slack says so (`view_closed`). What is asked of HR for a
+// person, and how its refusals are read, is the same from Discord (`discord/leave.ts`). Nothing anyone else reads is
 // written here: HR's events bring the thread and the channels' strike-through to the hooks.
 import { type PluginContext, PluginError, satisfiesRange } from "@skillcdn/console/plugin";
 import { languageOf } from "../../../shared/contracts.js";
@@ -42,6 +43,7 @@ import {
   firstKind,
   leaveFormView,
   leaveInputOf,
+  nameOfPerson,
   noticeView,
   offeredKinds,
   partBlockOf,
@@ -49,25 +51,49 @@ import {
 } from "./form.js";
 import { todayIn } from "./texts.js";
 
-export interface Presser {
+/** Whose leave it is, and the language they read in. */
+export interface LeaveHolder {
   readonly personId: string;
   readonly language: string;
+}
+
+export interface Presser extends LeaveHolder {
   /** The workspace they pressed in, which every call about their press is made in. */
   readonly teamId: string;
 }
 
-type FormRead =
-  { readonly ok: true; readonly data: FormData } | { readonly ok: false; readonly view: View };
+/** Where a leave is asked for from, by the name its words say. */
+export type From = "Slack" | "Discord";
+
+export type LeaveRead =
+  | { readonly ok: true; readonly data: FormData }
+  | { readonly ok: false; readonly title: string; readonly said: string };
+
+/** What the form is drawn from in Slack, or the notice that stands in its place. */
+async function readForm(
+  ctx: PluginContext,
+  presser: Presser,
+): Promise<
+  { readonly ok: true; readonly data: FormData } | { readonly ok: false; readonly view: View }
+> {
+  const read = await readLeave(ctx, presser, "Slack");
+  return read.ok ? read : { ok: false, view: noticeView(presser.language, read.title, read.said) };
+}
 
 /**
- * What the form is drawn from, read of HR for whoever pressed, as them; or the notice that stands
- * in its place: HR out of reach, the person not enrolled for leave, no kind they may request.
+ * What a form is drawn from, read of HR for whoever pressed, as them; or what is said in its
+ * place: HR out of reach, the person not enrolled for leave, no kind they may request.
  */
-async function readForm(ctx: PluginContext, presser: Presser): Promise<FormRead> {
+export async function readLeave(
+  ctx: PluginContext,
+  presser: LeaveHolder,
+  from: From,
+): Promise<LeaveRead> {
   const words = serverWords(presser.language).form;
-  const unavailable: FormRead = {
+  const unavailable: LeaveRead = {
     ok: false,
-    view: noticeView(presser.language, words.unavailableTitle, words.unavailable),
+    title: words.unavailableTitle,
+    said: words.unavailable(from),
   };
   const hr = await hrOf(ctx);
   if (hr === null || !satisfiesRange(hr.version, HR_VERSIONS)) {
@@ -103,16 +129,10 @@ async function readForm(ctx: PluginContext, presser: Presser): Promise<FormRead>
   }
   // HR refuses every request of someone it does not keep leave for, whatever the kind.
   if (data.balance?.leave === false) {
-    return {
-      ok: false,
-      view: noticeView(presser.language, words.notEnrolledTitle, words.notEnrolled),
-    };
+    return { ok: false, title: words.notEnrolledTitle, said: words.notEnrolled };
   }
   if (data.kinds.length === 0) {
-    return {
-      ok: false,
-      view: noticeView(presser.language, words.unavailableTitle, words.noKinds),
-    };
+    return { ok: false, title: words.unavailableTitle, said: words.noKinds };
   }
   return { ok: true, data };
 }
@@ -206,30 +226,14 @@ async function openCancel(
   if (trigger === undefined || !REQUEST_ID.test(requestId)) {
     return;
   }
-  const words = serverWords(presser.language);
   const push = (view: View) =>
     slack(ctx, "views.push", { trigger_id: trigger, view }, bot(presser.teamId));
-  const hr = await hrOf(ctx);
-  const forPerson = hr?.for(presser.personId);
-  const read = forPerson?.api["request-view"];
-  if (hr === null || read === undefined || !satisfiesRange(hr.version, HR_VERSIONS)) {
-    await push(noticeView(presser.language, words.form.unavailableTitle, words.form.unavailable));
+  const read = await readOneLeave(ctx, presser, requestId, "Slack");
+  if (!read.ok) {
+    await push(noticeView(presser.language, read.title, read.said));
     return;
   }
-  let request: RequestView;
-  let kinds: LeaveKind[];
-  try {
-    const [view, types] = await Promise.all([
-      read({ id: requestId }),
-      forPerson?.api.types?.({}).catch(() => []),
-    ]);
-    request = requestView.parse(view);
-    kinds = leaveKinds.safeParse(types ?? []).data ?? [];
-  } catch (error) {
-    ctx.log.warn("a leave to cancel could not be read", { code: refusalCode(error) });
-    await push(noticeView(presser.language, words.cancel.title, words.cancel.gone));
-    return;
-  }
+  const { request, kinds } = read;
   const kind = kindOf(payload.view?.state.values);
   await push(
     cancelView({
@@ -239,6 +243,104 @@ async function openCancel(
       metadata: { id: request.id, ...(kind === undefined ? {} : { kind }) },
     }),
   );
+}
+
+/** The kinds as HR answers them to a person, to name a leave's by; none where it does not now. */
+export async function kindsFor(ctx: PluginContext, presser: LeaveHolder): Promise<LeaveKind[]> {
+  const types = (await hrOf(ctx))?.for(presser.personId).api.types;
+  const answer = await types?.({}).catch(() => []);
+  return leaveKinds.safeParse(answer ?? []).data ?? [];
+}
+
+/** One leave as HR answers it to its person, with the kinds that name it; or why it is not there. */
+export async function readOneLeave(
+  ctx: PluginContext,
+  presser: LeaveHolder,
+  requestId: string,
+  from: From,
+): Promise<
+  | { readonly ok: true; readonly request: RequestView; readonly kinds: readonly LeaveKind[] }
+  | { readonly ok: false; readonly title: string; readonly said: string }
+> {
+  const words = serverWords(presser.language);
+  const hr = await hrOf(ctx);
+  const read = hr?.for(presser.personId).api["request-view"];
+  if (hr === null || read === undefined || !satisfiesRange(hr.version, HR_VERSIONS)) {
+    return { ok: false, title: words.form.unavailableTitle, said: words.form.unavailable(from) };
+  }
+  try {
+    const [view, kinds] = await Promise.all([read({ id: requestId }), kindsFor(ctx, presser)]);
+    return { ok: true, request: requestView.parse(view), kinds };
+  } catch (error) {
+    ctx.log.warn("a leave to cancel could not be read", { code: refusalCode(error) });
+    return { ok: false, title: words.cancel.title, said: words.cancel.gone };
+  }
+}
+
+/** What HR answered a call made for a person, or its refusal in words for them, with its code. */
+export type HrAnswer =
+  | { readonly ok: true; readonly answer: unknown }
+  | { readonly ok: false; readonly code: string | null; readonly said: string };
+
+/** Asks HR for leave, or for a cancellation, for the person: what it refuses is said as it says it. */
+export async function askHr(
+  ctx: PluginContext,
+  presser: LeaveHolder,
+  call: "request" | "cancel",
+  input: Readonly<Record<string, unknown>>,
+  from: From,
+): Promise<HrAnswer> {
+  const words = serverWords(presser.language);
+  const hr = await hrOf(ctx);
+  const asked = hr?.for(presser.personId).api[call];
+  if (hr === null || asked === undefined || !satisfiesRange(hr.version, HR_VERSIONS)) {
+    return { ok: false, code: null, said: words.form.unavailable(from) };
+  }
+  try {
+    return { ok: true, answer: await asked(input) };
+  } catch (error) {
+    if (error instanceof PluginError || isOwnRefusal(error)) {
+      return {
+        ok: false,
+        code: refusalCode(error),
+        said: (error as Error).message.slice(0, 1000),
+      };
+    }
+    ctx.log.warn("HR did not take what was asked from a messenger", {
+      call,
+      from,
+      code: refusalCode(error),
+    });
+    return {
+      ok: false,
+      code: null,
+      said: isAbsent(error)
+        ? words.form.unavailable(from)
+        : call === "request"
+          ? words.form.failed
+          : words.cancel.failed,
+    };
+  }
+}
+
+/**
+ * What became of a cancellation HR took. An answer read otherwise than expected must not say it
+ * was not cancelled.
+ */
+export function cancellationSaid(ctx: PluginContext, answer: unknown, language: string): string {
+  const words = serverWords(language).cancel;
+  const read = cancelOutcome.safeParse(answer);
+  if (!read.success) {
+    ctx.log.warn("HR's answer to a cancellation from a messenger was not read");
+    return words.sent;
+  }
+  const { request, asked } = read.data.request;
+  if (request.state !== "cancelling") {
+    return words.done;
+  }
+  return asked.length === 0
+    ? words.askedNobody
+    : words.asked(asked.map((person) => nameOfPerson(person)).join(", "));
 }
 
 export type CancelAnswer =
@@ -270,44 +372,17 @@ export async function submitCancel(
   if (metadata === null || [...reason].length > 2000) {
     return { response_action: "errors", errors: { reason: words.cancel.failed } };
   }
-  const hr = await hrOf(ctx);
-  const cancel = hr?.for(presser.personId).api.cancel;
-  if (hr === null || cancel === undefined || !satisfiesRange(hr.version, HR_VERSIONS)) {
-    return { response_action: "errors", errors: { reason: words.form.unavailable } };
-  }
-  let answer: unknown;
-  try {
-    answer = await cancel({ id: metadata.id, ...(reason.length === 0 ? {} : { reason }) });
-  } catch (error) {
-    if (error instanceof PluginError || isOwnRefusal(error)) {
-      return {
-        response_action: "errors",
-        errors: { reason: (error as Error).message.slice(0, 1000) },
-      };
-    }
-    ctx.log.warn("a cancellation from Slack failed", { code: refusalCode(error) });
-    return {
-      response_action: "errors",
-      errors: { reason: isAbsent(error) ? words.form.unavailable : words.cancel.failed },
-    };
-  }
-  // HR took it: an answer read otherwise than expected must not say it was not cancelled.
-  const read = cancelOutcome.safeParse(answer);
-  if (!read.success) {
-    ctx.log.warn("HR's answer to a cancellation from Slack was not read");
-  }
-  const outcome = read.success ? read.data.request : null;
-  const asked = (outcome?.asked ?? []).map((person) =>
-    person.name !== null && person.name.length > 0 ? person.name : person.login,
+  const asked = await askHr(
+    ctx,
+    presser,
+    "cancel",
+    { id: metadata.id, ...(reason.length === 0 ? {} : { reason }) },
+    "Slack",
   );
-  const said =
-    outcome === null
-      ? words.cancel.sent
-      : outcome.request.state === "cancelling"
-        ? asked.length === 0
-          ? words.cancel.askedNobody
-          : words.cancel.asked(asked.join(", "))
-        : words.cancel.done;
+  if (!asked.ok) {
+    return { response_action: "errors", errors: { reason: asked.said } };
+  }
+  const said = cancellationSaid(ctx, asked.answer, presser.language);
   return { response_action: "update", view: cancelledView(presser.language, said, metadata) };
 }
 
@@ -371,37 +446,28 @@ export async function submitLeave(
       errors: { kind: serverWords(language).form.notLinked },
     };
   }
-  const words = serverWords(presser.language).form;
   const values = payload.view.state.values;
   const read = leaveInputOf(values, presser.language);
   if (!read.ok) {
     return { response_action: "errors", errors: read.errors };
   }
-  const hr = await hrOf(ctx);
-  const request = hr?.for(presser.personId).api.request;
-  if (hr === null || request === undefined || !satisfiesRange(hr.version, HR_VERSIONS)) {
-    return { response_action: "errors", errors: { from: words.unavailable } };
-  }
-  try {
-    const outcome = requestOutcome.parse(await request(read.input));
-    await rememberWorkspace(ctx, outcome.request.id, presser);
-    return { response_action: "clear" };
-  } catch (error) {
-    if (error instanceof PluginError || isOwnRefusal(error)) {
-      const message = (error as Error).message;
-      return {
-        response_action: "errors",
-        errors: { [fieldOf(refusalCode(error), values)]: message.slice(0, 1000) },
-      };
-    }
-    ctx.log.warn("a leave request from Slack failed", {
-      code: (error as { code?: unknown } | null)?.code ?? null,
-    });
+  const asked = await askHr(ctx, presser, "request", { ...read.input }, "Slack");
+  if (!asked.ok) {
     return {
       response_action: "errors",
-      errors: { from: isAbsent(error) ? words.unavailable : words.failed },
+      errors: { [fieldOf(asked.code, values)]: asked.said },
     };
   }
+  const outcome = requestOutcome.safeParse(asked.answer);
+  if (!outcome.success) {
+    ctx.log.warn("HR's answer to a leave request from Slack was not read");
+    return {
+      response_action: "errors",
+      errors: { from: serverWords(presser.language).form.failed },
+    };
+  }
+  await rememberWorkspace(ctx, outcome.data.request.id, presser);
+  return { response_action: "clear" };
 }
 
 /**

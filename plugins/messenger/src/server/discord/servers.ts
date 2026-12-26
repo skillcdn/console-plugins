@@ -11,12 +11,14 @@ import type { DiscordServerView } from "../../shared/contracts.js";
 import { administers, callerPerson, ROLE, requireRole } from "../access.js";
 import { saysAccounts } from "../accounts.js";
 import { itemOfServer, keepDisconnected } from "../disconnected.js";
+import { hrState } from "../integrations/hr/contract.js";
 import { brokenSince } from "../store.js";
 import { answeredForServer, sayAccountsOfServer } from "./accounts.js";
 import {
   codeOf,
   DiscordError,
   discord,
+  discordOn,
   isGone,
   isSnowflake,
   refusalOfDiscord,
@@ -124,7 +126,7 @@ const WAITING = {
  * Reads the servers the bot is in and brings the records to them: one seen for the first time
  * waits, one that came back after it went waits again, and one the bot is no longer in, asked of
  * by itself before it is believed, is taken away, with everything said of its accounts. An accepted
- * one whose command was not registered has it registered now.
+ * one whose commands are not those it is to have has them registered now.
  */
 export async function refreshServers(ctx: PluginContext): Promise<void> {
   const listed = z
@@ -141,6 +143,7 @@ export async function refreshServers(ctx: PluginContext): Promise<void> {
   const now = ctx.now().toISOString();
   const app = await discordAppOf(ctx);
   const kept = await serversOf(ctx);
+  const leave = await leaveWanted(ctx);
   for (const server of kept) {
     const { guildId, state } = server.data;
     if (seen.has(guildId)) {
@@ -152,8 +155,8 @@ export async function refreshServers(ctx: PluginContext): Promise<void> {
       }
       const after =
         name === server.data.name ? server : await saveServer(ctx, server, { name, seenAt: now });
-      if (state === "connected" && after.data.commandsAt === null && app !== null) {
-        await withCommands(ctx, app, after);
+      if (app !== null && owesCommands(after, leave)) {
+        await withCommands(ctx, app, after, leave);
       }
       continue;
     }
@@ -181,56 +184,93 @@ export async function refreshServers(ctx: PluginContext): Promise<void> {
   }
 }
 
-/** The one command the application has in a server: where to link an account, and one's role now. */
+/** The application's command in every server: where to link an account, and one's role now. */
 export const LINK_COMMAND = "link";
+/**
+ * The one beside it while HR is on: one's own leave. Never the word "leave", by which a person
+ * would think to leave the server.
+ */
+export const LEAVE_COMMAND = "time-off";
 
-/** Writes the server's commands: the whole list, which is the one command. */
+/** Whether HR is on in a version read here, which is when leave is asked for from a messenger. */
+const leaveWanted = async (ctx: PluginContext): Promise<boolean> =>
+  (await hrState(ctx)).state === "on";
+
+/** Whether a server's commands are not those it is to have: never registered, or before HR came or went. */
+const owesCommands = ({ data }: DiscordServerRecord, leave: boolean): boolean =>
+  data.state === "connected" &&
+  (data.commandsAt === null || (data.leaveCommand ?? false) !== leave);
+
+/** Writes the server's commands: the whole list, so that one no longer in it is gone. */
 async function registerCommands(
   ctx: PluginContext,
   app: DiscordAppRecord,
   guildId: string,
+  leave: boolean,
 ): Promise<void> {
-  const en = discordWords("en").command;
-  const ko = discordWords("ko").command;
+  const [en, ko] = [discordWords("en"), discordWords("ko")];
+  const command = (name: string, word: "command" | "leaveCommand") => ({
+    name,
+    type: 1,
+    description: en[word].description,
+    name_localizations: { ko: ko[word].name },
+    description_localizations: { ko: ko[word].description },
+  });
   await discord(
     ctx,
     "PUT",
     route`/applications/${app.data.applicationId}/guilds/${guildId}/commands`,
     {
       json: [
-        {
-          name: LINK_COMMAND,
-          type: 1,
-          description: en.description,
-          name_localizations: { ko: ko.name },
-          description_localizations: { ko: ko.description },
-        },
+        command(LINK_COMMAND, "command"),
+        ...(leave ? [command(LEAVE_COMMAND, "leaveCommand")] : []),
       ],
     },
   );
 }
 
-/** Registers a server's command and says so on it; where Discord refuses, that is said instead. */
+/** Registers a server's commands and says so on it; where Discord refuses, that is said instead. */
 async function withCommands(
   ctx: PluginContext,
   app: DiscordAppRecord,
   server: DiscordServerRecord,
+  leave: boolean,
 ): Promise<DiscordServerRecord> {
   try {
-    await registerCommands(ctx, app, server.data.guildId);
+    await registerCommands(ctx, app, server.data.guildId, leave);
   } catch (error) {
     if (!(error instanceof DiscordError)) {
       // Discord asked to wait, or never answered: the hour registers it.
-      ctx.log.warn("a server's command was not registered", { code: codeOf(error) });
+      ctx.log.warn("a server's commands were not registered", { code: codeOf(error) });
       return server;
     }
     // A word on its roles, which somebody waits for, stands over this one.
     return hasRoleProblem(server) ? server : noteServerProblem(ctx, server, "commands", error.word);
   }
-  const registered = await saveServer(ctx, server, { commandsAt: ctx.now().toISOString() });
+  const registered = await saveServer(ctx, server, {
+    commandsAt: ctx.now().toISOString(),
+    leaveCommand: leave,
+  });
   return registered.data.problem === "commands"
     ? noteServerProblem(ctx, registered, null)
     : registered;
+}
+
+/**
+ * Brings the commands of every accepted server to HR as it stands: called as HR comes, goes or
+ * changes. What fails is the hour's to try again.
+ */
+export async function keepCommands(ctx: PluginContext): Promise<void> {
+  const app = discordOn(ctx) ? await discordAppOf(ctx) : null;
+  if (app === null) {
+    return;
+  }
+  const leave = await leaveWanted(ctx);
+  for (const server of await serversOf(ctx)) {
+    if (owesCommands(server, leave)) {
+      await withCommands(ctx, app, server, leave);
+    }
+  }
 }
 
 /** What someone names of a server: what is said of each, `null` where none is named any more. */
@@ -678,7 +718,7 @@ export const discordServer = defineCommand({
           problemDetail: null,
           problemAt: null,
         });
-        server = await withCommands(ctx, app, server);
+        server = await withCommands(ctx, app, server, await leaveWanted(ctx));
         await sayAccountsOfServer(ctx, server);
         said.push(words.said.accepted(name ?? guildId));
       }

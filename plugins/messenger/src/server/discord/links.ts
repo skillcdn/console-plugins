@@ -215,6 +215,7 @@ function standings(
           : "waiting",
     agentsChannelId: agent ? server.data.agentsChannelId : null,
     inviteUrl: agent ? null : server.data.inviteUrl,
+    leaveCommand: !agent && server.data.leaveCommand === true,
   }));
 }
 
@@ -249,6 +250,9 @@ function linkedText(ctx: PluginContext, view: DiscordAccountView): string {
     if (server.agentsChannelId !== null) {
       lines.push(words.agentsChannel(server.agentsChannelId));
     }
+  }
+  if (view.servers.some((server) => server.leaveCommand)) {
+    lines.push(words.leaveThere);
   }
   return lines.join("\n");
 }

@@ -65,7 +65,6 @@ An agent account's own bot, its token and what it writes stay with the console a
 Why: Discord makes no application from a manifest and gives a server module no socket; an id there is a number, a server holds no token and an account is proven where Slack's is matched, so one shape for both would be the looser of the two.
 Rejected: one set of collections with a field for the messenger, which changes every record and reader of Slack's for a shape neither fits; a plugin of Discord's own, against the one plugin every notification leaves through (ADR-0008);
 the gateway held open from a job, a socket a module has none of; a bot of the plugin's speaking for the agent accounts, whose words would then be the plugin's and not each agent's own.
-Open: the form that requests leave, which Discord has a part of its own for.
 Spec: [messenger's discord.md](../../plugins/messenger/docs/discord.md), "Connect Discord" and "Accept a Discord server the bot is in".
 
 ## ADR-0034: An account at Discord is linked by proving one holds it, never matched

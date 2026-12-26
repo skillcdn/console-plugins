@@ -19,7 +19,7 @@ The console asks whose an account is by the server a message came from, which is
 The Discord server id the workspace keeps among its own settings (Services) is where an agent account's bot is added: it is to equal an accepted server's, or the bots stand in a server where nobody is linked.
 The messenger reads it (`services` of `ctx.console.workspace()`), changes nothing by it, and says how it stands.
 
-It tells a server's channels what a route sends there, and whoever asked for leave what became of it ([routes and leave](routes-and-leave.md)); the form that requests leave is Slack's alone, and Discord's is next ([docs/roadmap.md](../../../docs/roadmap.md)).
+It tells a server's channels what a route sends there, takes leave requested and cancelled with `/time-off`, and tells whoever asked what became of it ([routes and leave](routes-and-leave.md)).
 Nothing is listened to: Discord's gateway is a socket, which a server module has none of, so the plugin reads no message there, and hears what is typed at its own application and pressed in its own messages alone.
 Everything of Discord stands on the optional capability `outbound:discord.com`: off, each command says so and the hour asks nothing.
 
@@ -59,7 +59,8 @@ Twenty servers are kept at the most.
 
 The command `discord-server <id>`, the server's id given in place as `discord-choices` takes it, or by `--server`:
 
-- `--accept`, an administrator's alone as a Slack workspace's is ([ADR-0016](../../../docs/adr/messenger.md)): the server is asked of Discord itself, connected, its one command written (`/link`, 연결 in Korean), its entrance set to the channel Discord says it greets in unless one is named, the links said to the console and their roles given.
+- `--accept`, an administrator's alone as a Slack workspace's is ([ADR-0016](../../../docs/adr/messenger.md)):
+  the server is asked of Discord itself, connected, its commands written (`/link`, 연결 in Korean, and while HR is on [`/time-off`](routes-and-leave.md#the-leave-shortcut)), its entrance set to the channel Discord says it greets in unless one is named, the links said to the console and their roles given.
   Anyone else is refused (`forbidden`).
 - Everything one command asks is held against Discord before any of it is written, so that a refusal leaves the server as it was.
 - `--member-role <id>` and `--agent-role <id>` name the role a linked person is given and the one a linked agent account's bot is; `none` names none, and the role given is taken back.
@@ -86,7 +87,7 @@ The query `discord-choices <id>`, asked of Discord each time and kept nowhere: w
 - Refused as the command is: `not_connected`, `unknown_server`, `not_accepted`, and Discord's own refusal handed on.
   The Connection page then takes the ids as they are typed, which the command checks all the same.
 
-`/link` not registered, for the bot was added without its commands or Discord did not answer, is said on the server and tried again every hour.
+Commands not registered, for the bot was added without them or Discord did not answer, are said on the server and tried again every hour.
 
 A server the bot left is taken away, asked of the server itself before the list is believed, and where it was accepted the console's administrators are told that it broke ([connection](connection.md#tell-the-administrators-of-a-connection-that-broke)); one that waited and went is forgotten; one taken away that the bot is in again waits again, keeping what it named.
 
@@ -94,15 +95,16 @@ Tests: `discord/servers.test.ts`, with "discord-server, the invite"; `discord/ch
 
 ## Answer what Discord sends
 
-Who starts it: Discord, when the application's address is saved; anyone in a server the bot is in, with `/link`; a member, with a button or a form of a message the messenger sent them.
+Who starts it: Discord, when the application's address is saved; anyone in a server the bot is in, with a command; a member, with a button or a form of a message sent them or shown to them.
 
 The endpoint `discord`, a webhook's:
 
 - Every request is verified first: Discord's Ed25519 signature over the timestamp and the body as sent, with the application's public key, and a timestamp within five minutes.
   One that fails is answered 401 before anything of it is read, which is also how Discord tries the address.
 - Its check of the address (a ping) is answered.
-- `/link` is answered to whoever typed it alone (ephemeral), naming nobody: not linked, the address of My Discord account, since a sign-in begins on the console as oneself; linked, the server's role given now and how it stands.
-- A button pressed and a form sent are answered as [discord messages](discord-messages.md#answer-from-discord-a-decision-told-at-once) says.
+- `/link` is answered to whoever typed it alone (ephemeral), naming nobody: not linked, the address of My Discord account, since a sign-in begins on the console as oneself; linked, the server's role given now, how it stands and, to a person, the server's command for leave.
+- `/time-off`, and the buttons and forms it answers with, are [leave's](routes-and-leave.md#request-and-cancel-leave-from-discord).
+- Any other button pressed and form sent is answered as [discord messages](discord-messages.md#answer-from-discord-a-decision-told-at-once) says.
 - Anything else is answered that the application has nothing by that name.
 - It answers the request and writes nothing anyone else reads ([ADR-0011](../../../docs/adr/messenger.md)).
 
@@ -112,7 +114,7 @@ Tests: `discord/interactions.test.ts`.
 
 The job `keep`, after Slack's part ([connection](connection.md#keep-the-configuration-token)):
 
-- The application read again, the servers brought to those the bot is in, and a command not registered in one written again.
+- The application read again, the servers brought to those the bot is in, and the commands of one written again where they are not those it is to have.
 - The link of a member who left dropped where its event was missed, then the roles owed tried within their bound.
 - The message of a proof past its time taken down, and a person's token a sign-in left behind forgotten.
 - The console's accounts brought to the links.
@@ -126,7 +128,8 @@ Tests: `discord/keep.test.ts`.
 The collections, beside Slack's and none of Slack's changed by them:
 
 - `discord-apps`, one record: the application's id, public key and name, its bot, whether Discord has the two addresses, who connected it and its last problem, as a code said in the language of whoever reads it.
-- `discord-servers`, one per server: its id and name, `pending`, `connected` or `removed`, who accepted it and when, the two roles, the entrance, the agents' channel and the invite (from data version 6, none until one is named), whether its command is registered, since when it is broken where it is, its last problem, a code as the application's; indexed by server and state.
+- `discord-servers`, one per server: its id and name, `pending`, `connected` or `removed`, who accepted it and when, the two roles, the entrance, the agents' channel and the invite (from data version 6,
+  none until one is named), whether its commands are registered and leave's among them, since when it is broken where it is, its last problem, a code as the application's; indexed by server and state.
 - `discord-links`, one per member: the account's id and name, a person's or an agent account's, since when, and the roles it holds by server, each the plugin's giving or someone's by hand; owned by the member, indexed by member and account.
 - `discord-states` and `discord-proofs`: a sign-in begun and a bot's proof asked, no history, forgotten within a day.
 - `discord-asked`: a message that asks a decision at Discord, until the decision is answered: the decision, the person it asks and the account it went to, the conversation and the message, and the pictures it shows, by the decision's file and the message's own; indexed by decision, no history, forgotten 90 days after it was written.
@@ -187,3 +190,4 @@ Left to see:
 - Whether the app writes by name a member of the reader's server it has shown them nothing of yet, whom a card mentions.
 - An agent account's notice on a console Discord reaches, with `discord-bot`.
 - A line of approved leave in a server's channel, with its mention, and the line struck through; and what became of a request, said to whoever asked.
+- `/time-off`, its answer and its two forms, on a computer and a phone.

@@ -235,6 +235,10 @@ function build(at: Page, view: DiscordAccountView): HTMLElement[] {
         muted(w.toldHint),
         toolbar(button(w.toldPress, () => frame.navigate(NOTIFICATIONS_PAGE), "secondary", true)),
       ),
+      // What they may type there, once a server has the command: HR is on then.
+      ...(view.servers.some((server) => server.leaveCommand)
+        ? [panel(w.leave, muted(w.leaveHint))]
+        : []),
     );
   }
   return parts;

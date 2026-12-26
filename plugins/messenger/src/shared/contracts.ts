@@ -569,7 +569,8 @@ export interface DiscordAccountView {
    * account is theirs, `waiting` until the account joins the server, `blocked` where the bot may
    * not give it, `none` where the server names none; the agents' channel, said to an agent
    * account alone; and the invite a person who is not in the server joins it by, where whoever
-   * keeps the messenger named one, said to a person alone, since a bot is added and not invited.
+   * keeps the messenger named one, said to a person alone, since a bot is added and not invited;
+   * and, to a person too, whether leave is asked for there, with the server's own command.
    */
   readonly servers: readonly {
     readonly guildId: string;
@@ -577,6 +578,7 @@ export interface DiscordAccountView {
     readonly role: "given" | "waiting" | "blocked" | "none";
     readonly agentsChannelId: string | null;
     readonly inviteUrl: string | null;
+    readonly leaveCommand: boolean;
   }[];
 }
 

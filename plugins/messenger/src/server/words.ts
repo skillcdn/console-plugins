@@ -133,7 +133,8 @@ export interface ServerWords {
     readonly notEnrolledTitle: string;
     readonly notEnrolled: string;
     readonly unavailableTitle: string;
-    readonly unavailable: string;
+    /** Where leave cannot be requested from now: Slack or Discord. */
+    readonly unavailable: (from: string) => string;
   };
   /** One's upcoming leave on the form, and its cancellation, a form pushed over it. */
   readonly cancel: {
@@ -524,7 +525,7 @@ const EN: ServerWords = {
     notEnrolledTitle: "Not enrolled",
     notEnrolled: "You are not enrolled for leave, so you cannot request it. Ask HR to enroll you.",
     unavailableTitle: "Not available",
-    unavailable: "Leave cannot be requested from Slack now. Request it on the console.",
+    unavailable: (from) => `Leave cannot be requested from ${from} now. Request it on the console.`,
   },
   cancel: {
     upcoming: "Your upcoming time off",
@@ -946,7 +947,7 @@ const KO: ServerWords = {
     notEnrolled:
       "휴가 대상으로 등록되어 있지 않아 신청할 수 없습니다. 인사 담당에게 등록을 요청하세요.",
     unavailableTitle: "사용할 수 없음",
-    unavailable: "지금은 Slack에서 휴가를 신청할 수 없습니다. 콘솔에서 신청하세요.",
+    unavailable: (from) => `지금은 ${from}에서 휴가를 신청할 수 없습니다. 콘솔에서 신청하세요.`,
   },
   cancel: {
     upcoming: "예정된 내 휴가",

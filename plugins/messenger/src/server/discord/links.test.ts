@@ -590,13 +590,21 @@ describe("discord-account", () => {
       ready: true,
       account: null,
       servers: [
-        { guildId: GUILD, name: "Acme", role: "waiting", agentsChannelId: null, inviteUrl: null },
+        {
+          guildId: GUILD,
+          name: "Acme",
+          role: "waiting",
+          agentsChannelId: null,
+          inviteUrl: null,
+          leaveCommand: false,
+        },
         {
           guildId: OTHER_GUILD,
           name: "Other",
           role: "none",
           agentsChannelId: null,
           inviteUrl: null,
+          leaveCommand: false,
         },
       ],
     });
@@ -629,6 +637,18 @@ describe("discord-account", () => {
     expect(JSON.stringify(agent)).not.toContain("discord.gg");
   });
 
+  it("says where leave is asked for to a person, and to no agent account, whose bot types nothing", async () => {
+    const { ctx } = setup();
+    await discordServerOf(ctx, { leaveCommand: true });
+    await discordServerOf(ctx, { guildId: OTHER_GUILD, name: "Other" });
+    await discordLinked(ctx, MINSU, DISCORD_MINSU);
+    expect((await read(ctx)).servers.map((server) => server.leaveCommand)).toEqual([true, false]);
+    expect((await discordLink.run(ctx, {})).text).toContain("/휴가");
+    await discordLinked(ctx, NURI, DISCORD_AGENT_BOT, { kind: "agent" });
+    const agent = await read(ctx.as(AGENT_NURI));
+    expect(agent.servers.map((server) => server.leaveCommand)).toEqual([false, false]);
+  });
+
   it("says one's own account and one's role in each server, and nobody else's", async () => {
     const { ctx } = setup();
     await discordServerOf(ctx, { agentsChannelId: AGENTS_CHANNEL });
@@ -643,7 +663,14 @@ describe("discord-account", () => {
       linkedAt: NOW.toISOString(),
     });
     expect(view.servers).toEqual([
-      { guildId: GUILD, name: "Acme", role: "given", agentsChannelId: null, inviteUrl: null },
+      {
+        guildId: GUILD,
+        name: "Acme",
+        role: "given",
+        agentsChannelId: null,
+        inviteUrl: null,
+        leaveCommand: false,
+      },
     ]);
     expect(JSON.stringify(view)).not.toContain("600000000000000009");
     // Another member reads their own, which is nothing.

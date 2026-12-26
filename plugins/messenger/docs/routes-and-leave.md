@@ -1,7 +1,7 @@
 # Routes and leave
 
-A page of the messenger's design, whose rows are in the [README](../README.md#the-design): the routes of a plugin's events to channels in Slack and at Discord, and HR's leave: its shortcut and forms in Slack, the thread of a request, whoever asked told at Discord, the channels told of approved leave, and what the messenger reads of HR.
-Read it before you change `route`, `unroute`, `routes`, `channels`, the Routes page, the endpoint `slack` where it serves leave, the hooks on HR's events, `src/server/discord/channels.ts` or the module `src/server/integrations/hr/`.
+A page of the messenger's design, whose rows are in the [README](../README.md#the-design): the routes of a plugin's events to channels in Slack and at Discord, and HR's leave: its shortcut and forms in Slack, its command and forms at Discord, the thread of a request, whoever asked told at Discord, the channels told of approved leave, and what the messenger reads of HR.
+Read it before you change `route`, `unroute`, `routes`, `channels`, the Routes page, the endpoints `slack` and `discord` where they serve leave, the hooks on HR's events, `src/server/discord/channels.ts` and `leave.ts` beside it, or the module `src/server/integrations/hr/`.
 
 ## Say which kinds go to which channel
 
@@ -35,7 +35,11 @@ Who starts it: the console, when HR is enabled, disabled or upgraded.
 The hooks `console:plugin.enabled`, `console:plugin.disabled`, `console:plugin.upgraded`: the manifest written again, with the shortcut while HR is on in a version this plugin reads.
 One global shortcut for HR, of the five an app has, named 휴가 in Korean and Time off in English, never with the word "leave", since Slack's own `/leave` leaves the channel and the `/` menu lists the two together.
 
-Tests: "the hourly job and HR's lifecycle".
+At Discord it is a command of each accepted server, `/time-off`, 휴가 in Korean, and for the same reason never "leave", by which someone would think to leave the server.
+It is written beside `/link` as the server is accepted, as HR is enabled, disabled or upgraded, and by the hour where it was not written, each time only where the server's commands differ (`leaveCommand` on the server).
+Where Discord refuses it the server says so (`commands`), as of `/link`.
+
+Tests: "the hourly job and HR's lifecycle"; `discord/leave.test.ts`, "the command in a server's list".
 
 ## Request leave from Slack
 
@@ -62,6 +66,25 @@ The endpoint `slack`:
 - Its submission HR's `cancel` for the person, HR's refusal said beside the reason, the pushed form saying at once what became of it, and the form below drawn again without the leave as the person closes it and goes back (`notify_on_close`, `view_closed`, `views.update`), which the three seconds of the submission would not hold.
 
 Tests: `interactions.test.ts`, "one's upcoming leave, and its cancellation".
+
+## Request and cancel leave from Discord
+
+Who starts it: a person with an account linked there, with `/time-off` in an accepted server.
+
+The endpoint `discord`, by the rules of the form in Slack and through the same calls of HR for the person; everything it answers is shown to whoever typed or pressed alone, and nothing of it is written in the server:
+
+- The command answers what they have left, their upcoming leave with a button that cancels each of the nearest five, and a button for each kind they may request, fifteen at most, the rest on HR's page, to which it links.
+  An account linked to nobody is told where to link it, and whoever HR keeps no leave for, or would refuse whatever the kind, is told that instead.
+- A kind is pressed before the form opens, since a form at Discord is not drawn again as a choice in it changes: the form has the kind's rules in HR's own sentence, a first and a last day, a part of a day by the kind's unit, and a reason asked, optional or left out.
+- Discord's forms have no calendar, so a day is written, the first filled with today: `2026-12-28`, `2026.12.28`, `20261228` and `2026년 12월 28일` are one day, and what names no day of a calendar is refused before HR is asked.
+- What HR refuses is said with the reason they wrote, which they would otherwise lose, and a button that opens the form again with its days and its part.
+- Once HR took it, the answer is drawn again as what became of it: approved at once, or whom it waits for.
+- A cancel button opens a form with the leave and what cancelling it comes to by HR's rules, and its answer says whether it is cancelled or whose decision that waits for.
+- Whoever decides, the channels and the person themselves are told of it by HR's events, wherever it was requested; a thread in Slack of a request made at Discord goes where one made on the console does ([below](#tell-a-requests-thread)).
+
+What a button carries is read as what anyone could send: a kind, a leave, a day or a part of another shape is answered as nothing of the application's, and HR decides whose leave it is.
+
+Tests: `discord/leave.test.ts`.
 
 ## Approve or reject from Slack
 
