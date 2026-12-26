@@ -368,7 +368,7 @@ const EN: Words = {
   languages: { en: "English", ko: "Korean" },
   connection: {
     title: "Connection",
-    lead: "Slack, connected through one app the console makes and keeps, installed in each workspace that takes it.",
+    lead: "The console connected to Slack, through an app it makes and keeps, and to Discord, through the organization's own application.",
     next: "Next",
     ready: "Ready",
     problem: "Something went wrong",
@@ -381,7 +381,7 @@ const EN: Words = {
       forget: "Take it off this page",
       forgetSure: "Press again to take it off",
     },
-    steps: "Getting connected",
+    steps: "Connecting Slack",
     address: "The console's address",
     addressState: {
       ok: "Reachable",
@@ -441,7 +441,7 @@ const EN: Words = {
     distribution:
       "A workspace other than the one the app was made in takes it once its distribution is turned on, once, on Slack's page: Activate Public Distribution.",
     openDistribution: "Open Slack's distribution page",
-    workspaces: "Workspaces",
+    workspaces: "Slack workspaces",
     noWorkspace: "The app is not installed in a workspace yet.",
     people: "People",
     botToken: "Bot token",
@@ -473,7 +473,7 @@ const EN: Words = {
     todo: "To do",
     blocked: "Opens once the steps above are done.",
     appEdit: "Change the language, the names or the icon",
-    details: "The app",
+    details: "The Slack app",
     workspace: "Workspace",
     bot: "Bot user",
     shortcut: "Leave shortcut",
@@ -512,7 +512,7 @@ const EN: Words = {
     hrNotGranted: "Not granted",
     hrGrantHint:
       "Without HR's role the messenger cannot read a request, and no thread is begun. An administrator grants it on the plugin's settings page.",
-    tryIt: "Try it",
+    tryIt: "Try it in Slack",
     testChannel: "Channel",
     testChannelHint: "A channel's id (C0123ABCD); left empty, a direct message to you.",
     test: "Send a test message",
@@ -890,7 +890,7 @@ const KO: Words = {
   languages: { en: "영어", ko: "한국어" },
   connection: {
     title: "연결",
-    lead: "콘솔이 만들고 관리하는 앱 하나로 Slack을 연결하고, 받아들이는 워크스페이스마다 설치합니다.",
+    lead: "콘솔을 Slack과 Discord에 연결합니다. Slack 앱은 콘솔이 만들어 관리하고, Discord는 조직이 만든 애플리케이션을 씁니다.",
     next: "다음 할 일",
     ready: "준비 완료",
     problem: "문제가 생겼습니다",
@@ -903,7 +903,7 @@ const KO: Words = {
       forget: "목록에서 지우기",
       forgetSure: "한 번 더 누르면 지웁니다",
     },
-    steps: "연결하기",
+    steps: "Slack 연결하기",
     address: "콘솔 주소",
     addressState: {
       ok: "연결 가능",
@@ -960,7 +960,7 @@ const KO: Words = {
     distribution:
       "앱을 만든 워크스페이스가 아닌 곳에 설치하려면, Slack 페이지의 Activate Public Distribution에서 배포를 한 번 활성화해야 합니다.",
     openDistribution: "Slack 배포 페이지 열기",
-    workspaces: "워크스페이스",
+    workspaces: "Slack 워크스페이스",
     noWorkspace: "아직 앱을 설치한 워크스페이스가 없습니다.",
     people: "사람",
     botToken: "봇 토큰",
@@ -992,7 +992,7 @@ const KO: Words = {
     todo: "할 일",
     blocked: "위 단계를 마치면 열립니다.",
     appEdit: "언어, 이름, 아이콘 바꾸기",
-    details: "앱",
+    details: "Slack 앱",
     workspace: "워크스페이스",
     bot: "봇 사용자",
     shortcut: "휴가 단축키",
@@ -1030,7 +1030,7 @@ const KO: Words = {
     hrNotGranted: "부여되지 않음",
     hrGrantHint:
       "HR의 역할이 없으면 메신저가 신청을 읽지 못해 스레드를 만들지 않습니다. 관리자가 플러그인 설정 페이지에서 부여합니다.",
-    tryIt: "시험해 보기",
+    tryIt: "Slack에서 시험해 보기",
     testChannel: "채널",
     testChannelHint: "채널 ID(C0123ABCD). 비워 두면 나에게 DM으로 보냅니다.",
     test: "시험 메시지 보내기",
