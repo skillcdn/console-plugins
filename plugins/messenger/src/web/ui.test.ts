@@ -3,7 +3,7 @@
 import type { PluginFrame } from "@skillcdn/console/plugin/web";
 import { describe, expect, it, vi } from "vitest";
 import { inOrder, itemOf } from "./pages/broken.js";
-import { DASH, dateTimeIn, faceClass, runCommand, runInPlace, watch } from "./ui.js";
+import { DASH, dateTimeIn, faceClass, pieces, runCommand, runInPlace, watch } from "./ui.js";
 import { wordsFor } from "./words.js";
 
 // Built from the parts of the clock that runs the test, so that the hour reads the same anywhere.
@@ -29,6 +29,29 @@ describe("an instant as the pages write it", () => {
 
   it("reads a language it does not know as English", () => {
     expect(dateTimeIn("not a tag", now)(thisYear)).toBe("Nov 16, 2:04 PM");
+  });
+});
+
+describe("a sentence of the module's on a page", () => {
+  it("draws what stands between backticks as code, and no backtick", () => {
+    expect(pieces("Paste it, then run `discord-connect`.")).toEqual([
+      { text: "Paste it, then run ", code: false },
+      { text: "discord-connect", code: true },
+      { text: ".", code: false },
+    ]);
+    expect(pieces("`a` and `b`").filter((one) => one.code)).toEqual([
+      { text: "a", code: true },
+      { text: "b", code: true },
+    ]);
+  });
+
+  it("leaves a sentence without any, and one left open, as they are written", () => {
+    expect(pieces("Nothing to do.")).toEqual([{ text: "Nothing to do.", code: false }]);
+    expect(pieces("Run `this` or `that")).toEqual([
+      { text: "Run ", code: false },
+      { text: "this", code: true },
+      { text: " or `that", code: false },
+    ]);
   });
 });
 

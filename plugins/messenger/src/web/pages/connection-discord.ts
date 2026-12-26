@@ -497,10 +497,13 @@ export function discordPanels(
   const parts: HTMLElement[] = [
     muted(d.lead),
     // What is left to set up, the line `discord-status` says to an agent too. Set up, with the
-    // agents sent to a server that is not accepted here, something is wrong still.
-    status.next === "ready" && status.agentsServer.state === "elsewhere"
-      ? callout(w.next, status.text, "warning")
-      : callout(status.next === "ready" ? w.ready : w.next, status.text),
+    // agents sent to a server that is not accepted here, something is wrong still, and so it is
+    // where what it was set up with broke, which the top of the page says.
+    ...(status.next === "ready" && status.agentsServer.state === "elsewhere"
+      ? [callout(w.next, status.text, "warning")]
+      : status.next === "ready" && status.broken.length > 0
+        ? []
+        : [callout(status.next === "ready" ? w.ready : w.next, status.text)]),
   ];
   if (app !== null && app.problem !== null) {
     parts.push(callout(w.problem, `${app.problem} (${when(app.problemAt)})`, "warning"));

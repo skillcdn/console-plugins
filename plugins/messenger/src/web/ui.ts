@@ -449,6 +449,29 @@ export function empty(text: string, title?: string): HTMLDivElement {
   return node;
 }
 
+/**
+ * A sentence in its pieces, those between backticks the commands and the settings it names: the
+ * module writes one line for a terminal and for a page, and a page draws no backtick. One left
+ * open is a character as any other.
+ */
+export function pieces(text: string): { readonly text: string; readonly code: boolean }[] {
+  const parts = text.split("`");
+  const closed =
+    parts.length % 2 === 1 ? parts : [...parts.slice(0, -2), parts.slice(-2).join("`")];
+  return closed
+    .map((part, index) => ({ text: part, code: index % 2 === 1 }))
+    .filter((part) => part.text.length > 0);
+}
+
+/** A paragraph of a sentence the module wrote, what it names between backticks drawn as code. */
+function sentence(name: string, text: string): HTMLParagraphElement {
+  const node = el("p", name);
+  node.append(
+    ...pieces(text).map((part) => (part.code ? el("code", "mono", part.text) : part.text)),
+  );
+  return node;
+}
+
 export function callout(
   title: string,
   body?: string,
@@ -459,7 +482,7 @@ export function callout(
   const text = el("div", "");
   text.append(el("p", "sc-callout-title", title));
   if (body !== undefined) {
-    text.append(el("p", "sc-callout-body", body));
+    text.append(sentence("sc-callout-body", body));
   }
   if (under.length > 0) {
     // What may be done about it, in the note itself.
@@ -477,7 +500,7 @@ export function lead(text: string): HTMLParagraphElement {
 }
 
 export function muted(text: string): HTMLParagraphElement {
-  return el("p", "sc-muted line", text);
+  return sentence("sc-muted line", text);
 }
 
 /** A table that scrolls within its box where it is wider than the frame. */

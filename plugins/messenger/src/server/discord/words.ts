@@ -187,7 +187,7 @@ const EN: DiscordWords = {
   },
   broken: {
     token:
-      "An administrator puts the bot's token of now into discordBotToken, then the application is read again (`discord-connect`): until then nothing is done at Discord.",
+      "Discord takes the bot's token no more, or the console holds none: an administrator puts the current one into discordBotToken, then the application is read again (`discord-connect`). Until then nothing is done at Discord.",
     removed: (name) =>
       `The bot is in ${name} no more: add it there again, then an administrator of the console accepts the server.`,
     waiting: (name) =>
@@ -359,7 +359,7 @@ const KO: DiscordWords = {
   },
   broken: {
     token:
-      "관리자가 discordBotToken에 지금의 봇 토큰을 넣고 애플리케이션을 다시 읽으면(`discord-connect`) 돌아옵니다. 그 전에는 Discord에서 아무것도 하지 못합니다.",
+      "Discord가 봇 토큰을 받지 않거나 콘솔에 토큰이 없습니다. 관리자가 discordBotToken에 새 토큰을 넣고 애플리케이션을 다시 읽으면(`discord-connect`) 돌아옵니다. 그 전에는 Discord에서 아무것도 하지 못합니다.",
     removed: (name) =>
       `봇이 ${name} 서버에 없습니다. 봇을 다시 추가하고 콘솔 관리자가 서버를 수락하면 돌아옵니다.`,
     waiting: (name) =>

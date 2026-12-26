@@ -284,8 +284,11 @@ function build(
 
   // What nothing is sent through until somebody acts, over everything else.
   main.push(...broken);
-  // What is left to set up, the line `status` says to an agent too.
-  main.push(callout(status.next === "ready" ? w.ready : w.next, status.text));
+  // What is left to set up, the line `status` says to an agent too: not that it is ready, right
+  // under a workspace that broke.
+  if (status.next !== "ready" || status.broken.length === 0) {
+    main.push(callout(status.next === "ready" ? w.ready : w.next, status.text));
+  }
 
   if (app?.problem !== null && app?.problem !== undefined) {
     main.push(callout(w.problem, `${app.problem} (${when(app.problemAt)})`, "warning"));
