@@ -1310,6 +1310,25 @@ describe("the hourly job and HR's lifecycle", () => {
     expect(app(ctx)?.problem).toMatch(/갱신하지 못했습니다/);
   });
 
+  it.each([
+    ["Slack refuses the renewal", () => ({ ok: false, error: "invalid_refresh_token" })],
+    ["Slack asks to wait", () => ({ status: 429, headers: { "retry-after": "30" }, body: "" })],
+  ])(
+    "asks each workspace whether it still has the app all the same where %s",
+    async (_why, rotate) => {
+      const slack = fakeSlack({
+        "tooling.tokens.rotate": rotate,
+        "auth.test": () => ({ ok: false, error: "account_inactive" }),
+      });
+      const { ctx } = setup({ slack });
+      await connected(ctx);
+      await keepConnection(ctx.as(CONSOLE));
+      // The bots' tokens are not the configuration's: what it cannot renew says nothing of them.
+      expect(workspaceOf(ctx, TEAM)?.data.state).toBe("removed");
+      expect(slack.of("apps.manifest.update")).toHaveLength(0);
+    },
+  );
+
   it("takes the word that the token is gone back once a new one is renewed", async () => {
     let refused = true;
     const slack = fakeSlack({

@@ -1164,35 +1164,38 @@ async function keepWorkspaces(ctx: PluginContext): Promise<void> {
 }
 
 /**
- * The hourly work on the connection: the records brought to their shape where the upgrade did not
- * run, the configuration token renewed before it expires, the manifest written where it differs,
- * each workspace checked. What goes wrong is said on the app or the workspace, for the page: what
- * Slack refused, never a call the console ended before Slack answered, which the next hour does.
+ * Renews the configuration token where its end is near; answers whether the manifest may be
+ * written with the one there is.
  */
-export async function keepConnection(ctx: PluginContext): Promise<void> {
-  await toVersion3(ctx);
-  if ((await ctx.secrets.has(CONFIG_REFRESH)) && (await shouldRenew(ctx))) {
-    try {
-      await renewConfigToken(ctx);
-    } catch (error) {
-      ctx.log.warn("the configuration token was not renewed", {
-        code: error instanceof SlackError ? error.code : refusalCode(error),
-      });
-      // Slack refusing the refresh token is the token gone. Slack asking to wait, or a call it
-      // never answered, says nothing of the token: the token is good for hours yet.
-      if (error instanceof SlackError) {
-        await noteProblem(ctx, serverWords(await appLanguage(ctx)).refused.configTokenGone);
-      }
-      return;
-    }
+async function keepConfigToken(ctx: PluginContext): Promise<boolean> {
+  if (!(await ctx.secrets.has(CONFIG_REFRESH)) || !(await shouldRenew(ctx))) {
+    return true;
   }
+  try {
+    await renewConfigToken(ctx);
+    return true;
+  } catch (error) {
+    ctx.log.warn("the configuration token was not renewed", {
+      code: error instanceof SlackError ? error.code : refusalCode(error),
+    });
+    // Slack refusing the refresh token is the token gone. Slack asking to wait, or a call it
+    // never answered, says nothing of the token: the token is good for hours yet.
+    if (error instanceof SlackError) {
+      await noteProblem(ctx, serverWords(await appLanguage(ctx)).refused.configTokenGone);
+    }
+    return false;
+  }
+}
+
+/** Writes the manifest where it differs, and says on the app what Slack refused of it. */
+async function keepManifestSaid(ctx: PluginContext): Promise<void> {
   try {
     await keepManifest(ctx);
   } catch (error) {
-    if (error instanceof PluginError && error.code === "no_configuration_token") {
-      return;
-    }
-    if (error instanceof PluginError && error.code === "rate_limited") {
+    if (
+      error instanceof PluginError &&
+      (error.code === "no_configuration_token" || error.code === "rate_limited")
+    ) {
       return;
     }
     ctx.log.warn("the app's manifest was not written", {
@@ -1209,6 +1212,21 @@ export async function keepConnection(ctx: PluginContext): Promise<void> {
               );
       await noteProblem(ctx, said);
     }
+  }
+}
+
+/**
+ * The hourly work on the connection: the records brought to their shape where the upgrade did not
+ * run, the configuration token renewed before it expires, the manifest written where it differs,
+ * each workspace checked. What goes wrong is said on the app or the workspace, for the page: what
+ * Slack refused, never a call the console ended before Slack answered, which the next hour does.
+ * The workspaces are checked whatever became of the token and the manifest: each is reached with a
+ * token of its own, and one that took the app away is not to be missed for as long as those fail.
+ */
+export async function keepConnection(ctx: PluginContext): Promise<void> {
+  await toVersion3(ctx);
+  if (await keepConfigToken(ctx)) {
+    await keepManifestSaid(ctx);
   }
   await keepWorkspaces(ctx);
 }
