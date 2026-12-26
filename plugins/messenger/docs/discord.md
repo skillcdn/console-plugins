@@ -165,6 +165,9 @@ Written from Discord's documentation and tried against the tests' own Discord ([
 A real server was connected on 2026-12-25 with 0.16.0: a bot does list its servers with `GET /users/@me/guilds`, `PATCH /applications/@me` does set the endpoint's address, for which the plugin's thread verified the signature Discord tried it with, `/link` was registered, and the server's roles and channels were listed.
 On 2026-12-26 a review asked the same server of an invite: one that never expires answers its `guild.id` with `expires_at` null, one that expires a time in `expires_at`, and one Discord does not know 404 with the code `10006`, as the plugin reads them.
 The same review ran a console 0.8.2 of its own with the plugin from `main` and a stand-in for Discord: the person's notice stood for whoever had not linked once a sign-in could be begun, was told once, was over for someone the moment they linked, stood again without a second telling once they dropped the link, and stayed closed for whoever closed it.
+The same day an agent's own bot sent that server, in a channel, what this module writes ([discord messages](discord-messages.md)): a comment, a decision with a picture and four buttons, and the decision drawn again.
+Each was taken as written; drawn again with neither a file nor `attachments`, the message kept its picture, byte for byte; and `@everyone` called nobody, though the bot might have.
+A direct message to an account that takes none was refused with 400 and `50007`.
 Left to see:
 
 - Someone's sign-in, from My Discord account to the link.
@@ -172,6 +175,6 @@ Left to see:
 - Whether the marks on a message list a bot's own mark the moment it is left.
 - How Discord orders two roles of one position, where the bot's is one of them, and how its refusal reads there.
 - How `/link` and its answer read in Discord, in each language.
-- A direct message as [discord messages](discord-messages.md) has it: its shape taken, how it and its first line read in Discord and in a phone's notification, its pictures, its buttons and its form, and the message drawn again keeping its pictures.
-- What Discord answers for an account that takes no message of the bot's, and whether a bot that opens many conversations in a day is slowed, as its documentation warns of.
+- How a direct message and its first line read in Discord, on a phone and in its notification, and its buttons and its form pressed there.
+- What Discord answers for a person who closed their direct messages or blocked the bot, and whether a bot that opens many conversations in a day is slowed, as its documentation warns of.
 - The person's notice on the console Discord reaches, from the front page through a real sign-in to the role, and an agent account's notice with `discord-bot`.

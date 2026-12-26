@@ -57,8 +57,18 @@ export const UNKNOWN_MEMBER = 10007;
 export const UNKNOWN_MESSAGE = 10008;
 export const UNKNOWN_ROLE = 10011;
 export const UNKNOWN_USER = 10013;
+/** Pictures Discord reads as explicit, for a reader who takes none such. */
+export const EXPLICIT_CONTENT = 20009;
+/** The bot opens direct messages too fast, whoever they are for. */
+export const OPENS_TOO_FAST = 40003;
 export const MISSING_ACCESS = 50001;
 export const MISSING_PERMISSIONS = 50013;
+
+/**
+ * What Discord says of an account that takes no message of the bot's: it cannot be written to, it
+ * shares no server with the bot, it is none a message goes to, it is gone.
+ */
+const TAKES_NONE = new Set([50007, 50278, 50033, UNKNOWN_USER]);
 
 /** Discord's refusal of a call: the status, and its own code where the answer carried one. */
 export class DiscordError extends Error {
@@ -85,10 +95,15 @@ export function isTokenGone(error: unknown): boolean {
 
 /**
  * Whether an account takes no message of the bot's: it closed its direct messages, blocked the bot
- * or shares no server with it, which Discord refuses as forbidden whichever it is, or is gone.
+ * or shares no server with it, or is gone. Discord's code says so, whose status its documentation
+ * does not give and which a real one answered with 400; forbidden with a code not known here is the
+ * same, but for the bot being too fast, which says nothing of the account.
  */
 export function isClosed(error: unknown): boolean {
-  return error instanceof DiscordError && (error.status === 403 || error.code === UNKNOWN_USER);
+  return (
+    error instanceof DiscordError &&
+    (TAKES_NONE.has(error.code ?? 0) || (error.status === 403 && error.code !== OPENS_TOO_FAST))
+  );
 }
 
 /** Whether what a call named is not there for the bot: gone, or out of its reach. */

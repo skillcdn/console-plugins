@@ -257,6 +257,47 @@ describe("a member told at Discord", () => {
     expect(notesOf(only.ctx)).toEqual(["skipped unreached"]);
   });
 
+  it.each<[string, number, number]>([
+    ["closed to the bot, as a real Discord said it", 400, 50007],
+    ["with no server left in common", 400, 50278],
+    ["that is none a message goes to", 400, 50033],
+    ["deleted", 404, 10013],
+    ["refused with no word of why", 403, 0],
+  ])(
+    "is told in Slack where Discord refuses the account, %s, by its code and whatever its status",
+    async (_why, status, code) => {
+      for (const where of [OPENED, POSTED]) {
+        const made = await ready({
+          inSlack: true,
+          discord: fakeDiscord({ [where]: () => discordRefusal(status, code) }),
+        });
+        await notify.run(made.ctx, { to: "discord" });
+        await onOwnWork(made.hook, comment());
+        expect(made.slack.of("chat.postMessage")).toHaveLength(1);
+        expect(notesOf(made.ctx)).toEqual(["sent told:1"]);
+      }
+    },
+  );
+
+  it("is tried again where the bot opens conversations too fast, which says nothing of the account", async () => {
+    let fast = true;
+    const { hook, ctx, slack, discord } = await ready({
+      inSlack: true,
+      discord: fakeDiscord({
+        [OPENED]: () =>
+          fast ? discordRefusal(403, 40003) : { body: { id: dmOf(DISCORD_MINSU), type: 1 } },
+      }),
+    });
+    await notify.run(ctx, { to: "discord" });
+    const heard = comment();
+    await expect(onOwnWork(hook, heard)).rejects.toThrow();
+    expect(notesOf(ctx)).toEqual(["failed discord:40003"]);
+    fast = false;
+    await onOwnWork(hook, heard);
+    expect(discord.of(POSTED)).toHaveLength(1);
+    expect(slack.of("chat.postMessage")).toHaveLength(0);
+  });
+
   it("falls to Slack where Discord takes no message at all, and fails the delivery, to be tried again, with no other way", async () => {
     const out = () => fakeDiscord({ [OPENED]: () => discordRefusal(401, 0) });
     const both = await ready({ inSlack: true, discord: out() });
@@ -363,23 +404,44 @@ describe("a decision asked at Discord", () => {
     ]);
   });
 
-  it("goes without its pictures, which it names, where Discord does not take them", async () => {
-    let tried = 0;
-    const { hook, discord, ctx } = await ready({
+  it("is not sent again without its pictures to an account that takes no message", async () => {
+    const { hook, discord, slack, ctx } = await ready({
       ...pictures,
-      discord: fakeDiscord({
-        [POSTED]: () => {
-          tried += 1;
-          return tried === 1 ? discordRefusal(413, 40005) : { body: { id: "700000000000000009" } };
-        },
-      }),
+      inSlack: true,
+      discord: fakeDiscord({ [POSTED]: () => discordRefusal(400, 50007) }),
     });
+    await notify.run(ctx, { to: "discord" });
     await onOwnWork(hook, raised());
-    const last = discord.of(POSTED).at(-1);
-    expect(messageIn(last).attachments).toBeUndefined();
-    expect(textsOf(last).join("\n")).toContain("화면 (최종).png");
-    expect(live(ctx, "discord-asked")[0]?.data.shown).toEqual([]);
+    expect(discord.of(POSTED)).toHaveLength(1);
+    expect(slack.of("chat.postMessage")).toHaveLength(1);
   });
+
+  it.each([
+    ["too large", 413, 40005],
+    ["not as they are", 400, 50035],
+    ["explicit, by its own reading", 403, 20009],
+  ])(
+    "goes without its pictures, which it names, where Discord finds them %s",
+    async (_why, status, code) => {
+      let tried = 0;
+      const { hook, discord, ctx } = await ready({
+        ...pictures,
+        discord: fakeDiscord({
+          [POSTED]: () => {
+            tried += 1;
+            return tried === 1
+              ? discordRefusal(status, code)
+              : { body: { id: "700000000000000009" } };
+          },
+        }),
+      });
+      await onOwnWork(hook, raised());
+      const last = discord.of(POSTED).at(-1);
+      expect(messageIn(last).attachments).toBeUndefined();
+      expect(textsOf(last).join("\n")).toContain("화면 (최종).png");
+      expect(live(ctx, "discord-asked")[0]?.data.shown).toEqual([]);
+    },
+  );
 
   it("is drawn again with the answer in place of its buttons, its pictures kept, and nothing of it kept after", async () => {
     let answer: unknown = null;

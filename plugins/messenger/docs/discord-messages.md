@@ -24,6 +24,8 @@ An account at Discord is the one the member proved is theirs, while the messenge
 Otherwise the member is told as one with no account there, and `notices` and the page say so (`discordOn`, `discord`).
 
 Where Discord takes no message for them, which it says of an account that closed its direct messages, blocked the bot or shares no server with it any more, the message goes to Slack if they have an account there, and else reached nobody (`unreached`).
+Its code says so (`50007`, `50278`, `50033`, `10013`), whatever the status: the documentation gives none, and a real Discord answered `50007` with 400.
+A bot that opens conversations too fast (`40003`) is none of these: the delivery fails and is tried again.
 Where it takes none at all, the bot's token missing or refused, the same, but with no account in Slack the delivery fails (`discord:401`) and is tried again.
 Any other refusal fails the delivery, as Slack's does ([delivery](delivery.md#a-delivery-is-at-least-once)).
 

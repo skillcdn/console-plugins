@@ -15,6 +15,7 @@ import {
   DiscordError,
   discord,
   discordOn,
+  EXPLICIT_CONTENT,
   isClosed,
   isSnowflake,
   isTokenGone,
@@ -26,8 +27,14 @@ import { connectedServers, type DiscordLinkRecord, discordAppOf, linkOfPerson } 
 
 export type DiscordAskedRecord = PluginRecord<DiscordAskedData>;
 
-/** What Discord says to a message whose files it does not take: not as they are, or too large. */
-const REFUSED_FILES = new Set([400, 413]);
+/**
+ * Whether Discord may take the message without its files: they are too large, not as it takes them,
+ * or explicit by its own reading. An account that takes no message takes none without them either.
+ */
+const refusesFiles = (error: unknown): boolean =>
+  error instanceof DiscordError &&
+  (error.code === EXPLICIT_CONTENT ||
+    ((error.status === 400 || error.status === 413) && !isClosed(error)));
 /** The messages one decision is asked in at once, at most, as in Slack. */
 const ASKED_AT_MOST = 100;
 
@@ -52,6 +59,10 @@ export async function accountOf(
   const link = await linkOfPerson(ctx, personId);
   return link !== null && link.data.kind === "person" ? link : null;
 }
+
+/** What a line of the log says of a failure. */
+const wordOf = (error: unknown): string | null =>
+  error instanceof DiscordError ? error.word : codeOf(error);
 
 const idOf = (answer: unknown): string => {
   const id = (answer as { readonly id?: unknown } | null)?.id;
@@ -122,13 +133,10 @@ export async function sendDirect(
     try {
       messageId = await posted(ctx, channelId, message.draw(pictures), pictures);
     } catch (error) {
-      if (
-        pictures.length === 0 ||
-        !(error instanceof DiscordError && REFUSED_FILES.has(error.status))
-      ) {
+      if (pictures.length === 0 || !refusesFiles(error)) {
         throw error;
       }
-      ctx.log.warn("a message's pictures were not taken by Discord", { code: error.word });
+      ctx.log.warn("a message's pictures were not taken by Discord", { code: wordOf(error) });
       pictures = [];
       messageId = await posted(ctx, channelId, message.draw(pictures), pictures);
     }
@@ -149,7 +157,7 @@ export async function sendDirect(
     }
     if (isTokenGone(error) || isUnset(error)) {
       ctx.log.warn("Discord took no message", {
-        code: error instanceof DiscordError ? error.word : codeOf(error),
+        code: wordOf(error),
       });
       return "out";
     }
@@ -185,7 +193,7 @@ export async function drawAgain(
     });
   } catch (error) {
     ctx.log.warn("an answered decision's message at Discord was not drawn again", {
-      code: error instanceof DiscordError ? error.word : codeOf(error),
+      code: wordOf(error),
     });
     if ((error instanceof PluginError && error.code === "rate_limited") || isUnanswered(error)) {
       throw error;
