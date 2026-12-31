@@ -9,6 +9,7 @@ import {
   enroll,
   offboard,
   onPersonDeactivated,
+  onPersonErased,
   onPersonReactivated,
   peopleQuery,
   request,
@@ -249,6 +250,24 @@ describe("the people events", () => {
     ]);
     expect(theBoard.tasks[1]?.body).toContain("console plugin hr enroll bob --leave on");
     expect(bobRecord(ctx)?.data).toMatchObject({ leave: false });
+  });
+
+  it("removes who an erased member was, and leaves the others", async () => {
+    const { ctx } = await enrolledBob(everyone());
+    const { id } = personOf(BOB);
+    const others = ctx.all("people").filter((one) => one.data.personId !== id);
+    for (const key of [`left:${id}`, `back:${id}:2026-07-01`, "left:somebody-else"]) {
+      await ctx.records("marks").create({ key, at: "2026-07-01T00:00:00.000Z", summary: key });
+      await ctx
+        .records("chores")
+        .create({ key, title: key, body: "", at: "2026-07-01T00:00:00.000Z" });
+    }
+    await onPersonErased(ctx.as(CONSOLE), consoleEvent("person.erased", { personId: id }));
+    expect(ctx.all("people")).toEqual(others);
+    expect(ctx.all("marks").map((one) => one.data.key)).toEqual(["left:somebody-else"]);
+    expect(ctx.all("chores").map((one) => one.data.key)).toEqual(["left:somebody-else"]);
+    await onPersonErased(ctx.as(CONSOLE), consoleEvent("person.erased", {}));
+    expect(ctx.all("people")).toEqual(others);
   });
 
   it.each([

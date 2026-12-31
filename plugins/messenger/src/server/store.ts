@@ -237,6 +237,24 @@ export async function archiveAll<S extends RecordSchema>(
   return archived;
 }
 
+/** Removes every record of a collection the filter takes for good, archived ones too, as `archiveAll` goes. */
+export async function removeAll<S extends RecordSchema>(
+  ctx: PluginContext,
+  collection: CollectionDefinition<S>,
+  where: Readonly<Record<string, unknown>>,
+): Promise<void> {
+  const records = ctx.records(collection);
+  for (let round = 0; round < 50; round += 1) {
+    const page = await records.list({ limit: 100, archived: true, where: where as never });
+    if (page.items.length === 0) {
+      return;
+    }
+    for (const record of page.items) {
+      await records.remove(record.id);
+    }
+  }
+}
+
 /** A person's account in a workspace, or none. */
 export async function linkOf(
   ctx: PluginContext,

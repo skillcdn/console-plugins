@@ -45,7 +45,7 @@ This page says that a thing is there or is not yet; the document each line links
 ## What exists
 
 Built, tested in this repository, and published where it says so.
-Each plugin is built for console 0.8 ([ADR-0006](adr/repository.md)).
+Each plugin is built for console 0.9 ([ADR-0006](adr/repository.md)).
 
 | Area | What works | Where it is said |
 |---|---|---|

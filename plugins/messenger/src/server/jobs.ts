@@ -3,9 +3,7 @@
 // each workspace checked that it still has the app, the administrators told of one that has not, and the people of a workspace installed since
 // matched the first time; every day the people matched again in every workspace, so that a new
 // member, a left one or a changed account is caught where no event said so; and every five
-// minutes the message of the day sent to each person who chose one, once their time has come,
-// and a manager told of an agent account that has gone unheard for long, or runs again after
-// that or after its usage limit.
+// minutes the message of the day sent to each person who chose one, once their time has come.
 import type { JobDefinition, PluginContext } from "@skillcdn/console/plugin";
 import { sayAccountsOf, saysAccounts } from "./accounts.js";
 import { keepConnection } from "./connection.js";
@@ -13,7 +11,7 @@ import { keepDisconnected } from "./disconnected.js";
 import { keepDiscord } from "./discord/keep.js";
 import { refusalCode } from "./integrations/hr/contract.js";
 import { matchEveryone } from "./matching.js";
-import { day, unheard } from "./notices.js";
+import { day } from "./notices.js";
 import { isUnanswered } from "./slack/api.js";
 import { connectionsOf, everyConnection, noteTeamProblem } from "./store.js";
 
@@ -67,4 +65,4 @@ export const match: JobDefinition = {
   },
 };
 
-export const jobs: Readonly<Record<string, JobDefinition>> = { keep, match, day, unheard };
+export const jobs: Readonly<Record<string, JobDefinition>> = { keep, match, day };

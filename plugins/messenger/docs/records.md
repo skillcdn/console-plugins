@@ -17,17 +17,14 @@ The console's record routes answer them to an administrator, and a member's own 
   owned by the person, indexed by person, member and workspace, no history.
 - `threads`: what was written about one thing a producer told, the workspace and the conversation, the request's message, each step with the decision it asks and its messages each in its workspace, a direct message with the language it asked in (from data version 5; the thread's before), the channel posts;
   indexed by thing, state and workspace, no history, forgotten 400 days after its last change.
-- `deliveries`: a line per event the messenger had someone to send to, or one that follows an agent account, sent, skipped or failed with what happened and the id of what it was about, and, while one that failed part way is tried again, what it told already, whom it was sent on to or that its line was said in a request's thread, so that the retry tells nothing twice;
+- `deliveries`: a line per event the messenger had someone to send to, sent, skipped or failed with what happened and the id of what it was about, and, while one that failed part way is tried again, what it told already, whom it was sent on to or that its line was said in a request's thread, so that the retry tells nothing twice;
   indexed by event id, time and outcome, no history, forgotten after 30 days.
 - `preferences`: what a member chose of what reaches them in a messenger, what of the console's notifications is not sent on (its kinds by its names, and `followed`), in which messenger where they chose one (`to`), at once or daily and when, the day the last day's message went, and nothing of who is told, which is the console's;
   one per person, theirs and read by them alone, indexed by person and cadence, no history.
 - `waiting`: a line of a person's message of the day, the kind it was told as, its sentence in their language and its address, and what happened in parts no language is in
-  (the thing, who did it, by name and by the console's id, the states, the fields, what was said, the moment an agent account's usage limit resets and the window it stands in, why a task is ready again where the console ended its run and for how many hours that went unheard), by which the day's message puts a thing's lines together, optional so that a line kept by 0.4 is read as it is;
+  (the thing, who did it, by name and by the console's id, the states, the fields, what was said, which of the console's own notices it is, with its sentence and its link's word, why a task is ready again where the console ended its run and for how many hours that went unheard), by which the day's message puts a thing's lines together, optional so that a line kept by 0.4 is read as it is;
   theirs and read by them alone; indexed by person and time, no history, forgotten after 3 days.
-- `silences`: an agent account the console does not hear from, since when, when that was told and when it was heard from again, and whom the console told of it, who are whom the job tells, put away once that is told or nothing is left to tell;
-  indexed by the account, no history, forgotten 30 days after its last change.
-- `limits`: an agent account its usage limit stopped, as it was said: since when, the moment it was said to reset, when the account ran again and whom the console told of that, who are whom the job tells, put away once its return is told or it stops otherwise;
-  indexed by the account, no history, forgotten 30 days after its last change.
+- `silences` and `limits`: what a version before kept of agent accounts unheard and at their usage limit; nothing reads or writes them, and what is left is forgotten a day after its last change.
 - `asked`: a message that asks a decision, sent at once, until the decision is answered: the decision, the person it asks, the workspace, the conversation and the moment, and the copies of the pictures it shows, by the decision's file and Slack's id, ten at most;
   indexed by decision, no history, forgotten 90 days after it was written.
 
@@ -46,8 +43,7 @@ What goes through each, and why, in the table's order:
 - Records of `deliveries`: which task or decision an event was of, and whom one that failed had reached; `activity` answers neither.
 - Records of `preferences`: what a member chose not to be sent, and where they are told, is theirs.
 - Records of `waiting`: the words of what waits for a member's day.
-- Records of `silences`: which agent accounts are unheard, and whom the console told of it.
-- Records of `limits`: which agent accounts a usage limit stopped, and whom the console told of it.
+- Records of `silences` and `limits`: which agent accounts were unheard or at their usage limit, and whom a version before told of it, until they are forgotten.
 - Records of `asked`: which decision was asked of whom, and where its message is in Slack, until it is answered.
 - Words given to `connect`: what everyone in Slack sees of the app; the messenger has no board project, so that an administrator and whoever ran a command read its event.
 - A person named by login: whom one matching is for, which the console resolves (`arg.person({ anyone: true })`, the console's ADR-0185):
@@ -85,10 +81,10 @@ Each as the administrator reads it:
 | `people:act` | Acts for a person who pressed something in Slack or at Discord: requests or cancels their own leave in HR, and answers a decision on their plate, from HR's thread or from the message that told them of it, recorded as theirs through the messenger. |
 | `projects:read` | Names the projects on its pages, to say which Slack workspace each is told in. |
 | `board:read` | Reads the tasks and decisions of the projects it is placed on, to say in a message what it is about: a task's title, what changed of it and the first lines of its description, a comment's and a verdict's first lines, the closing words of a run and for how long one the console ended went unheard, a decision's question, its body, its options, its files and its answer leave the console in a message to someone the console told of it. |
-| `events:console` | Hears HR enabled, disabled or upgraded, the people events, and the boards' events of the projects it is placed on and an agent account standing otherwise, to send them on. |
-| `notifications:read` | Reads, with each of those events, whom the console told of it and under which kind, to send it on to them in their messenger and to nobody else, two events of the workspace's among them, that members were told of a plugin's notice and how who is in is checked; and of whoever opens My messenger notifications, or asks `notices` or `notify`, what they chose to be told of in the console, to show what is off there. |
+| `events:console` | Hears HR enabled, disabled or upgraded, the people events, and the boards' events of the projects it is placed on, an agent account that stands otherwise or moves, a member put in a project or erased, and what the console tells itself, to send them on or to remove what is kept. |
+| `notifications:read` | Reads, with each of those events, whom the console told of it and under which kind, to send it on to them in their messenger and to nobody else, three events of the workspace's among them, a plugin's notice, notes that wait on skills and what the console tells itself; and of whoever opens My messenger notifications, or asks `notices` or `notify`, what they chose to be told of in the console, to show what is off there. |
 | `events:plugins` | Hears HR's leave events, to tell them in Slack and at Discord. |
-| `jobs` | Renews Slack's configuration token, keeps the app's manifest and checks each workspace every hour; sends each person's message of the day within five minutes of their time, and tells of an agent account unheard for half an hour, or running again after that or after its usage limit; matches people every day. |
+| `jobs` | Renews Slack's configuration token, keeps the app's manifest and checks each workspace every hour; sends each person's message of the day within five minutes of their time; matches people every day. |
 | `endpoints` | Takes what Slack sends when someone presses a shortcut or a button, verified with the signing secret, and what Discord sends when someone types a command or presses a button, verified with the application's key; and the return of the app's installation and of a sign-in at Discord. |
 | `outbound:slack.com` | Calls Slack's Web API with the tokens the console holds: makes and updates the app, renews its token, lists members and channels, opens conversations and forms, posts and edits messages. |
 | `outbound:hooks.slack.com` | Answers the person who pressed a button, through the address Slack gave that press. |

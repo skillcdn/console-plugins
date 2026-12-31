@@ -531,6 +531,43 @@ describe("discord-unlink", () => {
   });
 });
 
+describe("a member who was erased", () => {
+  const erased = hooks["console:person.erased"];
+
+  it("has everything kept under their id removed, and nobody else's", async () => {
+    const { ctx, discord } = setup({ caller: CONSOLE });
+    await discordServerOf(ctx);
+    await discordLinked(ctx, MINSU, DISCORD_MINSU, {
+      given: [{ guildId: GUILD, roleId: MEMBER_ROLE }],
+    });
+    await discordLinked(ctx, HANA, "600000000000000009");
+    for (const person of [MINSU, HANA]) {
+      await ctx.records("preferences").create({
+        personId: person.id,
+        off: [],
+        cadence: "daily",
+        at: "09:00",
+        sentOn: null,
+      });
+    }
+    await erased?.(ctx, consoleEvent("person.erased", { personId: MINSU.id }));
+    expect(ctx.all("discord-links").map((link) => link.data.personId)).toEqual([HANA.id]);
+    expect(ctx.all("preferences").map((one) => one.data.personId)).toEqual([HANA.id]);
+    expect(discord.of(ROLE_TAKEN)).toHaveLength(1);
+  });
+
+  it.each([
+    ["nothing", undefined],
+    ["no id", {}],
+    ["an id that is no word", { personId: 4 }],
+  ])("touches nothing for an event of %s", async (_what, data) => {
+    const { ctx } = setup({ caller: CONSOLE });
+    await discordLinked(ctx, HANA, "600000000000000009");
+    await erased?.(ctx, consoleEvent("person.erased", data as never));
+    expect(live(ctx, "discord-links")).toHaveLength(1);
+  });
+});
+
 describe("a member who left", () => {
   const left = hooks["console:person.deactivated"];
 

@@ -734,7 +734,7 @@ describe("what stands in the way", () => {
     expect(slack.calls).toHaveLength(0);
   });
 
-  it.each(["0.10.1", "0.12.0"])(
+  it.each(["0.11.4", "0.13.0"])(
     "leaves a version of HR it was not written for alone: %s",
     async (version) => {
       const { ctx, slack, hr } = setup({ hr: fakeHr({ version, views: { [REQUEST]: view({}) } }) });
@@ -751,8 +751,8 @@ describe("what stands in the way", () => {
     },
   );
 
-  it.each(["0.11.0", "0.11.4"])(
-    "reads HR %s, of the line built for console 0.8",
+  it.each(["0.12.0", "0.12.4"])(
+    "reads HR %s, of the line built for console 0.9",
     async (version) => {
       const slack = fakeSlack();
       const { ctx } = setup({

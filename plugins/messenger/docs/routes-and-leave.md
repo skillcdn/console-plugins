@@ -159,7 +159,7 @@ Tests: "the end of a request"; `discord/channels.test.ts`, "approved leave in a 
 
 ## HR, as the messenger reads it
 
-The module `src/server/integrations/hr/` is written against HR's contract ([plugins/hr/README.md](../../hr/README.md), "The contract") for the versions `>=0.11.0 <0.12.0`, the HR built for console 0.8 as the messenger is, and leaves any other version alone, saying so on the Connection page.
+The module `src/server/integrations/hr/` is written against HR's contract ([plugins/hr/README.md](../../hr/README.md), "The contract") for the versions `>=0.12.0 <0.13.0`, the HR built for console 0.9 as the messenger is, and leaves any other version alone, saying so on the Connection page.
 It hears the eight leave events, calls `request-view` as itself and `types`, `balance`, `requests`, `request-view`, `request` and `cancel` for a person, and answers HR's decisions with the option keys `approve` and `reject`.
 Where a request leaves out whether HR's calendar shows the leave to everyone (`shownToAll`) or whether colleagues may read its kind (`typeShown`), it is read as no: no channel is told, and the kind is not said.
 Where more than five of a person's leave may be cancelled, the form links to HR's page of their own leave, `/plugins/hr/leave` on the console.

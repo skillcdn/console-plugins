@@ -1,7 +1,7 @@
 # Contributing to the SkillCDN Console Plugins
 
 Thanks for your interest.
-The plugins here are pre-alpha, written against a console whose plugin API still moves with its line, so please open an issue before starting anything larger than a small fix: the design may already be changing under you.
+The plugins here are in beta, written against a console whose plugin API still moves with its line, so please open an issue before starting anything larger than a small fix: the design may already be changing under you.
 A plugin of your own belongs in a repository of your own, which this one is a shape for ("Make it yours" in the [README](README.md)); what is welcome here is a fix to a plugin that exists, or a plugin the [roadmap](docs/roadmap.md) plans.
 
 The rules for working in this codebase are in [`AGENTS.md`](AGENTS.md), and the pages its last section names (conventions, testing, commits, documentation) in [`docs/agreement/`](docs/agreement/).

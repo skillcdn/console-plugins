@@ -35,6 +35,9 @@ describe("the log of what was sent", () => {
     const events = [
       ...OWN_WORK_EVENTS.map((kind) => `console:${kind}`),
       ...LEAVE_EVENTS.map((kind) => `plugin:hr:${kind}`),
+      // Heard by the version before, whose lines stay thirty days.
+      "console:agent.sign_in_ending",
+      "console:workspace.directory_changed",
     ];
     expect(Object.keys(kinds).sort()).toEqual(events.sort());
   });

@@ -268,6 +268,9 @@ export const preferences = defineCollection("preferences", {
   history: false,
 });
 
+/** The sentence of a notice of the console's own, at most. */
+export const NOTICE_AT_MOST = 1000;
+
 /**
  * What happened to one thing, in parts no language is in: the words are put to it when it is told,
  * and a day's message puts everything that happened to one thing together by it.
@@ -294,18 +297,20 @@ const happened = z.object({
   to: z.string().max(40).nullable(),
   /** What a change changed of the task. */
   fields: z.array(z.string().max(40)).max(12),
-  /** A comment's words, or what an agent account's state says of itself. */
+  /** A comment's words, or an answer's. */
   excerpt: z.string().max(200),
   /**
-   * Until when an agent account stands so, where its runner said: the moment its usage limit
-   * resets. Left out of everything else, and of a line kept before the field was.
+   * What the console tells itself, in its own words and the reader's language, its name the title:
+   * which notice of which thing, the same when it is over, its sentence, and the word of the way to
+   * where it is seen to. Left out of everything else, and of a line kept before the field was.
    */
-  until: instant.optional(),
-  /**
-   * The window of its allowance a usage limit stands in, by the name its product gave it
-   * (`5-hour`, `weekly`), where the console said which. Left out of everything else.
-   */
-  window: z.string().max(40).optional(),
+  notice: z
+    .object({
+      of: z.string().max(400),
+      says: z.string().max(NOTICE_AT_MOST),
+      action: z.string().max(75),
+    })
+    .optional(),
   /**
    * For how many whole hours a run went unheard before the console ended it, of the task that is
    * ready again for it. Left out of everything else, of a run that could not be read, and of a
@@ -339,59 +344,17 @@ export const waiting = defineCollection("waiting", {
 });
 
 /**
- * An agent account the console does not hear from, kept from the event that says so: the console
- * tells a state as it changes and answers no plugin how an account stands, so that how long one
- * has gone unheard is counted from here. Its manager is told once it lasted, and once more when
- * the account is heard from again and stays so; one that came back before anyone was told is
- * put away unsaid.
+ * What a version before kept of agent accounts unheard and at their usage limit, which the console
+ * waits out and tells itself since its 0.9. Nothing reads or writes them: they are defined so that
+ * the console forgets what is left of them within a day, and go with the next line.
  */
-export const silences = defineCollection("silences", {
-  schema: z.object({
-    /** The agent account. */
-    personId: id,
-    since: instant,
-    /** When its manager was told of it; none while it is too short to tell. */
-    toldAt: instant.nullable(),
-    /** When the account was heard from again after its manager was told; none while it is silent. */
-    backAt: instant.nullable(),
-    /**
-     * Whom the job tells next: those the console told of the event that began the silence, or of
-     * the one that ended it, the ones it woke itself left out. Taken off as each is told.
-     */
-    tell: z.array(id).max(TOLD_AT_MOST),
+const ofBefore = ["silences", "limits"].map((name) =>
+  defineCollection(name, {
+    schema: z.object({ personId: id }),
+    history: false,
+    retention: { days: 1, by: "updatedAt" },
   }),
-  indexes: ["personId"],
-  history: false,
-  // Put away is only hidden: a silence a minute long is one more record each time, so what has
-  // not changed for a month goes, a silence still open that long with it.
-  retention: { days: 30, by: "updatedAt" },
-});
-
-/**
- * An agent account its product's usage limit stopped, as its manager was told of it: kept once
- * the limit was told, with the moment it was said to reset, so that the same limit said again,
- * after the account's machine slept or after a few minutes at work, tells nobody a second time.
- * Its manager is told once more when the account has run again and stayed so, and the record is
- * put away then, or when the account stops for another reason, which is told as it comes.
- * Forgotten a month after its last change: the ones put away do not add up, and one that nothing
- * ended, its account gone or an event lost, does not keep a later limit from being told.
- */
-export const limits = defineCollection("limits", {
-  schema: z.object({
-    /** The agent account. */
-    personId: id,
-    since: instant,
-    /** When the limit resets, as its manager was told; none where the product named no moment. */
-    until: instant.nullable(),
-    /** When the account ran again; none while the limit stops it, or while it is unheard. */
-    backAt: instant.nullable(),
-    /** Whom the job tells of the return: those the console told of the account running again. */
-    tell: z.array(id).max(TOLD_AT_MOST),
-  }),
-  indexes: ["personId"],
-  history: false,
-  retention: { days: 30, by: "updatedAt" },
-});
+);
 
 /**
  * A decision's message sent at once to someone it asks: where it is in Slack, and the pictures it
@@ -424,8 +387,7 @@ export const collections = [
   deliveries,
   preferences,
   waiting,
-  silences,
-  limits,
+  ...ofBefore,
   asked,
   ...discordCollections,
 ];
@@ -441,7 +403,5 @@ export type DeliveryData = z.infer<typeof deliveries.schema>;
 export type InstallData = z.infer<typeof install>;
 export type PreferenceData = z.infer<typeof preferences.schema>;
 export type WaitingData = z.infer<typeof waiting.schema>;
-export type SilenceData = z.infer<typeof silences.schema>;
-export type LimitData = z.infer<typeof limits.schema>;
 export type AskedData = z.infer<typeof asked.schema>;
 export type HappenedData = z.infer<typeof happened>;

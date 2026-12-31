@@ -32,7 +32,6 @@ import {
   projectNotices,
   slackEndpoint,
   toVersion4,
-  unheard,
 } from "./index.js";
 import {
   answeredBy,
@@ -64,6 +63,7 @@ import {
 } from "./test-fakes.js";
 
 const PROJECT = { id: "0199d000-0000-7000-8000-0000000000p1", key: "WEB" };
+const MINUTE = 60_000;
 const DECISION = "0199b000-0000-7000-8000-00000000d009";
 
 /** Task 12 of WEB: Jihye owns it, Minsu works on it. */
@@ -239,13 +239,6 @@ function troubled(account?: string) {
         : { ok: true, channel: { id: `D0${params.users}` } },
   });
   return { slack, state };
-}
-
-/** Every workspace taken away, as Slack or an administrator leaves them. */
-async function takenAway(ctx: Awaited<ReturnType<typeof ready>>["ctx"]): Promise<void> {
-  for (const connection of ctx.all("connections")) {
-    await ctx.as(CONSOLE).records("connections").update(connection.id, { state: "removed" });
-  }
 }
 
 const BOTH = [told(JIHYE, "assigned"), told(MINSU, "assigned")];
@@ -1426,695 +1419,6 @@ describe("decisions and agent accounts", () => {
       expect(lineOf()).toMatchObject({ outcome: "skipped", note: "nobody", attempt: 2 });
     },
   );
-
-  it("sends a manager that their agent account stopped, and ran again, and nothing of a run that goes on", async () => {
-    const { hook, slack } = await ready();
-    const manager = [told(MINSU, "agent")];
-    await onOwnWork(
-      hook,
-      event(
-        "agent.state_changed",
-        {
-          login: "bot-runner",
-          handle: "runner",
-          state: "failed",
-          was: "running",
-          detail: "out of credit",
-        },
-        manager,
-      ),
-    );
-    expect(toWhom(slack)).toEqual(["U0MINSU01"]);
-    expect(blocksOf(slack.of("chat.postMessage")[0])).toContain("runner");
-    expect(blocksOf(slack.of("chat.postMessage")[0])).toContain("out of credit");
-    await onOwnWork(
-      hook,
-      event(
-        "agent.state_changed",
-        { login: "bot-runner", state: "running", was: "failed" },
-        manager,
-      ),
-    );
-    await onOwnWork(
-      hook,
-      event(
-        "agent.state_changed",
-        { login: "bot-runner", state: "running", was: "unheard" },
-        manager,
-      ),
-    );
-    expect(toWhom(slack)).toHaveLength(2);
-    // The account reports to Minsu, and the console told nobody: they have the kind off there.
-    const stopped = { login: "bot-runner", state: "stopped", was: "running" };
-    await onOwnWork(hook, event("agent.state_changed", stopped));
-    // A manager that is an agent account itself was woken by the console.
-    await onOwnWork(
-      hook,
-      event("agent.state_changed", stopped, [told(MINSU, "agent", { woken: true })]),
-    );
-    expect(toWhom(slack)).toHaveLength(2);
-  });
-
-  it("sends a manager that their agent account's sign-in ends soon, with the day, and to nobody else", async () => {
-    const { hook, slack, ctx } = await ready();
-    const ends = { login: "bot-runner", handle: "runner", until: "2026-11-27T00:00:00.000Z" };
-    const first = event("agent.sign_in_ending", ends, [told(MINSU, "agent")]);
-    await onOwnWork(hook, first);
-    expect(toWhom(slack)).toEqual(["U0MINSU01"]);
-    const said = blocksOf(slack.of("chat.postMessage")[0]);
-    expect(said).toContain("에이전트 계정이 곧 제품 로그인이 끝난다고 알렸습니다");
-    expect(said).toContain("runner");
-    expect(said).toContain("계정이 스스로 로그인을 새로 하고");
-    // The day as Slack writes it to each reader, with the workspace's clock where it cannot.
-    expect(said).toContain("<!date^1795737600^");
-    expect(said).toContain("2026-11-27 09:00 (Asia/Seoul)");
-    // Once, however often it is delivered.
-    await onOwnWork(hook, { ...first, attempt: 2 });
-    expect(toWhom(slack)).toHaveLength(1);
-    // A day that is none says what the account does, and no day.
-    await onOwnWork(
-      hook,
-      event("agent.sign_in_ending", { login: "bot-runner", until: "never" }, [
-        told(MINSU, "agent"),
-      ]),
-    );
-    expect(blocksOf(slack.of("chat.postMessage")[1])).not.toContain("<!date");
-    // Nobody the console told, an account nobody knows, and one the console woke: nothing.
-    await onOwnWork(hook, event("agent.sign_in_ending", ends));
-    await onOwnWork(
-      hook,
-      event("agent.sign_in_ending", { login: "nobody-here" }, [told(MINSU, "agent")]),
-    );
-    await onOwnWork(
-      hook,
-      event("agent.sign_in_ending", ends, [told(MINSU, "agent", { woken: true })]),
-    );
-    expect(toWhom(slack)).toHaveLength(2);
-    // Kept nowhere: the account's silences and limits are its state's alone.
-    expect(ctx.all("silences")).toEqual([]);
-    expect(ctx.all("limits")).toEqual([]);
-  });
-});
-
-const MINUTE = 60_000;
-/** Whom the console tells of the runner: Minsu, whom it reports to. */
-const MANAGER = [told(MINSU, "agent")];
-
-/** A clock a test moves, the runner's state said at its time, and the job run at it. */
-const RUNNER = {
-  ...HANA,
-  id: "0199a000-0000-7000-8000-0000000000a9",
-  login: "bot-runner",
-  name: "Runner",
-  managerId: MINSU.id,
-};
-async function watched(options: Pick<SetupOptions, "slack" | "people"> = {}) {
-  let at = NOW;
-  const made = await ready({ now: () => at, ...options });
-  return {
-    ...made,
-    after: (minutes: number) => {
-      at = new Date(at.getTime() + minutes * MINUTE);
-    },
-    /** A moment so many minutes on, as the console writes one. */
-    moment: (minutes: number) => new Date(at.getTime() + minutes * MINUTE).toISOString(),
-    stands: (
-      state: string,
-      was: string,
-      more: Record<string, unknown> = {},
-      whom: readonly Told[] = MANAGER,
-    ) =>
-      onOwnWork(made.hook, {
-        ...event("agent.state_changed", { login: "bot-runner", state, was, ...more }, whom),
-        at: at.toISOString(),
-      }),
-    look: () => unheard.run(made.hook),
-    silences: () => live(made.ctx, "silences"),
-    limits: () => live(made.ctx, "limits"),
-  };
-}
-
-describe("an agent account unheard", () => {
-  it("tells the manager once after half an hour, with what to look at, and once when it is back for ten minutes", async () => {
-    const { slack, after, stands, look, silences } = await watched();
-    await stands("unheard", "running");
-    await look();
-    after(29);
-    await look();
-    expect(toWhom(slack)).toEqual([]);
-    after(1);
-    await look();
-    expect(toWhom(slack)).toEqual(["U0MINSU01"]);
-    const told = blocksOf(slack.of("chat.postMessage")[0]);
-    expect(told).toContain("에이전트 계정이 30분 넘게 응답이 없습니다");
-    expect(told).toContain("Runner");
-    expect(told).toContain("머신이 켜져 있고 깨어 있는지");
-    // Once: the hours it stays silent say nothing more.
-    after(600);
-    await look();
-    expect(toWhom(slack)).toHaveLength(1);
-    await stands("running", "unheard");
-    after(9);
-    await look();
-    expect(toWhom(slack)).toHaveLength(1);
-    after(1);
-    await look();
-    expect(toWhom(slack)).toHaveLength(2);
-    const back = blocksOf(slack.of("chat.postMessage")[1]);
-    expect(back).toContain("에이전트 계정이 다시 돌아갑니다");
-    expect(back).not.toContain("머신이");
-    expect(silences()).toEqual([]);
-    after(600);
-    await look();
-    expect(toWhom(slack)).toHaveLength(2);
-  });
-
-  it("says nothing of an account that blinks, before its manager was told or after", async () => {
-    const { slack, after, stands, look, silences } = await watched();
-    // Gone for twenty minutes and back: nobody is told, and the next silence counts anew.
-    await stands("unheard", "running");
-    after(20);
-    await stands("running", "unheard");
-    expect(silences()).toEqual([]);
-    after(5);
-    await stands("unheard", "running");
-    after(20);
-    await look();
-    expect(toWhom(slack)).toEqual([]);
-    after(10);
-    await look();
-    expect(toWhom(slack)).toHaveLength(1);
-    // Asleep, its machine wakes for a few minutes each hour: the manager hears nothing of it.
-    for (let hour = 0; hour < 3; hour += 1) {
-      after(55);
-      await stands("running", "unheard");
-      await look();
-      after(5);
-      await stands("unheard", "running");
-      await look();
-    }
-    expect(toWhom(slack)).toHaveLength(1);
-    expect(silences()).toHaveLength(1);
-  });
-
-  it("leaves an account that stopped or failed meanwhile to that message, and a repeated delivery changes nothing", async () => {
-    const { slack, ctx, after, stands, look, silences } = await watched();
-    await stands("unheard", "running");
-    const kept = silences()[0]?.data;
-    after(3);
-    await onOwnWork(ctx.as(CONSOLE), {
-      ...event("agent.state_changed", { login: "bot-runner", state: "unheard", was: "running" }),
-      attempt: 2,
-    });
-    expect(silences().map((record) => record.data)).toEqual([kept]);
-    after(40);
-    await look();
-    await stands("failed", "unheard");
-    expect(toWhom(slack)).toHaveLength(2);
-    expect(silences()).toEqual([]);
-    after(60);
-    await look();
-    expect(toWhom(slack)).toHaveLength(2);
-    // An account nobody knows, and a state that is no text, keep nothing.
-    await onOwnWork(
-      ctx.as(CONSOLE),
-      event("agent.state_changed", { login: "x".repeat(5000), state: "unheard", was: null }),
-    );
-    await onOwnWork(
-      ctx.as(CONSOLE),
-      event("agent.state_changed", { login: "bot-runner", state: { $ne: "" }, was: [] }),
-    );
-    expect(silences()).toEqual([]);
-  });
-
-  it("tells as the manager chose: in the day's message, or nothing of a kind turned off", async () => {
-    const { slack, ctx, after, stands, look, silences } = await watched();
-    await notify.run(ctx, { cadence: "daily", at: "23:00" });
-    await stands("unheard", "running");
-    after(30);
-    await look();
-    expect(toWhom(slack)).toEqual([]);
-    expect(ctx.all("waiting").map((record) => record.data)).toMatchObject([
-      { personId: MINSU.id, kind: "agent", what: { title: "Runner", to: "unheard" } },
-    ]);
-    expect(String(ctx.all("waiting")[0]?.data.text)).toContain("머신이 켜져 있고");
-    await notify.run(ctx, { cadence: "now", off: ["agent"] });
-    await stands("running", "unheard");
-    after(10);
-    await look();
-    expect(silences()).toEqual([]);
-    expect(ctx.all("waiting")).toHaveLength(1);
-    await stands("unheard", "running");
-    after(30);
-    await look();
-    // Counted as told, so that turning the kind on again brings nothing old.
-    expect(silences()[0]?.data.toldAt).not.toBeNull();
-    expect(slack.of("chat.postMessage")).toHaveLength(0);
-  });
-
-  it("tries again at the next run what Slack did not take, and follows an account while Slack is not connected", async () => {
-    const { slack, state } = troubled();
-    const { ctx, after, stands, look, silences } = await watched({ slack });
-    await stands("unheard", "running");
-    after(30);
-    await look();
-    expect(slack.of("chat.postMessage")).toHaveLength(0);
-    expect(silences()[0]?.data.toldAt).toBeNull();
-    state.failing = false;
-    after(5);
-    await look();
-    expect(slack.of("chat.postMessage")).toHaveLength(1);
-    // The workspace taken away: nothing is sent, and the account coming back is still followed.
-    await takenAway(ctx);
-    await stands("running", "unheard");
-    expect(silences()[0]?.data.backAt).not.toBeNull();
-    after(10);
-    await look();
-    expect(slack.of("chat.postMessage")).toHaveLength(1);
-    expect(silences()).toHaveLength(1);
-  });
-
-  it("tells whom the console told when the silence began and when it ended, and nobody where it told nobody", async () => {
-    const { slack, ctx, after, stands, look, silences } = await watched();
-    // The console told Jihye of the silence, and Minsu, whom the account reports to since, of its end.
-    await stands("unheard", "running", {}, [told(JIHYE, "agent")]);
-    expect(silences()[0]?.data.tell).toEqual([JIHYE.id]);
-    after(30);
-    await look();
-    expect(toWhom(slack)).toEqual(["U0JIHYE01"]);
-    await stands("running", "unheard");
-    after(10);
-    await look();
-    expect(toWhom(slack)).toEqual(["U0JIHYE01", "U0MINSU01"]);
-    expect(silences()).toEqual([]);
-    // Nobody told, their manager having the kind off in the console or being an agent account
-    // the console woke: counted as told, and nothing sent.
-    await stands("unheard", "running", {}, [told(MINSU, "agent", { woken: true })]);
-    after(30);
-    await look();
-    expect(silences()[0]?.data).toMatchObject({ tell: [] });
-    expect(silences()[0]?.data.toldAt).not.toBeNull();
-    await stands("running", "unheard", {}, []);
-    after(10);
-    await look();
-    expect(toWhom(slack)).toHaveLength(2);
-    expect(silences()).toEqual([]);
-    // An account that left since is put away when its silence comes due, and nobody told.
-    await ctx
-      .as(CONSOLE)
-      .records("silences")
-      .create({
-        personId: "0199a000-0000-7000-8000-0000000000ff",
-        since: NOW.toISOString(),
-        toldAt: null,
-        backAt: null,
-        tell: [MINSU.id],
-      });
-    after(600);
-    await look();
-    expect(toWhom(slack)).toHaveLength(2);
-    expect(silences()).toEqual([]);
-  });
-});
-
-describe("an agent account stopped by its usage limit", () => {
-  /** What the console says of an account its product's usage limit stopped, with the moment it resets where one is named. */
-  const limit = (until?: unknown) => ({
-    detail: "usage_limit",
-    ...(until === undefined ? {} : { until }),
-  });
-  const RESETS = "한도가 풀리면 스스로 돌아옵니다:";
-  const UNKNOWN = "한도가 언제 풀리는지 제품이 알려 주지 않았습니다";
-  const BACK = "에이전트 계정이 다시 돌아갑니다";
-
-  it("tells the manager once, with when the limit resets, and once when the account has run again for ten minutes", async () => {
-    const { slack, after, moment, stands, look, limits } = await watched();
-    // 01:00 UTC is 10:00 in Seoul: the limit resets five hours on, at 15:00 there.
-    const until = moment(300);
-    await stands("failed", "running", { handle: "runner", ...limit(until) });
-    expect(toWhom(slack)).toEqual(["U0MINSU01"]);
-    const told = slack.of("chat.postMessage")[0];
-    expect(blocksOf(told)).toContain("에이전트 계정이 사용량 한도에 닿아 멈췄습니다");
-    expect(blocksOf(told)).toContain("runner");
-    // The moment is Slack's to write, to each reader in their own zone; the workspace's clock where it does not.
-    expect(blocksOf(told)).toContain(
-      `${RESETS} <!date^${Date.parse(until) / 1000}^{date_short_pretty} {time}|2026-11-09 15:00 (Asia/Seoul)>`,
-    );
-    // The console's word for why is said in the person's words, never quoted.
-    expect(blocksOf(told)).not.toContain("usage_limit");
-    // A notification reads no markup: the clock, and the zone it is of.
-    expect(told?.params.text).toContain(`${RESETS} 2026-11-09 15:00 (Asia/Seoul)`);
-    expect(told?.params.text).not.toContain("date^");
-    expect(limits().map((record) => record.data)).toMatchObject([{ until, backAt: null }]);
-    // Once: the hours the limit stands say nothing more.
-    after(299);
-    await look();
-    expect(toWhom(slack)).toHaveLength(1);
-    after(2);
-    await stands("running", "failed", { detail: "resumed" });
-    after(9);
-    await look();
-    expect(toWhom(slack)).toHaveLength(1);
-    after(1);
-    await look();
-    expect(toWhom(slack)).toHaveLength(2);
-    const back = blocksOf(slack.of("chat.postMessage")[1]);
-    expect(back).toContain(BACK);
-    expect(back).toContain("Runner");
-    expect(back).not.toContain("한도");
-    expect(limits()).toEqual([]);
-    after(600);
-    await look();
-    expect(toWhom(slack)).toHaveLength(2);
-  });
-
-  it("says the window the limit stands in where the console names one, in the manager's words", async () => {
-    const { slack, after, moment, stands } = await watched();
-    const until = moment(300);
-    await stands("failed", "running", { ...limit(until), window: "5-hour" });
-    const told = slack.of("chat.postMessage")[0];
-    expect(blocksOf(told)).toContain(
-      `5시간 한도가 풀리면 스스로 돌아옵니다: <!date^${Date.parse(until) / 1000}^`,
-    );
-    expect(told?.params.text).toContain("5시간 한도가 풀리면 스스로 돌아옵니다: 2026-11-09 15:00");
-    // The week's, a moment later than the manager was told: the window the limit stands in now.
-    after(2);
-    await stands("running", "failed");
-    after(1);
-    await stands("failed", "running", { ...limit(moment(3 * 1440)), window: "weekly" });
-    expect(blocksOf(slack.of("chat.postMessage")[1])).toContain("주간 한도가 풀리면");
-    expect(toWhom(slack)).toHaveLength(2);
-    // A window of one model's, named as it comes, with no moment said.
-    const other = await watched();
-    await other.stands("failed", "running", { ...limit(), window: "weekly fable" });
-    expect(blocksOf(other.slack.of("chat.postMessage")[0])).toContain(
-      "주간 fable 한도가 언제 풀리는지 제품이 알려 주지 않았습니다",
-    );
-  });
-
-  it("says the limit alone where no window is named, or none it can read", async () => {
-    for (const window of [undefined, "", "  ", 42, { name: "5-hour" }, "w".repeat(41)]) {
-      const { slack, moment, stands } = await watched();
-      await stands("failed", "running", { ...limit(moment(300)), window });
-      const said = blocksOf(slack.of("chat.postMessage")[0]);
-      expect(said).toContain(`${RESETS} <!date^`);
-      expect(said).not.toContain("w".repeat(41));
-    }
-    // A name is data: escaped for Slack, on one line, kept with the line for the day's message.
-    const { slack, ctx, moment, stands } = await watched();
-    await stands("failed", "running", {
-      ...limit(moment(300)),
-      window: `<!channel>${String.fromCodePoint(10)}weekly`,
-    });
-    const said = blocksOf(slack.of("chat.postMessage")[0]);
-    expect(said).toContain("&lt;!channel&gt; weekly 한도가 풀리면");
-    expect(said).not.toContain("<!channel>");
-    await notify.run(ctx, { cadence: "daily", at: "11:00" });
-    await stands("running", "failed");
-    await stands("failed", "running", { ...limit(moment(600)), window: "5-hour" });
-    expect(ctx.all("waiting").map((record) => record.data.what)).toMatchObject([
-      { to: "usage_limit", window: "5-hour" },
-    ]);
-  });
-
-  it("says the window in English to a manager who reads English", async () => {
-    const whom = [told(JIHYE, "agent")];
-    const { slack, moment, stands } = await watched();
-    await stands("failed", "running", { ...limit(moment(300)), window: "5-hour" }, whom);
-    expect(blocksOf(slack.of("chat.postMessage")[0])).toContain(
-      "It comes back by itself when its 5-hour limit resets: <!date^",
-    );
-    const other = await watched();
-    await other.stands("failed", "running", { ...limit(), window: "weekly" }, whom);
-    expect(blocksOf(other.slack.of("chat.postMessage")[0])).toContain(
-      "Its product did not say when its weekly limit resets.",
-    );
-  });
-
-  it("says nothing more of a limit met again within the ten minutes, but a reset that moved later", async () => {
-    const { slack, after, moment, stands, look, limits } = await watched();
-    await stands("failed", "running", limit(moment(60)));
-    // Back at the reset, a few minutes at work, and stopped again, a few times over.
-    after(61);
-    await stands("running", "failed");
-    after(3);
-    await stands("failed", "running", limit(moment(15)));
-    await look();
-    after(16);
-    await stands("running", "failed");
-    after(4);
-    // A product that names no moment this time: the manager keeps the one they have.
-    await stands("failed", "running", limit());
-    after(20);
-    await look();
-    expect(toWhom(slack)).toHaveLength(1);
-    expect(limits()).toHaveLength(1);
-    // The next window of the allowance, five hours on: the manager would wait for a moment long past.
-    await stands("running", "failed");
-    after(2);
-    const later = moment(300);
-    await stands("failed", "running", limit(later));
-    expect(toWhom(slack)).toHaveLength(2);
-    expect(blocksOf(slack.of("chat.postMessage")[1])).toContain(
-      `<!date^${Date.parse(later) / 1000}^`,
-    );
-    expect(limits().map((record) => record.data)).toMatchObject([{ until: later, backAt: null }]);
-    after(301);
-    await stands("running", "failed");
-    after(10);
-    await look();
-    // One return for the whole of it.
-    expect(toWhom(slack)).toHaveLength(3);
-    expect(blocksOf(slack.of("chat.postMessage")[2])).toContain(BACK);
-    expect(limits()).toEqual([]);
-  });
-
-  it.each([
-    [29, 1],
-    [30, 2],
-  ])(
-    "of a reset that moved %i minutes later, says %i messages in all",
-    async (minutes, messages) => {
-      const { slack, moment, stands } = await watched();
-      await stands("failed", "running", limit(moment(60)));
-      await stands("failed", "running", limit(moment(60 + minutes)));
-      expect(toWhom(slack)).toHaveLength(messages);
-    },
-  );
-
-  it("says the limit once to the manager of an account whose machine sleeps through it, and its return once", async () => {
-    const { slack, after, moment, stands, look, limits, silences } = await watched();
-    const until = moment(300);
-    await stands("failed", "running", limit(until));
-    // The machine goes to sleep: the silence is told as any is, once it lasted.
-    after(20);
-    await stands("unheard", "failed");
-    after(30);
-    await look();
-    expect(toWhom(slack)).toHaveLength(2);
-    expect(blocksOf(slack.of("chat.postMessage")[1])).toContain("30분 넘게 응답이 없습니다");
-    // It wakes for a few minutes each hour and says its limit again: nobody hears of it twice.
-    for (let hour = 0; hour < 3; hour += 1) {
-      after(55);
-      await stands("failed", "unheard", limit(until));
-      await look();
-      after(5);
-      await stands("unheard", "failed");
-      await look();
-    }
-    expect(toWhom(slack)).toHaveLength(2);
-    expect(silences()).toHaveLength(1);
-    expect(limits()).toHaveLength(1);
-    // Awake after the reset, the runner brings the agent back: one message says it runs again.
-    after(90);
-    await stands("running", "unheard");
-    after(5);
-    // Unheard for a moment within the ten minutes: not known to run, and counted anew.
-    await stands("unheard", "running");
-    after(5);
-    await look();
-    await stands("running", "unheard");
-    after(9);
-    await look();
-    expect(toWhom(slack)).toHaveLength(2);
-    after(1);
-    await look();
-    expect(toWhom(slack)).toHaveLength(3);
-    expect(blocksOf(slack.of("chat.postMessage")[2])).toContain(BACK);
-    expect(silences()).toEqual([]);
-    expect(limits()).toEqual([]);
-    // Awake but still within its limit for ten minutes: the silence is over, and nothing runs yet.
-    await stands("failed", "running", limit(moment(300)));
-    await stands("unheard", "failed");
-    after(30);
-    await look();
-    await stands("failed", "unheard", limit(moment(270)));
-    after(10);
-    await look();
-    expect(toWhom(slack)).toHaveLength(5);
-    expect(silences()).toEqual([]);
-    expect(limits()).toHaveLength(1);
-  });
-
-  it("leaves an account that stopped or failed otherwise to that message, and a console that names no limit as it was", async () => {
-    const { slack, after, moment, stands, look, limits } = await watched();
-    await stands("failed", "running", limit(moment(300)));
-    // A supervisor stops it meanwhile: told as it comes, and so is its running again.
-    after(5);
-    await stands("stopped", "failed", { detail: "stop" });
-    expect(toWhom(slack)).toHaveLength(2);
-    expect(limits()).toEqual([]);
-    await stands("running", "stopped");
-    expect(toWhom(slack)).toHaveLength(3);
-    // A reason that is no usage limit, and no moment: said as a failure is.
-    await stands("failed", "running", { detail: "crashed" });
-    expect(toWhom(slack)).toHaveLength(4);
-    const failed = blocksOf(slack.of("chat.postMessage")[3]);
-    expect(failed).toContain("에이전트 계정이 실패했습니다");
-    expect(failed).toContain("crashed");
-    expect(limits()).toEqual([]);
-    await stands("running", "failed");
-    expect(toWhom(slack)).toHaveLength(5);
-    after(60);
-    await look();
-    expect(toWhom(slack)).toHaveLength(5);
-  });
-
-  it("reads the moment as data: none where it is no instant or is past, and a delivery repeated changes nothing", async () => {
-    const past = new Date(NOW.getTime() - MINUTE).toISOString();
-    for (const until of ["3am", 1794204000, { $gt: "" }, "9".repeat(5000), past, null, undefined]) {
-      const { slack, stands, limits } = await watched();
-      await stands("failed", "running", limit(until));
-      const told = blocksOf(slack.of("chat.postMessage")[0]);
-      expect(told, String(until)).toContain(UNKNOWN);
-      expect(told, String(until)).not.toContain("date^");
-      expect(limits().map((record) => record.data.until)).toEqual([null]);
-    }
-    const { slack, ctx, hook, moment, stands, limits } = await watched();
-    // A name that is markup rings nobody, beside a moment that is Slack's own.
-    const once = event(
-      "agent.state_changed",
-      {
-        login: "bot-runner",
-        handle: "<!channel>",
-        state: "failed",
-        was: "running",
-        ...limit(moment(300)),
-      },
-      MANAGER,
-    );
-    await onOwnWork(hook, once);
-    await onOwnWork(hook, { ...once, attempt: 2 });
-    expect(toWhom(slack)).toHaveLength(1);
-    expect(blocksOf(slack.of("chat.postMessage")[0])).toContain("&lt;!channel&gt;");
-    expect(blocksOf(slack.of("chat.postMessage")[0])).not.toContain("<!channel>");
-    expect(limits()).toHaveLength(1);
-    // A reason that is no text is no limit, and an account nobody knows keeps nothing.
-    await stands("failed", "running", { detail: { $ne: "" }, until: moment(300) });
-    expect(limits()).toEqual([]);
-    await onOwnWork(
-      ctx.as(CONSOLE),
-      event("agent.state_changed", {
-        login: "x".repeat(5000),
-        state: "failed",
-        was: "running",
-        ...limit(moment(300)),
-      }),
-    );
-    expect(limits()).toEqual([]);
-  });
-
-  it("tells as the manager chose: in the day's message with the moment, or nothing of a kind turned off", async () => {
-    const { slack, ctx, hook, after, moment, stands, look, limits } = await watched();
-    await notify.run(ctx, { cadence: "daily", at: "11:00" });
-    const until = moment(300);
-    await stands("failed", "running", limit(until));
-    expect(toWhom(slack)).toEqual([]);
-    expect(ctx.all("waiting").map((record) => record.data)).toMatchObject([
-      { personId: MINSU.id, kind: "agent", what: { title: "Runner", to: "usage_limit", until } },
-    ]);
-    expect(String(ctx.all("waiting")[0]?.data.text)).toContain("2026-11-09 15:00 (Asia/Seoul)");
-    after(60);
-    await day.run(hook);
-    expect(blocksOf(slack.of("chat.postMessage")[0])).toContain(
-      `${RESETS} <!date^${Date.parse(until) / 1000}^`,
-    );
-    // The kind turned off: counted as told, so that turning it on again brings nothing old.
-    await notify.run(ctx, { cadence: "now", off: ["agent"] });
-    await stands("running", "failed");
-    after(10);
-    await look();
-    expect(limits()).toEqual([]);
-    await stands("failed", "running", limit(moment(300)));
-    expect(limits()).toHaveLength(1);
-    await notify.run(ctx, { on: ["agent"] });
-    await stands("unheard", "failed");
-    await stands("failed", "unheard", limit(moment(300)));
-    expect(slack.of("chat.postMessage")).toHaveLength(1);
-  });
-
-  it("tells at the next try what Slack did not take, and keeps nothing of a limit nobody could be told", async () => {
-    const { slack, state } = troubled();
-    const { ctx, hook, after, moment, stands, look, limits } = await watched({ slack });
-    const once = event(
-      "agent.state_changed",
-      { login: "bot-runner", state: "failed", was: "running", ...limit(moment(300)) },
-      MANAGER,
-    );
-    await expect(onOwnWork(hook, once)).rejects.toBeDefined();
-    // Kept once its manager was told: the try after tells them.
-    expect(limits()).toEqual([]);
-    state.failing = false;
-    await onOwnWork(hook, { ...once, attempt: 2 });
-    expect(slack.of("chat.postMessage")).toHaveLength(1);
-    expect(limits()).toHaveLength(1);
-    await stands("running", "failed");
-    after(10);
-    state.failing = true;
-    await look();
-    expect(limits()).toHaveLength(1);
-    state.failing = false;
-    after(5);
-    await look();
-    expect(slack.of("chat.postMessage")).toHaveLength(2);
-    expect(limits()).toEqual([]);
-    // The workspace taken away: a limit is kept by nobody, and told when it is said again after.
-    await takenAway(ctx);
-    await stands("failed", "running", limit(moment(300)));
-    expect(limits()).toEqual([]);
-    expect(slack.of("chat.postMessage")).toHaveLength(2);
-  });
-
-  it("keeps a limit the console told nobody of, tells nobody of its return, and puts away an account that left", async () => {
-    const { slack, ctx, after, moment, stands, look, limits } = await watched();
-    // The manager has the kind off in the console: the limit stands all the same.
-    await stands("failed", "running", limit(moment(300)), []);
-    expect(toWhom(slack)).toEqual([]);
-    expect(limits()).toHaveLength(1);
-    // They turn it on meanwhile: the same limit said again is the one that stands, and no news.
-    await stands("failed", "running", limit(moment(300)));
-    expect(toWhom(slack)).toEqual([]);
-    await stands("running", "failed", {}, []);
-    after(10);
-    await look();
-    expect(toWhom(slack)).toEqual([]);
-    expect(limits()).toEqual([]);
-    // An account that left since is put away when its return comes due, and nobody told.
-    await ctx
-      .as(CONSOLE)
-      .records("limits")
-      .create({
-        personId: "0199a000-0000-7000-8000-0000000000ff",
-        since: NOW.toISOString(),
-        until: null,
-        backAt: NOW.toISOString(),
-        tell: [MINSU.id],
-      });
-    after(10);
-    await look();
-    expect(toWhom(slack)).toEqual([]);
-    expect(limits()).toEqual([]);
-  });
 });
 
 describe("the message of the day", () => {
@@ -2684,7 +1988,6 @@ describe("a kind the messenger has no words for", () => {
     ["run.ended", { number: 12, reason: "unheard" }],
     ["decision.raised", { decisionId: DECISION, question: "Ship it?" }],
     ["decision.answered", { decisionId: DECISION, question: "Ship it?", option: "Yes" }],
-    ["agent.state_changed", { login: "bot-runner", state: "stopped" }],
   ])(
     "sends a %s on to nobody: what it says is what its reader is to the thing",
     async (kind, data) => {
@@ -2812,120 +2115,426 @@ describe("what a plugin has to say to members", () => {
   });
 });
 
-describe("how who is in is checked", () => {
-  const directory = (
-    data: Record<string, unknown>,
+describe("what the console tells itself", () => {
+  const ORIGIN = "https://console.example.test";
+  const SILENT =
+    "@mira is not heard from. See whether its machine is on and its runner runs there.";
+  /** Each as console 0.9.0 hands it over: what it says is the console's own, in each language. */
+  const UNHEARD = {
+    key: "account",
+    item: "01a2cc01-ec05-7ec3-b25f-8f0ad3f9ec2e",
+    state: "stands",
+    tone: "warning",
+    name: {
+      en: "An agent account is not heard from",
+      ko: "에이전트 계정이 응답하지 않습니다",
+    },
+    description: {
+      en: `${SILENT} Since Jan 1, 2027, 12:09 AM.`,
+      ko: "@mira가 응답하지 않습니다. 머신이 켜져 있고 러너가 실행 중인지 확인하세요. 2027. 1. 1. 오전 12:09부터.",
+    },
+    action: { en: "Open the account", ko: "계정 열기" },
+    page: "/agents/mira",
+  };
+  const HEARD = {
+    ...UNHEARD,
+    state: "over",
+    tone: "info",
+    name: { en: "An agent account runs again", ko: "에이전트 계정이 다시 실행됩니다" },
+    description: { en: "@mira runs again.", ko: "@mira가 다시 실행됩니다." },
+  };
+  const JOINED = {
+    key: "joined",
+    item: "01a2cc02-efc6-701e-9ace-757941ac2581",
+    state: "news",
+    tone: "info",
+    name: { en: "A new member came in", ko: "새 구성원이 들어왔습니다" },
+    description: { en: "Jun came in.", ko: "Jun이 들어왔습니다." },
+    action: { en: "See who is in", ko: "구성원 보기" },
+    page: "/people",
+  };
+  const BOUND = {
+    key: "bound",
+    item: "people",
+    state: "stands",
+    tone: "todo",
+    name: { en: "The workspace is nearly full", ko: "워크스페이스가 거의 찼습니다" },
+    description: {
+      en: "The workspace is past 80% of its limit on people.",
+      ko: "워크스페이스가 사람 한도의 80%를 넘었습니다.",
+    },
+    action: { en: "Open the settings", ko: "설정 열기" },
+    page: "/settings",
+  };
+  const TOKEN = {
+    key: "token",
+    item: "01a2cc02-f69a-72cf-b79c-0745cf998886",
+    state: "stands",
+    tone: "todo",
+    name: { en: "A token of yours ends soon", ko: "내 토큰이 곧 만료됩니다" },
+    description: {
+      en: "The token an agent acts as you with ends Jan 1, 2027, 5:14 AM. Connect the agent again before then, or make another token.",
+      ko: "에이전트가 나로서 일할 때 쓰는 토큰이 2027. 1. 1. 오전 5:14에 만료됩니다. 그 전에 에이전트를 다시 연결하거나 새 토큰을 만드세요.",
+    },
+    action: { en: "Open the connected agents", ko: "연동된 에이전트 열기" },
+    page: "/agents?view=connected",
+  };
+  /** What the console tells of an agent account beside how it stands: the same one's, news of its own. */
+  const STOPPED = {
+    ...HEARD,
+    state: "stands",
+    tone: "warning",
+    name: { en: "An agent account was stopped", ko: "에이전트 계정이 정지되었습니다" },
+    description: { en: "@mira stopped.", ko: "@mira가 정지했습니다." },
+  };
+  const WAS_CUT = {
+    ...HEARD,
+    state: "news",
+    name: { en: "An agent account's work was cut", ko: "에이전트 계정이 하던 일이 끊겼습니다" },
+    description: {
+      en: "@mira is running: its work was cut, and its runner goes on with it by itself.",
+      ko: "@mira가 실행 중입니다: 하던 일이 끊겼고, 러너가 스스로 이어 줍니다.",
+    },
+  };
+  const HELP = {
+    ...HEARD,
+    state: "news",
+    tone: "todo",
+    name: {
+      en: "An agent account needs a hand to move",
+      ko: "에이전트 계정을 옮기려면 도움이 필요합니다",
+    },
+    description: {
+      en: "@mira needs a hand before it moves to its product's cloud.",
+      ko: "@mira가 클라우드로 옮기려면 도움이 필요합니다.",
+    },
+    page: "/agents/mira/cloud",
+  };
+  const MOVED = {
+    ...HELP,
+    tone: "info",
+    name: { en: "An agent account moved", ko: "에이전트 계정을 옮겼습니다" },
+    description: {
+      en: "The console moved @mira to its product's cloud.",
+      ko: "콘솔이 @mira 계정을 클라우드로 옮겼습니다.",
+    },
+  };
+  const notified = (
+    notice: unknown,
     whom: readonly Told[],
-    actor: FakePerson | null = null,
+    kind = "workspace.notified",
   ): PluginHookEvent =>
-    consoleEvent("workspace.directory_changed", {
-      actor: actor === null ? null : brief(actor),
-      agent: null,
-      told: whom,
-      ...data,
-    });
-  const SETTINGS = "https://console.example.test/settings";
+    consoleEvent(kind, { actor: null, agent: null, members: whom.length, notice, told: whom });
 
   it.each([
     [
-      { host: "gh", directory: "failing", detail: "unreachable" },
-      `*Who is in is not checked: not read for hours*\n<${SETTINGS}|The organization at GitHub>\nWhoever left it since is still in. The workspace's settings say why it is not read.`,
+      "agent",
+      UNHEARD,
+      `${SILENT} Since Jan 1, 2027, 12:09 AM.`,
+      `<${ORIGIN}/agents/mira|Open the account>`,
     ],
+    ["agent", HEARD, "@mira runs again.", `<${ORIGIN}/agents/mira|Open the account>`],
+    ["joined", JOINED, "Jun came in.", `<${ORIGIN}/people|See who is in>`],
+    ["workspace", BOUND, BOUND.description.en, `<${ORIGIN}/settings|Open the settings>`],
     [
-      { host: "google", directory: "failing", detail: "revoked" },
-      `*Who is in is not checked: the grant to read it was taken back*\n<${SETTINGS}|The Google Workspace directory>\nWhoever left it since is still in. Connect it again on the workspace's settings.`,
+      "agent",
+      TOKEN,
+      TOKEN.description.en,
+      `<${ORIGIN}/agents?view=connected|Open the connected agents>`,
     ],
-    [
-      { host: "google", directory: "unconnected" },
-      `*Who is in is checked at sign-in alone: not connected*\n<${SETTINGS}|The Google Workspace directory>\nWhoever leaves the Workspace is still in until they sign in. Connect it on the workspace's settings.`,
-    ],
-    [
-      { host: "gh", directory: "read" },
-      `*Read again: who is in is checked*\n<${SETTINGS}|The organization at GitHub>`,
-    ],
-    // What a later console says of a directory, and of one, is said plainly.
-    [
-      { host: "okta", directory: "paused" },
-      `*The check of who is in changed*\n<${SETTINGS}|The directory of who is in>`,
-    ],
-  ])("sends an administrator how it stands: %o", async (data, says) => {
+  ])(
+    "sends it on under %s in the console's own words, with the way to its page",
+    async (kind, notice, says, way) => {
+      const { hook, slack, ctx } = await ready();
+      await onOwnWork(hook, notified(notice, [told(JIHYE, kind)]));
+      const message = slack.of("chat.postMessage")[0];
+      expect(textsOf(message).slice(0, 2)).toEqual([`*${notice.name.en}*\n${says}`, way]);
+      expect(message?.params.text).toBe(`${notice.name.en}: ${says}`);
+      expect(textsOf(message).at(-1)).toBe(kind);
+      expect(ctx.all("deliveries")[0]?.data).toMatchObject({
+        kind: "console:workspace.notified",
+        outcome: "sent",
+        note: "told:1",
+      });
+    },
+  );
+
+  it.each([
+    ["agent.state_changed", STOPPED],
+    ["agent.state_changed", HEARD],
+    ["agent.state_changed", WAS_CUT],
+    ["agent.move_changed", HELP],
+    ["agent.move_changed", MOVED],
+  ])(
+    "sends on what %s says of an agent account the same way, and nothing where it says nothing",
+    async (kind, notice) => {
+      const { hook, slack } = await ready();
+      await onOwnWork(hook, notified(undefined, [told(MINSU, "agent")], kind));
+      await onOwnWork(hook, notified(notice, [], kind));
+      expect(slack.calls).toHaveLength(0);
+      await onOwnWork(hook, notified(notice, [told(MINSU, "agent")], kind));
+      await onOwnWork(hook, notified(notice, [told(JIHYE, "a kind of later")], kind));
+      expect(toWhom(slack)).toEqual(["U0MINSU01", "U0JIHYE01"]);
+      const [toMinsu, toJihye] = slack.of("chat.postMessage").map(textsOf);
+      expect(toMinsu?.slice(0, 2)).toEqual([
+        `*${notice.name.ko}*\n${notice.description.ko}`,
+        `<${ORIGIN}${notice.page}|계정 열기>`,
+      ]);
+      expect(toJihye?.[0]).toBe(`*${notice.name.en}*\n${notice.description.en}`);
+      expect(toJihye?.at(-1)).toBe("agent");
+    },
+  );
+
+  it("says it to each in their language, once, however often it is delivered", async () => {
     const { hook, slack } = await ready();
-    await onOwnWork(hook, directory(data, [told(JIHYE, "workspace")]));
-    const message = slack.of("chat.postMessage")[0];
-    expect(sectionsOf(message)[0]).toBe(says);
-    expect(textsOf(message).at(-1)).toBe("workspace");
+    const once = notified(UNHEARD, [told(MINSU, "agent"), told(JIHYE, "agent")]);
+    await onOwnWork(hook, once);
+    await onOwnWork(hook, { ...once, attempt: 2 });
+    expect(toWhom(slack).sort()).toEqual(["U0JIHYE01", "U0MINSU01"]);
+    const toMinsu = slack.of("chat.postMessage")[toWhom(slack).indexOf("U0MINSU01")];
+    expect(textsOf(toMinsu).slice(0, 2)).toEqual([
+      `*${UNHEARD.name.ko}*\n${UNHEARD.description.ko}`,
+      `<${ORIGIN}/agents/mira|계정 열기>`,
+    ]);
   });
 
-  it("says it in the reader's language, with whoever connected it", async () => {
+  it("says it in English where the reader's language is not there, or in the one there is", async () => {
     const { hook, slack } = await ready();
+    const { ko: _name, ...name } = HEARD.name;
     await onOwnWork(
       hook,
-      directory({ host: "google", directory: "connected" }, [told(MINSU, "workspace")], HANA),
-    );
-    expect(sectionsOf(slack.of("chat.postMessage")[0])[0]).toBe(
-      `*연결됨: 구성원을 확인합니다* · Park Hana\n<${SETTINGS}|Google Workspace 디렉터리>`,
-    );
-  });
-
-  it("tells nobody the console did not tell under it, and nothing of an event that says no state", async () => {
-    const { hook, slack } = await ready();
-    await onOwnWork(
-      hook,
-      directory({ host: "gh", directory: "failing" }, [
-        told(JIHYE, "workspace", { woken: true }),
+      notified({ ...HEARD, name, description: { ...HEARD.description, ko: " " } }, [
         told(MINSU, "agent"),
       ]),
     );
-    for (const state of [undefined, 5, "", { $ne: "" }]) {
-      await onOwnWork(
-        hook,
-        directory({ host: "gh", directory: state }, [told(JIHYE, "workspace")]),
-      );
-    }
+    await onOwnWork(
+      hook,
+      notified({ ...HEARD, name: { ja: "戻りました" }, description: {}, action: {} }, [
+        told(MINSU, "agent"),
+      ]),
+    );
+    const [english, other] = slack.of("chat.postMessage").map((call) => textsOf(call).slice(0, 2));
+    expect(english?.[0]).toBe("*An agent account runs again*\n@mira runs again.");
+    expect(other).toEqual(["*戻りました*", `<${ORIGIN}/agents/mira|콘솔에서 열기>`]);
+  });
+
+  it("sends one it does not know like any other, and one told under a kind it does not know as the workspace's", async () => {
+    const { hook, slack } = await ready();
+    const later = { ...BOUND, key: "weather", item: "x", state: "brewing", tone: "loud" };
+    await onOwnWork(hook, notified(later, [told(JIHYE, "forecast")]));
+    const message = slack.of("chat.postMessage")[0];
+    expect(textsOf(message)[0]).toBe(`*${BOUND.name.en}*\n${BOUND.description.en}`);
+    expect(textsOf(message).at(-1)).toBe("workspace");
+  });
+
+  it("makes no markup of what it says, and no link longer than a line", async () => {
+    const { hook, slack } = await ready();
+    // What is wrong with a plugin comes from the plugin.
+    const hostile = {
+      ...BOUND,
+      key: "plugin",
+      item: "board",
+      name: { en: "A plugin\n*does* not <work>" },
+      description: { en: `Board does not work.\nno './x|y' <!channel> ${"z".repeat(2000)}` },
+      action: { en: `Open|it> <!here> ${"w".repeat(90)}` },
+      page: "/settings/plugins/board",
+    };
+    await onOwnWork(hook, notified(hostile, [told(JIHYE, "workspace")]));
+    const [said, way] = textsOf(slack.of("chat.postMessage")[0]);
+    expect(said).toMatch(
+      /^\*A plugin \*does\* not &lt;work&gt;\*\nBoard does not work\. no '\.\/x\|y' &lt;!channel&gt; z+…$/,
+    );
+    expect(said?.length).toBeLessThan(1100);
+    expect(way).toMatch(
+      /^<https:\/\/console\.example\.test\/settings\/plugins\/board\|Open.it&gt; &lt;!here&gt; w+…>$/,
+    );
+  });
+
+  it.each([
+    ["none", null],
+    ["another's address", "https://elsewhere.test/agents/mira"],
+    ["another's address with no scheme", "//elsewhere.test/agents/mira"],
+    ["what a browser reads as one", "/\\elsewhere.test/agents/mira"],
+    ["a script", "javascript:alert(1)"],
+    ["a path from nowhere", "agents/mira"],
+    ["no text", 5],
+  ])("says it with no link where its page is no path of the console's: %s", async (_case, page) => {
+    const { hook, slack } = await ready();
+    await onOwnWork(hook, notified({ ...UNHEARD, page }, [told(JIHYE, "agent")]));
+    const message = slack.of("chat.postMessage")[0];
+    expect(textsOf(message)[0]).toBe(`*${UNHEARD.name.en}*\n${UNHEARD.description.en}`);
+    expect(blocksOf(message)).not.toContain("elsewhere");
+    expect(blocksOf(message)).not.toContain(UNHEARD.action.en);
+  });
+
+  it("keeps a page's address a link whatever its path holds", async () => {
+    const { hook, slack } = await ready();
+    await onOwnWork(hook, notified({ ...UNHEARD, page: "/a|b>c d?e=<f>" }, [told(JIHYE, "agent")]));
+    expect(textsOf(slack.of("chat.postMessage")[0])[1]).toBe(
+      `<${ORIGIN}/a%7Cb%3Ec%20d?e=%3Cf%3E|Open the account>`,
+    );
+  });
+
+  it("tells nobody the console did not tell, nor whom it woke itself, nor whoever keeps it out", async () => {
+    const { hook, slack, ctx } = await ready();
+    await notify.run(ctx, { off: ["joined"] });
+    await onOwnWork(hook, notified(JOINED, [told(MINSU, "joined")]));
+    await onOwnWork(hook, notified(UNHEARD, [told(JIHYE, "agent", { woken: true })]));
+    await onOwnWork(hook, notified(UNHEARD, []));
+    expect(slack.calls).toHaveLength(0);
+    // The other of what the console says of the workspace comes still.
+    await onOwnWork(hook, notified(BOUND, [told(MINSU, "workspace")]));
+    expect(toWhom(slack)).toEqual(["U0MINSU01"]);
+  });
+
+  it.each([
+    ["none", undefined],
+    ["no object", "unheard"],
+    ["one of no thing", { ...UNHEARD, item: undefined }],
+    ["one without a name", { ...UNHEARD, name: {} }],
+    ["a name that is no word", { ...UNHEARD, name: { en: 5 } }],
+    ["a name of nothing", { ...UNHEARD, name: { en: "  ", ko: "" } }],
+    ["words that are none", { ...UNHEARD, description: "not heard from" }],
+  ])("reads the notice as data: %s tells nobody", async (_case, notice) => {
+    const { hook, slack } = await ready();
+    await onOwnWork(hook, notified(notice, [told(JIHYE, "agent")]));
     expect(slack.calls).toHaveLength(0);
   });
 
-  it("stands with what is wrong in the day's message, each directory a thing of its own", async () => {
+  it("says in the day's message how each thing stands last, by itself, with what waits on the person first", async () => {
     let at = NOW;
     const { hook, slack, ctx } = await ready({ now: () => at });
     await notify.run(ctx, { cadence: "daily", at: "11:30" });
-    await onOwnWork(
-      hook,
+    const tell = async (one: PluginHookEvent) => {
+      at = new Date(at.getTime() + 60_000);
+      await onOwnWork(hook, one);
+    };
+    await tell(
       event("task.archived", { taskId: task().id, number: 12 }, [told(MINSU, "archived")]),
     );
-    await onOwnWork(
-      hook,
-      directory({ host: "gh", directory: "failing" }, [told(MINSU, "workspace")]),
+    await tell(notified(BOUND, [told(MINSU, "workspace")]));
+    await tell(notified(UNHEARD, [told(MINSU, "agent")]));
+    await tell(notified({ ...UNHEARD, item: "another", page: null }, [told(MINSU, "agent")]));
+    await tell(notified(HEARD, [told(MINSU, "agent")]));
+    expect(ctx.all("waiting").map((record) => record.data.text)[2]).toBe(
+      `${UNHEARD.name.ko}: ${UNHEARD.description.ko}`,
     );
-    await onOwnWork(
-      hook,
-      directory({ host: "google", directory: "unconnected" }, [told(MINSU, "workspace")]),
-    );
-    await onOwnWork(hook, directory({ host: "gh", directory: "read" }, [told(MINSU, "workspace")]));
     at = new Date(NOW.getTime() + 2 * 3_600_000);
     await day.run(hook);
     const sections = sectionsOf(slack.of("chat.postMessage").at(-1));
-    expect(sections[0]).toBe("*오늘의 알림 3건*");
-    // The organization's, read again since, says how it stands now, and nothing to do.
-    expect(sections.slice(1, 3).sort()).toEqual(
-      [
-        `*다시 읽음: 구성원을 확인합니다*\n<${SETTINGS}|GitHub 조직>`,
-        `*구성원을 로그인할 때만 확인: 연결되지 않음*\n<${SETTINGS}|Google Workspace 디렉터리>\nWorkspace에서 나간 사람이 다음 로그인 전까지 콘솔에 남습니다. 워크스페이스 설정에서 연결하세요.`,
-      ].sort(),
-    );
-    expect(sections[3]).toContain("*보관된 작업*");
+    expect(sections.slice(0, 4)).toEqual([
+      "*오늘의 알림 4건*",
+      `*${HEARD.name.ko}*\n${HEARD.description.ko}\n<${ORIGIN}/agents/mira|계정 열기>`,
+      `*${UNHEARD.name.ko}*\n${UNHEARD.description.ko}`,
+      `*${BOUND.name.ko}*\n${BOUND.description.ko}\n<${ORIGIN}/settings|설정 열기>`,
+    ]);
+    expect(sections[4]).toContain("*보관된 작업*");
   });
 
-  it("answers whether the caller administers, by which the page shows the choice of it", async () => {
-    const admin = await ready();
-    const view = (await notices.run(
-      admin.ctx.as(calling({ ...MINSU, role: "admin" }, ["member"])),
-      {},
-    )) as NoticesView;
-    expect(view.administrator).toBe(true);
-    // A member is answered that they do not, and the page leaves the choice out.
-    const member = (await notices.run(admin.ctx.as(MEMBER_MINSU), {})) as NoticesView;
-    expect(member.administrator).toBe(false);
+  it("says in the day's message that an account stopped and runs again as one thing, and beside it what it needs to move", async () => {
+    let at = NOW;
+    const { hook, slack, ctx } = await ready({ now: () => at });
+    await notify.run(ctx, { cadence: "daily", at: "11:30" });
+    const minsu = [told(MINSU, "agent")];
+    for (const [kind, notice] of [
+      ["agent.state_changed", STOPPED],
+      ["agent.move_changed", HELP],
+      ["agent.state_changed", HEARD],
+    ] as const) {
+      at = new Date(at.getTime() + 60_000);
+      await onOwnWork(hook, notified(notice, minsu, kind));
+    }
+    at = new Date(NOW.getTime() + 2 * 3_600_000);
+    await day.run(hook);
+    expect(sectionsOf(slack.of("chat.postMessage").at(-1))).toEqual([
+      "*오늘의 알림 2건*",
+      `*${HEARD.name.ko}*\n${HEARD.description.ko}\n<${ORIGIN}/agents/mira|계정 열기>`,
+      `*${HELP.name.ko}*\n${HELP.description.ko}\n<${ORIGIN}/agents/mira/cloud|계정 열기>`,
+    ]);
+  });
+
+  it("says a line the version before kept of an account or of the workspace as it was said", async () => {
+    let at = NOW;
+    const { hook, slack, ctx } = await ready({ now: () => at });
+    await notify.run(ctx, { cadence: "daily", at: "11:30" });
+    const parts = { ref: null, actor: null, from: null, fields: [], excerpt: "" };
+    for (const [kind, text, url, what] of [
+      [
+        "agent",
+        "에이전트 계정이 30분 넘게 응답이 없습니다: runner",
+        null,
+        { title: "runner", to: "unheard" },
+      ],
+      [
+        "workspace",
+        "거의 참: GitHub 조직",
+        `${ORIGIN}/settings`,
+        { title: "", to: "failing", from: "gh" },
+      ],
+    ] as const) {
+      await ctx.records("waiting").create(
+        {
+          personId: MINSU.id,
+          kind,
+          text,
+          url,
+          at: NOW.toISOString(),
+          what: { ...parts, ...what },
+        },
+        { owner: MINSU.id },
+      );
+    }
+    at = new Date(NOW.getTime() + 2 * 3_600_000);
+    await day.run(hook);
+    expect(sectionsOf(slack.of("chat.postMessage").at(-1)).sort()).toEqual(
+      [
+        "*오늘의 알림 2건*",
+        "에이전트 계정이 30분 넘게 응답이 없습니다: runner",
+        `거의 참: GitHub 조직 (<${ORIGIN}/settings|콘솔에서 열기>)`,
+      ].sort(),
+    );
+  });
+});
+
+describe("a project someone was put in, and notes that wait", () => {
+  const ORIGIN = "https://console.example.test";
+  const added = (whom: readonly Told[]) =>
+    event(
+      "project.member_added",
+      { key: "WEB", name: "The <!channel> site", role: "member" },
+      whom,
+    );
+
+  it("says to whoever was put in a project which, and by whom", async () => {
+    const { hook, slack } = await ready();
+    await onOwnWork(hook, added([told(JIHYE, "added")]));
+    const message = slack.of("chat.postMessage")[0];
+    expect(sectionsOf(message)[0]).toBe(
+      `*You were added to a project* · Park Hana\n<${ORIGIN}/projects/WEB|The &lt;!channel&gt; site>`,
+    );
+    expect(textsOf(message).at(-1)).toBe("added");
+  });
+
+  it("says to whoever keeps the skills that notes wait, in their language", async () => {
+    const { hook, slack } = await ready();
+    await onOwnWork(
+      hook,
+      consoleEvent("workspace.notes_waiting", {
+        actor: null,
+        agent: null,
+        told: [told(MINSU, "skills")],
+      }),
+    );
+    expect(sectionsOf(slack.of("chat.postMessage")[0])[0]).toBe(
+      `*담당하는 스킬에 열린 메모가 있음*\n<${ORIGIN}/settings/skill-notes|스킬 메모>`,
+    );
+  });
+
+  it("tells nobody it was not told of", async () => {
+    const { hook, slack } = await ready();
+    await onOwnWork(hook, added([]));
+    await onOwnWork(hook, added([told(JIHYE, "added", { woken: true })]));
+    expect(slack.calls).toHaveLength(0);
   });
 });
 
@@ -2936,7 +2545,7 @@ describe("the kinds", () => {
     expect([...NOTICE_KINDS]).toEqual([...NOTIFICATION_KINDS]);
     // The two events of no project that members are told of are heard, as the boards' are.
     expect(OWN_WORK_EVENTS).toEqual(
-      expect.arrayContaining(["plugin.notified", "workspace.directory_changed"]),
+      expect.arrayContaining(["plugin.notified", "workspace.notified"]),
     );
   });
 
@@ -2951,7 +2560,8 @@ describe("the kinds", () => {
 /**
  * What a person who chose nothing in the console is told of (the console's ADR-0215): their agent accounts,
  * the decisions addressed to them, the tasks up for their verdict or back from one, a comment
- * that names them, what a plugin has to say to them and, an administrator, the check of who is in.
+ * that names them, what a plugin has to say to them and, an administrator, how the workspace stands
+ * and who came in.
  */
 const PERSON_KINDS = {
   assigned: false,
@@ -2966,7 +2576,10 @@ const PERSON_KINDS = {
   answered: false,
   agent: true,
   plugin: true,
+  added: true,
+  skills: true,
   workspace: true,
+  joined: true,
 };
 
 describe("notify and notices", () => {
@@ -2994,7 +2607,10 @@ describe("notify and notices", () => {
       answered: true,
       agent: true,
       plugin: true,
+      added: true,
+      skills: true,
       workspace: true,
+      joined: true,
       followed: true,
     });
     // The group of what the console tells an administrator alone is shown to one, and Minsu is none.
@@ -3025,6 +2641,18 @@ describe("notify and notices", () => {
     const reset = await notify.run(ctx, { reset: true });
     expect(reset.text).toContain("보내지 않는 것: 없음.");
     expect(((await notices.run(ctx, {})) as NoticesView).kinds.followed).toBe(true);
+  });
+
+  it("answers whether the caller administers, by which the page shows the choice of it", async () => {
+    const admin = await ready();
+    const view = (await notices.run(
+      admin.ctx.as(calling({ ...MINSU, role: "admin" }, ["member"])),
+      {},
+    )) as NoticesView;
+    expect(view.administrator).toBe(true);
+    // A member is answered that they do not, and the page leaves the choice out.
+    const member = (await notices.run(admin.ctx.as(MEMBER_MINSU), {})) as NoticesView;
+    expect(member.administrator).toBe(false);
   });
 
   it("says what is off in the console, where nothing of it comes, and keeps the choice made here", async () => {
@@ -4752,13 +4380,5 @@ describe("a message to someone the console knows no language of", () => {
     at = new Date(NOW.getTime() + 60 * MINUTE);
     await day.run(hook);
     expect(slack.of("chat.postMessage").at(-1)?.params.text).toBe("오늘의 알림 1건");
-  });
-
-  it("writes of an account unheard in the app's language, where the workspace has none set", async () => {
-    const { slack, after, stands, look } = await watched({ people: [...quiet, RUNNER] });
-    await stands("unheard", "running");
-    after(30);
-    await look();
-    expect(slack.of("chat.postMessage")[0]?.params.text).toContain("응답이 없습니다");
   });
 });

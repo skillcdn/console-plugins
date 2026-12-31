@@ -540,9 +540,9 @@ export function fakeHr(
   });
   return {
     plugin: {
-      version: options.version ?? "0.11.0",
+      version: options.version ?? "0.12.0",
       api: apiFor(null),
-      for: (personId: string) => ({ version: options.version ?? "0.11.0", api: apiFor(personId) }),
+      for: (personId: string) => ({ version: options.version ?? "0.12.0", api: apiFor(personId) }),
     },
     calls,
   };

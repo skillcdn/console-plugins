@@ -58,8 +58,8 @@ describe("the module", () => {
   it("hears every leave event of HR's contract, the lifecycle of HR, and the boards' events the console tells a member of", () => {
     expect(Object.keys(plugin.on).sort()).toEqual(
       [
-        "console:agent.sign_in_ending",
         "console:agent.state_changed",
+        "console:agent.move_changed",
         "console:decision.addressed",
         "console:decision.answered",
         "console:decision.raised",
@@ -70,9 +70,12 @@ describe("the module", () => {
         "console:task.moved",
         "console:task.updated",
         "console:plugin.notified",
-        "console:workspace.directory_changed",
+        "console:workspace.notified",
+        "console:workspace.notes_waiting",
+        "console:project.member_added",
         "console:person.deactivated",
         "console:person.email_changed",
+        "console:person.erased",
         "console:person.reactivated",
         "console:plugin.disabled",
         "console:plugin.enabled",

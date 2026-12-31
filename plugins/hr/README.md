@@ -49,6 +49,7 @@ The commands, the queries, the hooks and the job are tried against the console's
 | Keep the policies | HR | the command `policy`, the queries `policies` and `presets` | [balances](docs/balances.md#keep-the-policies) |
 | Keep the kinds of leave | HR; everyone reads them | the command `type`, the query `types` | [kinds](docs/kinds-and-holidays.md#keep-the-kinds-of-leave) |
 | Keep the holidays | HR; the daily job for the year ahead | the commands `generate-holidays` and `holiday`, the query `holidays` | [kinds](docs/kinds-and-holidays.md#keep-the-holidays) |
+| Remove who an erased member was | the console, as an administrator erases them | the hook `console:person.erased` | [people](docs/people.md#remove-who-an-erased-member-was) |
 | Hear that someone left the console, or came back | the console, as it happens | the hooks on `console:person.deactivated` and `console:person.reactivated` | [people](docs/people.md#hear-that-someone-left-the-console) |
 | Write what time brings | the console, daily; HR by hand | the job `daily` and the command `accrue` | [balances](docs/balances.md#write-what-time-brings) |
 | Read one's own ledger | the person; their manager; HR | the query `ledger` | [balances](docs/balances.md#read-ones-own-ledger) |
@@ -145,7 +146,7 @@ What the administrator does, which the hand-over task quotes:
 ## What the deployment must provide
 
 Nothing beyond the console: no `storage:sql`, no outbound host; the pictures of announcements are the console's files, kept where it keeps every file.
-The manifest's `console` says the consoles it runs on, `>=0.8.0 <0.9.0` ([ADR-0006](../../docs/adr/repository.md)): 0.8.0 is the first of the console's 0.8 line, which refuses a plugin built for the 0.7 line.
+The manifest's `console` says the consoles it runs on, `>=0.9.0 <0.10.0` ([ADR-0006](../../docs/adr/repository.md)): 0.9.0 is the first of the console's 0.9 line, which refuses a plugin built for the 0.8 line.
 What a move does to the records is with [their upgrades](docs/records.md#upgrades).
 
 ## Not yet

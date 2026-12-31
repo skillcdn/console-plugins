@@ -330,8 +330,9 @@ export interface ActivityRow {
  * verdict, or one they work on or own back from review with its verdict; one they own moved; one
  * of theirs changed; a comment that names them, on whatever task; one of theirs commented or put
  * away; a decision waiting for them; one they raised answered; an agent account that reports to
- * them standing otherwise; what a plugin has to say to them; and, for an administrator, how the
- * check of who is in stands. Written out here and held equal to the console's
+ * them standing otherwise; what a plugin has to say to them; a project they were put in; notes that
+ * wait on the skills they keep; and, for an administrator, how the workspace stands, and who came
+ * in. Written out here and held equal to the console's
  * `NOTIFICATION_KINDS` by a test: the module that exports them is the console's whole API, which
  * a bundle of the plugin's has no use for.
  */
@@ -348,11 +349,14 @@ export const NOTICE_KINDS = [
   "answered",
   "agent",
   "plugin",
+  "added",
+  "skills",
   "workspace",
+  "joined",
 ] as const satisfies readonly NotificationKind[];
 export type NoticeKind = (typeof NOTICE_KINDS)[number];
 
-/** The kind the console tells an administrator under, and nobody else: how who is in is checked. */
+/** The kind the console tells an administrator under, and nobody else: how the workspace stands. */
 export const ADMINISTRATORS_KIND = "workspace" satisfies NoticeKind;
 
 /**
@@ -375,7 +379,9 @@ export const NOTICE_GROUPS = {
   decisions: ["decision", "answered"],
   agents: ["agent"],
   plugins: ["plugin"],
-  workspace: [ADMINISTRATORS_KIND],
+  membership: ["added"],
+  skills: ["skills"],
+  workspace: [ADMINISTRATORS_KIND, "joined"],
   followed: [FOLLOWED],
 } as const satisfies Readonly<Record<string, readonly NoticeChoice[]>>;
 export type NoticeGroup = keyof typeof NOTICE_GROUPS;

@@ -12,8 +12,8 @@
   </p>
 </div>
 
-> **Status: pre-alpha.**
-> HR and Messenger are published and run on console 0.8; CRM and Finance come next, one at a time ([docs/roadmap.md](docs/roadmap.md) says what exists and what is next).
+> **Status: beta.**
+> HR and Messenger are published and written for console 0.9; CRM and Finance come next, one at a time ([docs/roadmap.md](docs/roadmap.md) says what exists and what is next).
 > The console's plugin API still moves with its line, and every plugin here is rebuilt against the line it runs on.
 
 A plugin adds an area of an organization's work to the [SkillCDN Console](https://github.com/skillcdn/console) (HR, CRM, finance) under the console's own rule, people decide and agents work:

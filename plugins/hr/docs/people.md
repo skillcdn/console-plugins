@@ -1,7 +1,7 @@
 # People
 
 A page of HR's design, whose map is the [README](../README.md#the-design): the people whose leave is kept here, from the day they are enrolled to the day they leave, who is shown whom of them, and the language each is told in.
-Read it before you change `enroll`, `offboard`, `people` or `calendar`, the hooks on a person leaving the console or coming back, which people a caller is shown, or the language a text is written in.
+Read it before you change `enroll`, `offboard`, `people` or `calendar`, the hooks on a person leaving the console, coming back or erased, which people a caller is shown, or the language a text is written in.
 
 ## Enroll a person
 
@@ -23,6 +23,12 @@ The hooks on `console:person.deactivated` and `console:person.reactivated`: leav
 A task the board refuses is written by [the daily job](balances.md#write-what-time-brings) once the board takes it.
 
 Tests: turns off and asks once though delivered twice; takes the day from the directory, else from the event; ignores a login never enrolled; asks about a returner once a day and leaves their leave off.
+
+## Remove who an erased member was
+
+The hook on `console:person.erased`: their record here, the mark and the waiting task of their leaving are removed with their versions, since those say their name; their leave and its ledger stay under the id alone.
+
+Tests: removes who an erased member was, and leaves the others.
 
 ## See the people
 

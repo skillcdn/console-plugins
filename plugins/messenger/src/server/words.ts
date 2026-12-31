@@ -243,25 +243,15 @@ export interface ServerWords {
       readonly answered: string;
       /** What became of a leave the reader asked for, or of its cancellation. */
       readonly leave: Readonly<Record<LeaveOutcome, string>>;
-      readonly agent: (state: string) => string;
       /** What a plugin has to say to the reader, the plugin by its key, or none where it is not kept. */
       readonly plugin: (key: string | null) => string;
-      /**
-       * How the check of who is in stands, by what the console says of a directory: not read for
-       * hours (`failing`), its grant taken back (`revoked`), not connected, connected, read
-       * again; and what stands for a word a later console says.
-       */
-      readonly directory: Readonly<Record<string, string>>;
-      readonly directoryOther: string;
+      /** The reader was put in a project, which the message is about. */
+      readonly added: string;
+      /** Notes wait on the skills the reader keeps. */
+      readonly skills: string;
     };
-    /**
-     * A directory of who is in, by the provider the console names it for, which is what a message
-     * of it is about, and one of a provider a later console names; and what is said under one
-     * that stands so, to whoever administers the console.
-     */
-    readonly directories: Readonly<Record<string, string>>;
-    readonly directoryAny: string;
-    readonly directoryHints: Readonly<Record<string, string>>;
+    /** What the notes that wait are of. */
+    readonly skillNotes: string;
     /**
      * Under a task whose run the console ended: for how many whole hours the run went unheard,
      * too long where they are not known, and that what it left is kept; and `again`, how to go on,
@@ -269,28 +259,10 @@ export interface ServerWords {
      */
     readonly ended: (hours: number | null) => string;
     readonly again: string;
-    /** Under an agent account whose sign-in to its product ends soon: what it does, and when. */
-    readonly signIn: { readonly renews: string; readonly ends: string };
     /** Who did it, where more than two did. */
     readonly others: (name: string, count: string) => string;
     readonly fields: Readonly<Record<string, string>>;
     readonly states: Readonly<Record<string, string>>;
-    readonly agentStates: Readonly<Record<string, string>>;
-    /** What to look at where an agent account stands so, said under its name. */
-    readonly agentHints: Readonly<Record<string, string>>;
-    /**
-     * What is said under an agent account its usage limit stopped: that it comes back by itself,
-     * which ends before the moment the limit resets; the same where its product named no moment;
-     * and how Slack writes that moment to each reader, in their own time zone.
-     */
-    readonly limit: {
-      readonly resets: string;
-      readonly unknown: string;
-      /** The same of a limit in a window its product named: `5-hour`, `weekly`, `weekly fable`. */
-      readonly resetsOf: (window: string) => string;
-      readonly unknownOf: (window: string) => string;
-      readonly moment: string;
-    };
     /**
      * A decision that waits, answered in its message: the console's page for an answer in one's
      * own words, and what the message says once the presser answered.
@@ -350,9 +322,6 @@ export interface ServerWords {
 
 /** What is said after a sentence in brackets, where there is something to say. */
 const inBrackets = (text: string | null) => (text === null ? "" : ` (${text})`);
-
-/** A window of an allowance as Korean names it: the product's `5-hour` and `weekly`, the rest as it comes. */
-const windowKo = (window: string) => window.replace(/^5-hour/, "5시간").replace(/^weekly/, "주간");
 
 const EN: ServerWords = {
   refused: {
@@ -616,7 +585,10 @@ const EN: ServerWords = {
       answered: "answers to your questions",
       agent: "your agent accounts",
       plugin: "what a plugin has to say to you",
-      workspace: "the check of who is in",
+      added: "projects you are added to",
+      skills: "notes on the skills you keep",
+      workspace: "how the workspace stands",
+      joined: "new members",
       followed: "tasks you turned on",
     },
     nothing: "nothing",
@@ -649,38 +621,16 @@ const EN: ServerWords = {
         cancelled: "Leave cancelled",
         kept: "Cancellation rejected, the leave stands",
       },
-      agent: (state) => `Your agent account ${state}`,
       plugin: (key) => (key === null ? "From a plugin" : `From the plugin ${key}`),
-      directory: {
-        failing: "Who is in is not checked: not read for hours",
-        revoked: "Who is in is not checked: the grant to read it was taken back",
-        unconnected: "Who is in is checked at sign-in alone: not connected",
-        connected: "Connected: who is in is checked",
-        read: "Read again: who is in is checked",
-      },
-      directoryOther: "The check of who is in changed",
+      added: "You were added to a project",
+      skills: "Notes wait on the skills you keep",
     },
-    directories: {
-      gh: "The organization at GitHub",
-      google: "The Google Workspace directory",
-    },
-    directoryAny: "The directory of who is in",
-    directoryHints: {
-      failing:
-        "Whoever left it since is still in. The workspace's settings say why it is not read.",
-      revoked: "Whoever left it since is still in. Connect it again on the workspace's settings.",
-      unconnected:
-        "Whoever leaves the Workspace is still in until they sign in. Connect it on the workspace's settings.",
-    },
+    skillNotes: "Notes on the skills",
     ended: (hours) =>
       `It was not heard from for ${
         hours === null ? "too long" : hours === 1 ? "an hour" : `${hours} hours`
       }. What it reported and handed in is kept.`,
     again: "Take the task again to go on with it.",
-    signIn: {
-      renews: "It renews the sign-in itself and asks a person only for a step a person must take.",
-      ends: "It ends",
-    },
     others: (name, count) => `${name} and ${count} more`,
     fields: {
       title: "the title",
@@ -702,27 +652,6 @@ const EN: ServerWords = {
       in_review: "In review",
       done: "Done",
       dropped: "Dropped",
-    },
-    agentStates: {
-      stopped: "stopped",
-      refused: "was refused",
-      failed: "failed",
-      running: "runs again",
-      unheard: "has not been heard from for over 30 minutes",
-      usage_limit: "reached its usage limit",
-      sign_in_ending: "says its sign-in to its product ends soon",
-    },
-    agentHints: {
-      unheard: "Check that its machine is on and awake, and that its account is logged in there.",
-    },
-    limit: {
-      resets: "It comes back by itself when the limit resets:",
-      unknown:
-        "Its product did not say when the limit resets. It comes back by itself once it does.",
-      resetsOf: (window) => `It comes back by itself when its ${window} limit resets:`,
-      unknownOf: (window) =>
-        `Its product did not say when its ${window} limit resets. It comes back by itself once it does.`,
-      moment: "{date_short_pretty} at {time}",
     },
     decide: {
       own: "Write my own answer",
@@ -1038,7 +967,10 @@ const KO: ServerWords = {
       answered: "내 질문의 답변",
       agent: "내 에이전트 계정",
       plugin: "플러그인 알림",
-      workspace: "구성원 확인",
+      added: "프로젝트에 추가됨",
+      skills: "내가 담당하는 스킬의 메모",
+      workspace: "워크스페이스 상태",
+      joined: "새 구성원",
       followed: "직접 활성화한 작업",
     },
     nothing: "없음",
@@ -1071,39 +1003,16 @@ const KO: ServerWords = {
         cancelled: "휴가 취소",
         kept: "휴가 취소 반려, 휴가 유지",
       },
-      agent: (state) => `에이전트 계정이 ${state}`,
       plugin: (key) => (key === null ? "플러그인 알림" : `플러그인 ${key}의 알림`),
-      directory: {
-        failing: "구성원 확인 중단: 몇 시간째 읽지 못함",
-        revoked: "구성원 확인 중단: 읽을 권한이 회수됨",
-        unconnected: "구성원을 로그인할 때만 확인: 연결되지 않음",
-        connected: "연결됨: 구성원을 확인합니다",
-        read: "다시 읽음: 구성원을 확인합니다",
-      },
-      directoryOther: "구성원 확인 상태 변경",
+      added: "프로젝트에 추가됨",
+      skills: "담당하는 스킬에 열린 메모가 있음",
     },
-    directories: {
-      gh: "GitHub 조직",
-      google: "Google Workspace 디렉터리",
-    },
-    directoryAny: "구성원 디렉터리",
-    directoryHints: {
-      failing:
-        "그사이 나간 사람이 콘솔에 그대로 남아 있습니다. 읽지 못하는 까닭은 워크스페이스 설정에 있습니다.",
-      revoked:
-        "그사이 나간 사람이 콘솔에 그대로 남아 있습니다. 워크스페이스 설정에서 다시 연결하세요.",
-      unconnected:
-        "Workspace에서 나간 사람이 다음 로그인 전까지 콘솔에 남습니다. 워크스페이스 설정에서 연결하세요.",
-    },
+    skillNotes: "스킬 메모",
     ended: (hours) =>
       `${
         hours === null ? "너무 오래" : `${hours}시간 동안`
       } 소식이 없었습니다. 보고하고 제출한 것은 남아 있습니다.`,
     again: "이어서 하려면 작업을 다시 맡으면 됩니다.",
-    signIn: {
-      renews: "계정이 스스로 로그인을 새로 하고, 사람이 해야 하는 단계만 부탁합니다.",
-      ends: "끝나는 때:",
-    },
     others: (name, count) => `${name} 외 ${count}명`,
     fields: {
       title: "제목",
@@ -1125,26 +1034,6 @@ const KO: ServerWords = {
       in_review: "검토 중",
       done: "완료",
       dropped: "중단",
-    },
-    agentStates: {
-      stopped: "멈췄습니다",
-      refused: "거절되었습니다",
-      failed: "실패했습니다",
-      running: "다시 돌아갑니다",
-      unheard: "30분 넘게 응답이 없습니다",
-      usage_limit: "사용량 한도에 닿아 멈췄습니다",
-      sign_in_ending: "곧 제품 로그인이 끝난다고 알렸습니다",
-    },
-    agentHints: {
-      unheard: "머신이 켜져 있고 깨어 있는지, 거기에 계정이 로그인되어 있는지 확인하세요.",
-    },
-    limit: {
-      resets: "한도가 풀리면 스스로 돌아옵니다:",
-      unknown: "한도가 언제 풀리는지 제품이 알려 주지 않았습니다. 풀리면 스스로 돌아옵니다.",
-      resetsOf: (window) => `${windowKo(window)} 한도가 풀리면 스스로 돌아옵니다:`,
-      unknownOf: (window) =>
-        `${windowKo(window)} 한도가 언제 풀리는지 제품이 알려 주지 않았습니다. 풀리면 스스로 돌아옵니다.`,
-      moment: "{date_short_pretty} {time}",
     },
     decide: {
       own: "직접 답하기",

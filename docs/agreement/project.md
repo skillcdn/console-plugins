@@ -6,7 +6,7 @@ Part of the working agreement ([AGENTS.md](../../AGENTS.md)): read it in a fresh
 ## Project
 
 - **What it is:** the reference plugins of the SkillCDN Console, and the shape this repository proposes for a repository that keeps several plugins together ([ADR-0001](../adr/repository.md)).
-  Pre-alpha: the console's plugin API moves with its line before 1.0, and every plugin is rebuilt against the line it runs on ([ADR-0003](../adr/repository.md)).
+  In beta, on console 0.9: the console's plugin API moves with its line before 1.0, and every plugin is rebuilt against the line it runs on ([ADR-0003](../adr/repository.md)).
 - **Shape:** a TypeScript monorepo (pnpm and Turborepo), one workspace per plugin, each a complete package as the contract lays it out, with its own version, changelog and skills; nothing shared at runtime; the toolchain and the conventions of the console.
 - **The contract is the console's:** `docs/specs/plugins.md` of [`skillcdn/console`](https://github.com/skillcdn/console), a map whose table leads to the page that answers, shipped in `node_modules/@skillcdn/console/docs/specs/` with the skill `building-a-plugin` that says how a plugin is written.
   This repository defines nothing of it and repeats none of it.

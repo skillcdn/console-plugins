@@ -9,7 +9,7 @@
 import type { PluginContext, PluginHookEvent, PluginRecord } from "@skillcdn/console/plugin";
 import type { LeaveRequest, Person } from "../../shared/contracts.js";
 import { dayIn } from "../../shared/days.js";
-import { marks, NOTE_AT_MOST, people, requests } from "../collections.js";
+import { chores, marks, NOTE_AT_MOST, people, requests } from "../collections.js";
 import { emit } from "../events.js";
 import {
   type Clock,
@@ -426,8 +426,39 @@ export async function onPersonReactivated(
   await askAboutReturner(ctx, record, clock, words, nameOf(record.data, known));
 }
 
+/**
+ * A member was erased: their record here is removed with its versions, and so is what else says their
+ * name, the mark and the waiting task of their leaving. Their leave and its ledger stay under the id
+ * alone, until it is decided how long HR has to keep them.
+ */
+export async function onPersonErased(ctx: PluginContext, event: PluginHookEvent): Promise<void> {
+  const personId = field(event.data, "personId");
+  if (personId === null) {
+    return;
+  }
+  for (const record of await listAll(ctx.records(people), {
+    where: { personId },
+    archived: true,
+  })) {
+    await ctx.records(people).remove(record.id);
+  }
+  const ofTheirs = (record: PluginRecord<{ key: string }>) =>
+    record.data.key.split(":")[1] === personId;
+  for (const record of await listAll(ctx.records(marks), { archived: true })) {
+    if (ofTheirs(record)) {
+      await ctx.records(marks).remove(record.id);
+    }
+  }
+  for (const record of await listAll(ctx.records(chores), { archived: true })) {
+    if (ofTheirs(record)) {
+      await ctx.records(chores).remove(record.id);
+    }
+  }
+}
+
 export const hooks = {
   "console:decision.answered": onDecisionAnswered,
   "console:person.deactivated": onPersonDeactivated,
   "console:person.reactivated": onPersonReactivated,
+  "console:person.erased": onPersonErased,
 };

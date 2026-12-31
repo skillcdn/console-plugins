@@ -23,7 +23,8 @@ Two places hold what a person is told, and each is of one thing:
 
 So a kind that is off in the console reaches nobody in a messenger, whatever is chosen here; and a kind that is on there is sent on unless it is turned off here.
 You are told in one messenger, never in both: in the one you have an account in, in Slack where you have both, or at Discord where you chose it.
-A person who chose nothing in the console is told of their agent accounts, the decisions addressed to them and the tasks up for their verdict, with the verdict on their own.
+A person who chose nothing in the console is told of their agent accounts, the decisions addressed to them and the tasks up for their verdict, with the verdict on their own;
+an administrator also of how the workspace stands and who came in.
 
 ## Commands
 
@@ -48,9 +49,12 @@ The kinds are the console's own, by its names:
 `archived` (a task of yours put away),
 `decision` (a decision waits for your answer),
 `answered` (a decision you raised was answered, and at Discord what became of leave you asked for),
-`agent` (an agent account that reports to you stopped, was refused or failed, has not been heard from for half an hour, reached its usage limit, with when that resets and, where its product said, in which window, 5-hour or weekly, or runs again; or it raised a decision for you),
+`agent` (an agent account that reports to you stopped or runs again; one you asked to move needs a hand, or moved; something of one, or of yours, broke, is about to end or is mended, a runner not heard from, a sign-in or a token say; or it raised a decision for you),
 `plugin` (what a plugin has to say to you on the console's front page, an account to link say: its name, and the link to where it is seen to),
-`workspace` (for an administrator: the organization at GitHub or the Google Workspace directory is not read or not connected, so who is in is not checked, or it is read again).
+`added` (you were put in a project),
+`skills` (notes wait on the skills you keep),
+`workspace` (for an administrator: something of the workspace broke, fills up or is mended, a plugin, the directory of who is in or a bound say),
+`joined` (for an administrator: someone came in).
 Beside them, `followed`: the tasks whose bell you turned on yourself in the console, which tell you of everything on them whatever your kinds, and are stopped here by this one word.
 
 ## What to know

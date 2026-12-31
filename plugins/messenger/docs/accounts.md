@@ -1,6 +1,6 @@
 # Accounts
 
-A page of the messenger's design, whose rows are in the [README](../README.md#the-design): people matched to their Slack accounts by email, what the console is told of a match, and who is matched.
+A page of the messenger's design, whose rows are in the [README](../README.md#the-design): people matched to their Slack accounts by email, what the console is told of a match, who is matched, and what is removed of a member who was erased.
 Read it before you change `match`, `people`, the job `match`, the hooks on a person's events, `accounts.ts` or the People page.
 
 ## Match people to their Slack accounts by email
@@ -42,3 +42,12 @@ Who starts it: the messenger role.
 The query `people`: matched in a workspace (each account with its workspace), no email in the console, no account with it in any, not checked yet; narrowed to a workspace.
 
 Tests: "people".
+
+## Remove what is kept of a member who was erased
+
+Who starts it: the console, as an administrator erases a member for good (`console:person.erased`).
+
+What is kept under their id is removed with its versions: their accounts in Slack and at Discord, what they chose, what waits for their day, and a sign-in at Discord left half way.
+The roles their account at Discord was given are taken first, while the link still says which.
+
+Tests: `discord/links.test.ts`, "a member who was erased".

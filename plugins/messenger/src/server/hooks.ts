@@ -11,15 +11,18 @@ import {
   PluginError,
   type PluginHookEvent,
 } from "@skillcdn/console/plugin";
+import { links, preferences, waiting } from "./collections.js";
 import { keepManifest } from "./connection.js";
-import { onPersonGone } from "./discord/links.js";
+import { dropLink, onPersonGone } from "./discord/links.js";
+import { discordLinks, discordProofs, discordStates } from "./discord/records.js";
 import { keepCommands } from "./discord/servers.js";
+import { linkOfPerson } from "./discord/store.js";
 import { HR, refusalCode } from "./integrations/hr/contract.js";
 import { leaveHooks } from "./integrations/hr/thread.js";
 import { onPersonChanged } from "./matching.js";
 import { ownWorkHooks } from "./notices.js";
 import { isUnanswered } from "./slack/api.js";
-import { noteProblem } from "./store.js";
+import { noteProblem, removeAll } from "./store.js";
 
 /**
  * HR came, went or changed: the shortcut in Slack and the command at Discord follow, each written
@@ -54,6 +57,28 @@ async function onPersonLeft(ctx: PluginContext, event: PluginHookEvent): Promise
   await onPersonGone(ctx, event);
 }
 
+/**
+ * A member was erased: what is kept under their id is removed for good, with its versions. The roles
+ * their link at Discord gave are taken first, while the link still says which.
+ */
+async function onPersonErased(ctx: PluginContext, event: PluginHookEvent): Promise<void> {
+  const personId = (event.data as { readonly personId?: unknown } | null)?.personId;
+  if (typeof personId !== "string") {
+    return;
+  }
+  const link = await linkOfPerson(ctx, personId);
+  if (link !== null) {
+    await dropLink(ctx, link);
+  }
+  const where = { personId };
+  await removeAll(ctx, discordLinks, where);
+  await removeAll(ctx, links, where);
+  await removeAll(ctx, preferences, where);
+  await removeAll(ctx, waiting, where);
+  await removeAll(ctx, discordStates, where);
+  await removeAll(ctx, discordProofs, where);
+}
+
 export const hooks: Readonly<Record<string, HookHandler>> = {
   ...leaveHooks,
   ...ownWorkHooks,
@@ -63,4 +88,5 @@ export const hooks: Readonly<Record<string, HookHandler>> = {
   "console:person.email_changed": onPersonChanged,
   "console:person.reactivated": onPersonChanged,
   "console:person.deactivated": onPersonLeft,
+  "console:person.erased": onPersonErased,
 };

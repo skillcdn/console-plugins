@@ -6,7 +6,7 @@ Read it before you change `discord/direct.ts`, `discord/message.ts`, `answers.ts
 
 ## Which messenger tells a member
 
-Part of the rows "Send on to a member what the console told them of", "Send the day's message" and "Tell of an agent account long unheard".
+Part of every row that sends on to a member what the console told them of, and of "Send the day's message".
 
 A member is told in one messenger and never in both ([ADR-0035](../../../docs/adr/messenger.md)):
 

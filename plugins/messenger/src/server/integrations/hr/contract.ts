@@ -14,11 +14,11 @@ import type { HrState } from "../../../shared/contracts.js";
 
 export const HR = "hr";
 /**
- * The versions of HR whose contract this module reads (ADR-0010): 0.11 alone, which is built for
- * console 0.8 as this plugin is. A console of the 0.8 line refuses a plugin built for the line
- * before it, so no HR before 0.11.0 runs beside this module.
+ * The versions of HR whose contract this module reads (ADR-0010): 0.12 alone, which is built for
+ * console 0.9 as this plugin is. A console of the 0.9 line refuses a plugin built for the line
+ * before it, so no HR before 0.12.0 runs beside this module.
  */
-export const HR_VERSIONS = ">=0.11.0 <0.12.0";
+export const HR_VERSIONS = ">=0.12.0 <0.13.0";
 /** The role the messenger asks of HR, to read a request whole for its thread. */
 export const HR_ROLE = "hr";
 export const HR_CAPABILITY = `plugins:${HR}`;

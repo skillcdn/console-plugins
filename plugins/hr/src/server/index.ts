@@ -63,6 +63,7 @@ export {
   hooks,
   onDecisionAnswered,
   onPersonDeactivated,
+  onPersonErased,
   onPersonReactivated,
 } from "./leave/hooks.js";
 export { daily, jobs, runDaily } from "./leave/jobs.js";
