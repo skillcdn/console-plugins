@@ -48,4 +48,4 @@ Breaking: the query `ledger` no longer answers `note`; read `reason`, which has 
 ## What holds it
 
 The release workflow turns the pending changesets into one pull request that bumps the versions and the changelogs and records what each release declares (`pnpm version-packages`); merging it publishes every plugin that moved, through the registry's trusted publishing.
-`pnpm check` holds the versions and the bumps (`scripts/check-versions.mjs`), and what a release keeps against what the one before declared: a name gone with no mark, a `Breaking:` in the wrong release and a `patch` where a `minor` is due are refused, each with what to do (`scripts/surface.mjs`, [ADR-0039](../docs/adr/releases.md)).
+`pnpm check` holds the versions and the bumps (`scripts/check-versions.mjs`), and what a release keeps against what the one before declared: a name gone, or an argument more that must be given, with no mark, a `Breaking:` in the wrong release and a `patch` where a `minor` is due are refused, each with what to do (`scripts/surface.mjs`, [ADR-0039](../docs/adr/releases.md)).

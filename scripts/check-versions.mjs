@@ -140,9 +140,10 @@ for (const name of readdirSync(path.join(root, ".changeset"))) {
     continue;
   }
   for (const match of front[1].matchAll(
-    /^"?(@skillcdn\/console-plugin-[a-z0-9-]+)"?:\s*(major|minor|patch)\s*$/gm,
+    // A name stands bare or in quotes of either kind: YAML reads all three the same.
+    /^(["']?)(@skillcdn\/console-plugin-[a-z0-9-]+)\1\s*:\s*(major|minor|patch)\s*$/gm,
   )) {
-    const [, pkg, bump] = match;
+    const [, , pkg, bump] = match;
     const current = pending.get(pkg);
     if (current === undefined || RANK[bump] > RANK[current.bump]) {
       pending.set(pkg, { bump, file: name });

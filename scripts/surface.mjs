@@ -9,12 +9,15 @@
 //     and by nothing else.
 // The check, part of `pnpm check` after the build:
 //   1. `plugin.txt` says what the code declares; `pnpm surface:write` writes it again.
-//   2. A line of the last release that is gone is said by a pending changeset of the plugin, in a
-//      paragraph or a list item that begins `Breaking:`, `Security:` or `Forced:`.
+//   2. A line of the last release that is gone, or an argument added that must be given to a
+//      command or a query the last release had, is said by a pending changeset of the plugin, in
+//      a paragraph or a list item that begins `Breaking:`, `Security:` or `Forced:`. What the
+//      plugin asks of an administrator, its capabilities, is not held so: asking less is free.
 //   3. `Breaking:` is said only in a `minor`, of a release whose console range begins a later line
 //      than the last release's did, and names the release that announced it: `Announced in 0.13.2.`
 //   4. A `minor` is asked where whoever installs must do something first: the console range
-//      begins later, `dataVersion` is higher, or a capability is asked that was not.
+//      begins later, `dataVersion` is higher, a capability must be consented to that need not
+//      have been, a setting must be filled that need not have been, or a board project is needed.
 // A plugin with no `released.txt` has made no release under the promise yet: 2 to 4 wait for its
 // first. Reads the plugins' folders and the pending changesets; no network.
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -26,19 +29,26 @@ const root = path.resolve(import.meta.dirname, "..");
 const SCOPE = "@skillcdn/console-plugin-";
 /** What begins a paragraph of a changeset that says something was taken away. */
 const TAKES_AWAY = ["Breaking:", "Security:", "Forced:"];
-/** The lines of a record that say what the release needs and not what it offers. */
-const NEEDS = ["console ", "pluginApi ", "dataVersion "];
+/**
+ * The lines of a record that say what the release needs and not what it offers: one of them gone
+ * takes nothing from anybody, and what one more asks of whoever installs is the minor's to say.
+ */
+const NEEDS = ["console ", "pluginApi ", "dataVersion ", "capability ", "board "];
 
 const sorted = (values) => [...new Set(values)].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
 
-/** The lines an argument of a command or a query is recorded as. */
-function argLines(prefix, name, definition) {
+/** The lines an argument of a command or a query is recorded as; `place` is where it stands among those given without a name. */
+function argLines(prefix, name, definition, place) {
   const shape = definition.positional === true ? `<${name}>` : `--${name}`;
   const of = definition.type === "list" ? ` of ${definition.of?.type ?? "text"}` : "";
   const lines = [`${prefix} ${shape} ${definition.type}${of}`];
   // Recorded where it may be left out: an argument that becomes required is a line gone.
   if (definition.optional === true) {
     lines.push(`${prefix} ${shape} optional`);
+  }
+  // Its place where it is given without a name: two that change places are two lines gone.
+  if (definition.positional === true) {
+    lines.push(`${prefix} ${shape} at ${place}`);
   }
   const options = definition.options ?? definition.of?.options ?? [];
   for (const option of options) {
@@ -52,11 +62,18 @@ function operationLines(kind, operations) {
   for (const [name, operation] of Object.entries(operations ?? {})) {
     const prefix = `${kind} ${name}`;
     lines.push(prefix);
+    let place = 0;
     for (const [arg, definition] of Object.entries(operation.args ?? {})) {
-      lines.push(...argLines(prefix, arg, definition));
+      place += definition.positional === true ? 1 : 0;
+      lines.push(...argLines(prefix, arg, definition, place));
     }
-    for (const role of operation.roles ?? []) {
+    const roles = operation.roles ?? [];
+    for (const role of roles) {
       lines.push(`${prefix} for ${role}`);
+    }
+    // One that names no role is anyone's: a role named later narrows it, and is a line gone.
+    if (roles.length === 0) {
+      lines.push(`${prefix} for anyone`);
     }
   }
   return lines;
@@ -83,8 +100,14 @@ export function surfaceOf({ manifest, description, events = [], refusals = [], s
   for (const role of Object.keys(manifest.roles ?? {})) {
     lines.push(role === manifest.defaultRole ? `role ${role} default` : `role ${role}`);
   }
+  if (manifest.board?.needs === "required") {
+    lines.push("board required");
+  }
   for (const setting of manifest.settings ?? []) {
     lines.push(`setting ${setting.key} ${setting.type}`);
+    if (setting.required === true) {
+      lines.push(`setting ${setting.key} required`);
+    }
   }
   for (const page of manifest.pages ?? []) {
     lines.push(`page ${page.key} ${page.level ?? "workspace"}`);
@@ -101,7 +124,10 @@ export function surfaceOf({ manifest, description, events = [], refusals = [], s
     lines.push(`api ${name}`);
   }
   for (const [name, endpoint] of Object.entries(description.endpoints ?? {})) {
-    lines.push(`endpoint ${name} ${endpoint.auth} ${(endpoint.methods ?? []).join(",")}`);
+    lines.push(`endpoint ${name} ${endpoint.auth}`);
+    for (const method of endpoint.methods ?? []) {
+      lines.push(`endpoint ${name} takes ${method}`);
+    }
   }
   for (const collection of description.collections ?? []) {
     lines.push(`collection ${collection.name}`);
@@ -176,24 +202,46 @@ export function releasedVersionOf(text) {
   return /^# What \S+ (\d+\.\d+\.\d+) declared/m.exec(text)?.[1] ?? null;
 }
 
-/** What a pending changeset says of one plugin: its bump, and the marks its paragraphs and list items begin with. */
+/** The bump a changeset's head asks of one package, whose name may stand bare or in quotes of either kind. */
+export function bumpOf(head, name) {
+  return new RegExp(
+    `^(["']?)${name.replace(/[/@.-]/g, "\\$&")}\\1\\s*:\\s*(major|minor|patch)\\s*$`,
+    "m",
+  ).exec(head)?.[2];
+}
+
+/**
+ * What a pending changeset says of one plugin: its bump, and the marks its paragraphs and list
+ * items begin with, each with the whole of its paragraph or item, however many lines it is
+ * written on.
+ */
 export function changesetOf(text, name) {
   const front = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/.exec(text);
   if (front === null) {
     return null;
   }
-  const bump = new RegExp(
-    `^"?${name.replace(/[/@-]/g, "\\$&")}"?:\\s*(major|minor|patch)\\s*$`,
-    "m",
-  ).exec(front[1])?.[1];
+  const bump = bumpOf(front[1], name);
   if (bump === undefined) {
     return null;
   }
-  const marks = [];
+  // A paragraph ends at an empty line, a list item where the next begins.
+  const blocks = [];
+  let open = false;
   for (const line of front[2].split(/\r?\n/)) {
-    const begins = /^(?:\s*[-*]\s+)?([A-Z][a-z]+:)(?:\s|$)/.exec(line)?.[1];
+    if (line.trim().length === 0) {
+      open = false;
+    } else if (!open || /^\s*[-*]\s+/.test(line)) {
+      blocks.push(line.trim());
+      open = true;
+    } else {
+      blocks[blocks.length - 1] += ` ${line.trim()}`;
+    }
+  }
+  const marks = [];
+  for (const block of blocks) {
+    const begins = /^(?:[-*]\s+)?([A-Z][a-z]+:)(?:\s|$)/.exec(block)?.[1];
     if (begins !== undefined) {
-      marks.push({ mark: begins, line: line.trim() });
+      marks.push({ mark: begins, line: block });
     }
   }
   return { bump, marks };
@@ -227,6 +275,7 @@ export function problemsBetween({ name, released, now, changesets }) {
   const problems = [];
   const offered = (lines) => lines.filter((line) => !NEEDS.some((key) => line.startsWith(key)));
   const have = new Set(offered(now));
+  const had = new Set(released);
   const gone = offered(released).filter((line) => !have.has(line));
   const marks = changesets.flatMap((changeset) => changeset.marks);
   const minor = changesets.some((changeset) => changeset.bump === "minor");
@@ -234,6 +283,21 @@ export function problemsBetween({ name, released, now, changesets }) {
   if (gone.length > 0 && !TAKES_AWAY.some(says)) {
     problems.push(
       `${name}: ${gone.length === 1 ? "a line" : `${gone.length} lines`} of the last release ${gone.length === 1 ? "is" : "are"} gone (${gone.slice(0, 5).join("; ")}${gone.length > 5 ? "; ..." : ""}). What a release kept is taken away only as docs/stability.md says, by a changeset of the plugin with a paragraph that begins ${TAKES_AWAY.join(", ")}; something renamed keeps its old name until then.`,
+    );
+  }
+  // An argument more that must be given breaks every call the last release took.
+  const must = now.filter((line) => {
+    const arg = /^((?:command|query) \S+) (<[^>]+>|--\S+) (?!optional$|at \d+$|takes )/.exec(line);
+    return (
+      arg !== null &&
+      had.has(arg[1]) &&
+      !released.some((one) => one.startsWith(`${arg[1]} ${arg[2]} `)) &&
+      !have.has(`${arg[1]} ${arg[2]} optional`)
+    );
+  });
+  if (must.length > 0 && !TAKES_AWAY.some(says)) {
+    problems.push(
+      `${name}: ${must.length === 1 ? "an argument" : `${must.length} arguments`} that must be given ${must.length === 1 ? "is" : "are"} added to what the last release had (${must.slice(0, 5).join("; ")}${must.length > 5 ? "; ..." : ""}). A call that worked would be refused: the argument may be left out, or it is said as something taken away is, by a changeset of the plugin with a paragraph that begins ${TAKES_AWAY.join(", ")}.`,
     );
   }
   const before = lineOf(need(released, "console "));
@@ -260,14 +324,12 @@ export function problemsBetween({ name, released, now, changesets }) {
   const floorAfter = floorOf(need(now, "console "));
   const laterConsole = floorBefore !== null && floorAfter !== null && floorAfter > floorBefore;
   const higherData = Number(need(now, "dataVersion ")) > Number(need(released, "dataVersion "));
-  const asked = new Set(released.filter((line) => line.startsWith("capability ")));
+  // One the plugin could go without counts too: where it was left off, the plugin now waits.
   const anew = now.filter(
-    (line) =>
-      line.startsWith("capability ") &&
-      !line.endsWith(" optional") &&
-      !asked.has(line) &&
-      !asked.has(`${line} optional`),
+    (line) => line.startsWith("capability ") && !line.endsWith(" optional") && !had.has(line),
   );
+  const filled = now.filter((line) => /^setting \S+ required$/.test(line) && !had.has(line));
+  const board = now.includes("board required") && !had.has("board required");
   const why = [
     ...(laterConsole ? [`it needs a later console (${need(now, "console ")})`] : []),
     ...(higherData ? ["it raises dataVersion, so it cannot be taken back but by the backup"] : []),
@@ -276,6 +338,12 @@ export function problemsBetween({ name, released, now, changesets }) {
           `it asks ${anew.map((line) => line.slice("capability ".length)).join(", ")} anew, which waits for an administrator's consent`,
         ]
       : []),
+    ...(filled.length > 0
+      ? [
+          `the setting ${filled.map((line) => line.split(" ")[1]).join(", ")} must be filled, which it need not have been`,
+        ]
+      : []),
+    ...(board ? ["it needs a board project, which it did not"] : []),
   ];
   if (why.length > 0 && !minor) {
     problems.push(

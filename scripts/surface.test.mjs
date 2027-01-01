@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  bumpOf,
   changesetOf,
   eventsOf,
   fileOf,
@@ -24,7 +25,11 @@ const manifest = {
   optionalCapabilities: ["outbound:example.com"],
   roles: { member: {}, keeper: {} },
   defaultRole: "member",
-  settings: [{ key: "token", type: "secret" }],
+  board: { needs: "required" },
+  settings: [
+    { key: "token", type: "secret" },
+    { key: "approver", type: "person", required: true },
+  ],
   pages: [{ key: "overview" }, { key: "board", level: "project" }],
   widgets: [{ key: "today" }],
   notices: [{ key: "broken" }],
@@ -40,6 +45,13 @@ const description = {
         tags: { type: "list", of: { type: "text" }, optional: true },
       },
       roles: ["keeper"],
+    },
+    move: {
+      args: {
+        from: { type: "day", positional: true },
+        quiet: { type: "boolean", optional: true },
+        to: { type: "day", positional: true, optional: true },
+      },
     },
   },
   queries: { latest: { args: {}, roles: ["member", "keeper"] } },
@@ -70,13 +82,20 @@ test("writes what the release needs first, then every name it offers, sorted", (
     "capability outbound:example.com optional",
     "role member default",
     "role keeper",
+    "board required",
     "setting token secret",
+    "setting approver person",
+    "setting approver required",
     "page overview workspace",
     "page board project",
     "widget today",
     "notice broken",
     "command send",
     "command send <to> person",
+    "command send <to> at 1",
+    "command move <from> at 1",
+    "command move <to> at 2",
+    "command move for anyone",
     "command send --note text",
     "command send --note optional",
     "command send --kind enum",
@@ -87,7 +106,8 @@ test("writes what the release needs first, then every name it offers, sorted", (
     "query latest",
     "query latest for member",
     "api latest",
-    "endpoint hook webhook POST",
+    "endpoint hook webhook",
+    "endpoint hook takes POST",
     "collection notes",
     "collection notes read by keeper",
     "collection notes read by member, one's own",
@@ -105,6 +125,9 @@ test("an argument that may be left out says so, so that one that becomes require
   assert.ok(lines.includes("command send --note optional"));
   assert.ok(!lines.includes("command send --kind optional"));
   assert.ok(!lines.includes("command send <to> optional"));
+  assert.ok(!lines.includes("command send for anyone"));
+  assert.ok(!lines.includes("setting token required"));
+  assert.ok(!lines.includes("command move --quiet at 1"));
 });
 
 test("reads the codes a bundle refuses with, whatever the build called the class", () => {
@@ -164,6 +187,32 @@ test("reads a changeset's bump for the plugin, and the marks its paragraphs and 
   assert.equal(changesetOf("no front matter", NAME), null);
 });
 
+test("reads a mark with the whole of its paragraph or its list item, however many lines it is written on", () => {
+  const read = changeset(
+    "minor",
+    "Breaking: `old` is gone.\nUse `new`.\nAnnounced in 0.20.1.",
+    "- Forced: the service ended `v1`,\n  so `sync` calls `v2`.\n- A line of its own.",
+  );
+  assert.deepEqual(read.marks, [
+    { mark: "Breaking:", line: "Breaking: `old` is gone. Use `new`. Announced in 0.20.1." },
+    { mark: "Forced:", line: "- Forced: the service ended `v1`, so `sync` calls `v2`." },
+  ]);
+});
+
+test("reads a package's bump whether its name stands bare or in quotes of either kind, and no other package's", () => {
+  for (const head of [
+    `"${NAME}": minor`,
+    `'${NAME}': minor`,
+    `${NAME}: minor`,
+    `${NAME} :  minor`,
+  ]) {
+    assert.equal(bumpOf(head, NAME), "minor", head);
+  }
+  assert.equal(bumpOf(`"${NAME}-more": minor`, NAME), undefined);
+  assert.equal(bumpOf(`"${NAME}': minor`, NAME), undefined);
+  assert.equal(bumpOf(`'@skillcdn/console-plugin-sample': major`, NAME), "major");
+});
+
 test("knows which line of the console a range begins on", () => {
   assert.equal(lineOf(">=0.9.0 <0.10.0") < lineOf(">=0.10.0 <0.11.0"), true);
   assert.equal(lineOf(">=0.9.0 <0.10.0"), lineOf(">=0.9.4 <0.10.0"));
@@ -208,6 +257,92 @@ test("an argument that becomes required, and a reader a collection loses, are li
     const problems = problemsBetween({ name: NAME, released: record(), now, changesets: [] });
     assert.equal(problems.length, 1, line);
   }
+});
+
+test("two arguments given without a name that change places, and a role named for what anyone could call, are lines gone", () => {
+  const swapped = record().map((line) =>
+    line === "command move <from> at 1"
+      ? "command move <from> at 2"
+      : line === "command move <to> at 2"
+        ? "command move <to> at 1"
+        : line,
+  );
+  const narrowed = record().map((line) =>
+    line === "command move for anyone" ? "command move for keeper" : line,
+  );
+  for (const [now, gone] of [
+    [
+      swapped,
+      /2 lines of the last release are gone \(command move <from> at 1; command move <to> at 2\)/,
+    ],
+    [narrowed, /command move for anyone/],
+  ]) {
+    const problems = problemsBetween({ name: NAME, released: record(), now, changesets: [] });
+    assert.equal(problems.length, 1);
+    assert.match(problems[0], gone);
+  }
+  // A role more for what already named some lets more people call it: an addition.
+  const widened = [...record(), "command send for member"];
+  assert.deepEqual(
+    problemsBetween({ name: NAME, released: record(), now: widened, changesets: [] }),
+    [],
+  );
+});
+
+test("an argument more that must be given to what the last release had is taken for something gone", () => {
+  const must = [
+    ...record(),
+    "command send --reason text",
+    "query latest <day> day",
+    "query latest <day> at 1",
+  ];
+  const problems = problemsBetween({ name: NAME, released: record(), now: must, changesets: [] });
+  assert.equal(problems.length, 1);
+  assert.match(
+    problems[0],
+    /2 arguments that must be given are added .*command send --reason text; query latest <day> day/,
+  );
+  assert.deepEqual(
+    problemsBetween({
+      name: NAME,
+      released: record(),
+      now: must,
+      changesets: [changeset("patch", "Security: `send` asks a reason.")],
+    }),
+    [],
+  );
+  // One that may be left out, a word more that one takes, and any argument of a new command are additions.
+  const free = [
+    ...record(),
+    "command send --reason text",
+    "command send --reason optional",
+    "command send --kind takes quiet",
+    "command fresh",
+    "command fresh <to> person",
+    "command fresh <to> at 1",
+    "command fresh for anyone",
+  ];
+  assert.deepEqual(
+    problemsBetween({ name: NAME, released: record(), now: free, changesets: [] }),
+    [],
+  );
+});
+
+test("asking less of an administrator is free, and an endpoint takes a method more", () => {
+  const dropped = record().filter((line) => line !== "capability people:read");
+  const loosened = record().map((line) =>
+    line === "capability people:read" ? "capability people:read optional" : line,
+  );
+  const without = record().filter((line) => line !== "board required");
+  const more = [...record(), "endpoint hook takes GET"];
+  for (const now of [dropped, loosened, without, more]) {
+    assert.deepEqual(problemsBetween({ name: NAME, released: record(), now, changesets: [] }), []);
+  }
+  const fewer = record().filter((line) => line !== "endpoint hook takes POST");
+  assert.equal(
+    problemsBetween({ name: NAME, released: record(), now: fewer, changesets: [] }).length,
+    1,
+  );
 });
 
 test("takes what is gone for the security of whoever runs it, or because a service forced it, in any release", () => {
@@ -275,23 +410,33 @@ test("asks a minor where whoever installs must do something first", () => {
   );
   const higher = record().map((line) => (line.startsWith("dataVersion ") ? "dataVersion 3" : line));
   const asks = [...record(), "capability files"];
-  for (const [now, why] of [
+  const must = record().map((line) =>
+    line === "capability outbound:example.com optional" ? "capability outbound:example.com" : line,
+  );
+  const fills = [...record(), "setting region text", "setting region required"];
+  const filled = [...record(), "setting token required"];
+  const base = record().filter((line) => line !== "board required");
+  for (const [now, why, released = record()] of [
     [later, /needs a later console/],
     [higher, /raises dataVersion/],
     [asks, /asks files anew/],
+    [must, /asks outbound:example\.com anew/],
+    [fills, /the setting region must be filled/],
+    [filled, /the setting token must be filled/],
+    [record(), /needs a board project/, base],
   ]) {
     const inAPatch = problemsBetween({
       name: NAME,
-      released: record(),
+      released,
       now,
       changesets: [changeset("patch", "A change.")],
     });
-    assert.equal(inAPatch.length, 1);
+    assert.equal(inAPatch.length, 1, String(why));
     assert.match(inAPatch[0], why);
     assert.deepEqual(
       problemsBetween({
         name: NAME,
-        released: record(),
+        released,
         now,
         changesets: [changeset("minor", "A change.")],
       }),
@@ -300,8 +445,8 @@ test("asks a minor where whoever installs must do something first", () => {
   }
 });
 
-test("a capability asked as optional, or one that was optional and is asked still, is no reason for a minor", () => {
-  const optional = [...record(), "capability files optional"];
+test("a capability the plugin can go without, and a setting that may be left unset, are no reason for a minor", () => {
+  const optional = [...record(), "capability files optional", "setting region text"];
   assert.deepEqual(
     problemsBetween({ name: NAME, released: record(), now: optional, changesets: [] }),
     [],

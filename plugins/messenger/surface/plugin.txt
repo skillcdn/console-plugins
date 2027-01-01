@@ -70,6 +70,7 @@ command discord-server --leave boolean
 command discord-server --leave optional
 command discord-server --member-role optional
 command discord-server --member-role text
+command discord-server <server> at 1
 command discord-server <server> text
 command discord-server for messenger
 command discord-unlink
@@ -145,6 +146,7 @@ command route --open boolean
 command route --open optional
 command route --workspace optional
 command route --workspace text
+command route <channel> at 1
 command route <channel> text
 command route for messenger
 command slack-connect
@@ -186,15 +188,21 @@ command slack-workspace --default boolean
 command slack-workspace --default optional
 command slack-workspace --remove list of project
 command slack-workspace --remove optional
+command slack-workspace <team> at 1
 command slack-workspace <team> text
 command slack-workspace for messenger
 command unroute
+command unroute <id> at 1
 command unroute <id> record
 command unroute for messenger
-endpoint discord webhook POST
-endpoint discord-oauth person GET
-endpoint slack webhook POST
-endpoint slack-oauth webhook GET
+endpoint discord takes POST
+endpoint discord webhook
+endpoint discord-oauth person
+endpoint discord-oauth takes GET
+endpoint slack takes POST
+endpoint slack webhook
+endpoint slack-oauth takes GET
+endpoint slack-oauth webhook
 notice disconnected
 notice discord-account
 notice discord-bot
@@ -222,6 +230,7 @@ query channels for messenger
 query discord-account
 query discord-account for member
 query discord-choices
+query discord-choices <server> at 1
 query discord-choices <server> text
 query discord-choices for messenger
 query discord-people
@@ -233,6 +242,7 @@ query discord-status for messenger
 query notices
 query notices for member
 query project-notices
+query project-notices <key> at 1
 query project-notices <key> project
 query project-notices for member
 query routes

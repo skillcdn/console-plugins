@@ -10,6 +10,7 @@ collection greetings read by greeter
 command greet
 command greet --text optional
 command greet --text text
+command greet <to> at 1
 command greet <to> text
 command greet for greeter
 event greeted

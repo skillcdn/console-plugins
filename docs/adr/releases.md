@@ -16,7 +16,8 @@ Spec: [stability.md](../stability.md), "What is covered", "Changing something co
 ## ADR-0039: What a plugin declares is written down beside it, and a release is held to the record of the one before
 
 `plugins/<key>/surface/plugin.txt` holds a line for every name a plugin declares, printed by `scripts/surface.mjs` from its manifest and its built server module; `pnpm check` fails where the record and the code differ, and `pnpm surface:write` writes it again.
-The step that versions a release, `pnpm version-packages`, copies it to `surface/released.txt`, and from then on a line of the last release that is gone is refused unless a pending changeset of the plugin says so behind its mark, as is a mark or a bump the record shows to be the wrong one.
+The step that versions a release, `pnpm version-packages`, copies it to `surface/released.txt`, and from then on a line of the last release that is gone, or an argument more that must be given, is refused unless a pending changeset of the plugin says so behind its mark, as is a mark or a bump the record shows to be the wrong one;
+what a plugin asks of an administrator is held by the bump alone: asking less takes nothing away.
 A plugin with no `released.txt` is held to nothing yet, and the example never has one.
 Why: a promise nobody checks is kept until the first change that renames an argument in passing; a file a plugin and a line a name read in a diff, and need no console running.
 Rejected: a test in each plugin, the same code copied into every plugin and the example, where one script reads them all alike; the whole description as JSON, which changes with every word a command says of itself and hides a name gone among them;
