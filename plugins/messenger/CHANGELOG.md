@@ -1,5 +1,12 @@
 # @skillcdn/console-plugin-messenger
 
+## 0.20.1
+
+### Patch Changes
+
+- [`4fc94b6`](https://github.com/skillcdn/console-plugins/commit/4fc94b6665e965ffeef4b5aeafeb81966a5154f7) Thanks [@samo-lucid](https://github.com/samo-lucid)! - Where Discord or HR's api is not turned on for the messenger, the Connection page and `discord-status` name what an administrator turns on as the console's settings page does, "Requests to discord.com" and "Plugin hr", with the code a command takes beside it.
+  The guide to setting Discord up says that each workspace has a Discord application of its own.
+
 ## 0.20.0
 
 ### Minor Changes

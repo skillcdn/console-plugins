@@ -1,4 +1,4 @@
-# What @skillcdn/console-plugin-messenger 0.20.0 declared, the last release: what the next keeps (docs/stability.md).
+# What @skillcdn/console-plugin-messenger 0.20.1 declared, the last release: what the next keeps (docs/stability.md).
 # Written by `pnpm version-packages` and by nothing else.
 console >=0.9.0 <0.10.0
 pluginApi 1
