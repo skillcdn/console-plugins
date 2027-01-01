@@ -207,7 +207,7 @@ describe("the command", () => {
 
   it.each([
     ["HR is off", { absent: true }, "Discord에서 휴가를 신청할 수 없습니다"],
-    ["HR is of another line", { version: "9.0.0" }, "Discord에서 휴가를 신청할 수 없습니다"],
+    ["HR is before the one read", { version: "0.11.4" }, "Discord에서 휴가를 신청할 수 없습니다"],
     ["HR keeps no leave for them", { enrolled: false }, "휴가 대상으로 등록되어 있지 않아"],
   ])("says why nothing can be asked for where %s, and offers no kind", async (_what, hr, said) => {
     const { ctx } = await ready(hr);

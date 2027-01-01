@@ -947,7 +947,7 @@ describe("status", () => {
     expect(report.hr).toEqual({
       state: "on",
       version: "0.12.0",
-      range: ">=0.12.0 <0.13.0",
+      range: ">=0.12.0",
       granted: ["hr"],
       asked: ["hr"],
     });
@@ -1001,12 +1001,15 @@ describe("status", () => {
     expect(((await status.run(off.ctx, {})) as StatusReport).hr.state).toBe("off");
     const waits = setup({ hr: fakeHr({ absent: "plugin.needs_consent" }) });
     expect(((await status.run(waits.ctx, {})) as StatusReport).hr.state).toBe("off");
-    // HR 0.12 is the line built for console 0.9, as the messenger is: no other runs beside it.
+    // HR 0.12.0 is the first built for console 0.9, as the messenger is, and its contract only
+    // grows from there: every HR after it is read, and what is no version at all is none of them.
     for (const [version, state] of [
       ["0.11.4", "outside"],
       ["0.12.0", "on"],
       ["0.12.4", "on"],
-      ["0.13.0", "outside"],
+      ["0.13.0", "on"],
+      ["1.2.0", "on"],
+      ["latest", "outside"],
     ] as const) {
       const made = setup({ hr: fakeHr({ version }) });
       expect(((await status.run(made.ctx, {})) as StatusReport).hr).toMatchObject({

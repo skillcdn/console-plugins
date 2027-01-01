@@ -734,8 +734,8 @@ describe("what stands in the way", () => {
     expect(slack.calls).toHaveLength(0);
   });
 
-  it.each(["0.11.4", "0.13.0"])(
-    "leaves a version of HR it was not written for alone: %s",
+  it.each(["0.11.4", "0.9.12", "not a version"])(
+    "leaves an HR before the one it was written for alone, and what is no version: %s",
     async (version) => {
       const { ctx, slack, hr } = setup({ hr: fakeHr({ version, views: { [REQUEST]: view({}) } }) });
       await connected(ctx);
@@ -751,8 +751,8 @@ describe("what stands in the way", () => {
     },
   );
 
-  it.each(["0.12.0", "0.12.4"])(
-    "reads HR %s, of the line built for console 0.9",
+  it.each(["0.12.0", "0.12.4", "0.13.0", "1.2.0"])(
+    "reads HR %s: the one it was written for and every one after it",
     async (version) => {
       const slack = fakeSlack();
       const { ctx } = setup({

@@ -16,4 +16,6 @@ What the console tells a member of its own accord is no longer dropped without a
 - **Notes that wait on the skills are said once.** The message read "Notes wait on the skills you keep: Notes on the skills". It now says the first alone, and the way to them is named as the console names their page, "Skill notes".
 - **Activity says where nothing could be said.** Where the console told someone of an event that carries no notice, no name or no project's name, the line reads skipped, "The console told someone of it, and it says nothing the messenger can send on."
 
+A later HR is read too. 0.19.0 read HR 0.12 alone and left every other version alone, so the next minor of HR would have turned leave off in the messenger until the messenger was released again. It now reads HR from 0.12.0 on, since HR's contract only grows while both are built for the same line of the console.
+
 Nothing is upgraded and nothing new is asked of an administrator.
