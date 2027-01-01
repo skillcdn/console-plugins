@@ -156,6 +156,7 @@ Connection sets Discord up in four steps, one open at a time as Slack's are, fol
 ## Setting Discord up
 
 1. At Discord's developer portal someone makes an application for the organization, turns Public Bot off on its Bot page, and resets the bot's token and the client secret (OAuth2) to read them.
+   Each workspace has one of its own, since an application sends what is pressed to one address: the last that `discord-connect` gave it.
 2. An administrator of the console turns `outbound:discord.com` on, and `people:accounts` where agent accounts are to be told who wrote, and pastes the two secrets on the plugin's settings page or with `console plugin messenger secret discordBotToken` and `console plugin messenger secret discordClientSecret`, typed unseen, never through an agent.
 3. Whoever holds `messenger` runs `discord-connect`, then follows `discord-status`: the address to add to the redirects on the application's OAuth2 page, and the Interactions Endpoint URL where Discord did not take it from the plugin.
 4. Someone who manages the Discord server opens the link `discord-status` gives and adds the bot; an administrator of the console accepts the server.

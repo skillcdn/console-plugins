@@ -133,7 +133,7 @@ export interface DiscordWords {
 
 const EN: DiscordWords = {
   refused: {
-    off: "Discord is off for the messenger: an administrator turns outbound:discord.com on, on the console's settings page for this plugin.",
+    off: 'Discord is off for the messenger: an administrator turns "Requests to discord.com" (outbound:discord.com) on, on the console\'s settings page for this plugin.',
     wait: (seconds) => `Discord asks to wait ${seconds} seconds: try again then.`,
     noBotToken:
       "No bot token is set: an administrator pastes the Discord application's bot token on the console's settings page for this plugin first.",
@@ -260,7 +260,7 @@ const EN: DiscordWords = {
   },
   next: {
     off: () =>
-      "Discord is off: an administrator turns outbound:discord.com on for this plugin to use it.",
+      'Discord is off: to use it, an administrator turns "Requests to discord.com" (outbound:discord.com) on, on the plugin\'s settings page.',
     address: () => "The console needs a public https address before Discord can reach it.",
     bot_token: () =>
       "Make an application at Discord's developer portal, with a bot that is not public; an administrator then pastes its bot token on the plugin's settings page.",
@@ -332,7 +332,7 @@ const EN: DiscordWords = {
 
 const KO: DiscordWords = {
   refused: {
-    off: "메신저에서 Discord가 비활성 상태입니다. 관리자가 콘솔의 이 플러그인 설정 페이지에서 outbound:discord.com을 활성화해야 합니다.",
+    off: '메신저에서 Discord가 비활성 상태입니다. 관리자가 콘솔의 이 플러그인 설정 페이지에서 "discord.com으로 요청"(outbound:discord.com)을 활성화해야 합니다.',
     wait: (seconds) => `Discord가 ${seconds}초 기다리라고 합니다. 그 뒤에 다시 시도하세요.`,
     noBotToken:
       "봇 토큰이 없습니다. 관리자가 콘솔의 이 플러그인 설정 페이지에 Discord 애플리케이션의 봇 토큰을 먼저 붙여 넣어야 합니다.",
@@ -460,7 +460,7 @@ const KO: DiscordWords = {
   },
   next: {
     off: () =>
-      "Discord가 비활성 상태입니다. 사용하려면 관리자가 이 플러그인의 outbound:discord.com을 활성화하세요.",
+      'Discord가 비활성 상태입니다. 사용하려면 관리자가 플러그인 설정 페이지에서 "discord.com으로 요청"(outbound:discord.com)을 활성화하세요.',
     address: () => "Discord가 닿으려면 콘솔에 https 공개 주소가 있어야 합니다.",
     bot_token: () =>
       "Discord 개발자 포털에서 애플리케이션을 만들고 봇을 비공개로 둔 뒤, 관리자가 플러그인 설정 페이지에 봇 토큰을 붙여 넣으세요.",

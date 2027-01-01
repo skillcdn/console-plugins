@@ -8,6 +8,7 @@ import type { TestContext } from "@skillcdn/console/plugin/testing";
 import { describe, expect, it } from "vitest";
 import { keep } from "../index.js";
 import {
+  applicationWith,
   BOSS,
   CONSOLE,
   DISCORD_AGENT_BOT,
@@ -34,6 +35,7 @@ import {
   type SetupOptions,
 } from "../test-fakes.js";
 import { route } from "./api.js";
+import { discordStatusOf } from "./app.js";
 import { keepDiscord, ROLE_CALLS_AN_HOUR } from "./keep.js";
 
 const setup = (options: SetupOptions = {}) =>
@@ -102,6 +104,19 @@ describe("what the hour brings to Discord", () => {
     const calls = accounts.calls.length;
     await keepDiscord(ctx);
     expect(accounts.calls.slice(calls)).toEqual([`list ${GUILD}`]);
+  });
+
+  it("says the address is to be set where another workspace took it, and takes it back from nobody", async () => {
+    const elsewhere = "https://other.example/api/v1/plugins/messenger/x/discord";
+    const { ctx, discord } = setup({
+      discord: fakeDiscord(applicationWith({ interactions_endpoint_url: elsewhere })),
+    });
+    await discordMade(ctx);
+    expect(appOf(ctx)).toMatchObject({ endpointSet: true });
+    await keepDiscord(ctx);
+    expect(appOf(ctx)).toMatchObject({ endpointSet: false });
+    expect((await discordStatusOf(ctx)).next).toBe("endpoint");
+    expect(discord.of("PATCH /applications/@me")).toHaveLength(0);
   });
 
   it("says a server's accounts within the hour of the capability being turned on", async () => {

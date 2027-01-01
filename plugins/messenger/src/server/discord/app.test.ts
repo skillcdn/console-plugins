@@ -255,6 +255,22 @@ describe("discord-status", () => {
     expect(made.discord.calls).toHaveLength(0);
   });
 
+  // The console's settings page names a capability in words and shows its code nowhere.
+  it.each([
+    ["en", KEEPER, '"Requests to discord.com" (outbound:discord.com)'],
+    ["ko", KEEPER_KO, '"discord.com으로 요청"(outbound:discord.com)'],
+  ] as const)(
+    "names what to turn on as the settings page does (%s)",
+    async (_language, caller, name) => {
+      const made = plain({ caller });
+      expect(((await discordStatus.run(made.ctx, {})) as DiscordStatus).text).toContain(name);
+      await expect(discordConnect.run(made.ctx, {})).rejects.toMatchObject({
+        code: "discord_off",
+        message: expect.stringContaining(name),
+      });
+    },
+  );
+
   it.each([null, "http://127.0.0.1:11199", "https://10.0.0.8"])(
     "says the address first, on a console Discord cannot reach (%s)",
     async (url) => {

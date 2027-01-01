@@ -45,9 +45,10 @@ An id is Discord's own number, 17 to 20 digits: `discord-status` lists the serve
 `discord-status` says which step is next, as `next` and in a line of the caller's language as `text`, and `ready` once they are done: read it first, and again after each step.
 
 1. **Turned on.**
-   Discord is off until an administrator of the console turns `outbound:discord.com` on among the plugin's optional capabilities, and `people:accounts` where agent accounts are to be told who wrote to them.
+   Discord is off until an administrator of the console turns `outbound:discord.com` on among the plugin's optional capabilities ("Requests to discord.com" on its settings page), and `people:accounts` where agent accounts are to be told who wrote to them.
 2. **The application.**
    Discord makes no application for a plugin: a person makes one at discord.com/developers for the organization, and on its Bot page turns Public Bot off, so that only they add it to a server.
+   Each workspace has an application of its own: one application sends what is pressed to one address, the last that `discord-connect` gave it.
 3. **Two secrets.**
    An administrator of the console pastes the bot's token (Bot page, Reset Token) as `discordBotToken` and the client secret (OAuth2 page) as `discordClientSecret`, on the plugin's settings page or at their own terminal with `console plugin messenger secret discordBotToken` and `console plugin messenger secret discordClientSecret`, which take the value typed unseen.
    A token never goes on a command line, through `echo`, or through the agent: the agent says which command to run and waits.

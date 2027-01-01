@@ -55,6 +55,15 @@ describe("a sentence of the module's on a page", () => {
   });
 });
 
+describe("a capability an administrator is asked to turn on", () => {
+  it("is named as the console's settings page names it, with its code beside it", () => {
+    expect(wordsFor("en").connection.hrHint.no_capability).toContain('"Plugin hr" (plugins:hr)');
+    expect(wordsFor("ko").connection.hrHint.no_capability).toContain(
+      '"플러그인 hr 호출"(plugins:hr)',
+    );
+  });
+});
+
 describe("a delivery's note of a step asked", () => {
   it.each([
     ["thread", "The conversation is begun and the step asked."],

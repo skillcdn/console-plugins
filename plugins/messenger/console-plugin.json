@@ -92,8 +92,8 @@
         "ko": "Discord 연결"
       },
       "description": {
-        "en": "With outbound:discord.com on: paste the bot token and the client secret of the application made at Discord's developer portal; the plugin reads the rest.",
-        "ko": "outbound:discord.com을 활성화한 뒤, Discord 개발자 포털에서 만든 애플리케이션의 봇 토큰과 클라이언트 시크릿을 붙여 넣으세요. 나머지는 플러그인이 읽습니다."
+        "en": "With \"Requests to discord.com\" on: paste the bot token and the client secret of the application made at Discord's developer portal; the plugin reads the rest.",
+        "ko": "\"discord.com으로 요청\"을 활성화한 뒤, Discord 개발자 포털에서 만든 애플리케이션의 봇 토큰과 클라이언트 시크릿을 붙여 넣으세요. 나머지는 플러그인이 읽습니다."
       }
     }
   ],

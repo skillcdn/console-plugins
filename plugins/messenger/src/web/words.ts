@@ -516,7 +516,7 @@ const EN: Words = {
       on: "Leave is requested and cancelled from Slack with the shortcut, and each request's thread follows HR's events.",
       off: "HR is not enabled, so the shortcut is not in the app and no thread is begun.",
       no_capability:
-        "HR's api is not turned on for the messenger: an administrator turns on plugins:hr on the plugin's settings page.",
+        "HR's api is not turned on for the messenger: an administrator turns \"Plugin hr\" (plugins:hr) on, on the plugin's settings page.",
       outside:
         "This version of HR is not one the messenger was written for, so it leaves HR alone.",
     },
@@ -1066,7 +1066,7 @@ const KO: Words = {
       on: "Slack에서 단축키로 휴가를 신청하고 취소하며, 신청마다 HR의 알림을 따라 스레드가 이어집니다.",
       off: "HR이 활성화되어 있지 않아 단축키가 앱에 없고 스레드도 만들지 않습니다.",
       no_capability:
-        "메신저에 HR의 api가 활성화되어 있지 않습니다. 관리자가 플러그인 설정 페이지에서 plugins:hr을 활성화해야 합니다.",
+        '메신저에 HR의 api가 활성화되어 있지 않습니다. 관리자가 플러그인 설정 페이지에서 "플러그인 hr 호출"(plugins:hr)을 활성화해야 합니다.',
       outside: "메신저가 읽도록 만들어진 HR 버전이 아니라 HR을 건드리지 않습니다.",
     },
     hrVersion: (version, from) => `HR ${version} · 메신저는 HR ${from}부터 지원합니다`,
