@@ -980,7 +980,7 @@ const KOREAN: ServerWords = {
     `${asSubject(who)} ${day}에 콘솔에서 다시 활성화되었습니다. 휴가는 퇴직 이후 꺼진 채입니다. 다시 재직 중이라면 \`console plugin hr enroll ${login} --leave on --hired-on <날짜>\`로 켜고, 근속을 어느 날부터 세는지 정하세요.`,
   boardTaskTitle: (who) => `${who}의 결재 요청이 지정된 사람에게 닿지 못했습니다`,
   boardTaskBody: (who, names) =>
-    `콘솔이 ${who}의 결재 요청을 ${names}에게 보내지 못했습니다. 콘솔을 떠난 사람일 수 있습니다. 이번 요청은 그 위 사람에게 넘어갔습니다. 결재선이나 콘솔 구성원 페이지의 매니저를 다시 정하세요.`,
+    `콘솔이 ${who}의 결재 요청을 ${names}에게 보내지 못했습니다. 콘솔을 떠난 사람일 수 있습니다. 이번 요청은 그 위 사람에게 넘어갔습니다. 결재선이나 콘솔 사람들 페이지의 매니저를 다시 정하세요.`,
   noReason: "(사유 없음)",
   removedMember: "삭제된 구성원",
   hiddenFields: {

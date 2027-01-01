@@ -58,6 +58,40 @@ const RULES_AT_MOST = 20;
 type Who = StepSource | "people";
 const WHO: readonly Who[] = [...STEP_SOURCES, "people"];
 
+/** Whom a line may ask by name, and how it says whomever it asks, by their id. */
+interface LinePeople {
+  readonly choices: readonly PersonBrief[];
+  readonly label: (id: string) => string;
+}
+
+/**
+ * The people of a line: those active in the console to choose among, and a name for whoever the
+ * line asks already. Someone deactivated since stays in it until HR takes them out, and so does
+ * someone erased: they are named and said to be so, since a request no longer waits for them. An
+ * id that nothing names, in a workspace past one page of people, stands by its beginning.
+ */
+export function linePeople(
+  config: Pick<ConfigReport, "people">,
+  report: Pick<PeopleReport, "people">,
+  words: Words,
+): LinePeople {
+  const rows = new Map(report.people.map((row) => [row.person.id, row]));
+  const named = new Map(config.people.map((person) => [person.id, person]));
+  return {
+    choices: report.people.filter((row) => row.status === "active").map((row) => row.person),
+    label: (id) => {
+      const row = rows.get(id);
+      const person = row?.person ?? named.get(id);
+      // HR answers an id it can say nothing of with the id in the login's place.
+      if (person === undefined || person.login === id) {
+        return id.slice(0, 8);
+      }
+      const name = personLabel(person);
+      return row?.status === "deactivated" ? words.personDeactivated(name) : name;
+    },
+  };
+}
+
 /** The manager a step asks: each step of a manager goes one higher than the one before it. */
 function managerLabel(above: number, words: Words): string {
   return words.managerLevels[above] ?? words.managerAbove;
@@ -72,21 +106,13 @@ function asksSeveral(step: ApprovalStep): boolean {
   return step.sources.length + step.people.length > 1 || step.sources.some((s) => s !== "manager");
 }
 
-function stepText(
-  step: ApprovalStep,
-  above: number,
-  people: readonly PersonBrief[],
-  view: SetupView,
-): string {
+function stepText(step: ApprovalStep, above: number, people: LinePeople, view: SetupView): string {
   const { words } = view;
   const names = [
     ...STEP_SOURCES.filter((source) => step.sources.includes(source)).map((source) =>
       source === "manager" ? managerLabel(above, words) : words.source[source],
     ),
-    ...step.people.map((id) => {
-      const person = people.find((candidate) => candidate.id === id);
-      return person === undefined ? id.slice(0, 8) : personLabel(person);
-    }),
+    ...step.people.map(people.label),
   ].join(", ");
   if (!asksSeveral(step)) {
     return names;
@@ -94,11 +120,7 @@ function stepText(
   return step.mode === "all" ? words.stepAll(names) : words.stepAny(names);
 }
 
-function lineText(
-  steps: readonly ApprovalStep[],
-  people: readonly PersonBrief[],
-  view: SetupView,
-): string {
+function lineText(steps: readonly ApprovalStep[], people: LinePeople, view: SetupView): string {
   if (steps.length === 0) {
     return view.words.lineNobody;
   }
@@ -128,7 +150,7 @@ interface LineMoves {
 
 function stepEditor(
   step: ApprovalStep,
-  people: readonly PersonBrief[],
+  people: LinePeople,
   view: SetupView,
   line: LineMoves,
 ): StepEditor {
@@ -138,7 +160,7 @@ function stepEditor(
     [...step.sources, ...(step.people.length > 0 ? (["people"] as const) : [])],
     words.stepWho,
   );
-  const named = peoplePicker(people, step.people, words);
+  const named = peoplePicker(people.choices, step.people, people.label, words);
   const mode = pills<StepMode>(optionsOf(STEP_MODES, words.stepMode), step.mode, words.stepSeveral);
   const value = (): ApprovalStep => {
     const chosen = who.value();
@@ -213,7 +235,7 @@ function flowEnd(text: string, stop: string): HTMLElement {
 /** The line as it is walked, from the request to the approval, its steps in between. */
 function lineEditor(
   steps: readonly ApprovalStep[],
-  people: readonly PersonBrief[],
+  people: LinePeople,
   view: SetupView,
 ): Control<ApprovalStep[]> {
   const { words } = view;
@@ -318,7 +340,7 @@ function ruleWhen(
 
 function ruleForm(
   rule: ApprovalRule | null,
-  people: readonly PersonBrief[],
+  people: LinePeople,
   kinds: readonly LeaveType[],
   teams: readonly TeamBrief[],
   view: SetupView,
@@ -409,7 +431,7 @@ export async function approvalTab(body: HTMLElement, view: SetupView): Promise<v
   const gapBox = stack();
   const status = statusLine();
   let rules: ApprovalRule[] = [];
-  let people: PersonBrief[] = [];
+  let people: LinePeople = { choices: [], label: (id) => id };
   let kinds: LeaveType[] = [];
   let teams: readonly TeamBrief[] = [];
 
@@ -505,7 +527,7 @@ export async function approvalTab(body: HTMLElement, view: SetupView): Promise<v
       if (!fresh()) {
         return;
       }
-      people = report.people.filter((row) => row.status === "active").map((row) => row.person);
+      people = linePeople(config, report, words);
       kinds = [...typeList];
       teams = config.teams;
       rules = [...config.config.rules];

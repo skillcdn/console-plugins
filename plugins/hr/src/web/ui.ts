@@ -331,24 +331,24 @@ export function optionCards<K extends string>(
   };
 }
 
-/** The people chosen as chips, with one choice to add another. */
+/**
+ * The people chosen as chips, with one choice to add another. `label` says whoever is chosen, who
+ * need not be among the candidates: someone chosen before may be out since.
+ */
 export function peoplePicker(
   candidates: readonly PersonBrief[],
   initial: readonly string[],
+  label: (id: string) => string,
   words: Words,
   atMost = 10,
 ): Control<string[]> {
   const node = el("div", "sc-chips");
   const chosen = [...initial];
   const handlers: (() => void)[] = [];
-  const byId = new Map(candidates.map((person) => [person.id, person]));
   const draw = () => {
     const chips = chosen.map((id) => {
-      const person = byId.get(id);
       const chip = el("span", "sc-chip");
-      chip.append(
-        el("span", "sc-chip-label", person === undefined ? id.slice(0, 8) : personLabel(person)),
-      );
+      chip.append(el("span", "sc-chip-label", label(id)));
       const remove = el("button", "sc-chip-remove", "×");
       remove.type = "button";
       remove.setAttribute("aria-label", words.remove);

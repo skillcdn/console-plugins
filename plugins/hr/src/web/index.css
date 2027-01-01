@@ -1349,6 +1349,7 @@
 .pl-hr-flow {
   --pl-hr-stop: 1.75rem;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   width: 100%;
   max-width: 52rem;
   margin: var(--sc-space-2) 0 0;
@@ -1421,6 +1422,7 @@
 
 .pl-hr-flow-card {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--sc-space-3);
   padding: var(--sc-space-4);
   border: var(--sc-border);
@@ -1432,15 +1434,19 @@
   display: none;
 }
 
+/* Who a step asks beside what moves it, and above it where a phone has no room for both: the names
+   of several people are long, and a word of one is not broken to fit beside three buttons. */
 .pl-hr-flow-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
   gap: var(--sc-space-2);
 }
 
 .pl-hr-flow-title {
+  flex: 1 1 8rem;
   min-width: 0;
+  overflow-wrap: anywhere;
   margin: 0;
   font-size: var(--sc-text-md);
   font-weight: var(--sc-weight-bold);
@@ -1454,6 +1460,7 @@
   display: flex;
   flex: none;
   align-items: center;
+  margin-inline-start: auto;
 }
 
 .pl-hr-rule {

@@ -12,6 +12,7 @@ The pages `overview`, `announcements`, `leave`, `calendar`, `approvals`, `people
 Menu group `people`; pages `overview`, `announcements`, `leave` and `calendar` (members, wide), `approvals` and `people` (managers and HR, wide) and `setup` (HR, wide); widgets `announcements` (small, medium, large, wide), `balance` (small, medium, large), `today` (small, medium, large, wide) and `approvals` (small, medium, large; managers and HR), which a person arranges on the front page.
 
 Tests: the package as a console reads it: `console-plugin check` passes.
+`src/web/pages/setup-approval.test.ts`: whom a line offers, and how it names whoever it asks already.
 
 ## How a page and a widget are laid out
 
@@ -29,6 +30,8 @@ The server module decides everything: a page shows what the queries answer, and 
 ## The Setup page
 
 The Setup page draws a line as it is walked, from the request to the approval, each step saying in words who it asks, so that a second step of `manager` reads as the manager's manager.
+A step that names people offers those active in the console, and says whoever it names already by their name: someone deactivated since is said to be so, and someone erased reads "A removed member", since both stay in the line until HR takes them out.
+An id HR can say nothing of, past one page of people, stands by its beginning.
 
 Beside the settings of who sees what, it says where each reaches beyond the calendar: where anyone may read it, as a messenger's channel, leave is told only when who is out is shown to everyone, and where the kind is not shown, another plugin that tells of leave says only that a person is out.
 HR changes them there, not whoever keeps the messenger ([ADR-0020](../../../docs/adr/messenger-messages.md)).
