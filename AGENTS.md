@@ -2,11 +2,11 @@
 
 The working agreement for this repository, for agents and people alike: Codex reads this file directly, Claude Code through `CLAUDE.md`. Keep it short and true: when a rule here turns out to be wrong or stale, fix it in the same change.
 
-It holds what every session needs, within a bound `pnpm check` keeps (ADR-0022); its last section says what else to read, and when.
+It holds what every session needs, within a bound `pnpm check` keeps (ADR-0022); its last section says what else to read and when.
 
 ## Project
 
-The reference plugins of the SkillCDN Console: each an area of an organization's work (HR, CRM, finance) as one npm package a deployment installs and an administrator turns on, worked by agents through `console plugin <key>` and seen by people in the console's tabs, under the console's rule that people decide and agents work. One directory and one package per plugin under `plugins/`, published as `@skillcdn/console-plugin-<key>`. In beta, on console 0.9: [docs/roadmap.md](docs/roadmap.md) says what exists by area, what is in progress and what is next, and [project.md](docs/agreement/project.md) the rest of the project and the map of the repository.
+The reference plugins of the SkillCDN Console: each an area of an organization's work (HR, CRM, finance) as one npm package a deployment installs and an administrator turns on, worked by agents through `console plugin <key>` and seen by people in the console's tabs, under the console's rule that people decide and agents work. One directory and one package per plugin under `plugins/`, published as `@skillcdn/console-plugin-<key>`. In beta, on console 0.9: [docs/roadmap.md](docs/roadmap.md) says what exists, what is in progress and what is next, and [project.md](docs/agreement/project.md) the rest and the map of the repository.
 
 ## Non-negotiables
 
@@ -45,7 +45,7 @@ Run everything from the repository root through pnpm. Do not use `npm`, `npx` or
 
 - `pnpm check` passes.
 - New behaviour has tests: one per row of the design, what it does and what it refuses, hostile input included, and every door to new data tried as someone who may not read it; a bug fix starts with a failing regression test.
-- A change to a published plugin carries a changeset, written for whoever installs it; a change to the shape of its records raises `dataVersion` with an entry in `upgrades` in the same change; nothing a release keeps goes but as [stability.md](docs/stability.md) says.
+- A change to a published plugin carries a changeset, written for whoever installs it; a change to the shape of its records raises `dataVersion` with an entry in `upgrades` in the same change; what a release keeps goes as [stability.md](docs/stability.md) says.
 - Docs are updated per [docs/agreement/docs.md](docs/agreement/docs.md), in the same change.
 - No secrets, no operations details, no business logic (rules 1, 6, 8).
 - The change is safe to release on its own: `main` is always releasable and every push may publish.
@@ -66,7 +66,6 @@ Run everything from the repository root through pnpm. Do not use `npm`, `npx` or
 | write code or a test, or add a dependency | [code.md](docs/agreement/code.md) |
 | change behaviour, a skill, records or the repository's shape, or write a document | [docs.md](docs/agreement/docs.md): what changes with it, and how one is written |
 | run a command other than `pnpm check` | [commands.md](docs/agreement/commands.md) |
-| rename or remove what a plugin declares | [stability.md](docs/stability.md) |
 | write a changeset, release, or work beside another agent | [sharing-main.md](docs/agreement/sharing-main.md) |
 | begin in a fresh checkout, or change the shape of the repository | [project.md](docs/agreement/project.md) |
 | give up on a tool that fails here | [gotchas.md](docs/agreement/gotchas.md), and add what you learn the hard way |

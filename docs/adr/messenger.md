@@ -15,6 +15,17 @@ a messenger in each plugin, an adapter and a secret for each; the console as the
 Spec: [messenger's records.md](../../plugins/messenger/docs/records.md), "Capabilities" and "What goes through each door, and why"; [delivery.md](../../plugins/messenger/docs/delivery.md), "A delivery is at least once"; [rules.md](../agreement/rules.md), "5.
 One area of work, one plugin"; [conventions.md](../guide/conventions.md), "Naming" and "Between plugins".
 
+## ADR-0043: A command or a query of one messenger carries that messenger's name
+
+What the messenger offers for one messenger alone is named after it: `slack-connect`, `slack-status`, `slack-people`, as `discord-connect`, `discord-status` and `discord-people` are.
+What serves every messenger has no such name: `route`, `unroute`, `routes`, `channels`, `notify`, `notices`, `activity`.
+A messenger added later takes its own prefix and renames nothing.
+The eight that were Slack's from the first release took theirs in 0.20.0, the release the plugin keeps what it declares from (ADR-0038).
+Why: one plugin carries every messenger (ADR-0008), so a bare `connect` or `status` no longer says which it serves, and an agent reading the list of commands could not tell Slack's from everyone's; the endpoints were `slack` and `discord` already.
+Rejected: Slack's left bare as the first messenger, which reads as the plugin's own and makes the next messenger the odd one again; one command for all with an argument that names the messenger, where the two take different arguments and steps;
+the old names kept beside the new for a line of the console, which the promise asks only from the release that begins it; the pages and the collections renamed too, which are addresses people kept and records that would have to move.
+Spec: [messenger's connection.md](../../plugins/messenger/docs/connection.md), "Connect Slack"; [messenger's README](../../plugins/messenger/README.md), "The design".
+
 ## ADR-0011: A request from a messenger is answered within the request alone, and events bring what others read
 
 Within a request from a messenger, a shortcut, a form submitted or a button pressed, the messenger verifies the signature first and then answers the request and nothing else.

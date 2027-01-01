@@ -14,6 +14,7 @@ which win where this page differs) and of the skill that writes one ([building-a
   The key's rules and the reserved words are the contract's.
 - The package is `@skillcdn/console-plugin-<key>` ([ADR-0002](../adr/repository.md)), MIT, an ES module, with `repository.directory` naming `plugins/<key>`.
 - Collections, commands, queries, events, roles and pages are named as the contract spells a key, settings as it spells a setting (`daysPerYear`); a command is a verb or a noun an agent would type after `console plugin <key>`, and never one of the words the command keeps for itself.
+  Where a plugin serves several services of one kind, what is one service's alone carries its name first (`slack-connect`, `discord-connect`) and what serves them all has none (`route`), so that the next service renames nothing ([ADR-0043](../adr/messenger.md)).
 
 ## The design
 

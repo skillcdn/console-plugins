@@ -25,6 +25,7 @@ The console's record routes answer them to an administrator, and a member's own 
   (the thing, who did it, by name and by the console's id, the states, the fields, what was said, which of the console's own notices it is, with its sentence and its link's word, why a task is ready again where the console ended its run and for how many hours that went unheard), by which the day's message puts a thing's lines together, optional so that a line kept by 0.4 is read as it is;
   theirs and read by them alone; indexed by person and time, no history, forgotten after 3 days.
 - `silences` and `limits`: what a version before kept of agent accounts unheard and at their usage limit; nothing reads or writes them, and what is left is forgotten a day after its last change.
+  Both go with the release for console 0.10, announced in 0.20.0 ([what a release keeps](../../../docs/stability.md#changing-something-covered)).
 - `asked`: a message that asks a decision, sent at once, until the decision is answered: the decision, the person it asks, the workspace, the conversation and the moment, and the copies of the pictures it shows, by the decision's file and Slack's id, ten at most;
   indexed by decision and person, no history, forgotten 90 days after it was written.
 
