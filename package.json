@@ -5,7 +5,7 @@
   "description": "The reference plugins of the SkillCDN Console, one npm package each, and a proposed shape for a repository that holds several.",
   "license": "MIT",
   "type": "module",
-  "packageManager": "pnpm@12.4.2",
+  "packageManager": "pnpm@12.10.1",
   "engines": {
     "node": ">=24",
     "pnpm": ">=12.4.0"
