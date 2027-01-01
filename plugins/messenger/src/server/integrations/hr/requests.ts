@@ -340,7 +340,7 @@ export function cancellationSaid(ctx: PluginContext, answer: unknown, language: 
   }
   return asked.length === 0
     ? words.askedNobody
-    : words.asked(asked.map((person) => nameOfPerson(person)).join(", "));
+    : words.asked(asked.map((person) => nameOfPerson(person, language)).join(", "));
 }
 
 export type CancelAnswer =

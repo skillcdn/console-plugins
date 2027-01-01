@@ -469,7 +469,10 @@ function build(
     [w.hrRole, badge(granted ? w.hrGranted : w.hrNotGranted, granted ? "success" : "warning")],
   ];
   if (hr.version !== null) {
-    hrParts.push(el("p", "sc-muted small", w.hrVersion(hr.version, hr.range)));
+    // The range is a floor, which a person reads as the version it begins with.
+    hrParts.push(
+      el("p", "sc-muted small", w.hrVersion(hr.version, hr.range.replace(/^>=\s*/, ""))),
+    );
   }
   hrParts.push(factsPlain(hrFacts));
   if (!granted || hr.state === "no_capability") {

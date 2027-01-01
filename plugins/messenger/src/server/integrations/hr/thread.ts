@@ -123,7 +123,11 @@ interface Telling {
   readonly fallbackLanguage: Language;
 }
 
-function nameOf(person: HrPerson): string {
+/** A person's name, else their login; someone the console erased by the word for one in the message's language. */
+function nameOf(person: HrPerson, language: string): string {
+  if (person.erased === true) {
+    return serverWords(language).removedMember;
+  }
   return person.name !== null && person.name.trim().length > 0 ? person.name : person.login;
 }
 
@@ -139,32 +143,46 @@ interface Said {
  * conversation or the channel; else by name. An agent account has no account read here, the
  * console waking it itself, so it is named and never mentioned.
  */
-function named(telling: Telling, person: HrPerson, teamId: string | null): string {
+function named(
+  telling: Telling,
+  language: string,
+  person: HrPerson,
+  teamId: string | null,
+): string {
   const account = accountIn(telling.links, person.id, teamId);
-  return account === undefined ? safe(clean(nameOf(person), 200)) : mention(account.data.memberId);
+  return account === undefined
+    ? safe(clean(nameOf(person, language), 200))
+    : mention(account.data.memberId);
 }
 
 /** A sentence about a person, said in a workspace. */
 function saying(
   telling: Telling,
+  language: string,
   person: HrPerson,
   teamId: string | null,
   sentence: (name: string) => string,
 ): Said {
   return {
-    markup: sentence(named(telling, person, teamId)),
-    text: sentence(clean(nameOf(person), 200)),
+    markup: sentence(named(telling, language, person, teamId)),
+    text: sentence(clean(nameOf(person, language), 200)),
   };
 }
 
-/** A sentence about who decided, said in a workspace; with no name where HR names nobody. */
+/**
+ * A sentence about who decided, said in a workspace; with no name where HR names nobody, or someone
+ * erased since: what was decided is what the reader is told, and nobody is left to ask about it.
+ */
 function sayingWho(
   telling: Telling,
+  language: string,
   person: HrPerson | null,
   teamId: string | null,
   sentence: (name: string | null) => string,
 ): Said {
-  return person === null ? plainly(sentence(null)) : saying(telling, person, teamId, sentence);
+  return person === null || person.erased === true
+    ? plainly(sentence(null))
+    : saying(telling, language, person, teamId, sentence);
 }
 
 /** A sentence that names nobody. */
@@ -248,7 +266,7 @@ function requestBlocks(
   const request = telling.view.request;
   const title = asPerson
     ? plainly(words.thread.title)
-    : saying(telling, telling.view.person, teamId, words.thread.requestedBy);
+    : saying(telling, language, telling.view.person, teamId, words.thread.requestedBy);
   const what = `${safe(kindNameOf(telling, language))} · ${safe(spanText(telling, language))} · ${safe(daysOf(request.days, language))}`;
   const lines = [`*${title.markup}*`, what];
   const reason = paragraph(request.reason, 2000);
@@ -258,7 +276,7 @@ function requestBlocks(
   const body = lines.join("\n");
   const notes: string[] = [];
   if (telling.view.recordedBy !== null) {
-    notes.push(words.thread.recordedBy(named(telling, telling.view.recordedBy, teamId)));
+    notes.push(words.thread.recordedBy(named(telling, language, telling.view.recordedBy, teamId)));
   }
   if (request.late) {
     notes.push(words.thread.late);
@@ -425,10 +443,10 @@ function requestLines(
   const reason = paragraph(view.request.reason, 2000);
   return {
     markup: [
-      `*${words.thread.about(named(telling, view.person, teamId), safe(span))}*`,
+      `*${words.thread.about(named(telling, language, view.person, teamId), safe(span))}*`,
       ...(reason.length > 0 ? [`*${words.thread.reason}*: ${safe(reason)}`] : []),
     ],
-    text: words.thread.about(clean(nameOf(view.person), 200), span),
+    text: words.thread.about(clean(nameOf(view.person, language), 200), span),
   };
 }
 
@@ -479,7 +497,7 @@ async function askStep(
   // said, mentioned where they have an account in its workspace and asked directly besides.
   const whom = inConversation.length > 0 ? inConversation : asked;
   const who = whom
-    .map((person) => named(telling, person, teamId))
+    .map((person) => named(telling, language, person, teamId))
     .join(inConversation.length > 0 ? " " : ", ");
   const sentence = (names: string) =>
     asked.length === 0
@@ -488,12 +506,12 @@ async function askStep(
         ? words.thread.askCancel(names)
         : words.thread.ask(names);
   const ask = sentence(who);
-  const askText = sentence(whom.map((person) => clean(nameOf(person), 200)).join(", "));
+  const askText = sentence(whom.map((person) => clean(nameOf(person, language), 200)).join(", "));
   const notes = [
     ...(outside.length > 0
       ? [
           words.thread.notInSlack(
-            outside.map((person) => safe(clean(nameOf(person), 200))).join(", "),
+            outside.map((person) => safe(clean(nameOf(person, language), 200))).join(", "),
           ),
         ]
       : []),
@@ -707,8 +725,12 @@ function channelLine(
         }
       : {
           // Mentioned in the channel, which tells them their leave was told there.
-          markup: outLine(telling, data.language, named(telling, person, data.teamId)),
-          text: words.channel.theirs(clean(nameOf(person), 200), span, kind),
+          markup: outLine(
+            telling,
+            data.language,
+            named(telling, data.language, person, data.teamId),
+          ),
+          text: words.channel.theirs(clean(nameOf(person, data.language), 200), span, kind),
         };
   const blocks: Block[] = [section(struck ? strike(said.markup) : said.markup)];
   if (struck) {
@@ -832,6 +854,7 @@ async function tell(telling: Telling, event: LeaveEvent): Promise<string> {
         (language, teamId) =>
           sayingWho(
             telling,
+            language,
             lastApprover(view),
             teamId,
             serverWords(language).thread.closedApproved,
@@ -853,7 +876,7 @@ async function tell(telling: Telling, event: LeaveEvent): Promise<string> {
       if (found !== null) {
         const by = view.decidedBy ?? lastApprover(view);
         thread = await closeSteps(telling, thread, (language, teamId) =>
-          sayingWho(telling, by, teamId, serverWords(language).thread.closedApproved),
+          sayingWho(telling, language, by, teamId, serverWords(language).thread.closedApproved),
         );
         await sayInThread(
           telling,
@@ -882,6 +905,7 @@ async function tell(telling: Telling, event: LeaveEvent): Promise<string> {
       const closed = await closeSteps(telling, thread, (language, teamId) =>
         sayingWho(
           telling,
+          language,
           view.decidedBy,
           teamId,
           event === "leave-rejected"
@@ -895,6 +919,7 @@ async function tell(telling: Telling, event: LeaveEvent): Promise<string> {
         closed,
         sayingWho(
           telling,
+          thread.data.language,
           view.decidedBy,
           closed.data.teamId,
           event === "leave-rejected" ? words.rejected : words.returned,
@@ -1048,7 +1073,11 @@ async function tellPerson(telling: Telling, event: LeaveEvent): Promise<boolean>
   return tellOfLeave(ctx, {
     personId: view.person.id,
     outcome,
-    by: by === null ? null : { id: by.id, name: clean(nameOf(by), 200) },
+    // Someone erased is no one to name, in whichever language it is read.
+    by:
+      by === null || by.erased === true
+        ? null
+        : { id: by.id, name: clean(nameOf(by, telling.fallbackLanguage), 200) },
     note: outcome === "rejected" || outcome === "returned" ? view.request.note : null,
     titleIn: (language) => `${kindNameOf(telling, language)}, ${spanText(telling, language)}`,
   });
@@ -1160,7 +1189,8 @@ export async function onLeaveEvent(ctx: PluginContext, event: PluginHookEvent): 
         ctx,
         await toldInSlack(
           ctx,
-          people.map((person) => person.id),
+          // Someone erased has no account to be told in, though theirs may be kept a moment longer.
+          people.filter((person) => person.erased !== true).map((person) => person.id),
         ),
       ),
       consoleUrl: workspace.url,

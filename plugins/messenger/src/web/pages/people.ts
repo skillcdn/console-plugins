@@ -35,13 +35,31 @@ import {
 } from "../ui.js";
 import type { Words } from "../words.js";
 
-const STATES: readonly MatchState[] = ["no_email", "no_account", "not_checked", "matched"];
+/** The states of whoever has no account, each with what mends it; then the one of who has. */
+const UNMATCHED = ["no_email", "no_account", "not_checked"] as const;
+const STATES: readonly MatchState[] = [...UNMATCHED, "matched"];
 const TONES: Readonly<Record<MatchState, Tone>> = {
   matched: "success",
   no_email: "warning",
   no_account: "neutral",
   not_checked: "neutral",
 };
+
+/** What each state in the list means for whoever has no account, where someone stands in it. */
+function hintsOf(
+  report: PeopleReport,
+  chosen: MatchState | "all",
+  words: Words,
+): HTMLParagraphElement[] {
+  const w = words.people;
+  return UNMATCHED.filter(
+    (state) => report.counts[state] > 0 && (chosen === "all" || chosen === state),
+  ).map((state) => {
+    const line = muted("");
+    line.append(badge(w.states[state], TONES[state]), ` ${w.stateHints[state]}`);
+    return line;
+  });
+}
 
 /**
  * Who is asked to link at Discord and has not, by name, people before agent accounts: whom whoever
@@ -178,9 +196,9 @@ export async function renderPeople(
         workspace.teamName ?? workspace.teamId,
       ]),
     );
-    const accounts = (slack: PeopleReport["people"][number]["slack"]): Node => {
+    const accounts = (slack: PeopleReport["people"][number]["slack"]): HTMLElement => {
       if (report.workspaces.length <= 1) {
-        return document.createTextNode(slack.map((account) => account.name).join(", "));
+        return el("span", "", slack.map((account) => account.name).join(", "));
       }
       const list = el("span", "accounts");
       for (const account of slack) {
@@ -190,18 +208,24 @@ export async function renderPeople(
       }
       return list;
     };
-    const rows = report.people.map((match) =>
-      row([
+    // A person, and beside them their account or the word for why they have none. What that word
+    // means, and what mends it, is one sentence for everyone of a state: said once over the table,
+    // which a phone then shows whole.
+    const rows = report.people.map((match) => {
+      const state = badge(w.states[match.state], TONES[match.state]);
+      return row([
         who(frame, match.person),
-        badge(w.states[match.state], TONES[match.state]),
-        match.slack.length === 0 ? muted(w.stateHints[match.state]) : accounts(match.slack),
-      ]),
-    );
+        match.slack.length === 0 ? state : beside(state, accounts(match.slack)),
+      ]);
+    });
+    const list = el("div", "matches");
+    list.append(table([w.person, w.account], rows));
     parts.push(
       panelWith(
         null,
         [filter.node, lastMatched],
-        rows.length === 0 ? empty(w.nobody) : table([w.person, w.state, w.account], rows),
+        ...hintsOf(report, chosen, words),
+        rows.length === 0 ? empty(w.nobody) : list,
         ...(report.total > report.people.length
           ? [muted(w.more(String(report.people.length), String(report.total)))]
           : []),

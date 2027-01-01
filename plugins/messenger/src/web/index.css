@@ -503,6 +503,17 @@
   border-bottom: 0;
 }
 
+/* Who is matched to which account: two columns, half the room to each, which a phone holds without
+   scrolling. */
+.pl-messenger-matches {
+  min-width: 0;
+}
+
+.pl-messenger-matches .pl-messenger-table {
+  min-width: 0;
+  table-layout: fixed;
+}
+
 .pl-messenger-when {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;

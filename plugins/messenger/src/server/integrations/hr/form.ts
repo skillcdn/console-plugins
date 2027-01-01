@@ -15,6 +15,7 @@ import type { StateValues } from "../../slack/payloads.js";
 import { type ServerWords, serverWords } from "../../words.js";
 import {
   type BalanceReport,
+  type HrPerson,
   type LeaveKind,
   MY_LEAVE,
   nameIn,
@@ -284,7 +285,7 @@ export function cancellingOf(
   if (request.cancellable === false || request.cancellation === null) {
     return { may: false, said: words.cannot };
   }
-  const deciders = (request.cancelDeciders ?? []).map(nameOfPerson);
+  const deciders = (request.cancelDeciders ?? []).map((person) => nameOfPerson(person, language));
   return {
     may: true,
     said:
@@ -354,10 +355,11 @@ export function cancelledView(language: string, said: string, metadata: CancelMe
   };
 }
 
-export function nameOfPerson(person: {
-  readonly login: string;
-  readonly name: string | null;
-}): string {
+/** A person's name, else their login; someone the console erased by the reader's word for one. */
+export function nameOfPerson(person: HrPerson, language: string): string {
+  if (person.erased === true) {
+    return serverWords(language).removedMember;
+  }
   return clean(person.name !== null && person.name.length > 0 ? person.name : person.login, 80);
 }
 

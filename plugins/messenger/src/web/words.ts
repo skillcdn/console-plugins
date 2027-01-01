@@ -125,7 +125,8 @@ export interface Words {
     readonly hr: string;
     readonly hrState: Readonly<Record<HrState, string>>;
     readonly hrHint: Readonly<Record<HrState, string>>;
-    readonly hrVersion: (version: string, range: string) => string;
+    /** Which HR is on, and from which one on the messenger reads it. */
+    readonly hrVersion: (version: string, from: string) => string;
     readonly hrRole: string;
     readonly hrGranted: string;
     readonly hrNotGranted: string;
@@ -244,7 +245,8 @@ export interface Words {
     readonly matchedAt: (when: string) => string;
     readonly neverMatched: string;
     readonly states: Readonly<Record<MatchState, string>>;
-    readonly stateHints: Readonly<Record<MatchState, string>>;
+    /** What a state means for whoever has no account in Slack, and what mends it: of all of them, not of one. */
+    readonly stateHints: Readonly<Record<Exclude<MatchState, "matched">, string>>;
     readonly all: string;
     readonly person: string;
     readonly state: string;
@@ -518,7 +520,7 @@ const EN: Words = {
       outside:
         "This version of HR is not one the messenger was written for, so it leaves HR alone.",
     },
-    hrVersion: (version, range) => `HR ${version}; the messenger reads ${range}`,
+    hrVersion: (version, from) => `HR ${version}; the messenger reads HR from ${from} on`,
     hrRole: "Role asked of HR",
     hrGranted: "Granted",
     hrNotGranted: "Not granted",
@@ -692,7 +694,6 @@ const EN: Words = {
       not_checked: "Not checked",
     },
     stateHints: {
-      matched: "Messages about them carry their name; they may use the shortcut and the buttons.",
       no_email:
         "The console knows no address for them: an administrator writes it on the console's People page.",
       no_account: "No member of any workspace the app is in has their address.",
@@ -1068,7 +1069,7 @@ const KO: Words = {
         "메신저에 HR의 api가 활성화되어 있지 않습니다. 관리자가 플러그인 설정 페이지에서 plugins:hr을 활성화해야 합니다.",
       outside: "메신저가 읽도록 만들어진 HR 버전이 아니라 HR을 건드리지 않습니다.",
     },
-    hrVersion: (version, range) => `HR ${version}, 메신저가 읽는 범위 ${range}`,
+    hrVersion: (version, from) => `HR ${version} · 메신저는 HR ${from}부터 지원합니다`,
     hrRole: "HR에 요청한 역할",
     hrGranted: "부여됨",
     hrNotGranted: "부여되지 않음",
@@ -1242,9 +1243,8 @@ const KO: Words = {
       not_checked: "확인 전",
     },
     stateHints: {
-      matched: "이 사람에 관한 메시지에 이름이 실리고, 단축키와 버튼을 쓸 수 있습니다.",
-      no_email: "콘솔에 이메일이 없습니다. 관리자가 콘솔의 사람 페이지에서 적어야 합니다.",
-      no_account: "앱이 설치된 어느 워크스페이스에도 이 이메일을 쓰는 멤버가 없습니다.",
+      no_email: "콘솔에 이메일이 없습니다. 관리자가 콘솔의 사람들 페이지에서 적어야 합니다.",
+      no_account: "앱이 설치된 어느 워크스페이스에도 이메일이 같은 멤버가 없습니다.",
       not_checked: "다음 맞추기에서 확인합니다.",
     },
     all: "모두",

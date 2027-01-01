@@ -40,6 +40,7 @@ Tests: `accounts.test.ts`.
 Who starts it: the messenger role.
 
 The query `slack-people`: matched in a workspace (each account with its workspace), no email in the console, no account with it in any, not checked yet; narrowed to a workspace.
+The page says what each state means for whoever has no account, and what mends it, once over the list and only where someone stands in it, so that a row is a person beside their account or the word for why they have none, and a phone shows it whole.
 
 Tests: "people".
 

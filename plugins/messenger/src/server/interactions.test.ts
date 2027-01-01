@@ -640,6 +640,11 @@ describe("one's upcoming leave, and its cancellation", () => {
         }),
         [leaveId(2)]: own(leaveId(2), "2026-11-20"),
         [leaveId(3)]: own(leaveId(3), "2026-11-25", { cancellable: false, cancellation: null }),
+        [leaveId(4)]: own(leaveId(4), "2026-11-27", {
+          cancellation: "decision",
+          // Someone the console erased, as HR answers one.
+          cancelDeciders: [{ id: "erased-1", login: "removed member", name: null, erased: true }],
+        }),
       },
     });
     const { ctx, slack } = await ready({ hr });
@@ -664,8 +669,12 @@ describe("one's upcoming leave, and its cancellation", () => {
     expect(viewOf(slack.of("views.push")[1]).blocks[1]?.elements?.[0]?.text).toBe(
       "바로 취소됩니다.",
     );
+    await send(ctx, cancelPress(leaveId(4)));
+    expect(viewOf(slack.of("views.push")[2]).blocks[1]?.elements?.[0]?.text).toBe(
+      "삭제된 구성원 님의 결재를 거쳐 취소됩니다.",
+    );
     await send(ctx, cancelPress(leaveId(3)));
-    const cannot = viewOf(slack.of("views.push")[2]);
+    const cannot = viewOf(slack.of("views.push")[3]);
     expect(cannot.blocks[1]?.elements?.[0]?.text).toBe("이 휴가는 지금 취소할 수 없습니다.");
     expect(cannot.submit).toBeUndefined();
     expect(blockOf(cannot, "reason")).toBeUndefined();

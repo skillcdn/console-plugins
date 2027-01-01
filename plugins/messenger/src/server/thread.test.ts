@@ -47,10 +47,12 @@ function view(overrides: {
   readonly typeShown?: boolean;
   /** Whether HR's calendar shows the leave to everyone; yes unless said, and `absent` left out. */
   readonly shownToAll?: boolean | "absent";
+  /** Whose leave; Minsu's unless said. */
+  readonly person?: { id: string; login: string; name: string | null };
 }) {
   return {
     id: REQUEST,
-    person: brief(MINSU),
+    person: overrides.person ?? brief(MINSU),
     request: {
       type: "annual",
       from: "2026-11-20",
@@ -208,6 +210,61 @@ describe("a request", () => {
     const other = await ready({ [REQUEST]: view({ recordedBy: brief(HANA) }) });
     await onLeaveEvent(other.hook, event("leave-requested"));
     expect(blocksOf(other.slack.of("chat.postMessage")[0])).toContain("Park Hana 님이 대신 등록");
+  });
+});
+
+describe("a member the console erased", () => {
+  /** As HR answers one, from 0.12.1 on: by no name, and by a stand-in for a login in no language. */
+  const erased = (person: { readonly id: string }) => ({
+    id: person.id,
+    login: "removed member",
+    name: null,
+    erased: true,
+  });
+
+  it("is named in the message's language, and neither mentioned, invited nor spoken for though their account is kept still", async () => {
+    for (const [language, asks, recorded] of [
+      ["ko", "삭제된 구성원 님의 휴가 신청", "삭제된 구성원 님이 대신 등록"],
+      ["en", "a removed member requests leave", "Recorded by a removed member"],
+    ] as const) {
+      const jihye = { ...JIHYE, language };
+      const { hook, slack } = await ready(
+        { [REQUEST]: view({ person: erased(MINSU), recordedBy: erased(HANA) }) },
+        { language, people: [jihye, HANA], workspaceLanguage: language },
+      );
+      await onLeaveEvent(hook, event("leave-requested"));
+      const said = slack
+        .of("chat.postMessage")
+        .map((call) => `${blocksOf(call)} ${call.params.text}`)
+        .join("\n");
+      expect(said).toContain(asks);
+      expect(said).toContain(recorded);
+      expect(said).not.toContain("U0MINSU01");
+      expect(slack.of("conversations.open")[0]?.params.users).toBe("U0JIHYE01");
+      expect(slack.of("chat.postMessage")[0]?.params.username).toBeUndefined();
+      expect(said.replaceAll("a removed member", "")).not.toContain("removed member");
+    }
+  });
+
+  it("is left out of who decided: the step says what was decided, and the thread too", async () => {
+    const views: Record<string, unknown> = { [REQUEST]: view({}) };
+    const { hook, slack } = await ready(views);
+    await onLeaveEvent(hook, event("leave-requested"));
+    views[REQUEST] = view({
+      state: "rejected",
+      decisionId: null,
+      asked: [],
+      decidedBy: erased(JIHYE),
+    });
+    await onLeaveEvent(hook, event("leave-rejected"));
+    const closed = slack.of("chat.update").map(blocksOf).join("\n");
+    expect(closed).toContain("반려됨");
+    const said = slack.of("chat.postMessage").map(blocksOf).join("\n");
+    expect(said).toContain("반려되었습니다.");
+    for (const text of [closed, said]) {
+      expect(text).not.toContain("removed member");
+      expect(text).not.toContain("삭제된 구성원");
+    }
   });
 });
 

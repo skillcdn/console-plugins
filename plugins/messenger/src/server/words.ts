@@ -201,6 +201,8 @@ export interface ServerWords {
     readonly theirs: (name: string, span: string, kind: string | null) => string;
     readonly cancelled: string;
   };
+  /** Whom a sentence names where the console erased the member it would name, as HR says it too. */
+  readonly removedMember: string;
   readonly days: (count: string) => string;
   readonly parts: Readonly<Record<PartWord, string>>;
   readonly decisions: string;
@@ -560,6 +562,7 @@ const EN: ServerWords = {
     theirs: (name, span, kind) => `${name} is on leave ${span}${inBrackets(kind)}`,
     cancelled: "Cancelled",
   },
+  removedMember: "a removed member",
   days: (count) => (count === "1" ? "1 day" : `${count} days`),
   parts: {
     none: "Whole day",
@@ -942,6 +945,7 @@ const KO: ServerWords = {
     theirs: (name, span, kind) => `${name} 님 휴가: ${span}${inBrackets(kind)}`,
     cancelled: "취소됨",
   },
+  removedMember: "삭제된 구성원",
   days: (count) => `${count}일`,
   parts: {
     none: "종일",

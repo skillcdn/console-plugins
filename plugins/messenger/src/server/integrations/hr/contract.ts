@@ -43,6 +43,8 @@ const personBrief = z.object({
   id: z.string().min(1).max(64),
   login: z.string().max(320),
   name: z.string().max(200).nullable(),
+  /** Said of a member the console erased, whose `login` is then a stand-in in no language. */
+  erased: z.boolean().optional(),
 });
 export type HrPerson = z.infer<typeof personBrief>;
 

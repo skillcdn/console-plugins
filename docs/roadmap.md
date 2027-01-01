@@ -38,7 +38,6 @@ What has to go is announced a line of the console ahead, unless a security fault
 |---|---|
 | **Attendance in `hr`** | Working days, absences, check-in and check-out, then the people's records, in the same plugin: a day as one record or a schema of its own is decided at its design checkpoint, by its volume against the records' quota ([hr's README](../plugins/hr/README.md#not-yet)). |
 | **`hr` past one page of people** | The console gives a plugin its people as one page, two hundred, so in a larger workspace whoever the list leaves out is missing from HR's people, its approval line and what its daily job looks for ([people](../plugins/hr/docs/people.md#remove-who-an-erased-member-was)). Waits for a list a plugin can read to its end, proposed to the console. |
-| **An erased member named in a leave thread** | Where HR answers someone erased, `messenger` writes the console's stand-in for a login, `removed member`, whatever the thread's language; it will say it in the reader's words, as HR's pages do. |
 | **`crm`** | CRM (고객 관리), under Customers: customers, contacts and deals as records with search, the follow-ups as tasks on an optional board project, a pipeline page and a widget of what is due. Designed with the person before any code. |
 | **`finance`** | Finance (재무), under Money: expenses, invoices and budgets as records, approvals as decisions, a monthly close as a job that writes a page, the figures from the records, and a schema of its own (`storage:sql`) only where the design shows the figures need one. |
 

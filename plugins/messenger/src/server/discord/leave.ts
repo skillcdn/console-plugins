@@ -332,7 +332,7 @@ async function onSend(
   }
   const { request } = outcome.data;
   const kinds = await kindsFor(ctx, holder);
-  const deciders = request.asked.map(nameOfPerson).join(", ");
+  const deciders = request.asked.map((person) => nameOfPerson(person, holder.language)).join(", ");
   return doneWith(ctx, holder, [
     markup(
       request.request.state === "approved"
