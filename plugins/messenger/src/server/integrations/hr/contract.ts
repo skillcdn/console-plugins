@@ -14,11 +14,13 @@ import type { HrState } from "../../../shared/contracts.js";
 
 export const HR = "hr";
 /**
- * The versions of HR whose contract this module reads (ADR-0010): 0.12 alone, which is built for
- * console 0.9 as this plugin is. A console of the 0.9 line refuses a plugin built for the line
+ * The versions of HR whose contract this module reads (ADR-0010): 0.12.0, the first built for
+ * console 0.9 as this plugin is, and every one after it. A floor alone: HR's contract only grows
+ * while HR is built for the same line of the console, so a later HR answers all this module reads,
+ * and what it adds is left unread. A console of the 0.9 line refuses a plugin built for the line
  * before it, so no HR before 0.12.0 runs beside this module.
  */
-export const HR_VERSIONS = ">=0.12.0 <0.13.0";
+export const HR_VERSIONS = ">=0.12.0";
 /** The role the messenger asks of HR, to read a request whole for its thread. */
 export const HR_ROLE = "hr";
 export const HR_CAPABILITY = `plugins:${HR}`;
@@ -81,7 +83,7 @@ export const requestView = z.object({
   shownToAll: z.boolean().optional(),
   recordedBy: personBrief.nullable(),
   decidedBy: personBrief.nullable(),
-  /** Who cancelled it at once, nobody where a decision did; an HR before 0.11.4 does not say. */
+  /** Who cancelled it at once; nobody where a decision did, or where HR does not say. */
   cancelledBy: personBrief.nullable().optional(),
   line: z
     .array(

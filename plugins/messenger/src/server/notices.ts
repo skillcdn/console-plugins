@@ -32,6 +32,7 @@ import {
   ADMINISTRATORS_KIND,
   CADENCES,
   FOLLOWED,
+  LANGUAGES,
   type Language,
   languageOf,
   MESSENGERS,
@@ -640,6 +641,18 @@ const ACCOUNT_MOVES = "console:agent.move_changed";
 /** The notes that wait on the skills, and a project someone was put in. */
 const NOTES_WAITING = "console:workspace.notes_waiting";
 const MEMBER_ADDED = "console:project.member_added";
+/**
+ * The events that say by themselves what there is to tell, with no thing of a board to read: one
+ * of them that told someone and says nothing that can be sent on is kept in the log as that.
+ */
+const SAID_BY_ITSELF: ReadonlySet<string> = new Set([
+  PLUGIN_NOTIFIED,
+  CONSOLE_NOTIFIED,
+  ACCOUNT_STANDS,
+  ACCOUNT_MOVES,
+  NOTES_WAITING,
+  MEMBER_ADDED,
+]);
 
 /**
  * What an event is sent on as to someone the console told of it under a kind the messenger has no
@@ -1348,13 +1361,19 @@ async function membersIn(
   );
 }
 
-/** A thing's name: a task's key and number before its title. */
+/**
+ * A thing's name: a task's key and number before its title. Notes that wait on the skills are of
+ * no thing with a name: what is named is the page they are read on, as the console calls it.
+ */
 function labelOf(words: NoticeWords, { kind, what }: Line): string {
   if (kind === "skills") {
     return words.skillNotes;
   }
   return what.ref === null ? what.title : `${what.ref} ${what.title}`;
 }
+
+/** Whether a line says all there is by what happened, with no thing to name after it. */
+const saysAll = (line: Line | undefined): boolean => line?.kind === "skills";
 
 /**
  * A thing as Slack's markup, to be read at a glance: what happened in bold, and who did it,
@@ -1392,7 +1411,8 @@ function entryMarkup(
     .map((excerpt) => `> ${safe(clean(excerpt, quotes.each))}`);
   return [
     who.length === 0 ? `*${facts}*` : `*${facts}* · ${who}`,
-    entry.url === null ? safe(label) : link(entry.url, label),
+    // The name of a page is said as the way to it alone, never as words after what it is for.
+    ...(entry.url !== null ? [link(entry.url, label)] : saysAll(last) ? [] : [safe(label)]),
     ...(hint === null ? [] : [safe(hint)]),
     ...said,
   ].join("\n");
@@ -1407,6 +1427,9 @@ function sentenceOf(language: Language, line: Line): string {
   const words = serverWords(language).notice;
   const who = whoOf(words, [line], (actor) => actor.name);
   const facts = factsOf(words, [line]).join(" · ");
+  if (saysAll(line)) {
+    return facts;
+  }
   const hint = hintOf(words, [line]);
   const said = line.what.excerpt.length === 0 ? "" : ` — ${line.what.excerpt}`;
   return `${facts}${who.length === 0 ? "" : ` · ${who}`}: ${labelOf(words, line)}${
@@ -1704,8 +1727,43 @@ export async function tellOfLeave(ctx: PluginContext, news: LeaveNews): Promise<
 /** A plugin's key and a page's, as the console spells a key: all an address here is made of. */
 const KEY = /^[a-z][a-z0-9-]{0,39}$/;
 
-/** Words by language, as whoever wrote them hands them over. */
-const byLanguage = z.record(z.string().max(40), z.string().max(4000));
+/** The languages a thing's words are read in beside the messenger's own, at most. */
+const LANGUAGES_AT_MOST = 20;
+const spoken = (language: string): boolean => (LANGUAGES as readonly string[]).includes(language);
+
+/**
+ * Words by language, as whoever wrote them hands them over, each cut to `most`: read and never
+ * refused, so that a word too long or a map left out costs nobody what the console told them.
+ * What is no map of words is none, as one left out is, what is no word is none of its language,
+ * the messenger's own languages are read wherever they stand, and of the others a few.
+ */
+const byLanguage = (most: number) =>
+  // Optional, or the schema would refuse a map that is left out before it is read as none.
+  z
+    .unknown()
+    .optional()
+    .transform((given): Readonly<Record<string, string>> => {
+      if (typeof given !== "object" || given === null || Array.isArray(given)) {
+        return {};
+      }
+      const said = (entry: [string, unknown]): entry is [string, string] =>
+        entry[0].length <= 40 && typeof entry[1] === "string";
+      const entries = Object.entries(given).filter(said);
+      return Object.fromEntries(
+        [
+          ...entries.filter(([language]) => spoken(language)),
+          ...entries.filter(([language]) => !spoken(language)).slice(0, LANGUAGES_AT_MOST),
+        ].map(([language, words]) => [language, words.slice(0, most)]),
+      );
+    });
+
+/** A word that names what a notice is of, cut where it is longer than any; none where it is no word. */
+const naming = (most: number) =>
+  z
+    .string()
+    .transform((word) => word.slice(0, most))
+    .nullable()
+    .catch(null);
 
 /** Words in the reader's language where they are written in it, else in English, else as they are. */
 const inWordsOf = (words: Readonly<Record<string, string>>, language: Language): string =>
@@ -1717,8 +1775,8 @@ const inWordsOf = (words: Readonly<Record<string, string>>, language: Language):
  * values it was shown with, which are each member's own.
  */
 const noticeTold = z.object({
-  name: z.record(z.string().max(40), z.string().max(1000)),
-  page: z.string().max(64).optional(),
+  name: byLanguage(1000),
+  page: z.string().max(64).optional().catch(undefined),
 });
 
 /**
@@ -1765,15 +1823,16 @@ function noticesOfPlugin(
  * What the console says whole of an event of its own (its `PluginHookNotice`): which notice of
  * which thing, a word of the console's that a later one may add to, and never held to a list; its
  * words in each language; and the page it is seen to on. Whether it stands or is over is said by
- * its words; its state is read for whether it is news, which nothing ends.
+ * its words; its state is read for whether it is news, which nothing ends. Nothing of it but its
+ * name is needed to tell it: what is too long is cut, and what is not there is none.
  */
 const consoleNotice = z.object({
-  key: z.string().max(100),
-  item: z.string().max(200),
+  key: naming(100),
+  item: naming(200),
   state: z.string().max(40).catch(""),
-  name: byLanguage,
-  description: byLanguage,
-  action: byLanguage,
+  name: byLanguage(4000),
+  description: byLanguage(4000),
+  action: byLanguage(4000),
   page: z.string().max(1000).nullable().catch(null),
 });
 
@@ -1807,8 +1866,10 @@ function noticesOfConsole(
     return [];
   }
   const { key, item, state, name, description, action, page } = parsed.data;
+  // What names no thing is a thing of its own: it is written over nothing, and nothing over it.
+  const thing = key === null || item === null ? event.id.slice(0, 64) : `${key}:${item}`;
   // News of a thing is ended by later news of its kind, and never by the end of what stood of it.
-  const of = `${state === "news" ? `${event.kind}:` : ""}${key}:${item}`;
+  const of = `${state === "news" ? `${event.kind}:` : ""}${thing}`;
   const titleIn = (language: Language) => clean(inWordsOf(name, language), 200);
   if (titleIn("en").length === 0) {
     return [];
@@ -1902,8 +1963,13 @@ function noticeBlocks(
   // A decision that waits is asked whole, which its kept line is not.
   const what = choices === undefined ? notice.what : { ...notice.what, title: choices.question };
   const asks = choices !== undefined && pressable(choices);
-  // The way the console names itself stands under its words, by itself: a button at Discord.
-  const way = notice.url === null ? undefined : what.notice?.action;
+  // The way the console names itself stands under its words, by itself: a button at Discord. So
+  // does the page of what says all there is by what happened, by the page's name.
+  const way =
+    notice.url === null
+      ? undefined
+      : (what.notice?.action ??
+        (saysAll(notice) ? labelOf(words, { kind: notice.kind, what }) : undefined));
   const blocks: Block[] = [
     section(
       entryMarkup(
@@ -2312,6 +2378,10 @@ export async function onOwnWork(ctx: PluginContext, event: PluginHookEvent): Pro
       // The console told someone: none of them has an account here, or all keep it out. What HR's
       // own thread asks in Slack is no miss of this.
       await deliver(ctx, event, "skipped", "unreached", thing);
+    } else if (told.length > 0 && SAID_BY_ITSELF.has(event.kind)) {
+      // The console told someone of what the event was to say itself, and nothing of it can be
+      // sent on: kept, so that whoever reads the log sees that they were not told here.
+      await deliver(ctx, event, "skipped", "no_words", thing);
     } else if (before !== null) {
       // For nobody: nothing is kept of what happened, but that a failed line is closed.
       await deliver(ctx, event, "skipped", "nobody", thing);

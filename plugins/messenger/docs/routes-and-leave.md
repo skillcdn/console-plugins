@@ -126,7 +126,7 @@ A request has no thread at Discord, where whoever keeps a server could read it (
 - A step approved with the next one asked, the leave approved, rejected, sent back or cancelled, and a cancellation rejected: each in its own words, with its kind and days, who decided it, or cancelled it for them, where HR names someone, the note of a rejection or of one sent back, and the way to their own leave on HR's page; never their own reason.
 - It is an answer to what they asked, and follows their choice of those (`answered`), at once or in the day's message ([notices](notices.md#choose-what-of-it-reaches-one)).
 - The console's own notice of an HR decision answered is not sent on besides, where HR answers the messenger: it says a step was answered, and nothing of a request with several.
-- Nothing is said of what they did themselves, leave they cancelled at once among it (`cancelledBy`, which HR says from 0.11.4), nor of leave recorded for them that asked nobody.
+- Nothing is said of what they did themselves, leave they cancelled at once among it (`cancelledBy`), nor of leave recorded for them that asked nobody.
 - Whoever is told in Slack reads it in the request's thread, and not here.
 
 The delivery's line counts them (`told:1`) where no channel and no thread was written to, and says `nothing_there` where nobody was to be told.
@@ -159,7 +159,9 @@ Tests: "the end of a request"; `discord/channels.test.ts`, "approved leave in a 
 
 ## HR, as the messenger reads it
 
-The module `src/server/integrations/hr/` is written against HR's contract ([plugins/hr/README.md](../../hr/README.md), "The contract") for the versions `>=0.12.0 <0.13.0`, the HR built for console 0.9 as the messenger is, and leaves any other version alone, saying so on the Connection page.
+The module `src/server/integrations/hr/` is written against HR's contract ([plugins/hr/README.md](../../hr/README.md), "The contract") from 0.12.0 on (`>=0.12.0`), the first HR built for console 0.9 as the messenger is.
+The range is a floor alone: HR's contract only grows while HR is built for the same line of the console, so a later HR answers all the module reads, and what it adds is left unread.
+An HR before it is left alone, which the Connection page says.
 It hears the eight leave events, calls `request-view` as itself and `types`, `balance`, `requests`, `request-view`, `request` and `cancel` for a person, and answers HR's decisions with the option keys `approve` and `reject`.
 Where a request leaves out whether HR's calendar shows the leave to everyone (`shownToAll`) or whether colleagues may read its kind (`typeShown`), it is read as no: no channel is told, and the kind is not said.
 Where more than five of a person's leave may be cancelled, the form links to HR's page of their own leave, `/plugins/hr/leave` on the console.

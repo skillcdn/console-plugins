@@ -120,8 +120,8 @@ async function ready(
     readonly run?: (id: string) => unknown;
     /**
      * A file of a decision, with its bytes, as the console answers it, or its preview where the
-     * read asks for one; none unless said. One that answers the file to both reads as a console
-     * before 0.7.1 does.
+     * read asks for one; none unless said. One that takes no heed of the read answers the file to
+     * both, as the console does where it draws no preview.
      */
     readonly file?: (
       decisionId: string,
@@ -131,7 +131,7 @@ async function ready(
     /**
      * The preview of a picture of a comment, and of one of a run, as the console draws it at a
      * size, by the comment's or the run's id and the file's; the console refuses the call unless
-     * said, as one before 0.8.1 does.
+     * said.
      */
     readonly commentFile?: (commentId: string, fileId: string, edge: number) => Preview | null;
     readonly runFile?: (runId: string, fileId: string, edge: number) => Preview | null;
@@ -199,6 +199,12 @@ async function ready(
 /** Whom the direct messages went to, by the account opened. */
 const toWhom = (slack: ReturnType<typeof fakeSlack>) =>
   slack.of("conversations.open").map((call) => call.params.users);
+/** What the log kept of each event heard: how it ended, and its note. */
+const notesOf = (ctx: { all(collection: string): readonly { readonly data: unknown }[] }) =>
+  ctx.all("deliveries").map((record) => {
+    const { outcome, note } = record.data as { readonly outcome: string; readonly note: string };
+    return `${outcome} ${note}`;
+  });
 /** A message's blocks as Slack reads them. */
 interface SlackBlock {
   readonly type: string;
@@ -2091,13 +2097,31 @@ describe("what a plugin has to say to members", () => {
     ["a notice without a name", { key: "link" }, "hr"],
     ["a name that is no word", { key: "link", name: { en: 5 } }, "hr"],
     ["a name of nothing", { key: "link", name: { en: "  " } }, "hr"],
-    ["a name longer than any", { key: "link", name: { en: "x".repeat(1001) } }, "hr"],
     ["no plugin", LINK, null],
     ["a plugin whose key is an address", LINK, "hr/../../settings"],
-  ])("reads the notice as data: %s tells nobody", async (_case, notice, plugin) => {
-    const { hook, slack } = await ready();
-    await onOwnWork(hook, notified(notice, [told(JIHYE, "plugin")], plugin));
-    expect(slack.calls).toHaveLength(0);
+  ])(
+    "reads the notice as data: %s tells nobody, which the log says",
+    async (_case, notice, plugin) => {
+      const { hook, slack, ctx } = await ready();
+      await onOwnWork(hook, notified(notice, [told(JIHYE, "plugin")], plugin));
+      expect(slack.calls).toHaveLength(0);
+      // The console told someone of it: that nothing could be said is kept, and never passed over.
+      expect(notesOf(ctx)).toEqual(["skipped no_words"]);
+    },
+  );
+
+  it("cuts a name longer than any, and leads to the front page where its page is no word", async () => {
+    const { hook, slack, ctx } = await ready();
+    await onOwnWork(
+      hook,
+      notified({ key: "link", name: { en: `Link ${"x".repeat(5000)}` }, page: 5 }, [
+        told(JIHYE, "plugin"),
+      ]),
+    );
+    expect(sectionsOf(slack.of("chat.postMessage")[0])[0]).toMatch(
+      /^\*From the plugin hr\*\n<https:\/\/console\.example\.test\/\|Link x{190,200}…>$/,
+    );
+    expect(notesOf(ctx)).toEqual(["sent told:1"]);
   });
 
   it("puts in an address nothing but a key: a page that is none leads to the front page, and a name is never markup", async () => {
@@ -2225,6 +2249,9 @@ describe("what the console tells itself", () => {
     kind = "workspace.notified",
   ): PluginHookEvent =>
     consoleEvent(kind, { actor: null, agent: null, members: whom.length, notice, told: whom });
+  /** One of them with a part left out, which a schema reads apart from a part that is nothing. */
+  const without = (notice: Readonly<Record<string, unknown>>, part: string) =>
+    Object.fromEntries(Object.entries(notice).filter(([name]) => name !== part));
 
   it.each([
     [
@@ -2390,15 +2417,127 @@ describe("what the console tells itself", () => {
   it.each([
     ["none", undefined],
     ["no object", "unheard"],
-    ["one of no thing", { ...UNHEARD, item: undefined }],
     ["one without a name", { ...UNHEARD, name: {} }],
+    ["one whose name is left out", without(UNHEARD, "name")],
     ["a name that is no word", { ...UNHEARD, name: { en: 5 } }],
     ["a name of nothing", { ...UNHEARD, name: { en: "  ", ko: "" } }],
-    ["words that are none", { ...UNHEARD, description: "not heard from" }],
-  ])("reads the notice as data: %s tells nobody", async (_case, notice) => {
-    const { hook, slack } = await ready();
+    ["a name that is no map of words", { ...UNHEARD, name: "Not heard from" }],
+  ])("reads the notice as data: %s tells nobody, which the log says", async (_case, notice) => {
+    const { hook, slack, ctx } = await ready();
     await onOwnWork(hook, notified(notice, [told(JIHYE, "agent")]));
     expect(slack.calls).toHaveLength(0);
+    // The console told someone of it: that nothing could be said is kept, and never passed over.
+    expect(notesOf(ctx)).toEqual(["skipped no_words"]);
+    expect(ctx.all("deliveries")[0]?.data).toMatchObject({ kind: "console:workspace.notified" });
+  });
+
+  it("says nothing in the log of a notice with no words that nobody was told of", async () => {
+    const { hook, slack, ctx } = await ready();
+    await onOwnWork(hook, notified(undefined, []));
+    await onOwnWork(
+      hook,
+      notified({ ...UNHEARD, name: {} }, [told(JIHYE, "agent", { woken: true })]),
+    );
+    expect(slack.calls).toHaveLength(0);
+    expect(notesOf(ctx)).toEqual([]);
+  });
+
+  it("cuts what is too long to say, and refuses the notice for none of it", async () => {
+    const { hook, slack, ctx } = await ready();
+    const long = {
+      ...BOUND,
+      key: "k".repeat(300),
+      item: "i".repeat(600),
+      state: "s".repeat(90),
+      name: { en: `Nearly full ${"n".repeat(5000)}` },
+      description: { en: `Past the limit ${"d".repeat(9000)}` },
+      action: { en: `Open ${"a".repeat(5000)}` },
+    };
+    await onOwnWork(hook, notified(long, [told(JIHYE, "workspace")]));
+    const [said, way] = textsOf(slack.of("chat.postMessage")[0]);
+    expect(said).toMatch(/^\*Nearly full n+…\*\nPast the limit d+…$/);
+    expect(said?.length).toBeLessThan(1300);
+    expect(way).toMatch(/^<https:\/\/console\.example\.test\/settings\|Open a+…>$/);
+    expect(notesOf(ctx)).toEqual(["sent told:1"]);
+    // Kept for a day's message as well: no line of it is longer than a record takes.
+    await notify.run(ctx, { cadence: "daily", at: "11:30" });
+    await onOwnWork(hook, { ...notified(long, [told(MINSU, "workspace")]), id: "another event" });
+    expect(ctx.all("waiting")).toHaveLength(1);
+  });
+
+  it.each([
+    ["no sentence", without(UNHEARD, "description")],
+    ["a sentence that is nothing", { ...UNHEARD, description: undefined }],
+    ["a sentence that is no map of words", { ...UNHEARD, description: "not heard from" }],
+    ["a sentence in no word", { ...UNHEARD, description: { en: 5, ko: null } }],
+    ["a sentence that is a list", { ...UNHEARD, description: ["not heard from"] }],
+  ])("says it by its name alone where it has %s", async (_case, notice) => {
+    const { hook, slack, ctx } = await ready();
+    await onOwnWork(hook, notified(notice, [told(JIHYE, "agent")]));
+    const message = slack.of("chat.postMessage")[0];
+    expect(textsOf(message).slice(0, 2)).toEqual([
+      `*${UNHEARD.name.en}*`,
+      `<${ORIGIN}/agents/mira|Open the account>`,
+    ]);
+    expect(message?.params.text).toBe(UNHEARD.name.en);
+    expect(notesOf(ctx)).toEqual(["sent told:1"]);
+  });
+
+  it.each([
+    ["none", without(UNHEARD, "action")],
+    ["nothing", { ...UNHEARD, action: undefined }],
+    ["one that is no map", { ...UNHEARD, action: "Open" }],
+    ["one in no word", { ...UNHEARD, action: { en: 5 } }],
+  ])(
+    "says the way in the messenger's own word where the notice has %s for it",
+    async (_case, notice) => {
+      const { hook, slack } = await ready();
+      await onOwnWork(hook, notified(notice, [told(JIHYE, "agent")]));
+      expect(textsOf(slack.of("chat.postMessage")[0]).slice(0, 2)).toEqual([
+        `*${UNHEARD.name.en}*\n${UNHEARD.description.en}`,
+        `<${ORIGIN}/agents/mira|Open on the console>`,
+      ]);
+    },
+  );
+
+  it("says one that names no thing as a thing of its own, written over nothing in the day's message", async () => {
+    let at = NOW;
+    const { hook, slack, ctx } = await ready({ now: () => at });
+    await onOwnWork(hook, notified(without(UNHEARD, "item"), [told(JIHYE, "agent")]));
+    expect(textsOf(slack.of("chat.postMessage")[0])[0]).toBe(
+      `*${UNHEARD.name.en}*\n${UNHEARD.description.en}`,
+    );
+    await notify.run(ctx, { cadence: "daily", at: "11:30" });
+    for (const [id, notice] of [
+      ["e1", without(UNHEARD, "item")],
+      ["e2", { ...HEARD, item: 5 }],
+      ["e3", without(BOUND, "key")],
+    ] as const) {
+      at = new Date(at.getTime() + 60_000);
+      await onOwnWork(hook, { ...notified(notice, [told(MINSU, "agent")]), id });
+    }
+    at = new Date(NOW.getTime() + 2 * 3_600_000);
+    await day.run(hook);
+    expect(sectionsOf(slack.of("chat.postMessage").at(-1))[0]).toBe("*오늘의 알림 3건*");
+  });
+
+  it("reads the reader's language however many the notice is written in, and a few of the others", async () => {
+    const { hook, slack } = await ready();
+    const many = Object.fromEntries(
+      Array.from({ length: 500 }, (_, index) => [`x${index}`, `word ${index}`]),
+    );
+    const notice = {
+      ...UNHEARD,
+      // The reader's own is the last of them, and one is of no language at all.
+      name: { ...many, ["l".repeat(41)]: "Of no language", en: "Said in English" },
+      description: { ["l".repeat(41)]: "Of no language", ...many },
+      action: many,
+    };
+    await onOwnWork(hook, notified(notice, [told(JIHYE, "agent")]));
+    expect(textsOf(slack.of("chat.postMessage")[0]).slice(0, 2)).toEqual([
+      "*Said in English*\nword 0",
+      `<${ORIGIN}/agents/mira|word 0>`,
+    ]);
   });
 
   it("says in the day's message how each thing stands last, by itself, with what waits on the person first", async () => {
@@ -2515,26 +2654,70 @@ describe("a project someone was put in, and notes that wait", () => {
     expect(textsOf(message).at(-1)).toBe("added");
   });
 
-  it("says to whoever keeps the skills that notes wait, in their language", async () => {
+  const waiting = (whom: readonly Told[]) =>
+    consoleEvent("workspace.notes_waiting", { actor: null, agent: null, told: whom });
+
+  it("says to whoever keeps the skills that notes wait, once, in their language, the way to them by the page's name", async () => {
     const { hook, slack } = await ready();
-    await onOwnWork(
-      hook,
-      consoleEvent("workspace.notes_waiting", {
-        actor: null,
-        agent: null,
-        told: [told(MINSU, "skills")],
-      }),
-    );
-    expect(sectionsOf(slack.of("chat.postMessage")[0])[0]).toBe(
+    await onOwnWork(hook, waiting([told(MINSU, "skills"), told(JIHYE, "skills")]));
+    const sent = slack.of("chat.postMessage");
+    const toMinsu = sent[toWhom(slack).indexOf("U0MINSU01")];
+    const toJihye = sent[toWhom(slack).indexOf("U0JIHYE01")];
+    expect(textsOf(toMinsu).slice(0, 2)).toEqual([
+      "*담당하는 스킬에 열린 메모가 있음*",
+      `<${ORIGIN}/settings/skill-notes|스킬 메모>`,
+    ]);
+    expect(textsOf(toJihye).slice(0, 2)).toEqual([
+      "*Notes wait on the skills you keep*",
+      `<${ORIGIN}/settings/skill-notes|Skill notes>`,
+    ]);
+    // Where blocks are not read, the sentence says it once and names no page after it.
+    expect(toMinsu?.params.text).toBe("담당하는 스킬에 열린 메모가 있음");
+    expect(toJihye?.params.text).toBe("Notes wait on the skills you keep");
+    expect(textsOf(toJihye).at(-1)).toBe("skills");
+  });
+
+  it("says in the day's message that notes wait as one thing, however often it was told, with the way to them", async () => {
+    let at = NOW;
+    const { hook, slack, ctx } = await ready({ now: () => at });
+    await notify.run(ctx, { cadence: "daily", at: "11:30" });
+    for (const id of ["w1", "w2"]) {
+      at = new Date(at.getTime() + 60_000);
+      await onOwnWork(hook, { ...waiting([told(MINSU, "skills")]), id });
+    }
+    expect(ctx.all("waiting").map((record) => record.data.text)).toEqual([
+      "담당하는 스킬에 열린 메모가 있음",
+      "담당하는 스킬에 열린 메모가 있음",
+    ]);
+    at = new Date(NOW.getTime() + 2 * 3_600_000);
+    await day.run(hook);
+    expect(sectionsOf(slack.of("chat.postMessage").at(-1))).toEqual([
+      "*오늘의 알림 1건*",
       `*담당하는 스킬에 열린 메모가 있음*\n<${ORIGIN}/settings/skill-notes|스킬 메모>`,
-    );
+    ]);
   });
 
   it("tells nobody it was not told of", async () => {
-    const { hook, slack } = await ready();
+    const { hook, slack, ctx } = await ready();
     await onOwnWork(hook, added([]));
     await onOwnWork(hook, added([told(JIHYE, "added", { woken: true })]));
     expect(slack.calls).toHaveLength(0);
+    expect(notesOf(ctx)).toEqual([]);
+  });
+
+  it("says in the log that someone was told of a project it has no name for", async () => {
+    const { hook, slack, ctx } = await ready();
+    await onOwnWork(
+      hook,
+      consoleEvent("project.member_added", {
+        actor: null,
+        agent: null,
+        name: 5,
+        told: [told(JIHYE, "added")],
+      }),
+    );
+    expect(slack.calls).toHaveLength(0);
+    expect(notesOf(ctx)).toEqual(["skipped no_words"]);
   });
 });
 
@@ -4131,7 +4314,7 @@ describe("the pictures of a comment, a verdict and a run's closing words", () =>
     expect(blocksOf(slack.of("chat.postMessage")[0])).not.toContain("slack_file");
   });
 
-  it("names the pictures, and sends the message, where the console refuses the call, as one before 0.8.1 does", async () => {
+  it("names the pictures, and sends the message, where the console refuses the call", async () => {
     const { reads, commentFile: _refused, ...board } = kept(said);
     const { hook, slack, ctx } = await ready(board);
     await onOwnWork(hook, commented());

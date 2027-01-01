@@ -278,12 +278,13 @@ export type Outcome = "sent" | "skipped" | "failed";
 /**
  * What a delivery line says, as a code the page says in its reader's language, any detail after
  * a colon: sent on (`told:<how many>`), told (`thread`, `next_step`, `approved:<posts>`, ...),
- * passed over (`unreached`, `not_connected`, `no_grant`, `outside:<version>`, ...), or failed
+ * passed over (`unreached`, `no_words`, `not_connected`, `no_grant`, `outside:<version>`, ...), or failed
  * (`slack:<code>`, `discord:<code>`, `console:<code>`, `rate_limited`).
  */
 export const NOTES = [
   "told",
   "unreached",
+  "no_words",
   "thread",
   "nobody",
   "next_step",
@@ -418,7 +419,10 @@ export interface NoticesView {
   } | null;
   /** An agent account, which the console wakes itself for what it tells it: nothing is sent to it. */
   readonly agentAccount: boolean;
-  /** Whether they administer the console, whom alone it tells how who is in is checked. */
+  /**
+   * Whether they administer the console, whom alone it tells how the workspace stands and who
+   * came in.
+   */
   readonly administrator: boolean;
   /** The Slack workspaces they have an account in. */
   readonly accounts: readonly { readonly teamId: string; readonly teamName: string | null }[];

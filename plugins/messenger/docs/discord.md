@@ -131,10 +131,11 @@ The collections, beside Slack's and none of Slack's changed by them:
 - `discord-servers`, one per server: its id and name, `pending`, `connected` or `removed`, who accepted it and when, the two roles, the entrance, the agents' channel and the invite (from data version 6,
   none until one is named), whether its commands are registered and leave's among them, since when it is broken where it is, its last problem, a code as the application's; indexed by server and state.
 - `discord-links`, one per member: the account's id and name, a person's or an agent account's, since when, and the roles it holds by server, each the plugin's giving or someone's by hand; owned by the member, indexed by member and account.
+  One put away under no name is what is left of the link of a member who was erased, kept until its roles are taken back ([accounts](accounts.md#remove-what-is-kept-of-a-member-who-was-erased)).
 - `discord-states` and `discord-proofs`: a sign-in begun and a bot's proof asked, no history, forgotten within a day.
-- `discord-asked`: a message that asks a decision at Discord, until the decision is answered: the decision, the person it asks and the account it went to, the conversation and the message, and the pictures it shows, by the decision's file and the message's own; indexed by decision, no history, forgotten 90 days after it was written.
+- `discord-asked`: a message that asks a decision at Discord, until the decision is answered: the decision, the person it asks and the account it went to, the conversation and the message, and the pictures it shows, by the decision's file and the message's own; indexed by decision and person, no history, forgotten 90 days after it was written.
 - `discord-routes`: the kind, the server, the channel's id and name, the language, and whether it was said that everyone in the server may read it; indexed by kind, channel and server.
-- `discord-posts`: a line written in a channel, of which thing, about whose account and in which language, to be struck through; indexed by thing, no history, forgotten after 400 days.
+- `discord-posts`: a line written in a channel, of which thing, about whose account and in which language, to be struck through; indexed by thing and account, no history, forgotten after 400 days.
 
 What goes through each door, in the order of the README's [Who reads what](../README.md#who-reads-what):
 

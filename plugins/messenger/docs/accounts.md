@@ -1,7 +1,7 @@
 # Accounts
 
 A page of the messenger's design, whose rows are in the [README](../README.md#the-design): people matched to their Slack accounts by email, what the console is told of a match, who is matched, and what is removed of a member who was erased.
-Read it before you change `match`, `people`, the job `match`, the hooks on a person's events, `accounts.ts` or the People page.
+Read it before you change `match`, `people`, the job `match`, the hooks on a person's events, `accounts.ts`, `erased.ts` or the People page.
 
 ## Match people to their Slack accounts by email
 
@@ -45,9 +45,29 @@ Tests: "people".
 
 ## Remove what is kept of a member who was erased
 
-Who starts it: the console, as an administrator erases a member for good (`console:person.erased`).
+Who starts it: the console, as an administrator erases a member for good (`console:person.erased`, which names them by their id alone); and the console every hour, with the job `keep`, for whoever it has no more.
 
-What is kept under their id is removed with its versions: their accounts in Slack and at Discord, what they chose, what waits for their day, and a sign-in at Discord left half way.
-The roles their account at Discord was given are taken first, while the link still says which.
+`erased.ts` removes for good, with their versions, the records kept under the member's id, put away or not:
 
-Tests: `discord/links.test.ts`, "a member who was erased".
+- What they chose (`preferences`), what waited for their day (`waiting`), the messages that asked them a decision (`asked`, `discord-asked`), and a sign-in at Discord left half way (`discord-states`).
+- Their accounts in Slack (`links`), each first taken off the members of every conversation kept of that workspace (`threads`), their own requests' and those they were asked in.
+- At Discord what a channel was told about their account (`discord-posts`), a bot's proof (`discord-proofs`), its message taken down where it is still open, and their link (`discord-links`).
+
+Everything that asks nothing of Discord goes first, and the roles their link gave are taken back last.
+A link that was live is replaced, before anything is asked of Discord, by what is left of it: the member's id, the account's id and the roles the plugin gave, put away and under no name.
+Where Discord does not answer, the hook ends as failed with that alone kept, and the console tries it again; where Discord refuses a role, it stays kept and is tried again every hour, for a month at most, each try a line in the log that names nobody.
+Where `outbound:discord.com` is off nothing can be asked: the link is removed, the log says that its roles were not taken back, and they are the server's keeper's to clear.
+An account another member holds by now keeps its roles and what was posted about it.
+Nothing is said to the console of a member it has no more: it removes what it was told of their accounts itself.
+
+What stays, and why:
+
+- The member's id where it is the console's own way to name someone who was there: who a leave thread is about and whom its steps asked (`threads`, 400 days), whom an event that failed part way had reached (`deliveries`, 30 days), who gave out a link, accepted a workspace or a server or connected Discord (`connections`, `apps`, `discord-servers`, `discord-apps`).
+- Who installed the app in a Slack workspace, by their Slack id (`connections`): it is said of the workspace, and an installer is not matched to a member.
+- A line of someone else's day that names them as who did something, by name (`waiting`): forgotten within three days, as every line is.
+- What was written in Slack and at Discord: the messenger takes back no message of a conversation.
+
+The hourly pass is for an event that failed five times, which the console does not send again, and for one that never came.
+It looks at whose `links`, `preferences`, `asked`, `discord-asked` and `discord-links` are kept, asks the console of each it does not list, twenty an hour and each by themselves since the list is bounded, and forgets only whom the console answers that nobody is there: a read that fails forgets nobody, is a line in the log, and is tried the next hour.
+
+Tests: `erased.test.ts`.

@@ -404,6 +404,146 @@ describe("a member told at Discord", () => {
   });
 });
 
+describe("what the console says by itself, told at Discord", () => {
+  const ORIGIN = "https://console.example.test";
+  const CHOOSE = {
+    type: 2,
+    style: 5,
+    label: "여기로 받을 알림 정하기",
+    url: `${ORIGIN}/plugins/messenger/notifications`,
+  };
+  /** As the console hands it over; what stands in its sentence is the console's own words. */
+  const UNHEARD = {
+    key: "account",
+    item: "0199a000-0000-7000-8000-0000000000b7",
+    state: "stands",
+    tone: "warning",
+    name: { en: "An agent account is not heard from", ko: "에이전트 계정이 응답하지 않습니다" },
+    description: {
+      en: "@mira is not heard from.",
+      ko: "@mira가 **응답**하지 않습니다 @everyone <@123>.",
+    },
+    action: { en: "Open the account", ko: "계정 열기" },
+    page: "/agents/mira",
+  };
+  const notified = (notice: unknown, whom = [told(MINSU, "agent")]) =>
+    consoleEvent("workspace.notified", { actor: null, agent: null, notice, told: whom });
+
+  it("says its notice in the console's own words, none of them markup or a mention, the way to its page a button", async () => {
+    const { hook, discord, ctx } = await ready();
+    await onOwnWork(hook, notified(UNHEARD));
+    const sent = discord.of(POSTED);
+    expect(sent.map((call) => call.ids[0])).toEqual([dmOf(DISCORD_MINSU)]);
+    expect(textsOf(sent[0])).toEqual([
+      "에이전트 계정이 응답하지 않습니다\n@mira가 *\u200A*\u200A응답*\u200A*\u200A하지 않습니다 @\u200Beveryone <\u200B@123>.",
+    ]);
+    expect(messageIn(sent[0]).allowed_mentions).toEqual({ parse: [] });
+    expect(buttonsOf(sent[0])).toEqual([
+      { type: 2, style: 5, label: "계정 열기", url: `${ORIGIN}/agents/mira` },
+      CHOOSE,
+      { type: 2, style: 2, label: "내 에이전트 계정 알림 비활성화", custom_id: "notice-off agent" },
+    ]);
+    expect(notesOf(ctx)).toEqual(["sent told:1"]);
+  });
+
+  it("cuts a notice too long to what a message and a button hold, and sends it", async () => {
+    const { hook, discord, ctx } = await ready();
+    const long = {
+      ...UNHEARD,
+      name: { ko: `이름 ${"가".repeat(5000)}` },
+      description: { ko: `설명 ${"나".repeat(9000)}` },
+      action: { ko: `열기 ${"다".repeat(5000)}` },
+    };
+    await onOwnWork(hook, notified(long));
+    const [sent] = discord.of(POSTED);
+    expect(messageIn(sent).content).toMatch(/^이름 가+…\n설명 나+…$/);
+    expect(messageIn(sent).content.length).toBeLessThanOrEqual(2000);
+    expect(buttonsOf(sent)[0]).toMatchObject({ url: `${ORIGIN}/agents/mira` });
+    expect(buttonsOf(sent)[0]?.label).toMatch(/^열기 다+…$/);
+    expect(buttonsOf(sent)[0]?.label.length).toBeLessThanOrEqual(80);
+    expect(notesOf(ctx)).toEqual(["sent told:1"]);
+  });
+
+  it("says it by its name, the way in the messenger's own word, where it has no sentence and no word for the way", async () => {
+    const { hook, discord } = await ready();
+    const { description: _says, action: _way, ...bare } = UNHEARD;
+    await onOwnWork(hook, notified(bare));
+    const [sent] = discord.of(POSTED);
+    expect(textsOf(sent)).toEqual(["에이전트 계정이 응답하지 않습니다"]);
+    expect(buttonsOf(sent)[0]).toEqual({
+      type: 2,
+      style: 5,
+      label: "콘솔에서 열기",
+      url: `${ORIGIN}/agents/mira`,
+    });
+  });
+
+  it("says a project its reader was put in by its name and by whom, what a person named as words", async () => {
+    const { hook, discord, ctx } = await ready();
+    await onOwnWork(
+      hook,
+      event("project.member_added", { key: "WEB", name: "The *site* @everyone", role: "member" }, [
+        told(MINSU, "added"),
+      ]),
+    );
+    const [sent] = discord.of(POSTED);
+    expect(textsOf(sent)).toEqual([
+      "프로젝트에 추가됨 · Park Hana\nThe *\u200Asite* @\u200Beveryone",
+    ]);
+    expect(messageIn(sent).allowed_mentions).toEqual({ parse: [] });
+    expect(buttonsOf(sent)).toEqual([
+      { type: 2, style: 5, label: "콘솔에서 열기", url: `${ORIGIN}/projects/WEB` },
+      CHOOSE,
+      {
+        type: 2,
+        style: 2,
+        label: "프로젝트에 추가됨 알림 비활성화",
+        custom_id: "notice-off added",
+      },
+    ]);
+    expect(notesOf(ctx)).toEqual(["sent told:1"]);
+  });
+
+  it("says that notes wait on the skills once, the way to them a button by the page's name", async () => {
+    const { hook, discord, ctx } = await ready();
+    await onOwnWork(
+      hook,
+      consoleEvent("workspace.notes_waiting", {
+        actor: null,
+        agent: null,
+        told: [told(MINSU, "skills")],
+      }),
+    );
+    const [sent] = discord.of(POSTED);
+    expect(textsOf(sent)).toEqual(["담당하는 스킬에 열린 메모가 있음"]);
+    expect(buttonsOf(sent)).toEqual([
+      { type: 2, style: 5, label: "스킬 메모", url: `${ORIGIN}/settings/skill-notes` },
+      CHOOSE,
+      {
+        type: 2,
+        style: 2,
+        label: "내가 담당하는 스킬의 메모 알림 비활성화",
+        custom_id: "notice-off skills",
+      },
+    ]);
+    expect(notesOf(ctx)).toEqual(["sent told:1"]);
+  });
+
+  it.each([
+    ["no notice", undefined],
+    ["a notice with no name", { ...UNHEARD, name: {} }],
+    ["a notice that is no object", "unheard"],
+  ])(
+    "opens no conversation for %s, and says in the log that someone was told",
+    async (_case, notice) => {
+      const { hook, discord, ctx } = await ready();
+      await onOwnWork(hook, notified(notice));
+      expect(discord.of(OPENED)).toHaveLength(0);
+      expect(notesOf(ctx)).toEqual(["skipped no_words"]);
+    },
+  );
+});
+
 describe("a decision asked at Discord", () => {
   it("is asked whole, a button for each option and one's own words, and kept by where it is", async () => {
     const { hook, discord, ctx } = await ready();

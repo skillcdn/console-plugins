@@ -250,7 +250,7 @@ export interface ServerWords {
       /** Notes wait on the skills the reader keeps. */
       readonly skills: string;
     };
-    /** What the notes that wait are of. */
+    /** The page the notes that wait are read on, as the console calls it: the way to them. */
     readonly skillNotes: string;
     /**
      * Under a task whose run the console ended: for how many whole hours the run went unheard,
@@ -625,7 +625,7 @@ const EN: ServerWords = {
       added: "You were added to a project",
       skills: "Notes wait on the skills you keep",
     },
-    skillNotes: "Notes on the skills",
+    skillNotes: "Skill notes",
     ended: (hours) =>
       `It was not heard from for ${
         hours === null ? "too long" : hours === 1 ? "an hour" : `${hours} hours`

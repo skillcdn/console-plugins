@@ -373,7 +373,7 @@ export const asked = defineCollection("asked", {
     /** The pictures the message shows: each a file of the decision, and its copy in the workspace. */
     shown: z.array(z.object({ fileId: id, slackId })).max(10),
   }),
-  indexes: ["decisionId"],
+  indexes: ["decisionId", "personId"],
   history: false,
   retention: { days: 90 },
 });
