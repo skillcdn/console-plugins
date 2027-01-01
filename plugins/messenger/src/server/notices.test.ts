@@ -2654,19 +2654,47 @@ describe("a project someone was put in, and notes that wait", () => {
     expect(textsOf(message).at(-1)).toBe("added");
   });
 
-  it("says to whoever keeps the skills that notes wait, in their language", async () => {
+  const waiting = (whom: readonly Told[]) =>
+    consoleEvent("workspace.notes_waiting", { actor: null, agent: null, told: whom });
+
+  it("says to whoever keeps the skills that notes wait, once, in their language, the way to them by the page's name", async () => {
     const { hook, slack } = await ready();
-    await onOwnWork(
-      hook,
-      consoleEvent("workspace.notes_waiting", {
-        actor: null,
-        agent: null,
-        told: [told(MINSU, "skills")],
-      }),
-    );
-    expect(sectionsOf(slack.of("chat.postMessage")[0])[0]).toBe(
+    await onOwnWork(hook, waiting([told(MINSU, "skills"), told(JIHYE, "skills")]));
+    const sent = slack.of("chat.postMessage");
+    const toMinsu = sent[toWhom(slack).indexOf("U0MINSU01")];
+    const toJihye = sent[toWhom(slack).indexOf("U0JIHYE01")];
+    expect(textsOf(toMinsu).slice(0, 2)).toEqual([
+      "*담당하는 스킬에 열린 메모가 있음*",
+      `<${ORIGIN}/settings/skill-notes|스킬 메모>`,
+    ]);
+    expect(textsOf(toJihye).slice(0, 2)).toEqual([
+      "*Notes wait on the skills you keep*",
+      `<${ORIGIN}/settings/skill-notes|Skill notes>`,
+    ]);
+    // Where blocks are not read, the sentence says it once and names no page after it.
+    expect(toMinsu?.params.text).toBe("담당하는 스킬에 열린 메모가 있음");
+    expect(toJihye?.params.text).toBe("Notes wait on the skills you keep");
+    expect(textsOf(toJihye).at(-1)).toBe("skills");
+  });
+
+  it("says in the day's message that notes wait as one thing, however often it was told, with the way to them", async () => {
+    let at = NOW;
+    const { hook, slack, ctx } = await ready({ now: () => at });
+    await notify.run(ctx, { cadence: "daily", at: "11:30" });
+    for (const id of ["w1", "w2"]) {
+      at = new Date(at.getTime() + 60_000);
+      await onOwnWork(hook, { ...waiting([told(MINSU, "skills")]), id });
+    }
+    expect(ctx.all("waiting").map((record) => record.data.text)).toEqual([
+      "담당하는 스킬에 열린 메모가 있음",
+      "담당하는 스킬에 열린 메모가 있음",
+    ]);
+    at = new Date(NOW.getTime() + 2 * 3_600_000);
+    await day.run(hook);
+    expect(sectionsOf(slack.of("chat.postMessage").at(-1))).toEqual([
+      "*오늘의 알림 1건*",
       `*담당하는 스킬에 열린 메모가 있음*\n<${ORIGIN}/settings/skill-notes|스킬 메모>`,
-    );
+    ]);
   });
 
   it("tells nobody it was not told of", async () => {

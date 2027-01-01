@@ -37,7 +37,7 @@ What happened is said by the kind each was told under:
 - A decision waiting, also where the console tells it under the member's agent accounts, which is an agent account's decision for whom it reports to.
 - A decision of theirs answered, the option quoted, and the answerer's note under it in a message sent at once.
 - A project they were put in, by its name, and by whom, under `added`.
-- That notes wait on the skills they keep, with the way to them, under `skills`.
+- That notes wait on the skills they keep, under `skills`: said once, and the way to them by the name the console gives their page, a line in Slack and a button at Discord.
 - What a plugin has to say to them, as the part below says.
 - What the console tells itself, as the part after it says.
 

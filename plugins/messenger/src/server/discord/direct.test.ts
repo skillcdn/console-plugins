@@ -478,6 +478,57 @@ describe("what the console says by itself, told at Discord", () => {
     });
   });
 
+  it("says a project its reader was put in by its name and by whom, what a person named as words", async () => {
+    const { hook, discord, ctx } = await ready();
+    await onOwnWork(
+      hook,
+      event("project.member_added", { key: "WEB", name: "The *site* @everyone", role: "member" }, [
+        told(MINSU, "added"),
+      ]),
+    );
+    const [sent] = discord.of(POSTED);
+    expect(textsOf(sent)).toEqual([
+      "프로젝트에 추가됨 · Park Hana\nThe *\u200Asite* @\u200Beveryone",
+    ]);
+    expect(messageIn(sent).allowed_mentions).toEqual({ parse: [] });
+    expect(buttonsOf(sent)).toEqual([
+      { type: 2, style: 5, label: "콘솔에서 열기", url: `${ORIGIN}/projects/WEB` },
+      CHOOSE,
+      {
+        type: 2,
+        style: 2,
+        label: "프로젝트에 추가됨 알림 비활성화",
+        custom_id: "notice-off added",
+      },
+    ]);
+    expect(notesOf(ctx)).toEqual(["sent told:1"]);
+  });
+
+  it("says that notes wait on the skills once, the way to them a button by the page's name", async () => {
+    const { hook, discord, ctx } = await ready();
+    await onOwnWork(
+      hook,
+      consoleEvent("workspace.notes_waiting", {
+        actor: null,
+        agent: null,
+        told: [told(MINSU, "skills")],
+      }),
+    );
+    const [sent] = discord.of(POSTED);
+    expect(textsOf(sent)).toEqual(["담당하는 스킬에 열린 메모가 있음"]);
+    expect(buttonsOf(sent)).toEqual([
+      { type: 2, style: 5, label: "스킬 메모", url: `${ORIGIN}/settings/skill-notes` },
+      CHOOSE,
+      {
+        type: 2,
+        style: 2,
+        label: "내가 담당하는 스킬의 메모 알림 비활성화",
+        custom_id: "notice-off skills",
+      },
+    ]);
+    expect(notesOf(ctx)).toEqual(["sent told:1"]);
+  });
+
   it.each([
     ["no notice", undefined],
     ["a notice with no name", { ...UNHEARD, name: {} }],

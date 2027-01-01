@@ -1361,13 +1361,19 @@ async function membersIn(
   );
 }
 
-/** A thing's name: a task's key and number before its title. */
+/**
+ * A thing's name: a task's key and number before its title. Notes that wait on the skills are of
+ * no thing with a name: what is named is the page they are read on, as the console calls it.
+ */
 function labelOf(words: NoticeWords, { kind, what }: Line): string {
   if (kind === "skills") {
     return words.skillNotes;
   }
   return what.ref === null ? what.title : `${what.ref} ${what.title}`;
 }
+
+/** Whether a line says all there is by what happened, with no thing to name after it. */
+const saysAll = (line: Line | undefined): boolean => line?.kind === "skills";
 
 /**
  * A thing as Slack's markup, to be read at a glance: what happened in bold, and who did it,
@@ -1405,7 +1411,8 @@ function entryMarkup(
     .map((excerpt) => `> ${safe(clean(excerpt, quotes.each))}`);
   return [
     who.length === 0 ? `*${facts}*` : `*${facts}* · ${who}`,
-    entry.url === null ? safe(label) : link(entry.url, label),
+    // The name of a page is said as the way to it alone, never as words after what it is for.
+    ...(entry.url !== null ? [link(entry.url, label)] : saysAll(last) ? [] : [safe(label)]),
     ...(hint === null ? [] : [safe(hint)]),
     ...said,
   ].join("\n");
@@ -1420,6 +1427,9 @@ function sentenceOf(language: Language, line: Line): string {
   const words = serverWords(language).notice;
   const who = whoOf(words, [line], (actor) => actor.name);
   const facts = factsOf(words, [line]).join(" · ");
+  if (saysAll(line)) {
+    return facts;
+  }
   const hint = hintOf(words, [line]);
   const said = line.what.excerpt.length === 0 ? "" : ` — ${line.what.excerpt}`;
   return `${facts}${who.length === 0 ? "" : ` · ${who}`}: ${labelOf(words, line)}${
@@ -1953,8 +1963,13 @@ function noticeBlocks(
   // A decision that waits is asked whole, which its kept line is not.
   const what = choices === undefined ? notice.what : { ...notice.what, title: choices.question };
   const asks = choices !== undefined && pressable(choices);
-  // The way the console names itself stands under its words, by itself: a button at Discord.
-  const way = notice.url === null ? undefined : what.notice?.action;
+  // The way the console names itself stands under its words, by itself: a button at Discord. So
+  // does the page of what says all there is by what happened, by the page's name.
+  const way =
+    notice.url === null
+      ? undefined
+      : (what.notice?.action ??
+        (saysAll(notice) ? labelOf(words, { kind: notice.kind, what }) : undefined));
   const blocks: Block[] = [
     section(
       entryMarkup(
