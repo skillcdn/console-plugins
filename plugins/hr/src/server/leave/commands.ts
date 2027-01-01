@@ -99,6 +99,7 @@ import {
   stamp,
   teamsOf,
   typeByKey,
+  whoIn,
 } from "../store.js";
 import { refuseHidden } from "../texts.js";
 import { daysText, nameIn, type ServerWords, serverWords } from "../words.js";
@@ -2002,7 +2003,9 @@ export const reverse = defineCommand({
       text: words.reversedLine(
         daysText(found.data.days, words),
         typeRecord === null ? found.data.type : nameIn(typeRecord.data.name, ctx.language),
-        record?.data.name ?? record?.data.login ?? found.data.personId,
+        record?.data.name ??
+          record?.data.login ??
+          whoIn(await directoryOf(ctx), found.data.personId, words.removedMember),
       ),
       data: created,
     };

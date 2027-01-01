@@ -1,6 +1,7 @@
 // A member the console erased: no read of its finds them, and the event says their id alone. What
 // HR removes, what it keeps under the id, and how everything that still names the id reads.
 import { ERASED_LOGIN as THE_CONSOLES } from "@skillcdn/console/api";
+import { PLUGIN_LIST_LIMIT } from "@skillcdn/console/plugin";
 import type { TestContext } from "@skillcdn/console/plugin/testing";
 import { describe, expect, it } from "vitest";
 import type {
@@ -11,6 +12,7 @@ import type {
 } from "../shared/contracts.js";
 import { people as peopleRecords } from "./collections.js";
 import {
+  adjust,
   announcement,
   announcementsQuery,
   calendar,
@@ -19,8 +21,12 @@ import {
   overview,
   request,
   requestsQuery,
+  reverse,
+  runDaily,
 } from "./index.js";
-import { ERASED_LOGIN } from "./store.js";
+import { ASKED_A_DAY, forgetErased } from "./leave/hooks.js";
+import { lineReadback } from "./leave/readback.js";
+import { briefIn, type Directory, directoryOf, ERASED_LOGIN } from "./store.js";
 import {
   ALICE,
   answered,
@@ -42,6 +48,7 @@ import {
   stored,
   viewAs,
 } from "./test-fakes.js";
+import { serverWords } from "./words.js";
 
 const ALICE_ID = personOf(ALICE).id;
 const REMOVED = { id: ALICE_ID, login: "removed member", name: null, erased: true };
@@ -158,6 +165,104 @@ describe("a member the console erased", () => {
     expect((await viewAs(ctx, HR, approved)).line[0]?.approvedBy).toEqual([
       { id: "console", login: "console", name: null },
     ]);
+  });
+
+  it.each([
+    [PLUGIN_LIST_LIMIT - 1, REMOVED],
+    [PLUGIN_LIST_LIMIT, null],
+  ])(
+    "is called erased by a directory that holds everyone, and not by a whole page of it: %i people",
+    (size, brief) => {
+      const others: Directory = new Map(
+        Array.from({ length: size }, (_, at) => {
+          const id = `person-${at}`;
+          return [id, { ...everyone()[0], id, login: id } as RestPerson];
+        }),
+      );
+      expect(briefIn(others, ALICE_ID)).toEqual(brief);
+      expect(briefIn(others, "person-0")).toMatchObject({ id: "person-0", login: "person-0" });
+    },
+  );
+
+  it("is said so, and by no id, in the line that still names them and in a line of theirs reversed", async () => {
+    const { ctx, people } = await aliceWithLeave();
+    const line = await adjust.run(ctx.as(HR), { person: personOf(ALICE), days: 1, note: "a gift" });
+    await erase(ctx, people, ALICE_ID);
+    for (const [caller, removed] of [
+      [HR, "a removed member"],
+      [KO_HR, "삭제된 구성원"],
+    ] as const) {
+      const words = serverWords(ctx.as(caller).language);
+      const steps = [{ sources: [], people: [ALICE_ID, personOf(BOB).id], mode: "any" as const }];
+      const said = await lineReadback(ctx.as(caller), { line: steps, rules: [] }, words);
+      expect(said).toContain(removed);
+      expect(said).toContain("BOB");
+      expect(said).not.toContain(ALICE_ID);
+    }
+    const undone = await reverse.run(ctx.as(HR), { line: idIn(line), note: "not that one" });
+    expect(undone.text).toContain("for a removed member.");
+    expect(undone.text).not.toContain(ALICE_ID);
+  });
+
+  it("is forgotten by the day's job where the event never came, on the console's own answer alone", async () => {
+    const { theBoard, ctx, people } = await aliceWithLeave();
+    await enroll.run(ctx, { person: personOf(BOB), leave: "on", "hired-on": "2025-03-15" });
+    const theirs = () => ctx.all("people").some((record) => record.data.personId === ALICE_ID);
+    // Still in the console: the job forgets nobody.
+    expect((await runDaily(ctx.as(CONSOLE))).forgotten).toBe(0);
+    // Erased, and the console does not answer for them: nobody is forgotten, and the job goes on.
+    people.splice(
+      people.findIndex((person) => person.id === ALICE_ID),
+      1,
+    );
+    theBoard.refuse.add(`person:${ALICE_ID}`);
+    expect(await runDaily(ctx.as(CONSOLE))).toMatchObject({ forgotten: 0, people: 2 });
+    expect(theirs()).toBe(true);
+    // A list that does not answer says nothing of anybody.
+    theBoard.refuse.delete(`person:${ALICE_ID}`);
+    theBoard.refuse.add("directory");
+    expect((await runDaily(ctx.as(CONSOLE))).forgotten).toBe(0);
+    expect(theirs()).toBe(true);
+    theBoard.refuse.delete("directory");
+    expect(await runDaily(ctx.as(CONSOLE))).toMatchObject({ forgotten: 1, people: 1 });
+    expect(theirs()).toBe(false);
+    expect(ctx.all("people").some((record) => record.data.personId === personOf(BOB).id)).toBe(
+      true,
+    );
+    expect((await runDaily(ctx.as(CONSOLE))).forgotten).toBe(0);
+  });
+
+  it("is not taken for erased where the console's list left them out and it still answers for them", async () => {
+    const { ctx } = await aliceWithLeave();
+    const directory = await directoryOf(ctx.as(CONSOLE));
+    const page = new Map([...directory].filter(([id]) => id !== ALICE_ID));
+    expect(await forgetErased(ctx.as(CONSOLE), page)).toBe(0);
+    expect(ctx.all("people").some((record) => record.data.personId === ALICE_ID)).toBe(true);
+    expect(await forgetErased(ctx.as(CONSOLE), new Map())).toBe(0);
+  });
+
+  it("asks the console of a day's share of those its list leaves out, and of the rest the day after", async () => {
+    let now = new Date("2026-11-06T03:00:00.000Z");
+    const ctx = await korea(board(), {}, everyone(), { now: () => now });
+    const gone = Array.from(
+      { length: ASKED_A_DAY + 1 },
+      (_, at) => `gone-${String(at).padStart(3, "0")}`,
+    );
+    for (const personId of gone) {
+      await ctx.records(peopleRecords).create({
+        ...(ctx.all("people")[0]?.data ?? {}),
+        personId,
+        login: personId,
+      } as never);
+    }
+    const left = () =>
+      ctx.all("people").filter((record) => gone.includes(record.data.personId as string)).length;
+    const directory = await directoryOf(ctx.as(CONSOLE));
+    expect(await forgetErased(ctx.as(CONSOLE), directory)).toBe(ASKED_A_DAY);
+    expect(left()).toBe(1);
+    now = new Date("2026-11-07T03:00:00.000Z");
+    expect(await forgetErased(ctx.as(CONSOLE), directory)).toBe(1);
+    expect(left()).toBe(0);
   });
 
   it("is named in a decision that goes on after them, in the words of whoever answers it", async () => {

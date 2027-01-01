@@ -1,7 +1,12 @@
 // Reading the records in the ways the commands, the queries and the job need them: every page of
 // a list, one person's record, the policy and the types in force, the holidays of a span, the day
 // it is in the workspace's time zone. Nothing here decides anything.
-import type { PluginContext, PluginRecord, RecordQuery } from "@skillcdn/console/plugin";
+import {
+  PLUGIN_LIST_LIMIT,
+  type PluginContext,
+  type PluginRecord,
+  type RecordQuery,
+} from "@skillcdn/console/plugin";
 import {
   ANNUAL,
   type Holiday,
@@ -48,7 +53,8 @@ export async function listAll<T>(
 export type RestPerson = Awaited<ReturnType<PluginContext["console"]["people"]["list"]>>[number];
 
 /**
- * The directory by id: everyone, since the plugin reads all. It is for what the plugin decides,
+ * The directory by id: everyone the console lists a plugin that reads all, which is one page of its
+ * people (see `isWhole`). It is for what the plugin decides,
  * who stands above whom, whom a request goes to, a name in a line; what an answer shows a member
  * of the people at large is narrowed by `sightOf`.
  */
@@ -71,13 +77,21 @@ export async function directoryOf(ctx: PluginContext): Promise<Directory> {
 export const ERASED_LOGIN = "removed member";
 
 /**
- * Whether an id is of a member the console erased: the directory was read, and they are not in it.
- * Everyone of the workspace is in it, whoever left among them, so only someone erased is not; an
- * empty directory is one the console refused to read, and says nothing of anyone. An answer the
- * console gave itself is written as `console`, which is nobody's id.
+ * Whether the directory holds everyone of the workspace, whoever left among them. The console
+ * answers a plugin one page of its people and no more, so a directory of a whole page may have
+ * left someone out; an empty one is one the console refused to read. Neither says anything of
+ * whoever is not in it.
+ */
+export function isWhole(directory: Directory): boolean {
+  return directory.size > 0 && directory.size < PLUGIN_LIST_LIMIT;
+}
+
+/**
+ * Whether an id is of a member the console erased: the directory holds everyone, and they are not
+ * in it. An answer the console gave itself is written as `console`, which is nobody's id.
  */
 export function erasedIn(directory: Directory, id: string): boolean {
-  return directory.size > 0 && !directory.has(id) && id !== "console";
+  return isWhole(directory) && !directory.has(id) && id !== "console";
 }
 
 /**
@@ -90,6 +104,18 @@ export function briefIn(directory: Directory, id: string): PersonBrief | null {
     return { id, login: known.login, name: known.name };
   }
   return erasedIn(directory, id) ? { id, login: ERASED_LOGIN, name: null, erased: true } : null;
+}
+
+/**
+ * A person in a sentence, by their id: by their name or their login as the directory has them, by
+ * the words given for someone erased, and by the id where the directory says nothing of them.
+ */
+export function whoIn(directory: Directory, id: string, removedMember: string): string {
+  const brief = briefIn(directory, id);
+  if (brief === null) {
+    return id;
+  }
+  return brief.erased === true ? removedMember : (brief.name ?? brief.login);
 }
 
 /**

@@ -14,3 +14,7 @@ pnpm --filter @skillcdn/console-plugin-hr run check           # console-plugin c
 ```
 
 To look at it on a console of this machine, `pnpm plugins-dir` writes the directory a console reads its plugins from, with this plugin in it; [docs/guide/local-console.md](../../docs/guide/local-console.md) says how the console is started with it and the plugin enabled.
+
+## Gotchas
+
+- `ctx.console.people.list()` answers one page of the people, `PLUGIN_LIST_LIMIT` of them, and has no next page: in a larger workspace the directory leaves people out. Nothing is concluded from someone's absence in it (`isWhole` in `src/server/store.ts`): whoever it leaves out is asked of the console by themselves, `people.get`, which answers `null` for nobody but a member erased.

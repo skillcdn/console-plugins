@@ -12,7 +12,7 @@ import {
 } from "../../shared/contracts.js";
 import { roundDays } from "../../shared/days.js";
 import type { Clock } from "../store.js";
-import { directoryOf, teamsOf } from "../store.js";
+import { type Directory, directoryOf, teamsOf, whoIn } from "../store.js";
 import { daysText, type ServerWords, type Written } from "../words.js";
 
 /** A policy as its readers count on it: the summary, the first period and the first year. */
@@ -35,11 +35,9 @@ export async function lineReadback(
   const ids = [...config.line, ...config.rules.flatMap((rule) => rule.steps)].flatMap(
     (step) => step.people,
   );
-  const directory = ids.length === 0 ? new Map() : await directoryOf(ctx);
-  const named = (id: string) => {
-    const person = directory.get(id);
-    return person === undefined ? id : (person.name ?? person.login);
-  };
+  const directory: Directory = ids.length === 0 ? new Map() : await directoryOf(ctx);
+  // Someone the line still names who was erased since is said so, for HR to take them out of it.
+  const named = (id: string) => whoIn(directory, id, words.removedMember);
   const teams = config.rules.some((rule) => rule.teams.length > 0) ? await teamsOf(ctx) : [];
   const team = (key: string) => teams.find((candidate) => candidate.key === key)?.name ?? key;
   return [

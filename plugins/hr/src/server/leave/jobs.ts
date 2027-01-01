@@ -3,7 +3,8 @@
 // board refused); the requests an answer or a call left half done, finished as the hook would
 // have; the credits the policies owe by today, the expiries and the carry-overs; leave
 // turned off for people past the day they left, and for people deactivated in the console whose
-// event the hooks missed; tasks for HR where a person must act (days about to expire, a period to
+// event the hooks missed; what names a member erased whose event the hook missed, removed; tasks
+// for HR where a person must act (days about to expire, a period to
 // grant by hand, a leaver to settle); and next year's holidays where a calendar is set. Every
 // write is idempotent by a ref or a mark, so a run repeated on the same day changes nothing more.
 import type { JobDefinition, PluginContext, PluginRecord } from "@skillcdn/console/plugin";
@@ -26,7 +27,7 @@ import { settle } from "./balance.js";
 import { writeHolidays } from "./commands.js";
 import { ledgerOf, syncPerson } from "./engine.js";
 import { builtInHolidays } from "./holidays.js";
-import { readAnswer, settleAnswer, takeDays } from "./hooks.js";
+import { forgetErased, readAnswer, settleAnswer, takeDays } from "./hooks.js";
 import { mark, marked, nameOf, taskOnce, turnOffLeaver, writeChores } from "./leavers.js";
 import { periodOf } from "./rules.js";
 
@@ -56,6 +57,8 @@ export interface DailyOutcome {
   finished: number;
   written: number;
   turnedOff: number;
+  /** The members erased whose event the hook missed, forgotten here. */
+  forgotten: number;
   tasks: number;
   holidays: number;
   skipped: string[];
@@ -70,6 +73,7 @@ export async function runDaily(ctx: PluginContext): Promise<DailyOutcome> {
     finished: 0,
     written: 0,
     turnedOff: 0,
+    forgotten: 0,
     tasks: 0,
     holidays: 0,
     skipped: [],
@@ -82,6 +86,8 @@ export async function runDaily(ctx: PluginContext): Promise<DailyOutcome> {
       error: error instanceof Error ? error.message : String(error),
     });
   }
+  // Before anyone is counted: whoever was erased is no one to write leave for.
+  outcome.forgotten = await forgetErased(ctx, directoryMap);
   // The chores first: a task the board refuses in this run is asked of it again at the next,
   // and not a second time in this one.
   outcome.tasks += await writeChores(ctx, clock);

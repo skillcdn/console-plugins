@@ -26,7 +26,9 @@ Tests: turns off and asks once though delivered twice; takes the day from the di
 
 ## Remove who an erased member was
 
-The hook on `console:person.erased`, which says their id alone: their record here is removed with its versions, archived or not, and so are the marks and the waiting tasks of their leaving, since those say their name.
+The hook on `console:person.erased`, which says their id alone: the marks and the waiting tasks of their leaving are removed, since those say their name, and then their record here with its versions, archived or not.
+The console tries the hook five times and never again, so the job `daily` looks again ([ADR-0040](../../../docs/adr/plugins.md)): whoever has a record here and is not in the console's list is asked of the console by themselves, fifty a day, and forgotten only on its answer that no such member is there.
+A list that was not read, or an answer that did not come, forgets nobody.
 
 What stays:
 
@@ -37,12 +39,15 @@ What stays:
 Whatever still names the id names nobody.
 An answer says `{ id, login: "removed member", name: null, erased: true }`, as the console itself answers someone erased, for a request's person, whoever decided, recorded or cancelled it, a step's deciders and an announcement's writer;
 the pages write "A removed member" there, in their reader's language, and a decision or a task written afterwards says the same in the language of whoever reads it.
-Someone is erased when the directory was read and they are not in it: where the console does not answer the directory, nobody is called erased, and the id stands as before.
+Someone is erased when the directory holds everyone and they are not in it.
+The console answers a plugin one page of its people, two hundred, so a directory of a whole page may have left someone out: there, and where the console does not answer the directory, nobody is called erased, and the id stands as before.
+What a command says back does the same: the approval line read back after a setting is saved, and a ledger line reversed.
 The year's file for payroll keeps the id, where a row must stay one person's.
 
 Tests: `people.test.ts`, removes who an erased member was, and leaves the others.
 `src/server/erased.test.ts`: the record gone, archived or not, once though the event comes twice, nothing for an id that is none; the requests and the ledger kept as they were; the person, a decider and an announcement's writer named as the console names one, whoever is still here as before;
-nobody called erased where the directory does not answer, nor an answer the console gave itself; a decision that goes on after them names them in its reader's language; what waits is still counted, approved and cancelled.
+nobody called erased where the directory does not answer or is a whole page, nor an answer the console gave itself; a decision that goes on after them names them in its reader's language, and so do the line read back and a line reversed; what waits is still counted, approved and cancelled;
+the day's job forgets one whose event never came on the console's own answer, nobody where the list or that answer did not come or the list alone left them out, and a day's share where more are left out.
 `src/web/ui.test.ts`: a page says the frame's word for one.
 
 ## See the people

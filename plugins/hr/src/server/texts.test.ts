@@ -224,6 +224,8 @@ describe("a line and a text of the board's", () => {
       "a bell\u0007 and a null\u0000",
       "turned \u202Eround\u202C",
       "half \uD83D of a character",
+      // Two emoji that a character taken out leaves joined.
+      "apart \u{1F468}\u200B\u200D\u{1F469}",
     ];
     for (const written of lines) {
       expect(textProblem(asLine(written), "line"), JSON.stringify(written)).toBeUndefined();
@@ -234,6 +236,7 @@ describe("a line and a text of the board's", () => {
     expect(asText(`two\nlines\tand ${FAMILY}`)).toBe(`two\nlines\tand ${FAMILY}`);
     expect(asLine(`unseen${UNSEEN}\u2060\uFEFF`)).toBe("unseen");
     expect(asLine("half \uD83D of a character")).toBe("half \uFFFD of a character");
+    expect(asLine("apart \u{1F468}\u200B\u200D\u{1F469}")).toBe("apart \u{1F468}\u{1F469}");
   });
 
   it("keep what a language is spelled with, and every word a reader sees", () => {

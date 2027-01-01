@@ -84,8 +84,17 @@ const EMOJI_JOINER =
 /**
  * A line as the board takes one, a decision's question or a task's title, from the names it is
  * made of: a tab or a line break is a space, an emoji joined from several stands as its parts, and
- * the rest is held as a text is.
+ * the rest is held as a text is. Taking a character out may bring a joiner between two emoji that
+ * stood apart, so it is done again until nothing changes.
  */
 export function asLine(value: string): string {
-  return asText(value.replace(/[\t\r\n]+/g, " ").replace(EMOJI_JOINER, ""));
+  let line = value.replace(/[\t\r\n]+/g, " ");
+  for (let round = 0; round < ROUNDS; round += 1) {
+    const taken = asText(line.replace(EMOJI_JOINER, ""));
+    if (taken === line) {
+      break;
+    }
+    line = taken;
+  }
+  return line;
 }

@@ -427,21 +427,12 @@ export async function onPersonReactivated(
 }
 
 /**
- * A member was erased: their record here is removed with its versions, and so is what else says their
- * name, the mark and the waiting task of their leaving. Their leave and its ledger stay under the id
+ * Removes what says the name of a member who was erased: the mark and the waiting task of their
+ * leaving, then their record here with its versions. The record goes last, so that a try that ends
+ * before it leaves what the day's job finds them by. Their leave and its ledger stay under the id
  * alone, until it is decided how long HR has to keep them.
  */
-export async function onPersonErased(ctx: PluginContext, event: PluginHookEvent): Promise<void> {
-  const personId = field(event.data, "personId");
-  if (personId === null) {
-    return;
-  }
-  for (const record of await listAll(ctx.records(people), {
-    where: { personId },
-    archived: true,
-  })) {
-    await ctx.records(people).remove(record.id);
-  }
+export async function forgetPerson(ctx: PluginContext, personId: string): Promise<void> {
   const ofTheirs = (record: PluginRecord<{ key: string }>) =>
     record.data.key.split(":")[1] === personId;
   for (const record of await listAll(ctx.records(marks), { archived: true })) {
@@ -454,6 +445,64 @@ export async function onPersonErased(ctx: PluginContext, event: PluginHookEvent)
       await ctx.records(chores).remove(record.id);
     }
   }
+  for (const record of await listAll(ctx.records(people), {
+    where: { personId },
+    archived: true,
+  })) {
+    await ctx.records(people).remove(record.id);
+  }
+}
+
+/** A member was erased: what says their name here is removed; an event that names nobody does nothing. */
+export async function onPersonErased(ctx: PluginContext, event: PluginHookEvent): Promise<void> {
+  const personId = field(event.data, "personId");
+  if (personId !== null) {
+    await forgetPerson(ctx, personId);
+  }
+}
+
+/** How many of those the console's list leaves out one day asks it of, each by themselves. */
+export const ASKED_A_DAY = 50;
+
+/**
+ * Forgets whoever has a record here and the console has no more: a member erased whose event
+ * failed its five tries. Nobody is forgotten but on the console's own answer that no such member
+ * is there, asked of each alone, since its list is one page and may leave out someone who is; a
+ * directory that was not read says nothing of anybody, and a read that fails forgets nobody. Where
+ * more are left out than a day asks of, each day begins where the one before ended. Answers how
+ * many were forgotten.
+ */
+export async function forgetErased(
+  ctx: PluginContext,
+  directory: ReadonlyMap<string, unknown>,
+): Promise<number> {
+  if (directory.size === 0) {
+    return 0;
+  }
+  const kept = await listAll(ctx.records(people), { archived: true });
+  const unlisted = [...new Set(kept.map((record) => record.data.personId))]
+    .filter((personId) => !directory.has(personId))
+    .sort();
+  const from = Math.floor(ctx.now().getTime() / (24 * 60 * 60 * 1000)) * ASKED_A_DAY;
+  let forgotten = 0;
+  for (let index = 0; index < Math.min(ASKED_A_DAY, unlisted.length); index += 1) {
+    const personId = unlisted[(from + index) % unlisted.length];
+    if (personId === undefined) {
+      continue;
+    }
+    try {
+      if ((await ctx.console.people.get(personId)) === null) {
+        await forgetPerson(ctx, personId);
+        forgotten += 1;
+      }
+    } catch (error) {
+      // One the console did not answer for is the next day's, and keeps nobody after them waiting.
+      ctx.log.warn("a member the console's list leaves out was not looked up", {
+        error: error instanceof Error ? error.name : "unknown",
+      });
+    }
+  }
+  return forgotten;
 }
 
 export const hooks = {
