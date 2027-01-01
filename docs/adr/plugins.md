@@ -9,10 +9,11 @@ How these pages are kept is in [README.md](README.md).
 What a plugin offers other plugins is its contract, written in its design: its events, their kinds, fields and order; its `api`, each entry's input and answer; and the option keys of the decisions it raises.
 The `api` offers nothing the commands and queries do not: an entry runs the function a command or a query runs, under the caller's roles, and a consumer that needs more asks for a command or a query, which everyone then has.
 A plugin that calls for a person is that person, under the roles the console gives the call, refused for coming through a plugin only for a security reason the design states; one that calls for nobody is the roles it holds and no person.
-A test holds the contract to the code, and it is versioned with the plugin (ADR-0006): a removal, a rename or a changed key is breaking, and a consumer names the range of the producer's versions it reads.
+A test holds the contract to the code, and it is kept as everything a release keeps is (ADR-0038): within a line of the console it only grows, and a consumer names the first version of the producer it reads, a floor alone.
 Why: the console gives the pieces and no rule for what a producer owes a consumer; with no path of a plugin's own, a plugin's rules are written once, and a call for a person is refused where the person would be.
 Rejected: an `api` of its own for a trusted plugin, where the console's roles are the only trust there is; a shared package for the shape of what plugins exchange and events that carry what a consumer needs, for the reasons ADR-0008 gives.
-Spec: [conventions.md](../guide/conventions.md), "Between plugins"; [rules.md](../agreement/rules.md), "5. One area of work, one plugin"; [hr's contract.md](../../plugins/hr/docs/contract.md).
+Spec: [conventions.md](../guide/conventions.md), "Between plugins"; [rules.md](../agreement/rules.md), "5.
+One area of work, one plugin"; [hr's contract.md](../../plugins/hr/docs/contract.md).
 
 ## ADR-0019: What a plugin holds is read door by door, by whoever its work needs it
 
@@ -21,7 +22,8 @@ A collection names no `read` unless someone reads it there, an event carries the
 A plugin's README has "Who reads what", a row for each door, which a test holds to the definitions, and each door is tried as someone who may not read it, in a test and on the preview before a release.
 Why: a plugin's queries were written and tested to answer what the caller may see, while the console opens other doors to the same data, which show on no page: the records to a collection's `read` role, the events to whoever holds any role, every command's arguments to whoever sees the board project; and what a door let out, a plugin cannot take back.
 Rejected: leaving it to review, which read the queries and passed; narrowing the messenger's log to the projects its keeper sees, which hides a failure elsewhere from the only one who would look and needs the project kept.
-Spec: [conventions.md](../guide/conventions.md), "Who reads what"; [rules.md](../agreement/rules.md), "3. The fewest capabilities, the fewest readers, and people decide".
+Spec: [conventions.md](../guide/conventions.md), "Who reads what"; [rules.md](../agreement/rules.md), "3.
+The fewest capabilities, the fewest readers, and people decide".
 
 ## ADR-0013: A plugin's look is the console's parts, and a class of the plugin's places them
 

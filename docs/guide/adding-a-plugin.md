@@ -62,7 +62,9 @@ Every push to `main` is public, and a published plugin's change is a release onc
   A convention that turns out wrong is fixed in [conventions.md](conventions.md) and in the check, in a change of its own.
 - A change to the shape of a record raises `dataVersion` with an `upgrades` entry in the same change; the changeset says so, since the console's `migrate` role runs the upgrade on the next release of the deployment.
 - A changeset with every change to a published plugin, written for the administrator who enables it and the deployment that installs it:
-  `patch` for a fix or an addition that changes nothing that exists, `minor` for a change to what exists and, while the major is 0, for a breaking change, with `Breaking:` first in its words; "built for console 0.8.x or later" where it needs a later console than before, which moves the manifest's `console` range.
+  `patch` for a mend or an addition, `minor` where whoever installs does something first, said first in its words: "Needs console 0.9.3 or later." where it needs a later console than before, which moves the manifest's `console` range ([.changeset/README.md](../../.changeset/README.md)).
+- A name the plugin declares, a command, an argument, a role, an event's field, is added freely and is renamed or taken away only as [stability.md](../stability.md#changing-something-covered) says, announced a line of the console ahead.
+  `pnpm surface:write` writes the record of its names again, and the record is committed with the change.
 - The skills are read again by hand after a change to a command: a test catches a command or a flag that is gone ([conventions.md](conventions.md), "Tests"), never a meaning that changed.
 
 ## When the console's template changes

@@ -6,7 +6,8 @@ Read before you release, write a changeset, or work beside another agent on this
 
 **Releases.**
 Each plugin is versioned from its changesets and published by the release workflow through the registry's trusted publishing, with provenance: pending changesets become one version pull request, and merging it publishes every plugin that moved.
-Each plugin has a version of its own under semver: `patch` for a fix or an addition that changes nothing that exists, `minor` for a change to what exists and, while the major is 0, for a breaking change, with `Breaking:` first in its words; `major` waits for the console's 1.0.
+Each plugin has a version of its own under semver: `patch` for a mend or an addition, `minor` where whoever installs does something first and for the release that adopts the console's next line; `major` waits for the console's 1.0.
+A release keeps what the one before declared: what goes is announced behind `Deprecated:` a line of the console ahead and taken away behind `Breaking:` with the next, and `pnpm check` refuses a name gone any other way ([stability.md](../stability.md), [.changeset/README.md](../../.changeset/README.md)).
 The consoles a plugin runs on are its manifest's `console` range ([ADR-0006](../../docs/adr/repository.md); `pnpm check` holds it).
 A new plugin is published once at 0.0.0, which makes the package exist so that its trusted publisher can be named, and its first version, 0.1.0, is the workflow's ([ADR-0007](../../docs/adr/repository.md), [docs/guide/releasing.md](../../docs/guide/releasing.md)).
 An agent runs that first publish from a maintainer's machine, from packing to naming the publisher.

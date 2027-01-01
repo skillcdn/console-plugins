@@ -1,7 +1,8 @@
 # Contributing to the SkillCDN Console Plugins
 
 Thanks for your interest.
-The plugins here are in beta, written against a console whose plugin API still moves with its line, so please open an issue before starting anything larger than a small fix: the design may already be changing under you.
+The plugins here are in beta: a release keeps what its users count on ([docs/stability.md](docs/stability.md)), so a change to anything a plugin declares is weighed against whoever already uses it.
+Please open an issue before starting anything larger than a small fix: the design may already be changing under you.
 A plugin of your own belongs in a repository of your own, which this one is a shape for ("Make it yours" in the [README](README.md)); what is welcome here is a fix to a plugin that exists, or a plugin the [roadmap](docs/roadmap.md) plans.
 
 The rules for working in this codebase are in [`AGENTS.md`](AGENTS.md), and the pages its last section names (conventions, testing, commits, documentation) in [`docs/agreement/`](docs/agreement/).
@@ -28,6 +29,7 @@ pnpm check            # lint, text safety, licenses, the skills, the plugins' sh
    Add tests: one per row of the plugin's design, what it does and what it refuses.
    Update the docs listed in the table of [`docs/agreement/docs.md`](docs/agreement/docs.md).
    A change to a published plugin also adds a changeset: `pnpm changeset`.
+   A name a plugin declares is added freely; one is renamed or taken away only as [docs/stability.md](docs/stability.md#changing-something-covered) says, and `pnpm surface:write` writes the plugin's record of its names again.
 2. Commit with [Conventional Commits](https://www.conventionalcommits.org/): `type(scope): summary`, the scope a plugin's key for a change to one plugin.
 3. Run `pnpm check`.
 4. **Maintainers** currently push directly to `main` (`git pull --rebase` first); a pull-request flow will replace this later.

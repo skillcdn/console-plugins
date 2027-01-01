@@ -4,17 +4,22 @@
   <p><strong>The reference plugins of the SkillCDN Console, and a shape for a repository that holds several.</strong></p>
   <p>
     <a href="https://github.com/skillcdn/console-plugins/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/skillcdn/console-plugins/actions/workflows/ci.yml/badge.svg?branch=main"></a>
+    <a href="https://github.com/skillcdn/console-plugins/actions/workflows/release.yml"><img alt="Release" src="https://github.com/skillcdn/console-plugins/actions/workflows/release.yml/badge.svg?branch=main"></a>
+    <a href="https://www.npmjs.com/package/@skillcdn/console-plugin-hr"><img alt="@skillcdn/console-plugin-hr on npm" src="https://img.shields.io/npm/v/@skillcdn/console-plugin-hr?label=hr"></a>
+    <a href="https://www.npmjs.com/package/@skillcdn/console-plugin-messenger"><img alt="@skillcdn/console-plugin-messenger on npm" src="https://img.shields.io/npm/v/@skillcdn/console-plugin-messenger?label=messenger"></a>
     <a href="LICENSE.md"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-3a6dd4"></a>
     <a href="https://skillcdn.ai/gh/skillcdn/console-plugins"><img alt="SkillCDN: skillcdn.ai/gh/skillcdn/console-plugins" src="https://skillcdn.ai/badge/gh/skillcdn/console-plugins"></a>
   </p>
   <p>
-    <a href="https://skillcdn.ai">skillcdn.ai</a> · <a href="https://github.com/skillcdn/console">The console</a> · <a href="https://github.com/skillcdn/console/blob/main/docs/specs/plugins.md">The contract</a> · <a href="docs/roadmap.md">Roadmap</a> · <a href="AGENTS.md">Working agreement</a> · <a href="CONTRIBUTING.md">Contributing</a>
+    <a href="https://skillcdn.ai">skillcdn.ai</a> · <a href="https://github.com/skillcdn/console">The console</a> · <a href="https://github.com/skillcdn/console/blob/main/docs/specs/plugins.md">The contract</a> · <a href="docs/roadmap.md">Roadmap</a> · <a href="docs/stability.md">What a release keeps</a> · <a href="AGENTS.md">Working agreement</a> · <a href="CONTRIBUTING.md">Contributing</a>
   </p>
 </div>
 
 > **Status: beta.**
-> HR and Messenger are published and written for console 0.9; CRM and Finance come next, one at a time ([docs/roadmap.md](docs/roadmap.md) says what exists and what is next).
-> The console's plugin API still moves with its line, and every plugin here is rebuilt against the line it runs on.
+> HR and Messenger are published and run on console 0.9; CRM and Finance come next, one at a time.
+> From `hr` 0.12.1 and `messenger` 0.20.0 a release keeps what you build on: the commands and queries with their answers, the contract between plugins, what an administrator set up, and what a plugin holds.
+> What has to go is announced a line of the console ahead, unless a security fault or a service forces it; the words and the look of the pages still change with any release ([what a release of a plugin keeps](docs/stability.md)).
+> [docs/roadmap.md](docs/roadmap.md) says what exists and what is next, and [SUPPORT.md](SUPPORT.md) where to ask and where to say that something is wrong.
 
 A plugin adds an area of an organization's work to the [SkillCDN Console](https://github.com/skillcdn/console) (HR, CRM, finance) under the console's own rule, people decide and agents work:
 commands and queries an agent runs through `console plugin <key>`, pages and widgets people see in the console's tabs, records the console keeps, decisions and tasks on a project of the plugin's, and the skills an agent reads first.
@@ -29,8 +34,8 @@ Nothing of it is defined or repeated here, and a plugin that lives in a reposito
 | Plugin | Package | Tab | What it does | Status |
 |---|---|---|---|---|
 | [`plugins/hello/`](plugins/hello/) | `@skillcdn/console-plugin-hello` | Operations | The plugin `console-plugin init` writes, adapted to this repository's conventions: greetings kept as records, a command, a query, a page, a widget and a skill. The worked example a new plugin starts from, and the smoke test of the toolchain; private, never published. | example |
-| [`plugins/hr/`](plugins/hr/) | `@skillcdn/console-plugin-hr` | People | HR: leave and announcements. Leave requested by an agent or on the page and approved by each person's manager, balances from a policy over a ledger of every change, holidays, a daily job and tasks for HR; what HR tells everyone, on a page and a widget. Attendance and the people's records come next. | published: 0.11.4, built for console 0.8 |
-| [`plugins/messenger/`](plugins/messenger/) | `@skillcdn/console-plugin-messenger` | Operations | Messenger: every message a plugin has for people, carried to Slack and Discord and back. What the console tells each member sent on as they choose, a decision answered from its message; routes for each plugin's events and, for HR, leave requested and cancelled from either; at Discord, whose each account is. | published: 0.18.0, built for console 0.8, reading `hr` 0.11 |
+| [`plugins/hr/`](plugins/hr/) | `@skillcdn/console-plugin-hr` | People | HR: leave and announcements. Leave requested by an agent or on the page and approved by each person's manager, balances from a policy over a ledger of every change, holidays, a daily job and tasks for HR; what HR tells everyone, on a page and a widget. Attendance and the people's records come next. | published, for console 0.9 |
+| [`plugins/messenger/`](plugins/messenger/) | `@skillcdn/console-plugin-messenger` | Operations | Messenger: every message a plugin has for people, carried to Slack and Discord and back. What the console tells each member sent on as they choose, a decision answered from its message; routes for each plugin's events and, for HR, leave requested and cancelled from either; at Discord, whose each account is. | published, for console 0.9, reading `hr` from 0.12.0 |
 | `plugins/crm/` | `@skillcdn/console-plugin-crm` | Customers | CRM: customers, contacts and deals as records with search, the follow-ups as tasks on the board, the pipeline on a page. | planned |
 | `plugins/finance/` | `@skillcdn/console-plugin-finance` | Money | Finance: expenses, invoices and budgets as records, approvals as decisions, the figures read from the records. | planned |
 
@@ -59,12 +64,13 @@ What an agent reads to work a plugin for a person, shipped in each plugin's pack
 ## Install one into a console
 
 A deployment installs a plugin by building it into its image from a list and a lockfile, with no install scripts, and names the directory with `PLUGINS_DIR` ([deploy/README.md of the console, "Plugins in the image"](https://github.com/skillcdn/console/blob/main/deploy/README.md#plugins-in-the-image)).
-Each plugin's manifest names the consoles it runs on, `console`: `hr` 0.11 and `messenger` 0.18 run on the console's 0.8 line, and a console outside the range lists the plugin as failed with the reason, so a deployment moves its console and its plugins in one release.
+Each plugin's manifest names the consoles it runs on, `console`, one line of the console to its end: a console outside the range lists the plugin as failed with the reason, so a deployment moves its console to a line and its plugins to their releases for that line in one release of its own.
+The badges above and each package's page on the registry name the newest version, and its `CHANGELOG.md` says first what whoever installs does first.
 `console whoami` says which version a console is.
 
 ```sh
 cd plugins                      # the deployment's own list: a package.json and its lockfile, nothing that runs
-npm install --save-exact --package-lock-only --ignore-scripts @skillcdn/console-plugin-hr@0.11.4
+npm install --save-exact --package-lock-only --ignore-scripts @skillcdn/console-plugin-hr   # the newest version, written into the list exactly
 ```
 
 The image is then built and rolled out as a release of the deployment, and an administrator enables the plugin on the console's settings page, or their agent does with `console plugin <key> enable`, consenting to each capability the manifest asks, making or choosing its board project, naming the projects it is on and filling its settings.
@@ -115,8 +121,8 @@ Fork it, or copy one plugin's directory, and keep what fits.
 plugins/
   <key>/        one plugin, one npm package @skillcdn/console-plugin-<key>: its manifest, server module, web bundle, skills, tests and build; its README carries its design
   hello/        the plugin console-plugin init writes, adapted to the conventions here: the example and the smoke test
-docs/           repository.md (the shape), roadmap.md, adr/ (the decisions), guide/ (adding a plugin, conventions, a local console, releasing); served with the plugins' skills
-scripts/        the checks that are part of pnpm check, what packing needs, the plugins directory for a console on this machine
+docs/           repository.md (the shape), roadmap.md, stability.md (what a release keeps), adr/ (the decisions), guide/ (adding a plugin, conventions, a local console, releasing); served with the plugins' skills
+scripts/        the checks that are part of pnpm check, the record of what each plugin declares, what packing needs, the plugins directory for a console on this machine
 SKILLCDN.md     what SkillCDN serves of this repository, the documents and every plugin's skills, and the rules for every skill
 ```
 

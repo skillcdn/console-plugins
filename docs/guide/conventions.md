@@ -141,8 +141,8 @@ What goes through each door, and why, is a third cell of the row or, where the d
   its events, thin, the id of one record or nothing ("Who reads what"); its `api`, each entry the function a command or a query runs, refusing what that one refuses, under the caller's roles as `actorOf` reads them, never a path of its own; and the option keys of the decisions it raises.
   It is written under "The contract", in the README or on the page of the design the README names for it, with the order its events may come in, and a test holds the names and the fields written there to the definitions, as the skills are held.
   A changed meaning is still read by hand, and the section is written with the contract's first consumer, not before.
-- A change to the contract is versioned as the plugin is: a field, an entry or a kind removed or renamed, or a key changed, is a `minor` with `Breaking:` first; an addition is a `patch`.
-  A consumer names the range of the producer's versions it was written against, as the manifest names the console's.
+- A change to the contract is versioned as the plugin is: an addition is a `patch`, and a field, an entry or a kind removed or renamed, or a key changed, goes as anything a release keeps goes, announced on one line of the console and taken away by the release for the next ([stability.md](../stability.md#between-plugins)).
+  A consumer names the first version of the producer it reads, a floor and nothing after it, since within a line of the console the contract only grows, and `pnpm check` holds the producer's version here to it.
 - A plugin caller acting for a person, once the console passes one, is that person: the same actor, in the person's language, under the roles the console gives the call, refused for coming through a plugin only for a security reason the design states and the README records.
   One acting for nobody is the roles it holds and no person, refused where a person is needed as a job is.
   Who did what through which plugin is the console's record; where a plugin shows it, it keeps the calling plugin's key beside the person.
@@ -206,8 +206,10 @@ What goes through each door, and why, is a third cell of the row or, where the d
 
 ## Versions
 
-- Each plugin is versioned on its own under semver ([ADR-0006](../adr/repository.md)): `patch` for a fix or an addition that changes nothing that exists; `minor` for a change to what exists and, while the major is 0, for a breaking change, with words beginning `Breaking:`; `major` waits for the console's 1.0.
-  The consoles a plugin runs on are its manifest's `console` range.
+- Each plugin is versioned on its own under semver ([ADR-0006](../adr/repository.md)): `patch` for a mend or an addition; `minor` where whoever installs does something first, and for the release that adopts the console's next line; `major` waits for the console's 1.0.
+  The consoles a plugin runs on are its manifest's `console` range, one line of the console to its end.
+- A published plugin keeps what its users count on ([stability.md](../stability.md), [ADR-0038](../adr/releases.md)): a name is added freely, and taken away, renamed or given another meaning only as that page says, announced a line of the console ahead.
+  Its `surface/plugin.txt` holds every name it declares; a change to one writes it again with `pnpm surface:write`, in the same change ([ADR-0039](../adr/releases.md)).
 - A change to the shape of a record raises `dataVersion` with an entry in `upgrades`, in the same change, and the changeset says so.
   An upgrade reaches the records through `ctx` as a job does, is safe to run again, and has a test.
   The code reads a record of the version before as well, since a plugin whose upgrade failed on a deployment is loaded all the same and only said to be behind.

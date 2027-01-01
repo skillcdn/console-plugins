@@ -16,7 +16,8 @@ pnpm pins its own version and downloads the pinned Node.js runtime, so project s
 | A plugin as a console reads it (`console-plugin check`; its tests run it too) | `pnpm --filter @skillcdn/console-plugin-<key> run check` |
 | Lint and format | `pnpm lint` · `pnpm lint:fix` |
 | Record what a change means to whoever installs a plugin | `pnpm changeset` (writes `.changeset/<name>.md`; a file written by hand does the same) |
-| One check of `pnpm check` by itself | `pnpm check:text` · `check:agents` · `check:lines` · `check:decisions` · `check:licenses` · `check:plugins` · `check:styles` · `check:version` |
+| One check of `pnpm check` by itself | `pnpm check:text` · `check:agents` · `check:lines` · `check:decisions` · `check:licenses` · `check:plugins` · `check:styles` · `check:version` · `check:surface` |
+| The record of the names each plugin declares, written again after a change to one | `pnpm surface:write` ([stability.md](../stability.md#how-it-is-held)) |
 | Break the paragraphs of a document you wrote into a sentence a line | `pnpm check:lines --write <path>` |
 | The number a new decision takes | `node scripts/check-decisions.mjs --next` |
 | The README's table of skills, written again from the skills | `pnpm exec skillcdn catalog --write README.md` |

@@ -18,6 +18,12 @@ This page says that a thing is there or is not yet; the document each line links
 - **Updated with the change** that starts, finishes or drops an item.
   The organization's own tasks stay on its board, never here; this page stays coarse.
 
+## What beta means
+
+The plugins are in beta, as the console they run on is: from `hr` 0.12.1 and `messenger` 0.20.0 a release keeps what its users count on, which is the commands and queries with their answers, the contract between plugins, what an administrator set up, and what a plugin holds.
+What has to go is announced a line of the console ahead, unless a security fault or a service forces it; the words and the look of the pages still change with any release.
+[What a release of a plugin keeps](stability.md) is the whole of it, and [SUPPORT.md](../SUPPORT.md) says where to say that something is wrong.
+
 ## In progress
 
 | Item | Where it stands |
@@ -58,6 +64,7 @@ Each plugin is built for console 0.9 ([ADR-0006](adr/repository.md)).
 | **Two languages** | Every plugin speaks English and Korean from its first commit, each text in the language of whoever reads it, and its Korean writes a particle in the form its word takes. | [conventions](guide/conventions.md#languages), [ADR-0004](adr/repository.md) |
 | **The shape** | One directory and one npm package per plugin, one toolchain, one check and one release workflow; nothing shared at runtime, and nothing of the console's contract copied. | [repository.md](repository.md), [ADR-0001](adr/repository.md) to [ADR-0003](adr/repository.md) |
 | **The checks** | `pnpm check` holds every plugin to what a console would refuse and to what this repository asks: its shape, its two languages, its pages built from the console's parts, the licenses of what it bundles, its version and the consoles it declares, the pack as SkillCDN serves it, and the documents: a sentence to a line, a decision an entry, what an agent is handed within its size. | [repository.md](repository.md#what-the-checks-hold), [conventions](guide/conventions.md) |
+| **What a release keeps** | From beta a release of a plugin keeps what its users count on, and what goes is announced a line of the console ahead: every name a plugin declares is written down beside it, and a change that takes one of the last release's away is refused unless its changeset says so. | [stability.md](stability.md), [ADR-0038](adr/releases.md), [ADR-0039](adr/releases.md) |
 | **Releasing** | Each plugin versioned on its own from its changesets and published by the release workflow through trusted publishing, with provenance; a new plugin's first publish is run by an agent, the maintainer giving only what proves who they are. | [releasing](guide/releasing.md), [ADR-0007](adr/repository.md), [ADR-0012](adr/repository.md) |
 | **A console on this machine** | A plugin's pages and commands tried on the console's preview, with an invented organization's work and nobody's identity provider, and a deployment's own pages looked at through `console serve`. | [a console on this machine](guide/local-console.md) |
 | **The pack** | The plugins' skills and these documents served by SkillCDN, with a page that says which skill a request leads to. | [start.md](start.md), [`SKILLCDN.md`](../SKILLCDN.md) |

@@ -1,0 +1,332 @@
+# What @skillcdn/console-plugin-messenger declares now, a line for each name its users count on (docs/stability.md).
+# Written by `pnpm surface:write` and by nothing else; `pnpm check` compares it with the code.
+console >=0.9.0 <0.10.0
+pluginApi 1
+dataVersion 6
+capability board:read
+capability endpoints
+capability events:console
+capability events:plugins
+capability jobs
+capability notifications:read
+capability outbound:discord.com optional
+capability outbound:files.slack.com optional
+capability outbound:hooks.slack.com
+capability outbound:slack.com
+capability people:accounts optional
+capability people:act
+capability people:read
+capability people:read:all
+capability people:read:email
+capability plugins:hr optional
+capability projects:read
+collection apps
+collection asked
+collection connections
+collection deliveries
+collection discord-apps
+collection discord-asked
+collection discord-links
+collection discord-posts
+collection discord-proofs
+collection discord-routes
+collection discord-servers
+collection discord-states
+collection limits
+collection links
+collection preferences
+collection preferences read by member, one's own
+collection routes
+collection silences
+collection threads
+collection waiting
+collection waiting read by member, one's own
+command connect
+command connect --app-name optional
+command connect --app-name text
+command connect --bot-name optional
+command connect --bot-name text
+command connect --icon optional
+command connect --icon text
+command connect --language enum
+command connect --language optional
+command connect --language takes en
+command connect --language takes ko
+command connect for messenger
+command disconnect
+command disconnect --workspace optional
+command disconnect --workspace text
+command disconnect for messenger
+command discord-bot
+command discord-bot --bot optional
+command discord-bot --bot text
+command discord-bot --confirm boolean
+command discord-bot --confirm optional
+command discord-bot --server optional
+command discord-bot --server text
+command discord-bot for member
+command discord-connect
+command discord-connect for messenger
+command discord-link
+command discord-link for member
+command discord-server
+command discord-server --accept boolean
+command discord-server --accept optional
+command discord-server --agent-role optional
+command discord-server --agent-role text
+command discord-server --agents-channel boolean
+command discord-server --agents-channel optional
+command discord-server --disconnect boolean
+command discord-server --disconnect optional
+command discord-server --entrance optional
+command discord-server --entrance text
+command discord-server --invite optional
+command discord-server --invite text
+command discord-server --leave boolean
+command discord-server --leave optional
+command discord-server --member-role optional
+command discord-server --member-role text
+command discord-server <server> text
+command discord-server for messenger
+command discord-unlink
+command discord-unlink --person optional
+command discord-unlink --person person
+command discord-unlink for member
+command discord-unlink for messenger
+command install
+command install for messenger
+command match
+command match --person optional
+command match --person person
+command match --workspace optional
+command match --workspace text
+command match for messenger
+command notify
+command notify --at optional
+command notify --at text
+command notify --cadence enum
+command notify --cadence optional
+command notify --cadence takes daily
+command notify --cadence takes now
+command notify --off list of enum
+command notify --off optional
+command notify --off takes added
+command notify --off takes agent
+command notify --off takes answered
+command notify --off takes archived
+command notify --off takes assigned
+command notify --off takes changed
+command notify --off takes commented
+command notify --off takes decision
+command notify --off takes followed
+command notify --off takes joined
+command notify --off takes mentioned
+command notify --off takes moved
+command notify --off takes plugin
+command notify --off takes ready
+command notify --off takes review
+command notify --off takes skills
+command notify --off takes workspace
+command notify --on list of enum
+command notify --on optional
+command notify --on takes added
+command notify --on takes agent
+command notify --on takes answered
+command notify --on takes archived
+command notify --on takes assigned
+command notify --on takes changed
+command notify --on takes commented
+command notify --on takes decision
+command notify --on takes followed
+command notify --on takes joined
+command notify --on takes mentioned
+command notify --on takes moved
+command notify --on takes plugin
+command notify --on takes ready
+command notify --on takes review
+command notify --on takes skills
+command notify --on takes workspace
+command notify --reset boolean
+command notify --reset optional
+command notify --to enum
+command notify --to optional
+command notify --to takes discord
+command notify --to takes slack
+command notify for member
+command route
+command route --as enum
+command route --as optional
+command route --as takes app
+command route --as takes person
+command route --kind enum
+command route --kind optional
+command route --kind takes hr:leave-approved
+command route --language enum
+command route --language optional
+command route --language takes en
+command route --language takes ko
+command route --open boolean
+command route --open optional
+command route --workspace optional
+command route --workspace text
+command route <channel> text
+command route for messenger
+command test
+command test --channel optional
+command test --channel text
+command test --workspace optional
+command test --workspace text
+command test for messenger
+command unroute
+command unroute <id> record
+command unroute for messenger
+command workspace
+command workspace --accept boolean
+command workspace --accept optional
+command workspace --add list of project
+command workspace --add optional
+command workspace --default boolean
+command workspace --default optional
+command workspace --remove list of project
+command workspace --remove optional
+command workspace <team> text
+command workspace for messenger
+endpoint discord webhook POST
+endpoint discord-oauth person GET
+endpoint slack webhook POST
+endpoint slack-oauth webhook GET
+notice disconnected
+notice discord-account
+notice discord-bot
+page activity workspace
+page connection workspace
+page discord workspace
+page notifications workspace
+page people workspace
+page routes workspace
+query activity
+query activity --limit number
+query activity --limit optional
+query activity --outcome enum
+query activity --outcome optional
+query activity --outcome takes failed
+query activity --outcome takes sent
+query activity --outcome takes skipped
+query activity for messenger
+query channels
+query channels --search optional
+query channels --search text
+query channels --workspace optional
+query channels --workspace text
+query channels for messenger
+query discord-account
+query discord-account for member
+query discord-choices
+query discord-choices <server> text
+query discord-choices for messenger
+query discord-people
+query discord-people --limit number
+query discord-people --limit optional
+query discord-people for messenger
+query discord-status
+query discord-status for messenger
+query notices
+query notices for member
+query people
+query people --limit number
+query people --limit optional
+query people --state enum
+query people --state optional
+query people --state takes matched
+query people --state takes no_account
+query people --state takes no_email
+query people --state takes not_checked
+query people --workspace optional
+query people --workspace text
+query people for messenger
+query project-notices
+query project-notices <key> project
+query project-notices for member
+query routes
+query routes for messenger
+query status
+query status for messenger
+refusal administrator_only
+refusal agent_account
+refusal agents_channel
+refusal app_name
+refusal app_only
+refusal at
+refusal bot_name
+refusal bot_token
+refusal both
+refusal busy
+refusal channel_silent
+refusal configuration_token_gone
+refusal discord
+refusal discord_forbidden
+refusal discord_off
+refusal discord_out
+refusal failed
+refusal forbidden
+refusal icon
+refusal invalid
+refusal invalid_id
+refusal invalid_invite
+refusal invite_elsewhere
+refusal invite_expires
+refusal linked_already
+refusal no_account
+refusal no_address
+refusal no_agent_role
+refusal no_bot
+refusal no_bot_token
+refusal no_configuration_token
+refusal no_entrance
+refusal no_person
+refusal no_proof
+refusal not_a_bot
+refusal not_accepted
+refusal not_agent
+refusal not_connected
+refusal not_linked
+refusal not_made
+refusal not_marked
+refusal not_matched
+refusal not_member
+refusal not_pending
+refusal not_sealed
+refusal not_text_channel
+refusal open_channel
+refusal rate_limited
+refusal role_above
+refusal role_everyone
+refusal role_managed
+refusal role_manages
+refusal roles_alike
+refusal shared_channel
+refusal slack
+refusal still_connected
+refusal taken
+refusal too_many
+refusal unknown_channel
+refusal unknown_invite
+refusal unknown_role
+refusal unknown_route
+refusal unknown_server
+refusal unknown_workspace
+refusal workspace_needed
+role member default
+role messenger
+setting discordBotToken secret
+setting discordClientSecret secret
+setting discordUserToken secret
+setting slackBotToken secret
+setting slackClientSecret secret
+setting slackConfigRefreshToken secret
+setting slackConfigToken secret
+setting slackSigningSecret secret
+skill discord
+skill messenger
+skill my-discord
+skill my-notifications

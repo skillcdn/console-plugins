@@ -1,9 +1,12 @@
 // Each plugin is versioned on its own and declares the consoles it runs on (ADR-0006). Part of
 // `pnpm check`: the catalog of pnpm-workspace.yaml and the lockfile agree on one @skillcdn/console;
 // a published plugin's version is a semver and no changeset asks a major while its major is 0;
-// and every manifest declares `console`, a semver range in the shape `requires` has, which the
-// catalog's console satisfies. Reads the catalog, the lockfile, the plugins' manifests and the
-// pending changesets; no network. A private plugin is never versioned, but its range is read.
+// every manifest declares `console`, a semver range in the shape `requires` has, which the
+// catalog's console satisfies and which is one line of the console to its end (ADR-0038); and the
+// range one plugin reads another's contract by admits that plugin's version here, and the one its
+// pending changesets make of it (ADR-0010). Reads the catalog, the lockfile, the plugins'
+// manifests, the pending changesets and the source that names such a range; no network. A private
+// plugin is never versioned, but its range is read.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import process from "node:process";
@@ -12,6 +15,15 @@ const root = path.resolve(import.meta.dirname, "..");
 const CONSOLE = "@skillcdn/console";
 const SCOPE = "@skillcdn/console-plugin-";
 const RANK = { patch: 1, minor: 2, major: 3 };
+/** Where one plugin names the versions of another whose contract it reads: the constant, in its source. */
+const READS = [
+  {
+    consumer: "messenger",
+    producer: "hr",
+    file: "plugins/messenger/src/server/integrations/hr/contract.ts",
+    constant: "HR_VERSIONS",
+  },
+];
 
 const read = (file) => readFileSync(path.join(root, file), "utf8");
 const problems = [];
@@ -182,6 +194,14 @@ for (const key of plugins) {
             `${manifestFile}: declares console ${manifest.console}, which the catalog's ${CONSOLE} ${resolved[0]} does not satisfy; every plugin is built against a console it declares`,
           );
         }
+        // One line of the console to its end: the line's first release may take from the contract
+        // what the line before announced, so a plugin is tried on a line before it says it runs there.
+        const line = /^>=(\d+)\.(\d+)\.\d+ <(\d+)\.(\d+)\.0$/.exec(manifest.console);
+        if (line === null || line[1] !== line[3] || Number(line[4]) !== Number(line[2]) + 1) {
+          problems.push(
+            `${manifestFile}: declares console ${manifest.console}; a plugin runs on one line of the console to its end, written as ">=0.9.0 <0.10.0"`,
+          );
+        }
         words.push(`console ${manifest.console}`);
       } catch (error) {
         problems.push(`${manifestFile}: "console" ${manifest.console}: ${error.message}`);
@@ -189,6 +209,52 @@ for (const key of plugins) {
     }
   }
   report.push(words.join(", "));
+}
+
+// 5. What one plugin reads of another: the range admits the other's version here, and its next.
+for (const reads of READS) {
+  const producerFile = `plugins/${reads.producer}/package.json`;
+  if (!existsSync(path.join(root, reads.file)) || !existsSync(path.join(root, producerFile))) {
+    problems.push(
+      `${reads.file}: is not there, or ${producerFile} is not; scripts/check-versions.mjs names where ${reads.consumer} says the versions of ${reads.producer} it reads`,
+    );
+    continue;
+  }
+  const range = new RegExp(`export const ${reads.constant} = "([^"]+)";`).exec(
+    read(reads.file),
+  )?.[1];
+  const producer = JSON.parse(read(producerFile));
+  const version = versionOf(producer.version);
+  if (range === undefined) {
+    problems.push(`${reads.file}: names no ${reads.constant} as a range in one string`);
+    continue;
+  }
+  if (version === undefined) {
+    continue;
+  }
+  const bump = pending.get(producer.name)?.bump;
+  const next =
+    bump === "minor"
+      ? [version[0], version[1] + 1, 0]
+      : bump === "patch"
+        ? [version[0], version[1], version[2] + 1]
+        : version;
+  try {
+    for (const [what, one] of [
+      ["here", version],
+      ["as its pending changesets make it", next],
+    ]) {
+      if (!satisfies(one, range)) {
+        problems.push(
+          `${reads.file}: ${reads.constant} is ${range}, which leaves out ${reads.producer} ${one.join(".")}, its version ${what}; ${reads.consumer} would leave ${reads.producer} alone beside it`,
+        );
+        break;
+      }
+    }
+    report.push(`${reads.consumer} reads ${reads.producer} ${range}`);
+  } catch (error) {
+    problems.push(`${reads.file}: ${reads.constant} ${range}: ${error.message}`);
+  }
 }
 
 if (problems.length > 0) {

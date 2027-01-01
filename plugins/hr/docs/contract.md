@@ -4,7 +4,9 @@ A page of HR's design, whose map is the [README](../README.md#the-contract): wha
 Read it before you change an event, an entry of the `api` or the option keys of a decision, and before you write a plugin that reads this one.
 
 `src/server/contract.test.ts` holds these tables to the code.
-A row changed or taken away is a `minor` with `Breaking:` first in its words; a row added is a `patch`; a plugin that reads this one names the versions of `hr` it reads.
+A row added is a `patch`.
+Within a line of the console the tables only grow: a row is changed or taken away only by the release that adopts the console's next line, behind `Breaking:`, after a release for the line before announced it behind `Deprecated:` ([what a release of a plugin keeps](../../../docs/stability.md#between-plugins)).
+So a plugin that reads this one names the first version of `hr` it reads, a floor and nothing after it.
 
 ## Let other plugins hear of leave and act for people
 

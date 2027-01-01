@@ -1,0 +1,11 @@
+blank_issues_enabled: true
+contact_links:
+  - name: A question
+    url: https://github.com/skillcdn/console-plugins/blob/main/SUPPORT.md
+    about: Where to ask about installing, enabling or working a plugin.
+  - name: Something that touches security
+    url: https://github.com/skillcdn/console-plugins/security/advisories/new
+    about: Reported privately, as SECURITY.md says, and never as an issue.
+  - name: A defect in the console itself
+    url: https://github.com/skillcdn/console/issues/new/choose
+    about: Its pages, its command, or the host that runs a plugin.

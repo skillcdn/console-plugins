@@ -45,7 +45,7 @@ Run everything from the repository root through pnpm. Do not use `npm`, `npx` or
 
 - `pnpm check` passes.
 - New behaviour has tests: one per row of the design, what it does and what it refuses, hostile input included, and every door to new data tried as someone who may not read it; a bug fix starts with a failing regression test.
-- A change to a published plugin carries a changeset, written for whoever installs it; a change to the shape of its records raises `dataVersion` with an entry in `upgrades` in the same change.
+- A change to a published plugin carries a changeset, written for whoever installs it; a change to the shape of its records raises `dataVersion` with an entry in `upgrades` in the same change; nothing a release keeps goes but as [stability.md](docs/stability.md) says.
 - Docs are updated per [docs/agreement/docs.md](docs/agreement/docs.md), in the same change.
 - No secrets, no operations details, no business logic (rules 1, 6, 8).
 - The change is safe to release on its own: `main` is always releasable and every push may publish.
@@ -66,6 +66,7 @@ Run everything from the repository root through pnpm. Do not use `npm`, `npx` or
 | write code or a test, or add a dependency | [code.md](docs/agreement/code.md) |
 | change behaviour, a skill, records or the repository's shape, or write a document | [docs.md](docs/agreement/docs.md): what changes with it, and how one is written |
 | run a command other than `pnpm check` | [commands.md](docs/agreement/commands.md) |
+| rename or remove what a plugin declares | [stability.md](docs/stability.md) |
 | write a changeset, release, or work beside another agent | [sharing-main.md](docs/agreement/sharing-main.md) |
 | begin in a fresh checkout, or change the shape of the repository | [project.md](docs/agreement/project.md) |
 | give up on a tool that fails here | [gotchas.md](docs/agreement/gotchas.md), and add what you learn the hard way |

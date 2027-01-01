@@ -23,7 +23,7 @@
     "test": "turbo run test",
     "lint": "biome check .",
     "lint:fix": "biome check --write .",
-    "check": "biome ci . && node scripts/check-text-safety.mjs && node --test scripts/check-agent-files.test.mjs && node scripts/check-agent-files.mjs && node scripts/check-doc-lines.mjs && node scripts/check-decisions.mjs && node --test scripts/bundled-packages.test.mjs && node scripts/check-licenses.mjs && skillcdn check && skillcdn catalog --check README.md && node scripts/check-plugins.mjs && node scripts/check-styles.mjs && node scripts/check-versions.mjs && turbo run build typecheck test",
+    "check": "biome ci . && node scripts/check-text-safety.mjs && node --test scripts/check-agent-files.test.mjs && node scripts/check-agent-files.mjs && node scripts/check-doc-lines.mjs && node scripts/check-decisions.mjs && node --test scripts/bundled-packages.test.mjs && node scripts/check-licenses.mjs && skillcdn check && skillcdn catalog --check README.md && node scripts/check-plugins.mjs && node scripts/check-styles.mjs && node scripts/check-versions.mjs && node --test scripts/surface.test.mjs && turbo run build typecheck test && node scripts/surface.mjs",
     "check:text": "node scripts/check-text-safety.mjs",
     "check:agents": "node --test scripts/check-agent-files.test.mjs && node scripts/check-agent-files.mjs",
     "check:lines": "node scripts/check-doc-lines.mjs",
@@ -32,6 +32,9 @@
     "check:plugins": "skillcdn check && skillcdn catalog --check README.md && node scripts/check-plugins.mjs",
     "check:styles": "node scripts/check-styles.mjs",
     "check:version": "node scripts/check-versions.mjs",
+    "check:surface": "node --test scripts/surface.test.mjs && turbo run build && node scripts/surface.mjs",
+    "surface:write": "turbo run build && node scripts/surface.mjs --write",
+    "version-packages": "changeset version && node scripts/surface.mjs --release",
     "plugins-dir": "turbo run build && node scripts/plugins-dir.mjs",
     "clean": "turbo run clean"
   },

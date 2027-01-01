@@ -14,9 +14,11 @@ on:
   push:
     branches: [main]
 
+# One run at a time, in the order of the pushes, and each of them runs: without the queue, a run
+# that waits its turn is cancelled by the next push.
 concurrency:
   group: release-${{ github.ref }}
-  cancel-in-progress: false
+  queue: max
 
 # Nothing by default; each job declares what it needs.
 permissions: {}
@@ -64,9 +66,12 @@ jobs:
         with:
           node-version-file: .nvmrc
       - run: pnpm install --frozen-lockfile
-      # Runs `changeset version`; each changelog links every entry to its commit.
+      # Runs `changeset version`, and records what each plugin that moved declares as what its
+      # release keeps (`surface/released.txt`, ADR-0039): both travel in the version commit. Each
+      # changelog links every entry to its commit.
       - uses: changesets/action/version@8e7ff653316c02f4d48119ea3c54515d9625d65a # v2.2.0
         with:
+          script: pnpm run version-packages
           commit-message: "chore(repo): version packages"
           pr-title: "chore(repo): version packages"
 

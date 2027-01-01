@@ -12,9 +12,9 @@ Each plugin is a workspace under `plugins/<key>/`, a complete package as the con
 ```
 plugins/<key>/
   console-plugin.json        the manifest, every word for people in English and Korean
-  package.json               @skillcdn/console-plugin-<key>; no runtime dependencies; files: dist, skills, SKILLCDN.md, console-plugin.json
+  package.json               @skillcdn/console-plugin-<key>; no runtime dependencies; files: dist, docs, skills, SKILLCDN.md, console-plugin.json, CHANGELOG.md
   README.md                  its map: what it is, the design as a table of rows, who reads what, where things are, what enabling it asks
-  docs/                      the rest of a large plugin's design, a page a subject (guide/conventions.md); not shipped
+  docs/                      the rest of a large plugin's design, a page a subject (guide/conventions.md); shipped, since the README names its pages
   AGENTS.md                  what working on it asks: the commands from the repository's root, and what was learned of it alone (ADR-0022); not shipped
   SKILLCDN.md, skills/       the skills an agent works it by, in the SkillCDN Format, with their translations
   src/server/index.ts        the server module: definePlugin(...) is its default export, the definitions exported by name for the tests
@@ -23,7 +23,9 @@ plugins/<key>/
   src/web/                   the web bundle: index.ts beginning with connect(), words.ts, index.css with pl-<key>- classes
   migrations/                SQL migrations, with storage:sql only
   build.mjs, tsconfig.json   the build into dist/ with esbuild, the notices of what the bundles hold beside them; the compiler options extending the repository's base
-  CHANGELOG.md               written by the release workflow from the changesets, once the plugin is published
+  surface/plugin.txt         what the plugin declares, a line a name, written by pnpm surface:write and held by pnpm check (ADR-0039); not shipped
+  surface/released.txt       what its last release declared, written as a release is versioned; not shipped
+  CHANGELOG.md               written by the release workflow from the changesets, once the plugin is published; shipped
 ```
 
 ## What is shared, and what is not
@@ -54,11 +56,12 @@ to work the whole as a deployment runs it, a console of this machine reads the p
 
 ## Versions
 
-Each plugin has a version of its own under semver, from 0.1.0, the same rule as a plugin written anywhere else ([ADR-0006](adr/repository.md)):
-`patch` for a fix and for an addition that changes nothing that exists; `minor` for a change to what exists and, while the major is 0, for a breaking change, read by its changelog entry, which begins `Breaking:`; `major` waits for the console's 1.0.
-Which consoles a plugin runs on is its manifest's `console`, a semver range in the shape `requires` has; a changelog entry says "built for console 0.8.0 or later" where a release raises the floor.
+Each plugin has a version of its own under semver, from 0.1.0, the same rule as a plugin written anywhere else ([ADR-0006](adr/repository.md)), and from beta a release keeps what its users count on ([stability.md](stability.md), [ADR-0038](adr/releases.md)):
+`patch` for a mend and for an addition; `minor` where whoever installs does something first, which its changelog entry says first, and for the release that adopts the console's next line, the only one that takes away what was announced; `major` waits for the console's 1.0.
+Which consoles a plugin runs on is its manifest's `console`, a semver range in the shape `requires` has, written to the end of one line of the console; a changelog entry says "Needs console 0.9.3 or later." where a release raises the floor.
 A change to the shape of a plugin's records raises its `dataVersion` with an entry in `upgrades`, which the console's `migrate` role runs ([the contract, "Lifecycle"](https://github.com/skillcdn/console/blob/main/docs/specs/plugins/host-and-lifecycle.md#lifecycle)).
 `@skillcdn/console` is taken at one version by every plugin, the catalog's, inside every declared range; when it moves to the next line of the console, every plugin is rebuilt against it, its `pluginApi` checked, its range moved, and released with a `minor` changeset ([ADR-0003](adr/repository.md)).
+What each plugin declares is written down in its `surface/`, and a release is held to what the one before declared ([ADR-0039](adr/releases.md)).
 A new plugin's first version, 0.1.0, is its first `minor` changeset landed when it leaves `private`; no number is written by hand ([guide/releasing.md](guide/releasing.md)).
 
 ## What the checks hold
@@ -77,8 +80,10 @@ A new plugin's first version, 0.1.0, is its first `minor` changeset landed when 
 | `skillcdn catalog --check README.md` | The README's table of skills, between its two comments, as the command writes it from the skills |
 | `scripts/check-plugins.mjs` | What only this repository asks ([guide/conventions.md](guide/conventions.md)): the files a plugin has; its manifest's key, `pluginApi` and both languages; its package's fields; the skills' translations and the commands they name; the stylesheet's prefix and colours; a Korean particle in one form; every link of every Markdown file; its README and each page of its design within a read; its rows in the README and the roadmap |
 | `scripts/check-styles.mjs` | The pages built from the console's parts ([ADR-0013](adr/plugins.md)): every `sc-` class a part's in the console's catalogue, every token one the console defines, every rule of a stylesheet placing and giving nothing a look but for the classes of `src/web/drawn.json`, every class styled named, and no script setting a look; each refusal says what to do instead |
-| `scripts/check-versions.mjs` | The versions ([ADR-0006](adr/repository.md)): the lockfile's one resolution of `@skillcdn/console`, inside the catalog's range; every published plugin's version a semver, with no `major` asked while its major is 0; every manifest's `console` range, where declared, satisfied by the catalog's console; a private plugin otherwise left alone |
+| `scripts/check-versions.mjs` | The versions ([ADR-0006](adr/repository.md)): the lockfile's one resolution of `@skillcdn/console`, inside the catalog's range; every published plugin's version a semver, with no `major` asked while its major is 0; every manifest's `console` range, where declared, satisfied by the catalog's console; the version of a plugin here inside the range another plugin reads its contract by; a private plugin otherwise left alone |
+| `scripts/surface.test.mjs` | The record of what a release keeps, held to what it says: which names it writes down, and what it asks of a change that takes one away |
 | `turbo run build typecheck test` | Each plugin built, typechecked and tested, its tests running `console-plugin check` on the built package: what a console, or a store, would refuse it for |
+| `scripts/surface.mjs` | What a release keeps ([ADR-0039](adr/releases.md), [stability.md](stability.md#how-it-is-held)): each plugin's `surface/plugin.txt` saying what the built plugin declares; no line of its last release gone without a changeset that says so behind its mark; `Breaking:` only in the `minor` that adopts the console's next line, naming its announcement; a `minor` where the console's floor, `dataVersion` or a required capability rose |
 
 ## The example and the console's template
 

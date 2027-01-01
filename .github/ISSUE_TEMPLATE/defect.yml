@@ -1,0 +1,50 @@
+name: A defect
+description: Something in a plugin does not work, or its documentation says one thing and the plugin does another.
+labels: []
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Leave out tokens, secrets, the address of your console and anything of your organization that is not yours to publish: an issue is public.
+        Something that touches security is reported privately, as SECURITY.md says.
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where it happens
+      options:
+        - HR (hr)
+        - Messenger (messenger), with Slack
+        - Messenger (messenger), at Discord
+        - The example (hello), or the shape of the repository
+        - The skills or the documentation
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Versions
+      description: The plugin's version, which `console plugins` prints, and the console's, which `console whoami` says.
+      placeholder: hr 0.12.1 on console 0.9.0
+    validations:
+      required: false
+  - type: textarea
+    id: did
+    attributes:
+      label: What you did
+      description: The page, or the command as you ran it, so that someone else can do the same.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+      description: With the page of the documentation that says so, where one does.
+    validations:
+      required: true
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened
+      description: The answer, or the refusal with its code, as text.
+    validations:
+      required: true

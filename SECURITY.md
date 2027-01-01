@@ -12,6 +12,13 @@ We will acknowledge the report, keep you informed while we investigate, and cred
 If the issue is in the console itself, the host that runs plugins, the frames or the routes, rather than in a plugin here, report it to [`skillcdn/console`](https://github.com/skillcdn/console/security) the same way; if it is in SkillCDN, to [`skillcdn/skillcdn`](https://github.com/skillcdn/skillcdn/security).
 If it affects one installation rather than the code, tell whoever operates that installation.
 
+## Supported versions
+
+The plugins are in beta.
+A security fix goes into a plugin's newest release, and a deployment gets it by moving to that release; no older release is mended.
+Such a fix is released at once, in a patch where that is the next release.
+Moving to it breaks nothing a deployment uses but what the fix itself had to close, which its changelog entry says behind `Security:` ([what a release of a plugin keeps](docs/stability.md)).
+
 ## Scope
 
 In scope:

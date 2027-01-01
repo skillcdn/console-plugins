@@ -1,0 +1,23 @@
+# What @skillcdn/console-plugin-hello declares now, a line for each name its users count on (docs/stability.md).
+# Written by `pnpm surface:write` and by nothing else; `pnpm check` compares it with the code.
+console >=0.9.0 <0.10.0
+pluginApi 1
+dataVersion 1
+capability people:read
+collection greetings
+collection greetings read by greeter
+command greet
+command greet --text optional
+command greet --text text
+command greet <to> text
+command greet for greeter
+event greeted
+page greetings workspace
+query latest
+query latest --limit number
+query latest --limit optional
+query latest for greeter
+role greeter default
+setting greeting text
+skill hello
+widget latest

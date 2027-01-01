@@ -1,7 +1,7 @@
 # Decisions: the repository
 
 What the repository holds and the shape it proposes, how a plugin is packaged, named on the registry and published, how it is versioned and which consoles it declares, the two languages, what an agent is handed every session, and how the documents and these decisions are written.
-What every plugin holds to beyond the console's contract is in [plugins.md](plugins.md).
+What every plugin holds to beyond the console's contract is in [plugins.md](plugins.md), and what a release of one keeps in [releases.md](releases.md).
 How these pages are kept is in [README.md](README.md).
 
 ## ADR-0001: This repository holds the reference plugins and proposes a shape for a repository of several
@@ -47,15 +47,16 @@ Spec: [releasing.md](../guide/releasing.md), "The first version of a plugin".
 `@skillcdn/console` is taken at one version by every plugin, named once in the `catalog` of `pnpm-workspace.yaml` and taken as `catalog:`, and so are the shared tools; no plugin pins its own.
 The console's next line moves the catalog in one change, with every plugin rebuilt and checked against it and its `pluginApi` raised where the contract moved, so that no plugin stays behind; what the move does to the versions is ADR-0006's.
 The toolchain is the console's, configured once at the root: pnpm with the pinned Node.js runtime, Turborepo, Biome with the console's rules, TypeScript strict and ESM, Vitest, esbuild and changesets.
-Why: before 1.0 the plugin API moves with the console's line and a plugin is rebuilt against the console it runs on; plugins that each pinned a console would be checked by different checkers, and a deployment that installs two of them would get two contracts.
+Why: a plugin's `console` range ends with a line of the console, whose first release may take from the contract what the line before announced ([what the console keeps](https://github.com/skillcdn/console/blob/main/docs/specs/stability.md)), so every plugin is rebuilt and tried against each line;
+plugins that each pinned a console would be checked by different checkers, and a deployment that installs two of them would get two contracts.
 Rejected: a version of the console per plugin, two contracts in one deployment and two checkers in one repository; a toolchain of this repository's own, every convention of the console translated once more and the example drifting from the template.
 Spec: [repository.md](../repository.md), "What is shared, and what is not" and "The example and the console's template"; [releasing.md](../guide/releasing.md), "A new line of the console"; [conventions.md](../guide/conventions.md), "Versions".
 
 ## ADR-0005, ADR-0006: A plugin has a version of its own under semver and declares the consoles it runs on
 
 Each plugin is versioned on its own under semver, from 0.1.0, as a plugin written anywhere is: the number says what changed in the plugin and nothing of the console.
-While the major is 0 a breaking change is a `minor` whose entry begins `Breaking:`, and a `major` waits for the console's 1.0.
-The consoles a plugin runs on are its manifest's `console`, a semver range the console holds it to; the one console every plugin is built against (ADR-0003) lies inside every range, and a range that moves, to the next line with the catalog or to a later patch a release needs, is a `minor`.
+What a `patch` and a `minor` may do to what a release keeps is ADR-0038's, and a `major` waits for the console's 1.0.
+The consoles a plugin runs on are its manifest's `console`, a semver range the console holds it to, written to the end of one line of the console; the one console every plugin is built against (ADR-0003) lies inside every range, and a range that moves, to the next line with the catalog or to a later patch a release needs, is a `minor`.
 No number is chosen by hand: a new plugin stands at `0.0.0`, and its first `minor` changeset lands it on `0.1.0`.
 Why: a reference that follows a rule no plugin written elsewhere can follow is a poor reference, and which console a plugin goes with is said better by a range the console checks, its patch floor included, than by a number whoever installs must know how to read.
 Rejected: the console's line as a plugin's major and minor, a rule only this repository could follow, which names no patch floor; one version for every plugin, each released again for another's change; a peer dependency on `@skillcdn/console` as the declaration, which a deployment's install would pull into the plugins' directory; an `engines` key of our own in `package.json`, read by no tool.

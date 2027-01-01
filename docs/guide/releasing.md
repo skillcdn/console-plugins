@@ -6,22 +6,25 @@ Nothing is published, tagged or installed without the person's word, and the ins
 ## The version: the plugin's own, and the consoles it declares
 
 Each plugin is versioned on its own under semver, from 0.1.0 ([ADR-0006](../adr/repository.md)): the number says what changed in the plugin, nothing of the console, the same rule as a plugin written anywhere else.
-Which consoles it runs on is declared in its manifest as `console`, a semver range in the shape `requires` has (`">=0.8.0 <0.9.0"`), which a console outside it refuses the plugin by; a changelog entry says "built for console 0.8.0 or later" where a release raises the floor.
+Which consoles it runs on is declared in its manifest as `console`, a semver range in the shape `requires` has, written to the end of one line of the console (`">=0.9.0 <0.10.0"`), which a console outside it refuses the plugin by; a changelog entry says "Needs console 0.9.3 or later." where a release raises the floor.
+What a release keeps of the one before, and what it says first where it asks something of whoever installs, is [stability.md](../stability.md).
 `@skillcdn/console` is one version for every plugin, the catalog's, and that version lies inside every declared range; `pnpm check` holds it (`scripts/check-versions.mjs`).
 
 ## A changeset with every change
 
 `pnpm changeset` writes `.changeset/<name>.md` naming the plugin and the bump, with a line or two for the administrator who enables the plugin and the deployment that installs it; a file written by hand does the same ([.changeset/README.md](../../.changeset/README.md)).
-`patch` for a fix and for an addition that changes nothing that exists;
-`minor` for something new that changes what exists and, while the major is 0, for a breaking change, which is a command or its arguments removed or renamed, a query's answer changed, a role, a setting or a capability asked anew, or the console it needs moved, with `Breaking:` first in its words so that whoever installs reads them before taking the version;
+`patch` for a mend and for an addition, which a deployment takes without reading further and can take back;
+`minor` where whoever installs does something first, said first in its words: the console's next line, a later console within the line, a capability an administrator consents to anew, or a `dataVersion` raised, past which the way back is the backup;
 `major` only when a plugin is declared stable, which waits for the console's 1.0.
-A release that needs a later console than before says "built for console 0.8.x or later"; a change that moves the shape of a plugin's records raises `dataVersion` with an `upgrades` entry in the same change, and the changeset says so.
+What a release keeps is taken away only in the `minor` that adopts the console's next line, behind `Breaking:`, after a release for the line before announced it behind `Deprecated:`; `Security:` and `Forced:` begin what could not wait ([stability.md](../stability.md#changing-something-covered)).
+A change that moves the shape of a plugin's records raises `dataVersion` with an `upgrades` entry in the same change.
+A change that adds, renames or removes a name writes the plugin's record again, `pnpm surface:write`, and commits it with the change ([ADR-0039](../adr/releases.md)).
 A private plugin is never versioned, and its changesets wait for its first version.
 
 ## The version pull request, and the publish
 
 On every push to `main`, the release workflow (`.github/workflows/release.yml`) looks at what is pending.
-With changesets pending, it opens or updates one pull request, `chore(repo): version packages`, that bumps the version and the changelog of every plugin that moved; a maintainer reviews and merges it.
+With changesets pending, it opens or updates one pull request, `chore(repo): version packages`, that bumps the version and the changelog of every plugin that moved and records what each of them declares as released (`pnpm version-packages`, which writes `surface/released.txt`); a maintainer reviews and merges it.
 The changesets of a plugin still private bump nothing, so that the pull request stands open and empty until it leaves `private`; it is left alone.
 With nothing pending and a version the registry does not have, it runs `pnpm check`, whatever CI is still saying of the commit, builds every plugin, packs the ones the plan names, and publishes each tarball with `pnpm publish`, from a job that builds nothing and installs with no scripts, through trusted publishing:
 no stored token, a short-lived identity the job proves to the registry, and a provenance attestation on every published version; it then makes a GitHub release and a tag per package (`@skillcdn/console-plugin-<key>@<version>`).
@@ -96,7 +99,13 @@ The deployment's agent installs it as a release of the deployment, the administr
 ## A new line of the console
 
 When `@skillcdn/console` moves to its next line, the catalog in `pnpm-workspace.yaml` moves in one change with every plugin rebuilt and checked against it, `pluginApi` raised where the contract moved, every plugin's `console` range moved to the new line,
-every range a plugin reads another plugin's contract by moved past that plugin's next minor where its contract did not change (the messenger's `HR_VERSIONS`, with a test that the new minor is read:
-a producer's console move is a `minor` of its own, which a consumer's range would otherwise leave out), and a `minor` changeset per published plugin saying which console it is now built for ([ADR-0003](../adr/repository.md), [ADR-0006](../adr/repository.md)).
-A deployment upgrades its console first, then installs the plugins built for it.
+what each plugin announced behind `Deprecated:` on the line before taken away behind `Breaking:`, the floor a plugin reads another plugin's contract by (the messenger's `HR_VERSIONS`) raised to that plugin's release for the new line where it reads what that release changed, and a `minor` changeset per published plugin that begins "Runs on console 0.10."
+([ADR-0003](../adr/repository.md), [ADR-0006](../adr/repository.md), [ADR-0038](../adr/releases.md)).
+A deployment moves its console and its plugins to the new line in one release of its own, since a console leaves off a plugin built for another line.
 A patch of the console within the line moves the catalog's patch when a plugin needs what it added, with that plugin's range raised to it and a `minor` changeset naming it, since a deployment on the earlier patch cannot take the release.
+
+## Going back
+
+A deployment that took a release goes back by naming the version it ran before in its list and rolling its image out again, as it installed it.
+It works on the records as they are where both versions have one `dataVersion` and the earlier one's `console` admits the console that runs ([stability.md](../stability.md#what-a-plugin-keeps)).
+Past a release that raised `dataVersion` the console leaves the older plugin off as failed, and the way back is the deployment's backup, taken before the upgrade as [the console's upgrade procedure](https://github.com/skillcdn/console/blob/main/deploy/upgrading.md) says.

@@ -43,7 +43,8 @@ The pages are one way into an area; the command line is the other way in, and it
   It talks to the console through the frame alone (`command`, `query`, `records`, `navigate`, ...).
   Widgets sit on the console's front page in the cells they declare.
 - The console sends the person's language, the workspace's first day of the week and its time zone (`UTC` when nobody set one), and the frame's size.
-- A plugin is rebuilt against the console it runs on; the console's plugin API changes with every release before 1.0.
+- A plugin is built for one line of the console and rebuilt for the next.
+  How its pages look is the console's parts, which change with the console's pages in any release, so a page is looked at again on each console it is built for ([docs/stability.md](docs/stability.md#what-is-not-covered)).
 - Pages are tried by a person on a console on this machine ([docs/guide/local-console.md](docs/guide/local-console.md)).
   The preview copies the plugin's built files when it starts, so it has no hot reload: after a change, build the plugin and start the preview again.
   It starts with an invented organization's work, and the console's `pnpm dev` shows every part of the catalogue by itself at `/parts`, in both languages, where a part is chosen and looked at before it goes on a page.

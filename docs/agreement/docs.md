@@ -12,7 +12,9 @@ A future session starts with no memory of this one; the repository must be enoug
 | Who reads anything of a plugin: a collection's `read`, what an event carries, an argument hidden or kept, a field of an answer | the plugin's "Who reads what", its tests, a changeset |
 | What a plugin offers other plugins: an event, an entry of its `api`, an option key of a decision | the contract's page of the plugin, the test that holds it, a changeset that says what a reader must change |
 | A skill added, renamed or its description's first sentence changed | the README's table of skills, written again by `pnpm exec skillcdn catalog --write README.md`; its row in `docs/start.md`, the page `SKILLCDN.md` names as the first an agent reads |
-| The shape of a plugin's records | `dataVersion` and an `upgrades` entry; the changeset says so |
+| The shape of a plugin's records | `dataVersion` and an `upgrades` entry; the changeset is a `minor` and says so first |
+| A name a published plugin declares: a command, a query, an argument, a role, a setting, a capability, a page, an event or its field, a refusal's code | its `surface/plugin.txt`, written again by `pnpm surface:write`; to rename or remove one, first [stability.md](../stability.md#changing-something-covered), then the changeset with its mark |
+| What a release keeps, or how it is held | [stability.md](../stability.md), its decision's entry, `scripts/surface.mjs` with its test |
 | A plugin added, started, finished or dropped | `docs/roadmap.md`, kept as its "How this page is kept" says; the table in the root `README.md`; `SKILLCDN.md` where what is served changes, and `plugins/SKILLCDN.md`, which says the work the plugins' skills do |
 | A convention every plugin follows | `docs/guide/conventions.md`; `scripts/check-plugins.mjs`, or `scripts/check-styles.mjs` for the pages, where the rule is mechanical; `plugins/hello` where the example should show it |
 | How a plugin is worked on, what was learned working on it | the `AGENTS.md` of its folder |
