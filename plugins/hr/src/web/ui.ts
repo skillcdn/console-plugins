@@ -675,8 +675,20 @@ export function num(text: string): HTMLTableCellElement {
   return el("td", "numeric", text);
 }
 
+/**
+ * How the frame names a member the console erased, in its reader's language: said once, when the
+ * frame learns its language, since a name is written wherever a person is and a frame has one
+ * language as long as it stands.
+ */
+let removedMember = "A removed member";
+
+export function nameRemovedMember(word: string): void {
+  removedMember = word;
+}
+
+/** A person as a page names them: by their name, else their login; someone erased by the word for one. */
 export function personLabel(person: PersonBrief): string {
-  return person.name ?? person.login;
+  return person.erased === true ? removedMember : (person.name ?? person.login);
 }
 
 function initialOf(person: PersonBrief): string {
@@ -751,7 +763,8 @@ export function who(
   const node = el("span", "who");
   const text = el("span", "who-text");
   text.append(el("span", "who-name", personLabel(person)));
-  const under = sub ?? (person.name === null ? undefined : person.login);
+  // Someone erased has no login to say: what stands there is the console's stand-in for one.
+  const under = sub ?? (person.name === null || person.erased === true ? undefined : person.login);
   if (under !== undefined && under.length > 0) {
     text.append(el("span", "who-sub", under));
   }

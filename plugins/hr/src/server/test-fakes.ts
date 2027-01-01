@@ -2,6 +2,7 @@
 // answers what a test gives it (a directory, teams, a board with its decisions and tasks, a
 // workspace) and refuses what the test says it refuses, and the steps most tests begin with: a
 // workspace set up, leave requested, a decision answered. Every value here is invented.
+import { type TextKind, textProblem, textProblemWords } from "@skillcdn/console/api";
 import type { PluginCaller, PluginContext, PluginHookEvent } from "@skillcdn/console/plugin";
 import { PluginRefusal } from "@skillcdn/console/plugin";
 import { createTestContext, type TestContext } from "@skillcdn/console/plugin/testing";
@@ -241,6 +242,26 @@ export interface Around {
   readonly url?: string;
 }
 
+/**
+ * Refuses what a plugin writes on the board as a console of 0.9 does, by its own rule: a question,
+ * a label or a title that is no line, a body that is no text, for the first character it does not
+ * take, before anything else is looked at.
+ */
+function refuseUnfit(
+  what: string,
+  texts: readonly (readonly [string | undefined, TextKind])[],
+): void {
+  for (const [text, kind] of texts) {
+    const problem = text === undefined ? undefined : textProblem(text, kind);
+    if (problem !== undefined) {
+      throw new PluginRefusal(
+        "plugin.invalid_args",
+        `the ${what} does not fit: ${textProblemWords(problem)}`,
+      );
+    }
+  }
+}
+
 export function contextWith(
   theBoard: Board,
   people: RestPerson[] = everyone(),
@@ -309,6 +330,11 @@ export function contextWith(
         ask: async (_project, ask) => {
           refuseWhileArchived();
           theBoard.asks.count += 1;
+          refuseUnfit("decision", [
+            [ask.question, "line"],
+            [ask.body, "text"],
+            ...ask.options.map((option) => [option.label, "line"] as const),
+          ]);
           if (
             theBoard.refuse.has("everyone") ||
             ask.deciderIds?.some((id) => theBoard.refuse.has(id))
@@ -367,6 +393,10 @@ export function contextWith(
         },
         create: async (_project, task) => {
           refuseWhileArchived();
+          refuseUnfit("task", [
+            [task.title, "line"],
+            [task.body, "text"],
+          ]);
           if (theBoard.refuse.has("tasks")) {
             throw new Error("the board does not answer");
           }

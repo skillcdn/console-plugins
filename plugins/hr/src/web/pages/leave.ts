@@ -173,10 +173,7 @@ export function termsFacts(report: BalanceReport, view: LeaveView): HTMLElement 
   if (report.manager === null) {
     manager.textContent = words.noManager;
   } else {
-    manager.append(
-      faces(frame, [report.manager], 1),
-      el("span", "", report.manager.name ?? report.manager.login),
-    );
+    manager.append(faces(frame, [report.manager], 1), el("span", "", personLabel(report.manager)));
   }
   const node = el("dl", "sc-facts-plain terms");
   const pair = (label: string, value: string | Node, hint?: string) => {
@@ -303,9 +300,7 @@ export function requestsList(
     }
     line.append(head, meta);
     if (item.recordedBy !== null) {
-      line.append(
-        el("p", "request-note", words.recordedBy(item.recordedBy.name ?? item.recordedBy.login)),
-      );
+      line.append(el("p", "request-note", words.recordedBy(personLabel(item.recordedBy))));
     }
     if (item.request.requestedVia !== null) {
       line.append(el("p", "request-note", words.requestedVia(item.request.requestedVia)));

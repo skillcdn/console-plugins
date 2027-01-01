@@ -7,6 +7,7 @@ import {
   type Holiday,
   type LeaveType,
   type Person,
+  type PersonBrief,
   type Policy,
   type TeamBrief,
 } from "../shared/contracts.js";
@@ -61,6 +62,34 @@ export async function directoryOf(ctx: PluginContext): Promise<Directory> {
   } catch {
     return new Map();
   }
+}
+
+/**
+ * The login the console answers for a member it erased (its `ERASED_LOGIN`, which a test holds
+ * this equal to): a stand-in, in no language, where a login is expected of someone who has none.
+ */
+export const ERASED_LOGIN = "removed member";
+
+/**
+ * Whether an id is of a member the console erased: the directory was read, and they are not in it.
+ * Everyone of the workspace is in it, whoever left among them, so only someone erased is not; an
+ * empty directory is one the console refused to read, and says nothing of anyone. An answer the
+ * console gave itself is written as `console`, which is nobody's id.
+ */
+export function erasedIn(directory: Directory, id: string): boolean {
+  return directory.size > 0 && !directory.has(id) && id !== "console";
+}
+
+/**
+ * Whom an answer names by an id: as the directory has them, and someone erased as the console
+ * itself answers one, by no name. Nothing for an id the directory cannot say anything of.
+ */
+export function briefIn(directory: Directory, id: string): PersonBrief | null {
+  const known = directory.get(id);
+  if (known !== undefined) {
+    return { id, login: known.login, name: known.name };
+  }
+  return erasedIn(directory, id) ? { id, login: ERASED_LOGIN, name: null, erased: true } : null;
 }
 
 /**

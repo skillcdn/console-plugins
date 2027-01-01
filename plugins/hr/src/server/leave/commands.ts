@@ -100,6 +100,7 @@ import {
   teamsOf,
   typeByKey,
 } from "../store.js";
+import { refuseHidden } from "../texts.js";
 import { daysText, nameIn, type ServerWords, serverWords } from "../words.js";
 import { approvedAs, approvedAsWritten, lineFor, nextOf, ruleFor } from "./approval.js";
 import { counts, type Line, reversalsOf } from "./balance.js";
@@ -575,6 +576,7 @@ export const request = defineCommand({
   async run(ctx, args) {
     const actor = actorOf(ctx);
     const words = serverWords(ctx.language);
+    refuseHidden(ctx.language, { reason: args.reason });
     const config = await configOf(ctx);
     const clock = await clockOf(ctx);
     const prepared = await prepareRequest(ctx, actor, clock, config, args);
@@ -672,6 +674,7 @@ export const cancel = defineCommand({
     requirePerson(actor);
     const words = serverWords(ctx.language);
     const no = words.refused;
+    refuseHidden(ctx.language, { reason: args.reason });
     const clock = await clockOf(ctx);
     const found = await ctx.records(requests).get(args.id);
     if (found === null) {
@@ -790,6 +793,7 @@ export const adjust = defineCommand({
     requireNotOwn(actor, args.person.id);
     const words = serverWords(ctx.language);
     const no = words.refused;
+    refuseHidden(ctx.language, { note: args.note });
     const clock = await clockOf(ctx);
     if (args.days === 0 || !quarterDays(args.days)) {
       throw new PluginError("days", no.daysInQuarters);
@@ -940,6 +944,7 @@ export const enroll = defineCommand({
     requireNotOwn(actor, args.person.id);
     const words = serverWords(ctx.language);
     const no = words.refused;
+    refuseHidden(ctx.language, { note: args.note });
     const clock = await clockOf(ctx);
     const existing = await personRecord(ctx, args.person.id);
     if (args.policy !== undefined && (await policyByKey(ctx, args.policy)) === null) {
@@ -1972,6 +1977,7 @@ export const reverse = defineCommand({
     requireHr(actor);
     const words = serverWords(ctx.language);
     const no = words.refused;
+    refuseHidden(ctx.language, { note: args.note });
     const found = await ctx.records(ledger).get(args.line);
     if (found === null) {
       throw new PluginError("not_found", no.noSuchLine);

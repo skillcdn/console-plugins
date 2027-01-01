@@ -401,6 +401,11 @@ export interface PersonBrief {
   readonly id: string;
   readonly login: string;
   readonly name: string | null;
+  /**
+   * Said of a member the console erased, whom no read finds: the id is all that is left of them,
+   * and `login` is then the console's own stand-in for one, `removed member`, in no language.
+   */
+  readonly erased?: true;
 }
 
 /** A team of the console, as the pages name one: by its key, which never changes, and its name. */

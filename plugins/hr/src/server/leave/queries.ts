@@ -74,6 +74,7 @@ import { configOf, configRecord, DEFAULT_CONFIG } from "../config.js";
 import {
   allTypes,
   balancedTypes,
+  briefIn,
   type Clock,
   clockOf,
   type Directory,
@@ -113,7 +114,10 @@ function briefOf(
   if (actor !== undefined && actor.id === id) {
     return { id, login: actor.login, name: actor.name };
   }
-  return { id, login: record?.login ?? id, name: record?.name ?? null };
+  // Someone the console erased is named by nothing HR still holds of them.
+  return (
+    briefIn(directoryMap, id) ?? { id, login: record?.login ?? id, name: record?.name ?? null }
+  );
 }
 
 /** A decision's own address on the pages, which reaches whoever it is for, in the board project or not. */

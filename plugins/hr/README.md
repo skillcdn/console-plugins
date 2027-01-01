@@ -49,7 +49,7 @@ The commands, the queries, the hooks and the job are tried against the console's
 | Keep the policies | HR | the command `policy`, the queries `policies` and `presets` | [balances](docs/balances.md#keep-the-policies) |
 | Keep the kinds of leave | HR; everyone reads them | the command `type`, the query `types` | [kinds](docs/kinds-and-holidays.md#keep-the-kinds-of-leave) |
 | Keep the holidays | HR; the daily job for the year ahead | the commands `generate-holidays` and `holiday`, the query `holidays` | [kinds](docs/kinds-and-holidays.md#keep-the-holidays) |
-| Remove who an erased member was | the console, as an administrator erases them | the hook `console:person.erased` | [people](docs/people.md#remove-who-an-erased-member-was) |
+| Remove who an erased member was | the console, as an administrator erases them | the hook `console:person.erased`; `erased` on whoever an answer still names by the id | [people](docs/people.md#remove-who-an-erased-member-was) |
 | Hear that someone left the console, or came back | the console, as it happens | the hooks on `console:person.deactivated` and `console:person.reactivated` | [people](docs/people.md#hear-that-someone-left-the-console) |
 | Write what time brings | the console, daily; HR by hand | the job `daily` and the command `accrue` | [balances](docs/balances.md#write-what-time-brings) |
 | Read one's own ledger | the person; their manager; HR | the query `ledger` | [balances](docs/balances.md#read-ones-own-ledger) |
@@ -60,6 +60,7 @@ The commands, the queries, the hooks and the job are tried against the console's
 | Keep the configuration | HR | the record and the query `config` | [kinds](docs/kinds-and-holidays.md#keep-the-configuration) |
 | Let other plugins hear of leave and act for people | another plugin | the events and the `api` | [contract](docs/contract.md#let-other-plugins-hear-of-leave-and-act-for-people) |
 | Say it in the language of whoever reads it | every command, query and hook | each text in its reader's language | [people](docs/people.md#say-it-in-the-language-of-whoever-reads-it) |
+| Take no character that does not show | every command that takes a text it hides from the event; whatever HR writes on the board | the refusal `hidden_character`; a question and a title made a line of the board's | [records](docs/records.md#take-no-character-that-does-not-show) |
 | See it all | a member, a manager, HR | the seven pages and the four widgets | [pages](docs/pages.md#see-it-all) |
 | Know how to work it | an agent for a person; HR's agent | the three skills, and the commands' `about` | [pages](docs/pages.md#know-how-to-work-it) |
 

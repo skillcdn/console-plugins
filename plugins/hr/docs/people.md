@@ -26,9 +26,24 @@ Tests: turns off and asks once though delivered twice; takes the day from the di
 
 ## Remove who an erased member was
 
-The hook on `console:person.erased`: their record here, the mark and the waiting task of their leaving are removed with their versions, since those say their name; their leave and its ledger stay under the id alone.
+The hook on `console:person.erased`, which says their id alone: their record here is removed with its versions, archived or not, and so are the marks and the waiting tasks of their leaving, since those say their name.
 
-Tests: removes who an erased member was, and leaves the others.
+What stays:
+
+- their requests and the lines of their ledger, under the id: the days, the kinds, the states, who decided, and what was written on them, a request's reason and a line's note.
+  How long HR keeps the leave of someone erased is not decided ([roadmap](../../../docs/roadmap.md#undecided));
+- what HR wrote on the board before, which the console keeps as it was written: a decision on their leave and the task of their leaving say their name still.
+
+Whatever still names the id names nobody.
+An answer says `{ id, login: "removed member", name: null, erased: true }`, as the console itself answers someone erased, for a request's person, whoever decided, recorded or cancelled it, a step's deciders and an announcement's writer;
+the pages write "A removed member" there, in their reader's language, and a decision or a task written afterwards says the same in the language of whoever reads it.
+Someone is erased when the directory was read and they are not in it: where the console does not answer the directory, nobody is called erased, and the id stands as before.
+The year's file for payroll keeps the id, where a row must stay one person's.
+
+Tests: `people.test.ts`, removes who an erased member was, and leaves the others.
+`src/server/erased.test.ts`: the record gone, archived or not, once though the event comes twice, nothing for an id that is none; the requests and the ledger kept as they were; the person, a decider and an announcement's writer named as the console names one, whoever is still here as before;
+nobody called erased where the directory does not answer, nor an answer the console gave itself; a decision that goes on after them names them in its reader's language; what waits is still counted, approved and cancelled.
+`src/web/ui.test.ts`: a page says the frame's word for one.
 
 ## See the people
 

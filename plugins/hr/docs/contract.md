@@ -80,6 +80,7 @@ A plugin calling as itself holds the roles granted to it here, and the default `
   - `cancellation`, what cancelling it now comes to for the caller, `now`, `decision`, or `null` where they may not;
   - `cancelDeciders`, whom that decision would ask first.
 
+A person an answer names is `{ id, login, name }`; one the console erased is `{ id, login: "removed member", name: null, erased: true }`, the console's own stand-in for a login, in no language, and whoever shows them says so in words of its own.
 A day is `YYYY-MM-DD`, a day the calendar has; `personId` is the console's id of a person, and in a call made for a person one the console shows that person, as a login given to a command is: any other is `unknown_person`.
 Whoever reads a request only because HR opened the balances to everyone reads, of its `line`, `asked`, `recordedBy`, `decidedBy` and `cancelledBy`, the people the console shows them, a step standing with nobody named where it shows none; whoever the request is for, its person, those above them, whoever its line asks and HR, reads every name.
 A refusal is the command's or the query's, `plugin.hr.<code>`, in the caller's language.

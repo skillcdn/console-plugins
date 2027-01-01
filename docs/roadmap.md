@@ -37,7 +37,8 @@ This page says that a thing is there or is not yet; the document each line links
 ## Undecided
 
 - **For `hr`:** leave by the hour, which Korea allows from 2027-06-10, and hours for part-time schedules; the attendance rate that decides Korea's fifteen days, and sick leave accrued by hours worked, both once attendance is there;
-  a span nobody takes leave in; a file on a request, such as a medical certificate; a year-end page for payroll; a leaver's settlement shown on both bases, hire date and fiscal year.
+  a span nobody takes leave in; a file on a request, such as a medical certificate; a year-end page for payroll; a leaver's settlement shown on both bases, hire date and fiscal year;
+  how long the leave of a member the console erased is kept, which stays under their id today with the reasons written on it ([people](../plugins/hr/docs/people.md#remove-who-an-erased-member-was)), and whether HR rewrites what it wrote of them on the board.
 - **For `messenger`:** a slash command beside the shortcut, only if a real workspace refuses the shortcut's name; a route that takes the request at submission as well as the thread; what a member is told on the app's Home tab; an Enterprise Grid organization installing once for all its workspaces; a route narrowed to a team of the console's; a form for a manager's acts;
   asking again for the role it needs of `hr`; a messenger that signs with RS256 or wants a webhook per channel, which asks the console for more ([ADR-0014](adr/messenger.md), [ADR-0015](adr/messenger.md)).
 - **A shared package** under `packages/`, when two plugins need the same code ([repository.md](repository.md)).

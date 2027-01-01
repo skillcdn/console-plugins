@@ -34,6 +34,7 @@ import {
   staffOf,
   typeByKey,
 } from "../store.js";
+import { asLine, asText } from "../texts.js";
 import { daysText, nameIn, OPTION_KEYS, type ServerWords, serverWords, spanOf } from "../words.js";
 import { cancelDecidersFor, DECIDERS_AT_MOST } from "./approval.js";
 import { balanceOf } from "./engine.js";
@@ -48,16 +49,24 @@ export function boardKey(ctx: PluginContext): string {
   return board.key;
 }
 
-/** A person's name as the directory has it, else the record's, else the id. */
+/**
+ * A person's name as the directory has it, else the record's, else the id; nothing for a member
+ * the console erased, whom it finds by no read and HR keeps no record of: a sentence then names
+ * them in its own language, by `nameIn`.
+ */
 export async function nameOfPerson(
   ctx: PluginContext,
   id: string,
   record: Person | null = null,
-): Promise<string> {
+): Promise<string | null> {
   try {
     const person = await ctx.console.people.get(id);
     if (person !== null) {
       return person.name ?? person.login;
+    }
+    // An answer the console gave itself is written as `console`, which is nobody's id.
+    if (record === null && id !== "console") {
+      return null;
     }
   } catch {
     // The record's name stands in where the directory cannot be read.
@@ -65,13 +74,21 @@ export async function nameOfPerson(
   return record?.name ?? record?.login ?? id;
 }
 
-async function namesOf(ctx: PluginContext, ids: readonly string[]): Promise<string> {
+/** The names of several, each as `nameOfPerson` says it. */
+async function namesOf(ctx: PluginContext, ids: readonly string[]): Promise<(string | null)[]> {
   const names = [];
   for (const id of ids) {
     names.push(await nameOfPerson(ctx, id));
   }
-  return names.join(", ");
+  return names;
 }
+
+/** A name in a sentence of one language: someone erased is named as the console's pages name one. */
+const named = (name: string | null, words: ServerWords): string => name ?? words.removedMember;
+
+/** Several names in a sentence, commas between. */
+const listed = (names: readonly (string | null)[], words: ServerWords): string =>
+  names.map((name) => named(name, words)).join(", ");
 
 /** How many approvals a line takes, and how many it has. */
 function countOf(steps: readonly RequestStep[]): { total: number; done: number } {
@@ -170,8 +187,12 @@ async function raise(
     const language = await languageFor(ctx, clock, [...ids, personId]);
     const ask = await compose(serverWords(language), language);
     try {
+      // The question is a line and the body a text of the board's, made of names and of words
+      // written before the console held them to its rule: each is made to fit there.
       const decision = await ctx.console.decisions.ask(boardKey(ctx), {
         ...ask,
+        question: asLine(ask.question),
+        ...(ask.body === undefined ? {} : { body: asText(ask.body) }),
         ...(ids.length === 0 ? {} : { deciderIds: ids }),
       });
       if (ids !== deciders) {
@@ -204,13 +225,13 @@ async function askToMendTheLine(
   deciders: readonly string[],
 ): Promise<void> {
   const words = serverWords(await languageOfHr(ctx, clock));
-  const who = await nameOfPerson(ctx, personId);
+  const who = named(await nameOfPerson(ctx, personId), words);
   await taskOnce(
     ctx,
     clock,
     `board:${personId}:${clock.today}`,
     words.boardTaskTitle(who),
-    words.boardTaskBody(who, await namesOf(ctx, deciders)),
+    words.boardTaskBody(who, listed(await namesOf(ctx, deciders), words)),
   );
 }
 
@@ -239,16 +260,18 @@ export async function askApproval(
     personRecord(ctx, data.personId),
   ]);
   const type = typeRecord?.data ?? null;
-  const who = await nameOfPerson(ctx, data.personId, record?.data ?? null);
+  const requester = await nameOfPerson(ctx, data.personId, record?.data ?? null);
   const figures = await figuresOf(ctx, request, type, record?.data ?? null);
   const { total, done } = countOf(data.steps);
   const before = await namesOf(
     ctx,
     data.steps.flatMap((step) => step.approvedBy.map((entry) => entry.by)),
   );
-  const recordedBy =
+  const recorder =
     data.requestedBy === data.personId ? "" : await nameOfPerson(ctx, data.requestedBy);
   return raise(ctx, clock, data.personId, deciders, async (words, language) => {
+    const who = named(requester, words);
+    const recordedBy = named(recorder, words);
     const typeName = type === null ? data.type : nameIn(type.name, language);
     const span = spanOf(data.from, data.to, data.part, words);
     return {
@@ -269,7 +292,7 @@ export async function askApproval(
         pending: figures.pending > 0 ? daysText(figures.pending, words) : "",
         late: data.late && type !== null ? words.lateNote(words.noticeText(type.notice)) : "",
         recordedBy: literal(recordedBy),
-        before: literal(before),
+        before: literal(listed(before, words)),
         last: done + 1 >= total,
       }),
       options: [

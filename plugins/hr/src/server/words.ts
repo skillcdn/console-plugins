@@ -52,6 +52,9 @@ export interface Readback {
   readonly monthlyFrom: (policy: string, login: string) => string;
 }
 
+/** The texts HR hides from the event, by the argument each arrives as. */
+export type HiddenField = "reason" | "note" | "title" | "body" | "alt";
+
 /** The refusals, each in the words of the language of whoever is refused. */
 export interface Refusals {
   readonly hrOnly: string;
@@ -91,6 +94,17 @@ export interface Refusals {
   readonly ownRecord: string;
   readonly noDecision: (why: string) => string;
   readonly boardArchived: string;
+  /**
+   * A text hidden from the event holds a character no text takes: the text by its name, the
+   * character as Unicode writes it, and its place, on which line where the text has several.
+   */
+  readonly hiddenCharacter: (
+    text: string,
+    codePoint: string,
+    line: number,
+    at: number,
+    lines: boolean,
+  ) => string;
   readonly noSuchRequest: string;
   readonly notYours: string;
   readonly alreadyCancelling: string;
@@ -217,6 +231,10 @@ export interface ServerWords {
   readonly boardTaskTitle: (who: string) => string;
   readonly boardTaskBody: (who: string, names: string) => string;
   readonly noReason: string;
+  /** Whom a sentence names where the console erased the member it would name, as the console's own pages say it. */
+  readonly removedMember: string;
+  /** The texts HR hides from the event, each as a refusal names it. */
+  readonly hiddenFields: Readonly<Record<HiddenField, string>>;
   /** What the ledger's own notes say, by the code the plugin wrote them with. */
   readonly notes: {
     readonly month: (month: string) => string;
@@ -578,6 +596,14 @@ const ENGLISH: ServerWords = {
   boardTaskBody: (who, names) =>
     `The console refused those asked for ${who} (${names}), who may have left it. The request went on to whoever stands above them. Set the line, or the person's manager on the console's People page, again.`,
   noReason: "(none given)",
+  removedMember: "a removed member",
+  hiddenFields: {
+    reason: "The reason",
+    note: "The note",
+    title: "The title",
+    body: "The text",
+    alt: "The picture's description",
+  },
   notes: {
     month: (month) => `Month ${month} of the first year`,
     period: "The period's days",
@@ -640,6 +666,8 @@ const ENGLISH: ServerWords = {
     noDecision: (why) => `The decision could not be raised: ${why}.`,
     boardArchived:
       "HR's board project is archived, so no decision can be raised there until an administrator restores it.",
+    hiddenCharacter: (text, codePoint, line, at, lines) =>
+      `${text} holds a character that does not show, ${codePoint}, at character ${at}${lines ? ` of line ${line}` : ""}. Take it out and send it again.`,
     noSuchRequest: "No such request.",
     notYours: "The request is another person's.",
     alreadyCancelling: "The cancellation waits for a decision already.",
@@ -954,6 +982,14 @@ const KOREAN: ServerWords = {
   boardTaskBody: (who, names) =>
     `콘솔이 ${who}의 결재 요청을 ${names}에게 보내지 못했습니다. 콘솔을 떠난 사람일 수 있습니다. 이번 요청은 그 위 사람에게 넘어갔습니다. 결재선이나 콘솔 구성원 페이지의 매니저를 다시 정하세요.`,
   noReason: "(사유 없음)",
+  removedMember: "삭제된 구성원",
+  hiddenFields: {
+    reason: "사유",
+    note: "메모",
+    title: "제목",
+    body: "본문",
+    alt: "사진 설명",
+  },
   notes: {
     month: (month) => `입사 ${month}개월째에 받은 일수`,
     period: "기간이 시작되며 받은 일수",
@@ -1016,6 +1052,8 @@ const KOREAN: ServerWords = {
     noDecision: (why) => `결정을 올리지 못했습니다: ${why}.`,
     boardArchived:
       "인사의 보드 프로젝트가 보관되어 있어, 관리자가 복원할 때까지 결정을 올릴 수 없습니다.",
+    hiddenCharacter: (text, codePoint, line, at, lines) =>
+      `${text}에 보이지 않는 문자(${codePoint})가 있습니다. ${lines ? `${line}번째 줄의 ` : ""}${at}번째 글자입니다. 지우고 다시 보내 주세요.`,
     noSuchRequest: "그런 신청이 없습니다.",
     notYours: "다른 사람의 신청입니다.",
     alreadyCancelling: "취소가 이미 결재를 기다리고 있습니다.",

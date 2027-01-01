@@ -29,7 +29,8 @@ import { imageLine, imagesOf, parseText, plainOf } from "../shared/rich-text.js"
 import { type Actor, actorOf, ROLE_HR, ROLE_MEMBER, requireHr, requirePerson } from "./access.js";
 import { announcementPictures, announcements } from "./collections.js";
 import { emit } from "./events.js";
-import { type Clock, clockOf, type Directory, directoryOf, teamsOf } from "./store.js";
+import { briefIn, type Clock, clockOf, type Directory, directoryOf, teamsOf } from "./store.js";
+import { refuseHidden } from "./texts.js";
 import { serverWords } from "./words.js";
 
 const FRESH_HOURS = 72;
@@ -114,7 +115,6 @@ function rowOf(
 ): AnnouncementRow {
   const { data } = record;
   const blocks = parseText(data.body);
-  const author = directory.get(data.authorId);
   const published = data.publishedAt === null ? Number.NaN : Date.parse(data.publishedAt);
   return {
     id: record.id,
@@ -127,10 +127,10 @@ function rowOf(
     fresh: clock.now.getTime() - published < FRESH_HOURS * 3_600_000,
     excerpt: plainOf(blocks, EXCERPT_AT_MOST),
     cover: imagesOf(blocks)[0] ?? null,
-    author: {
+    author: briefIn(directory, data.authorId) ?? {
       id: data.authorId,
-      login: author?.login ?? data.authorId,
-      name: author?.name ?? null,
+      login: data.authorId,
+      name: null,
     },
     publishedAt: data.publishedAt,
     editedAt: data.editedAt,
@@ -281,6 +281,7 @@ export const announcement = defineCommand({
     requirePerson(actor);
     const words = serverWords(ctx.language);
     const no = words.refused;
+    refuseHidden(ctx.language, { title: args.title, body: args.body });
     if ([args.publish, args.withdraw, args.remove].filter((move) => move === true).length > 1) {
       throw new PluginError("one_move", no.oneMove);
     }
@@ -427,6 +428,7 @@ export const announcementPicture = defineCommand({
     requirePerson(actor);
     const words = serverWords(ctx.language);
     const no = words.refused;
+    refuseHidden(ctx.language, { alt: args.alt });
     const found = await reachable(ctx, args.id, readerOf(actor, await directoryOf(ctx)));
     const existing = found !== null && writable(found, actor) ? found : null;
     if (existing === null) {

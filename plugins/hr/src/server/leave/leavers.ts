@@ -8,6 +8,7 @@ import type { PluginContext, PluginRecord } from "@skillcdn/console/plugin";
 import { ANNUAL, type Person } from "../../shared/contracts.js";
 import { chores, marks, people } from "../collections.js";
 import { type Clock, listAll, type RestPerson, stamp } from "../store.js";
+import { asLine, asText } from "../texts.js";
 import { daysText, type ServerWords } from "../words.js";
 import { settle } from "./balance.js";
 import { ledgerOf } from "./engine.js";
@@ -74,7 +75,12 @@ export async function taskOnce(
     return false;
   }
   try {
-    await ctx.console.tasks.create(board.key, { title, body, priority: "normal" });
+    // The title is a line of the board's and the body a text, each made of people's names.
+    await ctx.console.tasks.create(board.key, {
+      title: asLine(title),
+      body: asText(body),
+      priority: "normal",
+    });
   } catch (error) {
     ctx.log.warn("a task could not be written", {
       key,

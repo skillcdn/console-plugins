@@ -1,13 +1,27 @@
 // A day and an instant on the pages, by the console's one rule: the month in short and the day,
 // the hour and the minute after an instant's, and the year only where it is not this one.
 import { describe, expect, it } from "vitest";
-import { faceClass, formattersFor, spanText } from "./ui.js";
+import { faceClass, formattersFor, nameRemovedMember, personLabel, spanText } from "./ui.js";
 import { wordsFor } from "./words.js";
 
 // Built from the parts of the clock that runs the test, so that the hour reads the same anywhere.
 const now = new Date(2026, 10, 17, 9, 0);
 const korean = formattersFor("ko", wordsFor("ko"), now);
 const english = formattersFor("en", wordsFor("en"), now);
+
+describe("a person as a page names them", () => {
+  it("says the name, else the login, and someone the console erased by the frame's word for one", () => {
+    expect(personLabel({ id: "1", login: "minho", name: "Minho Kim" })).toBe("Minho Kim");
+    expect(personLabel({ id: "1", login: "minho", name: null })).toBe("minho");
+    const erased = { id: "2", login: "removed member", name: null, erased: true } as const;
+    expect(personLabel(erased)).toBe(wordsFor("en").removedMember);
+    nameRemovedMember(wordsFor("ko").removedMember);
+    expect(personLabel(erased)).toBe("삭제된 구성원");
+    nameRemovedMember(wordsFor("en").removedMember);
+    // The stand-in for a login is never what a page says, whatever else the answer holds.
+    expect(personLabel({ ...erased, name: "A name left over" })).toBe("A removed member");
+  });
+});
 
 describe("a face that is a picture", () => {
   it.each([

@@ -16,7 +16,7 @@ import {
   renderBalanceWidget,
   renderTodayWidget,
 } from "./pages/widgets.js";
-import { errorBlock } from "./ui.js";
+import { errorBlock, nameRemovedMember } from "./ui.js";
 import { type Words, wordsFor } from "./words.js";
 
 async function render(root: HTMLElement, frame: PluginFrame, words: Words): Promise<void> {
@@ -54,6 +54,7 @@ const root = document.getElementById("root");
 if (root !== null) {
   const frame = await connect();
   const words = wordsFor(frame.context.language);
+  nameRemovedMember(words.removedMember);
   try {
     await render(root, frame, words);
   } catch (error) {
