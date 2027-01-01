@@ -1,6 +1,6 @@
 # Decisions: the messenger
 
-How people are told outside the console: the one plugin every notification leaves through, what a request from a messenger may do, the Slack workspaces and who accepts one, whose an account is, Discord beside Slack, how an account there is proven and which of the two tells someone, and who is told of what.
+How people are told outside the console: the one plugin every notification leaves through, what a request from a messenger may do, the Slack workspaces and who accepts one, whose an account is, Discord beside Slack, how an account there is proven and which of the two tells someone, who is told of what and in whose words, and what is removed of a member who was erased.
 What a message says and carries is in [messenger-messages.md](messenger-messages.md), and what every plugin owes the plugins that read it in [plugins.md](plugins.md).
 How these pages are kept is in [README.md](README.md).
 
@@ -12,7 +12,8 @@ What it knows of a producer is one module, written against the producer's contra
 Why: whoever holds any role of a plugin reads its events, so an event that carried a reason or a balance would tell it to all of them; a new messenger is one adapter and a new producer one module.
 Rejected: events that carry everything a message needs, which tell every role holder of the producer what a message says and teach every producer the shapes of messaging; a shared package for the shape of a notification, a package before its second use;
 a messenger in each plugin, an adapter and a secret for each; the console as the notifier, since what people are told elsewhere moves at a plugin's pace.
-Spec: [messenger's records.md](../../plugins/messenger/docs/records.md), "Capabilities" and "What goes through each door, and why"; [delivery.md](../../plugins/messenger/docs/delivery.md), "A delivery is at least once"; [rules.md](../agreement/rules.md), "5. One area of work, one plugin"; [conventions.md](../guide/conventions.md), "Naming" and "Between plugins".
+Spec: [messenger's records.md](../../plugins/messenger/docs/records.md), "Capabilities" and "What goes through each door, and why"; [delivery.md](../../plugins/messenger/docs/delivery.md), "A delivery is at least once"; [rules.md](../agreement/rules.md), "5.
+One area of work, one plugin"; [conventions.md](../guide/conventions.md), "Naming" and "Between plugins".
 
 ## ADR-0011: A request from a messenger is answered within the request alone, and events bring what others read
 
@@ -106,3 +107,22 @@ The messenger is placed on projects by what an administrator chose when enabling
 Why: with one workspace there is nothing to choose project by project, and turning a project off is the console's (ADR-0017), so a tab on every project would hold a workspace's name.
 Rejected: a tab on every project with the ways to the two pages that choose, a tab for two links; the command alone, which leaves a person no page for it.
 Spec: [messenger's notices.md](../../plugins/messenger/docs/notices.md), "See where a project is told"; [records.md](../../plugins/messenger/docs/records.md), "Pages".
+
+## ADR-0041: What the console tells of its own accord is sent on in the console's words, and the messenger waits out nothing
+
+What the console itself finds and tells members of, an agent account not heard from or at its usage limit, a sign-in or a token that ends, a plugin that does not work, a bound that is near, is sent on as the console words it (`data.notice`: its sentence, its link and the link's word, in the reader's language), to whom the console told and under `agent` or `workspace`.
+The messenger waits out nothing itself: the job that counted an agent account's silence is gone, and the collections `silences` and `limits` it wrote are declared still, kept a day, until the release for the console's next line takes them away.
+A notice is read leniently, cut where it is long and sent by its name where the rest cannot be read; `dataVersion` stayed where it was, since no kept record changed shape.
+Why: from 0.9 the console waits out what broke and says it once, in words it keeps in both languages; a messenger that counts the same silence by a clock of its own tells a member twice, at two moments and in two wordings, and says nothing of a notice the console adds later.
+Rejected: words of the messenger's own for each notice, a second pack to keep equal with the console's; the job kept for a console that sends no notice, on which a plugin built for 0.9 never runs; the two collections removed at once, which leaves what a deployment coming from an earlier version holds with no retention to forget it.
+Spec: [messenger's notices.md](../../plugins/messenger/docs/notices.md), "Send on to a member what the console told them of"; [messenger's records.md](../../plugins/messenger/docs/records.md), "Collections".
+
+## ADR-0042: What the messenger keeps of an erased member is removed whatever Discord answers
+
+As the console says that a member was erased, the messenger removes for good everything kept under their id that asks nothing of anybody, before it asks Discord anything: their choices, what waited for them, the messages that asked them a decision, their accounts in Slack and their place in the leave conversations kept.
+The roles their link gave are taken back last, from what is left of the link, put away under no name: a Discord that does not answer keeps that alone, a role it refuses is tried every hour for a month, and every hour the job `keep` forgets whoever the console has no more (ADR-0040).
+What stays is the member's id where it is the console's own name for someone who was there, and what was written in Slack and at Discord.
+Why: the console sends the event five times and never again, so what waits on another service may wait for good; taking the roles first, a Discord that was down kept the member's accounts and choices.
+Rejected: a new problem of the server for a role left behind, which a version before cannot word and the hourly pass clears; the link kept live until its roles are gone, which notices and the roles' pass go on acting on; removing the leave conversations the member was in, which are the requester's and the deciders' record too.
+Open: who installed the app in a Slack workspace stays by their Slack id in `connections`, whose history is on.
+Spec: [messenger's accounts.md](../../plugins/messenger/docs/accounts.md), "Remove what is kept of a member who was erased".
