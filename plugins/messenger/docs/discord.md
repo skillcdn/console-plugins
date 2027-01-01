@@ -142,7 +142,7 @@ What goes through each door, in the order of the README's [Who reads what](../RE
 - The records are an administrator's alone, as Slack's are: `discord-states` holds the key a code is exchanged with, and `discord-links` who has which account, which `discord-people` answers the role and `discord-account` each member of their own.
 - `discord-asked` holds which decision was asked of whom, as `asked` does for Slack, `discord-routes` what the query `routes` answers, and `discord-posts` whose leave a channel was told of.
 - A direct message at Discord carries what one in Slack does, to the account its reader proved is theirs, and its pictures go with it to Discord, which keeps them as that conversation's files.
-- A person named by login in `discord-unlink` is resolved among everyone for the messenger role, as in `match`; a member names nobody but themselves.
+- A person named by login in `discord-unlink` is resolved among everyone for the messenger role, as in `slack-match`; a member names nobody but themselves.
 - A server's invite is shown to every member who is a person, on My Discord account and in `discord-account`: whoever keeps the messenger named it for that, Discord answered that it leads into this server, and it opens nothing but the way in that anyone holding it has.
 - The two notices say the same words to everyone, and whom one stands for is shown to that member alone: that they have not linked, which they know.
 - A bot's proof is read by everyone who reads the entrance channel: the agent account's name and its bot, for fifteen minutes or until it is confirmed.

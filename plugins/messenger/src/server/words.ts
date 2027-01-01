@@ -89,7 +89,7 @@ export interface ServerWords {
   };
   /** What happened to a workspace nothing can be sent to, and what brings it back. */
   readonly broken: Readonly<Record<BrokenView["why"], (name: string) => string>>;
-  /** What `status` says is left to set up, a line for each step. */
+  /** What `slack-status` says is left to set up, a line for each step. */
   readonly next: {
     readonly address: string;
     readonly configToken: string;
@@ -336,7 +336,7 @@ const EN: ServerWords = {
       "No app configuration token is set: an administrator pastes it, and its refresh token, on the console's settings page for this plugin first.",
     configTokenGone:
       "The app configuration token has expired and could not be renewed: an administrator pastes a new one, and its refresh token, on the console's settings page.",
-    notMade: "There is no Slack app yet: run connect first.",
+    notMade: "There is no Slack app yet: run slack-connect first.",
     notConnected: "Slack is not connected: install the app in a workspace first.",
     callerNotMatched:
       "Your console account is not matched to a Slack account, so there is nobody to send it to: name a channel instead.",
@@ -362,7 +362,7 @@ const EN: ServerWords = {
     botNameRefused: (message) => `Slack refused the bot's name: ${message}`,
     unknownWorkspace: (team) => `The app is not installed in a workspace ${team}.`,
     workspaceNeeded:
-      "The app is installed in several workspaces: name one with --workspace, as status lists them.",
+      "The app is installed in several workspaces: name one with --workspace, as slack-status lists them.",
     needsFiles:
       "The app here may not send pictures yet, a decision's or a comment's: install it in this workspace again, with the link above, so that it may (files:write).",
     tooManyWorkspaces:
@@ -422,9 +422,9 @@ const EN: ServerWords = {
       refused: (code) => `Slack refused the icon: ${code}.`,
     },
     disconnected:
-      "The app is uninstalled from every workspace and deleted. connect makes a new one.",
+      "The app is uninstalled from every workspace and deleted. slack-connect makes a new one.",
     disconnectedAppLeft:
-      "The app is no longer used, but the configuration token could not delete it in Slack: delete it at api.slack.com/apps. connect makes a new one.",
+      "The app is no longer used, but the configuration token could not delete it in Slack: delete it at api.slack.com/apps. slack-connect makes a new one.",
     testSent: (where) => `A test message went to ${where}.`,
     matched: (workspace, matched, unmatched) =>
       `In ${workspace}, matched ${matched} people to Slack accounts by email; ${unmatched} have none there.`,
@@ -446,17 +446,17 @@ const EN: ServerWords = {
       "Slack cannot reach this console: the deployment gives it a public https address (PUBLIC_URL) first.",
     configToken:
       "An administrator puts the app configuration token and its refresh token, made at api.slack.com/apps under Your App Configuration Tokens, on the plugin's settings page or with `console plugin messenger secret slackConfigToken` and `slackConfigRefreshToken` at their own terminal.",
-    app: "Make the app, on the Connection page or with `connect`, its names and icon chosen then.",
+    app: "Make the app, on the Connection page or with `slack-connect`, its names and icon chosen then.",
     install:
-      "Someone who may install apps in a Slack workspace opens the address `connect` or `install` gives, within a day, and approves.",
+      "Someone who may install apps in a Slack workspace opens the address `slack-connect` or `slack-install` gives, within a day, and approves.",
     accept: (names) =>
-      `${names} installed the app and waits: accept it on the Connection page or with \`workspace <id> --accept\` if it is a workspace of yours, else disconnect it.`,
+      `${names} installed the app and waits: accept it on the Connection page or with \`slack-workspace <id> --accept\` if it is a workspace of yours, else disconnect it.`,
     acceptAsked: (names) =>
-      `${names} installed the app and waits for an administrator of the console to accept it, on the Connection page or with \`workspace <id> --accept\`: ask one, if it is a workspace of yours, else disconnect it.`,
+      `${names} installed the app and waits for an administrator of the console to accept it, on the Connection page or with \`slack-workspace <id> --accept\`: ask one, if it is a workspace of yours, else disconnect it.`,
     hrRole:
       "Grant HR's role `hr` to the messenger on the plugin's settings page: until then the shortcut works and no thread is begun.",
     noEmail: (count) =>
-      `${count} people have no email in the console, so no Slack account is matched to them: an administrator writes one with \`console person email <login> <address>\` (\`people --state no_email\`).`,
+      `${count} people have no email in the console, so no Slack account is matched to them: an administrator writes one with \`console person email <login> <address>\` (\`slack-people --state no_email\`).`,
     noRoute:
       "No channel is told of approved leave yet: choose one on the Routes page or with `route <channel>`.",
     ready: (shortcut) =>
@@ -714,7 +714,7 @@ const KO: ServerWords = {
       "앱 설정 토큰이 없습니다. 관리자가 콘솔의 이 플러그인 설정 페이지에 토큰과 갱신 토큰을 먼저 붙여 넣어야 합니다.",
     configTokenGone:
       "앱 설정 토큰이 만료되었고 갱신하지 못했습니다. 관리자가 콘솔 설정 페이지에 새 토큰과 갱신 토큰을 붙여 넣어야 합니다.",
-    notMade: "아직 Slack 앱이 없습니다. connect를 먼저 실행하세요.",
+    notMade: "아직 Slack 앱이 없습니다. slack-connect를 먼저 실행하세요.",
     notConnected: "Slack이 연결되지 않았습니다. 먼저 워크스페이스에 앱을 설치하세요.",
     callerNotMatched:
       "콘솔 계정이 Slack 계정과 연결되지 않아 보낼 사람이 없습니다. 채널을 지정하세요.",
@@ -740,7 +740,7 @@ const KO: ServerWords = {
     botNameRefused: (message) => `Slack이 봇 이름을 받지 않았습니다: ${message}`,
     unknownWorkspace: (team) => `앱이 설치된 워크스페이스 중에 ${asSubject(team)} 없습니다.`,
     workspaceNeeded:
-      "앱이 여러 워크스페이스에 설치되어 있습니다. status에 나온 대로 --workspace로 하나를 정하세요.",
+      "앱이 여러 워크스페이스에 설치되어 있습니다. slack-status에 나온 대로 --workspace로 하나를 정하세요.",
     needsFiles:
       "이 워크스페이스의 앱은 아직 결정이나 댓글의 그림을 보낼 수 없습니다. 위의 링크로 이 워크스페이스에 앱을 다시 설치하면 보냅니다(files:write).",
     tooManyWorkspaces:
@@ -802,9 +802,9 @@ const KO: ServerWords = {
       refused: (code) => `Slack이 아이콘을 받지 않았습니다: ${code}.`,
     },
     disconnected:
-      "모든 워크스페이스에서 앱을 제거하고 지웠습니다. connect로 새 앱을 만들 수 있습니다.",
+      "모든 워크스페이스에서 앱을 제거하고 지웠습니다. slack-connect로 새 앱을 만들 수 있습니다.",
     disconnectedAppLeft:
-      "이제 이 앱을 쓰지 않지만, 설정 토큰으로 Slack에서 지우지는 못했습니다. api.slack.com/apps에서 지우세요. connect로 새 앱을 만들 수 있습니다.",
+      "이제 이 앱을 쓰지 않지만, 설정 토큰으로 Slack에서 지우지는 못했습니다. api.slack.com/apps에서 지우세요. slack-connect로 새 앱을 만들 수 있습니다.",
     testSent: (where) => `${where}에 시험 메시지를 보냈습니다.`,
     matched: (workspace, matched, unmatched) =>
       `${workspace}에서 이메일로 ${matched}명을 Slack 계정과 연결했습니다. ${unmatched}명은 그곳에 계정이 없습니다.`,
@@ -826,17 +826,17 @@ const KO: ServerWords = {
       "Slack이 이 콘솔에 닿을 수 없습니다. 배포에서 먼저 공개 https 주소(PUBLIC_URL)를 정해야 합니다.",
     configToken:
       "관리자가 앱 설정 토큰과 갱신 토큰을 넣어야 합니다. api.slack.com/apps의 Your App Configuration Tokens에서 만들어, 플러그인 설정 페이지나 자기 터미널의 `console plugin messenger secret slackConfigToken`과 `slackConfigRefreshToken`으로 넣습니다.",
-    app: "연결 페이지나 `connect`로 앱을 만드세요. 앱 이름, 봇 이름, 아이콘은 그때 정합니다.",
+    app: "연결 페이지나 `slack-connect`로 앱을 만드세요. 앱 이름, 봇 이름, 아이콘은 그때 정합니다.",
     install:
-      "워크스페이스에 앱을 설치할 수 있는 사람이 `connect`나 `install`이 주는 주소를 하루 안에 열어 승인해야 합니다.",
+      "워크스페이스에 앱을 설치할 수 있는 사람이 `slack-connect`나 `slack-install`이 주는 주소를 하루 안에 열어 승인해야 합니다.",
     accept: (names) =>
-      `${names}에 앱이 설치되어 수락을 기다립니다. 우리 워크스페이스가 맞으면 연결 페이지나 \`workspace <id> --accept\`로 수락하고, 아니면 연결을 해제하세요.`,
+      `${names}에 앱이 설치되어 수락을 기다립니다. 우리 워크스페이스가 맞으면 연결 페이지나 \`slack-workspace <id> --accept\`로 수락하고, 아니면 연결을 해제하세요.`,
     acceptAsked: (names) =>
-      `${names}에 앱이 설치되어 콘솔 관리자의 수락을 기다립니다. 우리 워크스페이스가 맞으면 관리자에게 연결 페이지나 \`workspace <id> --accept\`로 수락해 달라고 하고, 아니면 연결을 해제하세요.`,
+      `${names}에 앱이 설치되어 콘솔 관리자의 수락을 기다립니다. 우리 워크스페이스가 맞으면 관리자에게 연결 페이지나 \`slack-workspace <id> --accept\`로 수락해 달라고 하고, 아니면 연결을 해제하세요.`,
     hrRole:
       "플러그인 설정 페이지에서 HR의 역할 `hr`을 메신저에 부여하세요. 그 전에는 단축키는 되지만 결재 스레드가 시작되지 않습니다.",
     noEmail: (count) =>
-      `콘솔에 이메일이 없는 사람이 ${count}명이라 Slack 계정과 연결되지 않습니다. 관리자가 \`console person email <login> <address>\`로 적으세요(\`people --state no_email\`).`,
+      `콘솔에 이메일이 없는 사람이 ${count}명이라 Slack 계정과 연결되지 않습니다. 관리자가 \`console person email <login> <address>\`로 적으세요(\`slack-people --state no_email\`).`,
     noRoute:
       "승인된 휴가를 알릴 채널이 아직 없습니다. 채널 알림 페이지나 `route <channel>`로 정하세요.",
     ready: (shortcut) =>

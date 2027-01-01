@@ -596,7 +596,7 @@ export const discordServer = defineCommand({
   about: "Accepts a Discord server, or says its roles, its entrance and its agents' channel.",
   args: {
     server: arg.text({
-      about: "the server's id at Discord, as status lists them",
+      about: "the server's id at Discord, as discord-status lists them",
       max: 20,
       positional: true,
     }),

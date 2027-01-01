@@ -63,7 +63,7 @@ export function brokenNotes(
       const accept: HTMLButtonElement = button(
         w.accept,
         () => {
-          void runCommand(frame, accept, said, words, "workspace", { team, accept: true });
+          void runCommand(frame, accept, said, words, "slack-workspace", { team, accept: true });
         },
         "primary",
         true,
@@ -76,7 +76,7 @@ export function brokenNotes(
         ? button(
             b.prepare,
             () => {
-              void runCommand(frame, install, said, words, "install");
+              void runCommand(frame, install, said, words, "slack-install");
             },
             "primary",
             true,
@@ -88,7 +88,7 @@ export function brokenNotes(
       ...(one.why === "removed"
         ? [
             twice(b.forget, b.forgetSure, (press) => {
-              void runCommand(frame, press, said, words, "disconnect", { workspace: team });
+              void runCommand(frame, press, said, words, "slack-disconnect", { workspace: team });
             }),
           ]
         : []),

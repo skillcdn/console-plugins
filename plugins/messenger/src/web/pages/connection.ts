@@ -116,7 +116,7 @@ function workspaceRow(
     const accept = button(
       w.accept,
       () => {
-        void runCommand(frame, accept, said, words, "workspace", {
+        void runCommand(frame, accept, said, words, "slack-workspace", {
           team: workspace.teamId,
           accept: true,
         });
@@ -129,7 +129,7 @@ function workspaceRow(
     const makeDefault = button(
       w.makeDefault,
       () => {
-        void runCommand(frame, makeDefault, said, words, "workspace", {
+        void runCommand(frame, makeDefault, said, words, "slack-workspace", {
           team: workspace.teamId,
           default: true,
         });
@@ -140,7 +140,7 @@ function workspaceRow(
     acts.append(makeDefault);
   }
   const remove = twice(w.remove, w.removeSure, (press) => {
-    void runCommand(frame, press, said, words, "disconnect", { workspace: workspace.teamId });
+    void runCommand(frame, press, said, words, "slack-disconnect", { workspace: workspace.teamId });
   });
   acts.append(remove, said);
   return row([
@@ -187,7 +187,7 @@ function toldPanel(
       }
       chips.append(
         chip(project.name, w.toldRemove(project.name), (press) => {
-          void runCommand(frame, press, said, words, "workspace", {
+          void runCommand(frame, press, said, words, "slack-workspace", {
             team: workspace.teamId,
             remove: [project.key],
           });
@@ -201,7 +201,7 @@ function toldPanel(
       const add = button(
         w.toldAdd,
         () => {
-          void runCommand(frame, add, said, words, "workspace", {
+          void runCommand(frame, add, said, words, "slack-workspace", {
             team: workspace.teamId,
             add: [project.value],
           });
@@ -248,7 +248,7 @@ function accountsPanel(
       const accept = button(
         w.accept,
         () => {
-          void runCommand(frame, accept, said, words, "workspace", {
+          void runCommand(frame, accept, said, words, "slack-workspace", {
             team: workspace.teamId,
             accept: true,
           });
@@ -284,7 +284,7 @@ function build(
 
   // What nothing is sent through until somebody acts, over everything else.
   main.push(...broken);
-  // What is left to set up, the line `status` says to an agent too: not that it is ready, right
+  // What is left to set up, the line `slack-status` says to an agent too: not that it is ready, right
   // under a workspace that broke.
   if (status.next !== "ready" || status.broken.length === 0) {
     main.push(callout(status.next === "ready" ? w.ready : w.next, status.text));
@@ -358,7 +358,7 @@ function build(
   const make = button(
     made ? w.update : w.make,
     () => {
-      void runCommand(frame, make, makeStatus, words, "connect", {
+      void runCommand(frame, make, makeStatus, words, "slack-connect", {
         language: language.value(),
         "app-name": appName.value.trim(),
         "bot-name": botName.value.trim(),
@@ -411,7 +411,7 @@ function build(
     );
   } else {
     const prepare = button(installed ? w.installAnother : w.installPrepare, () => {
-      void runCommand(frame, prepare, installStatus, words, "install", {});
+      void runCommand(frame, prepare, installStatus, words, "slack-install", {});
     });
     prepare.disabled = !made || !addressOk;
     installBody.push(toolbar(prepare));
@@ -547,7 +547,7 @@ function build(
       const testStatus = statusLine();
       const send = button(w.test, () => {
         const value = channel.value.trim();
-        void runInPlace(frame, send, testStatus, words, "test", {
+        void runInPlace(frame, send, testStatus, words, "slack-test", {
           ...(several ? { workspace: where.value } : {}),
           ...(value.length > 0 ? { channel: value } : {}),
         });
@@ -562,7 +562,7 @@ function build(
     }
     const outStatus = statusLine();
     const out = twice(w.disconnect, w.disconnectSure, (press) => {
-      void runCommand(frame, press, outStatus, words, "disconnect", {});
+      void runCommand(frame, press, outStatus, words, "slack-disconnect", {});
     });
     aside.push(
       panel(
@@ -599,7 +599,7 @@ export async function renderConnection(
       (error: unknown) => ({ discord: null, panels: [discordFailed(words, error)] }),
     );
     try {
-      status = (await frame.query("status")) as StatusReport;
+      status = (await frame.query("slack-status")) as StatusReport;
     } catch (error) {
       node.replaceChildren(errorBlock(error, words));
       return;

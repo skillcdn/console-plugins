@@ -62,7 +62,7 @@ export const discordChoices = defineQuery({
   about: "An accepted Discord server's roles and text channels by name, to name one by its id.",
   args: {
     server: arg.text({
-      about: "the server's id at Discord, as status lists them",
+      about: "the server's id at Discord, as discord-status lists them",
       max: 20,
       positional: true,
     }),

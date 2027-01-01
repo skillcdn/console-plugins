@@ -284,7 +284,7 @@ export async function renderRoutes(
     try {
       [routes, status, discord] = await Promise.all([
         frame.query("routes") as Promise<readonly RouteView[]>,
-        frame.query("status") as Promise<StatusReport>,
+        frame.query("slack-status") as Promise<StatusReport>,
         // Slack's routes are kept without it: what is wrong at Discord is the Connection page's.
         (frame.query("discord-status") as Promise<DiscordStatus>).catch(() => null),
       ]);

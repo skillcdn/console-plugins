@@ -128,7 +128,7 @@ export async function renderPeople(
       (error: unknown) => panel(words.people.discord.title, errorBlock(error, words)),
     );
     try {
-      report = (await frame.query("people", {
+      report = (await frame.query("slack-people", {
         ...(chosen === "all" ? {} : { state: chosen }),
         limit: 200,
       })) as PeopleReport;
@@ -142,7 +142,7 @@ export async function renderPeople(
     }
     const matchStatus = statusLine("match");
     const matchNow = button(w.matchNow, () => {
-      void runCommand(frame, matchNow, matchStatus, words, "match");
+      void runCommand(frame, matchNow, matchStatus, words, "slack-match");
     });
     matchNow.disabled = !report.connected;
     const parts: HTMLElement[] = [pageHead(w.title, w.lead, matchNow)];

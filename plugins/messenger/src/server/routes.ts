@@ -79,7 +79,7 @@ const CHANNEL_PAGES = 5;
 /** A workspace's argument: the one a channel is in, or the server where the channel is Discord's. */
 const workspace = arg.text({
   about:
-    "the workspace the channel is in (T0123ABCD), as status lists them, needed where the app is in several; at Discord the server's id",
+    "the workspace the channel is in (T0123ABCD), as slack-status lists them, needed where the app is in several; at Discord the server's id",
   optional: true,
   max: 40,
 });

@@ -172,7 +172,7 @@ describe("a command a page runs", () => {
       drawn += 1;
     });
     const status = line();
-    await runInPlace(frame, trigger(), status, words, "test");
+    await runInPlace(frame, trigger(), status, words, "slack-test");
     expect(drawn).toBe(0);
     expect(status.textContent).toBe("done");
   });

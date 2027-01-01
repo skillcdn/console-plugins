@@ -1239,7 +1239,7 @@ describe("how long the configuration token has left", () => {
 describe("a problem of the app that is over", () => {
   it.each([
     ["the next hourly run", (ctx: TestContext) => keepConnection(ctx.as(CONSOLE))],
-    ["connect", (ctx: TestContext) => connect.run(ctx, {})],
+    ["slack-connect", (ctx: TestContext) => connect.run(ctx, {})],
   ])("is taken off the page by %s", async (_by, mend) => {
     let bad = true;
     const slack = fakeSlack({

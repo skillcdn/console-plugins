@@ -311,7 +311,7 @@ const OF_THE_IMAGE: Readonly<Record<string, IconOutcome>> = {
 /**
  * Gives Slack the icon chosen, where it differs from the one it took last: Slack fetches the image
  * from its address itself. What it refuses is kept for the page; a call Slack asks to wait for is
- * made at the next `connect`.
+ * made at the next `slack-connect`.
  */
 async function keepIcon(ctx: PluginContext, app: AppRecord): Promise<IconOutcome> {
   const { appId, iconUrl, iconSetUrl } = app.data;
@@ -341,7 +341,7 @@ async function keepIcon(ctx: PluginContext, app: AppRecord): Promise<IconOutcome
   }
 }
 
-/** What `connect` says of the icon, or nothing where nothing was asked of Slack. */
+/** What `slack-connect` says of the icon, or nothing where nothing was asked of Slack. */
 function iconSaid(language: string, outcome: IconOutcome, appId: string | null): string | null {
   const words = serverWords(language).said.icon;
   switch (outcome) {
@@ -720,7 +720,7 @@ export const workspace = defineCommand({
   about: "Accepts a workspace that installed the app, names its projects, or makes it the default.",
   args: {
     team: arg.text({
-      about: "the workspace's id in Slack (T0123ABCD), as status lists them",
+      about: "the workspace's id in Slack (T0123ABCD), as slack-status lists them",
       positional: true,
       max: 40,
     }),

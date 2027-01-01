@@ -330,7 +330,8 @@ export async function chosenWorkspace(
 }
 
 export const workspaceArg = arg.text({
-  about: "the workspace's id in Slack (T0123ABCD), as status lists them; every one unless said",
+  about:
+    "the workspace's id in Slack (T0123ABCD), as slack-status lists them; every one unless said",
   optional: true,
   max: 40,
 });

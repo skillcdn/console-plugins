@@ -19,17 +19,17 @@ A row's last cell names the page of [`docs/`](docs/) and the section that says t
 
 | Row | Who starts it | What it is | Where it is said |
 |---|---|---|---|
-| Connect Slack: the app made from the plugin's manifest, or brought up to date | the messenger role, on the Connection page or with `connect` | the command `connect` | [connection](docs/connection.md#connect-slack) |
-| Install the app in a workspace | the messenger role gives a link; someone who may install apps in the workspace opens it | the command `install`, the endpoint `slack-oauth` | [connection](docs/connection.md#install-the-app-in-a-workspace) |
-| See how the connection stands, and what is left to set up | the messenger role | the query `status` | [connection](docs/connection.md#see-how-the-connection-stands) |
-| Accept a workspace that installed the app; say which workspace a project is told in | an administrator of the console accepts; the messenger role says the rest | the command `workspace` | [connection](docs/connection.md#accept-a-workspace-that-installed-the-app) |
-| Send a test; take a workspace away, or everything to start again | the messenger role | the commands `test` and `disconnect` | [connection](docs/connection.md#send-a-test) |
+| Connect Slack: the app made from the plugin's manifest, or brought up to date | the messenger role, on the Connection page or with `slack-connect` | the command `slack-connect` | [connection](docs/connection.md#connect-slack) |
+| Install the app in a workspace | the messenger role gives a link; someone who may install apps in the workspace opens it | the command `slack-install`, the endpoint `slack-oauth` | [connection](docs/connection.md#install-the-app-in-a-workspace) |
+| See how the connection stands, and what is left to set up | the messenger role | the query `slack-status` | [connection](docs/connection.md#see-how-the-connection-stands) |
+| Accept a workspace that installed the app; say which workspace a project is told in | an administrator of the console accepts; the messenger role says the rest | the command `slack-workspace` | [connection](docs/connection.md#accept-a-workspace-that-installed-the-app) |
+| Send a test; take a workspace away, or everything to start again | the messenger role | the commands `slack-test` and `slack-disconnect` | [connection](docs/connection.md#send-a-test) |
 | Keep the configuration token, the app's manifest and the workspaces current | the console, every hour | the job `keep` | [connection](docs/connection.md#keep-the-configuration-token) |
 | Tell the administrators, on the console's front page, of a connection that broke | the console shows it and tells of it once; the plugin says when it stands, every hour with `keep` and with every command that mends or breaks one | the manifest's notice `disconnected`, `disconnected.ts` with `ctx.console.notices` | [connection](docs/connection.md#tell-the-administrators-of-a-connection-that-broke) |
 | The leave shortcut in Slack, present while HR is, and the leave command at Discord, while HR has a kind of leave to ask for | the console, when HR is enabled, disabled or upgraded | the hooks `console:plugin.enabled`, `console:plugin.disabled`, `console:plugin.upgraded` | [routes and leave](docs/routes-and-leave.md#the-leave-shortcut) |
-| Match people to their Slack accounts by email | the console, within the hour of a workspace's installation, then every day; the messenger role, with `match` | the job `match`, the command `match`, the hooks `console:person.email_changed`, `console:person.reactivated` and `console:person.deactivated` | [accounts](docs/accounts.md#match-people-to-their-slack-accounts-by-email) |
+| Match people to their Slack accounts by email | the console, within the hour of a workspace's installation, then every day; the messenger role, with `slack-match` | the job `match`, the command `slack-match`, the hooks `console:person.email_changed`, `console:person.reactivated` and `console:person.deactivated` | [accounts](docs/accounts.md#match-people-to-their-slack-accounts-by-email) |
 | Tell the console whose each Slack account is, where an administrator turned `people:accounts` on | the console, with every matching, every hour, and when a workspace is taken away | `accounts.ts`, with `ctx.console.accounts.put` | [accounts](docs/accounts.md#tell-the-console-whose-each-slack-account-is) |
-| See who is matched, and why the others are not | the messenger role | the query `people` | [accounts](docs/accounts.md#see-who-is-matched) |
+| See who is matched, and why the others are not | the messenger role | the query `slack-people` | [accounts](docs/accounts.md#see-who-is-matched) |
 | Connect Discord: the organization's application, read by its bot's token | the messenger role, on the Connection page or with `discord-connect` | the command `discord-connect`, the query `discord-status` | [discord](docs/discord.md#connect-discord) |
 | Accept a Discord server the bot is in; say its roles, its entrance, its invite and its agents' channel | an administrator of the console accepts; the messenger role says the rest | the command `discord-server`, the query `discord-choices` | [discord](docs/discord.md#accept-a-discord-server-the-bot-is-in) |
 | Link one's account at Discord, or drop the link | every member, on My Discord account or through their agent; the messenger role drops anyone's | the commands `discord-link` and `discord-unlink`, the endpoint `discord-oauth`, the query `discord-account` | [discord accounts](docs/discord-accounts.md#link-ones-account-at-discord) |
@@ -96,10 +96,10 @@ What goes through each door, and why, is with [the records](docs/records.md#what
 | Records of `discord-asked` | an administrator alone |
 | Records of `discord-routes` | an administrator alone |
 | Records of `discord-posts` | an administrator alone |
-| Words given to `connect` | kept: `app-name`, `bot-name`, `icon` |
-| A person named by login | `messenger`: anyone of the workspace, in `match` and `discord-unlink` |
+| Words given to `slack-connect` | kept: `app-name`, `bot-name`, `icon` |
+| A person named by login | `messenger`: anyone of the workspace, in `slack-match` and `discord-unlink` |
 | The query `activity` | `messenger` |
-| The queries `status`, `people`, `routes`, `channels`, `discord-status`, `discord-choices`, `discord-people` | `messenger` |
+| The queries `slack-status`, `slack-people`, `routes`, `channels`, `discord-status`, `discord-choices`, `discord-people` | `messenger` |
 | The queries `notices`, `project-notices`, `discord-account` | `member` |
 | The events | nobody |
 | A direct message | whom the console told of the event |
@@ -154,7 +154,7 @@ Read the skill first: the package ships it (`skills/messenger/SKILL.md`), and th
 6. Whoever holds `messenger` does the rest, a step each on [connection](docs/connection.md#setting-slack-up): how the app looks, the app made, installed and accepted, the matching, the routes.
 7. Where the organization uses Discord, its steps are on [discord](docs/discord.md#setting-discord-up): an application made at Discord, two secrets pasted by an administrator, the bot added to the server, the server accepted, its roles named, and each member's account linked.
 
-`status` says what is left, one step at a time (`next`, with `text` in the caller's language), and the Connection page says it at its top: setting up is done when it says it is ready; `discord-status` says the same of Discord.
+`slack-status` says what is left, one step at a time (`next`, with `text` in the caller's language), and the Connection page says it at its top: setting up is done when it says it is ready; `discord-status` says the same of Discord.
 
 ## What the deployment must provide
 

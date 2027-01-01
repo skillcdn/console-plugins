@@ -38,7 +38,7 @@ function hasControl(text: string): boolean {
   });
 }
 
-/** The names and the icon `connect` was given, checked before anything is asked of Slack. */
+/** The names and the icon `slack-connect` was given, checked before anything is asked of Slack. */
 export function chosenOf(
   ctx: PluginContext,
   given: {

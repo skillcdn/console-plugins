@@ -1391,7 +1391,7 @@ export function signedRequest(
   };
 }
 
-/** The app made, as `connect` leaves it. */
+/** The app made, as `slack-connect` leaves it. */
 export async function made(ctx: TestContext, language: "en" | "ko" = "ko"): Promise<void> {
   if (ctx.all("apps").length > 0) {
     return;

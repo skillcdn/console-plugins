@@ -36,10 +36,10 @@ The doors, and whom each is open to, are the table of the README ([Who reads wha
 Whoever keeps the messenger keeps it for every project it is on, those they may not see among them, and need not be of HR: so the role reads how the messenger runs, and nothing of what it carries.
 What goes through each, and why, in the table's order:
 
-- Records of `apps`: the app, and the states of the installation links good now, which let whoever has one install it; `status` answers what the role needs.
-- Records of `connections`: who connected each workspace and who installed it; `status` answers what the role needs, the projects told there by id, which says nothing of one the keeper may not see, and by name those they may.
+- Records of `apps`: the app, and the states of the installation links good now, which let whoever has one install it; `slack-status` answers what the role needs.
+- Records of `connections`: who connected each workspace and who installed it; `slack-status` answers what the role needs, the projects told there by id, which says nothing of one the keeper may not see, and by name those they may.
 - Records of `routes`: the query `routes` answers them, Discord's among them.
-- Records of `links`: who has which Slack account; the query `people` answers what the role needs.
+- Records of `links`: who has which Slack account; the query `slack-people` answers what the role needs.
 - What the console is told of an account, with `people:accounts`: which Slack account, by Slack's ids for the workspace and the account, is which member's: the console answers an agent account who wrote a message that woke it, and records each change as an event of the workspace under the messenger's name; no name, picture or address goes with it.
 - Records of `threads`: who asked for leave, who decides it and how it ended, which HR shows to them and to HR.
 - Records of `deliveries`: which task or decision an event was of, and whom one that failed had reached; `activity` answers neither.
@@ -47,12 +47,12 @@ What goes through each, and why, in the table's order:
 - Records of `waiting`: the words of what waits for a member's day.
 - Records of `silences` and `limits`: which agent accounts were unheard or at their usage limit, and whom a version before told of it, until they are forgotten.
 - Records of `asked`: which decision was asked of whom, and where its message is in Slack, until it is answered.
-- Words given to `connect`: what everyone in Slack sees of the app; the messenger has no board project, so that an administrator and whoever ran a command read its event.
+- Words given to `slack-connect`: what everyone in Slack sees of the app; the messenger has no board project, so that an administrator and whoever ran a command read its event.
 - A person named by login: whom one matching is for, which the console resolves (`arg.person({ anyone: true })`, the console's ADR-0185):
-  among everyone for whoever holds `messenger` by a grant of their own, a team's or a private project's, or as an administrator, since the role matches the whole directory and the query `people` names it whole; in their own view for anyone else, `messenger` granted to everyone among them.
+  among everyone for whoever holds `messenger` by a grant of their own, a team's or a private project's, or as an administrator, since the role matches the whole directory and the query `slack-people` names it whole; in their own view for anyone else, `messenger` granted to everyone among them.
   It answers whether that person is matched, and nothing of their account.
 - The query `activity`: when, of which kind, how it went and why, of every project.
-- The queries `status`, `people`, `routes`, `channels`: the connection; the members by name, who is matched and why the others are not, no address among it; the routes; the channels the app sees, in Slack and at Discord.
+- The queries `slack-status`, `slack-people`, `routes`, `channels`: the connection; the members by name, who is matched and why the others are not, no address among it; the routes; the channels the app sees, in Slack and at Discord.
 - The queries `notices`, `project-notices`: one's own choice, and what one chose to be told of in the console, which nobody else's call reads; the workspace a project one may see is told in.
 - The events: the messenger emits none.
 - A direct message: what the console told them, and what of the thing they read on the console: a task's changes, the names of whoever was put on it or taken off, its description's changed lines and its first lines, its priority, due day and state, a comment's or a verdict's first lines, a run's closing words, for how many hours a run of theirs the console ended went unheard, an answer's note;

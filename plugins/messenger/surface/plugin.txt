@@ -41,22 +41,6 @@ collection silences
 collection threads
 collection waiting
 collection waiting read by member, one's own
-command connect
-command connect --app-name optional
-command connect --app-name text
-command connect --bot-name optional
-command connect --bot-name text
-command connect --icon optional
-command connect --icon text
-command connect --language enum
-command connect --language optional
-command connect --language takes en
-command connect --language takes ko
-command connect for messenger
-command disconnect
-command disconnect --workspace optional
-command disconnect --workspace text
-command disconnect for messenger
 command discord-bot
 command discord-bot --bot optional
 command discord-bot --bot text
@@ -93,14 +77,6 @@ command discord-unlink --person optional
 command discord-unlink --person person
 command discord-unlink for member
 command discord-unlink for messenger
-command install
-command install for messenger
-command match
-command match --person optional
-command match --person person
-command match --workspace optional
-command match --workspace text
-command match for messenger
 command notify
 command notify --at optional
 command notify --at text
@@ -171,26 +147,50 @@ command route --workspace optional
 command route --workspace text
 command route <channel> text
 command route for messenger
-command test
-command test --channel optional
-command test --channel text
-command test --workspace optional
-command test --workspace text
-command test for messenger
+command slack-connect
+command slack-connect --app-name optional
+command slack-connect --app-name text
+command slack-connect --bot-name optional
+command slack-connect --bot-name text
+command slack-connect --icon optional
+command slack-connect --icon text
+command slack-connect --language enum
+command slack-connect --language optional
+command slack-connect --language takes en
+command slack-connect --language takes ko
+command slack-connect for messenger
+command slack-disconnect
+command slack-disconnect --workspace optional
+command slack-disconnect --workspace text
+command slack-disconnect for messenger
+command slack-install
+command slack-install for messenger
+command slack-match
+command slack-match --person optional
+command slack-match --person person
+command slack-match --workspace optional
+command slack-match --workspace text
+command slack-match for messenger
+command slack-test
+command slack-test --channel optional
+command slack-test --channel text
+command slack-test --workspace optional
+command slack-test --workspace text
+command slack-test for messenger
+command slack-workspace
+command slack-workspace --accept boolean
+command slack-workspace --accept optional
+command slack-workspace --add list of project
+command slack-workspace --add optional
+command slack-workspace --default boolean
+command slack-workspace --default optional
+command slack-workspace --remove list of project
+command slack-workspace --remove optional
+command slack-workspace <team> text
+command slack-workspace for messenger
 command unroute
 command unroute <id> record
 command unroute for messenger
-command workspace
-command workspace --accept boolean
-command workspace --accept optional
-command workspace --add list of project
-command workspace --add optional
-command workspace --default boolean
-command workspace --default optional
-command workspace --remove list of project
-command workspace --remove optional
-command workspace <team> text
-command workspace for messenger
 endpoint discord webhook POST
 endpoint discord-oauth person GET
 endpoint slack webhook POST
@@ -232,25 +232,25 @@ query discord-status
 query discord-status for messenger
 query notices
 query notices for member
-query people
-query people --limit number
-query people --limit optional
-query people --state enum
-query people --state optional
-query people --state takes matched
-query people --state takes no_account
-query people --state takes no_email
-query people --state takes not_checked
-query people --workspace optional
-query people --workspace text
-query people for messenger
 query project-notices
 query project-notices <key> project
 query project-notices for member
 query routes
 query routes for messenger
-query status
-query status for messenger
+query slack-people
+query slack-people --limit number
+query slack-people --limit optional
+query slack-people --state enum
+query slack-people --state optional
+query slack-people --state takes matched
+query slack-people --state takes no_account
+query slack-people --state takes no_email
+query slack-people --state takes not_checked
+query slack-people --workspace optional
+query slack-people --workspace text
+query slack-people for messenger
+query slack-status
+query slack-status for messenger
 refusal administrator_only
 refusal agent_account
 refusal agents_channel
