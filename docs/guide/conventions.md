@@ -119,6 +119,18 @@ What goes through each door, and why, is a third cell of the row or, where the d
 - What is not kept is read by nobody: a log's line says when, what kind, how it went and why, and keeps whom it reached only while a retry needs them, and which thing it was of only where whoever may open that thing looks into a failure.
 - A door is tried as someone who may not, in a test and on the preview before a release ([local-console.md](local-console.md)): a member with no other role, a holder of the role outside a private project, one holder beside what is another's alone, and, where the plugin shows people, a member of a console that keeps its people apart.
 
+## An erased member
+
+The console says that a member was erased once, by their id alone (`console:person.erased`), and answers them to no read afterwards; it reaches none of a plugin's records ([ADR-0040](../adr/plugins.md)).
+
+- A plugin that keeps anything under a person's id has a hook on that event, and the hook removes it for good: every record, put-away ones too, with `remove`, page after page until none is left, and whatever names the member by another id the plugin holds, an account at a service say.
+  The hook needs `events:console`, which the manifest declares, and reads the id as data: an event that names nobody does nothing.
+- What asks nothing of anybody goes first, and what waits on a service last, so that a service that does not answer keeps nothing but what is its to give back.
+  The console tries a hook five times and never again: where the hook's work can fail, a job looks again for whoever something is kept of and the console has no more, and forgets them only on the console's own answer that no such member is there, never because its list left them out.
+- What is kept all the same is a row of the design with its reason, a record that is somebody else's too or one the organization keeps, and the page that shows it says "a removed member" in the reader's language, never the id as a name and never a login.
+- The tests erase a member who has something in every collection and look at each: what is gone, what stays and why, a second delivery of the event, and an event that names nobody.
+  `plugins/hello` shows the smallest of it.
+
 ## Capabilities, and secrets
 
 - Every capability in the manifest has a row of the design that needs it, read as the administrator's sentence; `people:read:all` and `projects:read:all` only where a job or a hook, which has no person, must see everyone or every project; `outbound:<host>` names the host exactly, `*.` only where the service's addresses vary; `storage:sql` by the rule above.

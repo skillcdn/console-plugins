@@ -1,7 +1,7 @@
 import type { PluginConsole } from "@skillcdn/console/plugin";
 import { createTestContext } from "@skillcdn/console/plugin/testing";
 import { describe, expect, it } from "vitest";
-import { greet, greetings, latest } from "./index.js";
+import { forget, greet, greetings, latest } from "./index.js";
 
 /** The console's people as the test gives them: a name by id, which a test may change. */
 function people(names: Map<string, string>): Partial<PluginConsole["people"]> {
@@ -115,5 +115,41 @@ describe("latest", () => {
       ["hidden", "someone"],
       ["old", "alice"],
     ]);
+  });
+});
+
+describe("a member erased", () => {
+  const erased = (personId: unknown) => ({
+    id: "event-1",
+    kind: "console:person.erased",
+    at: "2027-01-01T00:00:00.000Z",
+    data: personId === undefined ? {} : { personId },
+  });
+
+  it("removes their greetings for good, put-away ones too, and nobody else's", async () => {
+    const ctx = createTestContext({ collections: [greetings] });
+    const theirs = await ctx.records(greetings).create({ to: "a", text: "one", personId: "p-1" });
+    const away = await ctx.records(greetings).create({ to: "b", text: "two", personId: "p-1" });
+    await ctx.records(greetings).archive(away.id);
+    const other = await ctx
+      .records(greetings)
+      .create({ to: "p-1", text: "to them", personId: "p-2" });
+    const own = await ctx.records(greetings).create({ to: "c", text: "the console's" });
+
+    await forget(ctx, erased("p-1") as never);
+
+    const left = await ctx.records(greetings).list({ archived: true, limit: 50 });
+    expect(left.items.map((item) => item.id).sort()).toEqual([other.id, own.id].sort());
+    expect(await ctx.records(greetings).get(theirs.id)).toBeNull();
+  });
+
+  it("does nothing for an event that names nobody", async () => {
+    const ctx = createTestContext({ collections: [greetings] });
+    await ctx.records(greetings).create({ to: "a", text: "one", personId: "p-1" });
+    for (const personId of [undefined, "", 7, null, { id: "p-1" }]) {
+      await forget(ctx, erased(personId) as never);
+    }
+    await forget(ctx, { ...erased("p-1"), data: null } as never);
+    expect(ctx.all("greetings")).toHaveLength(1);
   });
 });

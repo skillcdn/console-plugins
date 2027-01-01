@@ -14,12 +14,13 @@ The table a plugin is read against: a row per thing the feature does, who starts
 |---|---|---|---|
 | Greet someone, with the greeting setting's word unless words are given | an agent, for a person; or a person on the page | the command `greet`, writing a record of `greetings`, the person's own by their id, and emitting `greeted` with its id | `greet` keeps the record of the person who greeted and says so; keeps what the console greets with no owner; refuses nobody, a name over 80 characters, no words and words over 200, and leaves neither a record nor an event of any |
 | Read the latest greetings | an agent; the page and the widget | the query `latest`, newest first, ten unless said, fifty at most, each with its greeter's name read by their id (`people.get`), "someone" for one the caller may not see, "the console" for its own | `latest` answers the newest first, as many as asked; names a greeter as they are called now, and what it cannot read a name for in words of its own |
+| Forget a member the console erased | the console, with `console:person.erased` and the member's id alone | a hook that removes the greetings kept under that id for good, put-away ones too; a greeting someone else wrote to them stays ([conventions](../../docs/guide/conventions.md#an-erased-member)) | a member erased: removes their greetings and nobody else's; does nothing for an event that names nobody |
 | See the greetings and greet from the console | a person with the role `greeter` | the page `greetings` at the workspace, and the widget `latest` on the front page, each reading again when `greeted` comes | the package as a console reads it: `console-plugin check` passes |
 | Know how to greet through the plugin | an agent | the skill `hello` | `console-plugin check` reads the skills as SkillCDN does |
 
 Records: `greetings` (`to`, `text`, `personId`, and `by` where an older template kept a name; indexed by `to` and `personId`; searched by `text`; owned by `personId`, the greeter's id, none for what the console greets itself; read by `greeter`).
 Roles: `greeter`, everyone's.
-Capabilities: `people:read`, to show each greeter by their name as it is now.
+Capabilities: `people:read`, to show each greeter by their name as it is now; `events:console`, which the hook on `console:person.erased` needs: with no board project, that event is all it brings.
 Board: none.
 Settings: `greeting`, the word a greeting starts with.
 Menu: `operations`.
@@ -41,14 +42,14 @@ An administrator reads every record, as the console has it.
 | Path | What |
 |---|---|
 | `console-plugin.json` | The manifest: what the plugin is and asks, as data, in English and Korean |
-| `src/server/index.ts` | The server module: collections, commands, queries; `definePlugin` is its default export |
+| `src/server/index.ts` | The server module: collections, commands, queries, and the hook that forgets an erased member; `definePlugin` is its default export |
 | `src/web/index.ts`, `src/web/words.ts`, `src/web/index.css` | The web bundle: the page and the widget, speaking to the console through the bridge, in the person's language |
 | `skills/`, `SKILLCDN.md` | The skills an agent reads, in the SkillCDN Format |
 | `build.mjs` | The build: two bundles into `dist/`, and beside them whose code they hold, with its licenses (`THIRD-PARTY-NOTICES.txt`) |
 
 ## Enabling it
 
-One capability to consent to, `people:read`, which names each greeter on the page; no board project.
+Two capabilities to consent to: `people:read`, which names each greeter on the page, and `events:console`, by which the plugin hears that a member was erased and forgets their greetings; no board project.
 Every member holds the role `greeter`, the default; the one setting, `greeting`, has a default and may be left.
 Once enabled, the tab Operations shows the page and the front page the widget, and `console plugin hello skills` reads the skill.
 
@@ -57,4 +58,4 @@ Once enabled, the tab Operations shows the page and the front page the widget, a
 The adaptation every plugin here goes through after `init`, listed in [docs/guide/adding-a-plugin.md](../../docs/guide/adding-a-plugin.md).
 `init` itself writes the package's name, its repository fields and both languages when told (`--package`, `--repository` with `--directory`, `--languages en,ko`), the Korean as English words to translate; what is done here by hand:
 the Korean translated, `private: true` and the version `0.0.0` while it is unpublished, the shared tool versions from the workspace's catalog and the `prepack` that ships the license; `tsconfig.json` extending the repository's base; the web bundle taking its words from `src/web/words.ts` by the person's language; and this README carrying the design, with who reads what and the test that holds it.
-The code of the server module is the template's.
+The code of the server module is the template's, with one hook more: the template keeps a greeter's id and removes nothing when the console erases them, which every plugin here does ([conventions](../../docs/guide/conventions.md#an-erased-member)).

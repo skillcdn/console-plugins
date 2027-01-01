@@ -7,8 +7,8 @@ A page says what holds today: an entry is edited when its decision changes, and 
 |---|---|
 | [repository.md](repository.md) | What the repository holds and the shape it proposes, how a plugin is packaged, named on the registry and published, how it is versioned and which consoles it declares, the two languages, what an agent is handed every session, and how the documents and these decisions are written. |
 | [releases.md](releases.md) | What a release of a published plugin keeps of the one before, how something kept is changed, and the record that holds a release to it. |
-| [plugins.md](plugins.md) | What every plugin here holds to beyond the console's contract: what it owes the plugins that read it, who reads what it holds, and what its pages may draw. |
-| [messenger.md](messenger.md) | How people are told outside the console: the one plugin every notification leaves through, what a request from a messenger may do, the Slack workspaces and who accepts one, whose an account is, Discord beside Slack, how an account there is proven and which of the two tells someone, and who is told of what. |
+| [plugins.md](plugins.md) | What every plugin here holds to beyond the console's contract: what it owes the plugins that read it, who reads what it holds, what it removes of a member who was erased, and what its pages may draw. |
+| [messenger.md](messenger.md) | How people are told outside the console: the one plugin every notification leaves through, what a request from a messenger may do, the Slack workspaces and who accepts one, whose an account is, Discord beside Slack, how an account there is proven and which of the two tells someone, who is told of what and in whose words, and what is removed of a member who was erased. |
 | [messenger-messages.md](messenger-messages.md) | What a message of the messenger says and carries: in whose name it is posted, who is mentioned, a decision's answers, its pictures and how it is drawn again, and what a channel is told of leave. |
 
 Decisions about the contract of a plugin are made in the console's repository, and decisions about SkillCDN in the main repository, never here.

@@ -1,6 +1,6 @@
 # Decisions: plugins
 
-What every plugin here holds to beyond the console's contract: what it owes the plugins that read it, who reads what it holds, and what its pages may draw.
+What every plugin here holds to beyond the console's contract: what it owes the plugins that read it, who reads what it holds, what it removes of a member who was erased, and what its pages may draw.
 How a plugin is packaged, published and versioned, and the languages it speaks, are in [repository.md](repository.md), and the one plugin every notification leaves through in [messenger.md](messenger.md).
 How these pages are kept is in [README.md](README.md).
 
@@ -24,6 +24,16 @@ Why: a plugin's queries were written and tested to answer what the caller may se
 Rejected: leaving it to review, which read the queries and passed; narrowing the messenger's log to the projects its keeper sees, which hides a failure elsewhere from the only one who would look and needs the project kept.
 Spec: [conventions.md](../guide/conventions.md), "Who reads what"; [rules.md](../agreement/rules.md), "3.
 The fewest capabilities, the fewest readers, and people decide".
+
+## ADR-0040: A plugin removes what it keeps of an erased member, and looks again for what the event missed
+
+When the console says a member was erased (`console:person.erased`, their id alone), a plugin removes for good everything it keeps under that id, put-away records and their versions too, and whatever names the member by another id it holds: first what asks nothing of anybody, then what waits on a service.
+Where that work can fail, a job looks again for whoever the plugin keeps something of and the console has no more, and forgets them only on the console's own answer that no such member is there.
+What a plugin keeps of them all the same is a row of its design with the reason, and whoever is shown it reads "a removed member", never the id as a name.
+Why: the console reaches none of a plugin's records, sends the event five times and never again, and answers an erased member to no read; what is left then names somebody nobody can be asked about, for as long as the plugin keeps it.
+Rejected: leaving it to each collection's retention, months of a person's data after they went; forgetting whoever the console's list of people leaves out, which is bounded and may fail, so that a member missing from it is not a member erased; one rule that everything goes, where a record is somebody else's too.
+Open: how long `hr` keeps the leave of an erased member, which stays under their id today ([roadmap](../roadmap.md)).
+Spec: [conventions.md](../guide/conventions.md), "An erased member".
 
 ## ADR-0013: A plugin's look is the console's parts, and a class of the plugin's places them
 

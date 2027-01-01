@@ -6,6 +6,7 @@ import {
   defineCommand,
   definePlugin,
   defineQuery,
+  type HookHandler,
   z,
 } from "@skillcdn/console/plugin";
 
@@ -95,8 +96,32 @@ export const latest = defineQuery({
   },
 });
 
+/**
+ * A member was erased: the greetings kept under their id go for good, put-away ones too, page after
+ * page until none is left. The console sends the id alone and finds the member by no read
+ * afterwards, so nothing here asks who they were; an event that names nobody does nothing. A
+ * greeting that names them in its words is someone else's record, and stays.
+ */
+export const forget: HookHandler = async (ctx, event) => {
+  const personId = (event.data as { readonly personId?: unknown } | null)?.personId;
+  if (typeof personId !== "string" || personId.length === 0) {
+    return;
+  }
+  const records = ctx.records(greetings);
+  for (;;) {
+    const theirs = await records.list({ where: { personId }, archived: true, limit: 100 });
+    if (theirs.items.length === 0) {
+      return;
+    }
+    for (const { id } of theirs.items) {
+      await records.remove(id);
+    }
+  }
+};
+
 export default definePlugin({
   collections: [greetings],
   commands: { greet },
   queries: { latest },
+  on: { "console:person.erased": forget },
 });
