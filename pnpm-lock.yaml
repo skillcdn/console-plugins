@@ -194,8 +194,8 @@ importers:
         specifier: ^3.2.0
         version: 3.2.0
       '@skillcdn/cli':
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.9.0
+        version: 0.9.0
       '@skillcdn/console':
         specifier: 'catalog:'
         version: 0.9.0(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -594,12 +594,6 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@hono/node-server@2.1.13':
-    resolution: {integrity: sha512-/GunSCimhJKMmv3jREzs5qk1DlWxjETtyxlqsQBSEsG7LUUeVpD2VEwrDsCqU4jdedRodnhJpOHW/64iugnQiw==}
-    engines: {node: '>=20'}
-    peerDependencies:
-      hono: ^4 || ^5.0.0-0
-
   '@hono/node-server@2.2.0':
     resolution: {integrity: sha512-eRiJ2DMgLE5RPSUmU/MApJpXf5TqK3RnGdqXldPExzX/90FdXN4o92r4TDSXowMSEJ6HSNJB6XfBiuiGsqdP4g==}
     engines: {node: '>=22.12.0'}
@@ -751,19 +745,10 @@ packages:
   '@rolldown/pluginutils@1.0.1':
     resolution: {integrity: sha512-2j9bGt5Jh8hj+vPtgzPtl72j0yRxHAyumoo6TNfAjsLB04UtpSvPbPcDcBMxz7n+9CYB0c1GxQFxYRg2jimqGw==}
 
-  '@skillcdn/cli@0.8.0':
-    resolution: {integrity: sha512-rAySvhRopqwgZakL52LEMTnINzzrJPn9Ed7aDxC0uG7TFPeOJg5dqOKHDbF4qWxgjrSiDE1dXUvBRMI7ktxwWg==}
-    engines: {node: '>=24'}
-    hasBin: true
-
   '@skillcdn/cli@0.9.0':
     resolution: {integrity: sha512-m609zG/pJewK+LlxjSj5LXfUihJS0LNHJiuLMNzhT4aSmaDRyyx7IY1Z5RD0bbk4jxPhW+ndKWPI55WGpCJe6Q==}
     engines: {node: '>=24'}
     hasBin: true
-
-  '@skillcdn/client@0.8.0':
-    resolution: {integrity: sha512-eSlUf/287DON7XB/QLlyJxeHCpzKqGUhc3Z+gO1cKJJEEaxLeEfjgTZE4aSMHbhULw2+BtfCYyji+BFHsXcScw==}
-    engines: {node: '>=24'}
 
   '@skillcdn/client@0.9.0':
     resolution: {integrity: sha512-ZnmUgBu+6rfniN869P60PXLJRbaRbrnorEbq5TExFj5xbv0iJ2MtxmjnsFcnUbdZH+4oGbWb1Fpf2HDcZ+yylg==}
@@ -777,40 +762,20 @@ packages:
       react: ^19.0.0
       react-dom: ^19.0.0
 
-  '@skillcdn/core@0.8.0':
-    resolution: {integrity: sha512-DHtE0G60LSAiEBjgVc9JZT/1bNdaXgKjwJlbLAlYUrdjYRCOTzZ7CyHY9x686LpdBduw0b7zlPAv+z0v6Vby+Q==}
-    engines: {node: '>=24'}
-
   '@skillcdn/core@0.9.0':
     resolution: {integrity: sha512-hrIbpKEthxVcTp/mGWfrfYByGZ8q4ODQWaL1RMGdaEm4eR+xFwJu8Azwgf2sIadH3JCK9zF8NyHJknLTb4Opfg==}
-    engines: {node: '>=24'}
-
-  '@skillcdn/indexer@0.8.0':
-    resolution: {integrity: sha512-A6oNtC6rmY63DsULb/dps8CrWtMcuwjWuG1Mm5ae15+SGsl0ifQkCIGfKv71GlX9zeyfQDGynoz93KVVDFErpQ==}
     engines: {node: '>=24'}
 
   '@skillcdn/indexer@0.9.0':
     resolution: {integrity: sha512-xJ3ROVOODMQSLL+/liV7ShjmMyAj0Ibxp13EjYGob6Slovi3UoYznzIHgR7KnHkTS6nPNkXDeX0bkZjX/4bj0g==}
     engines: {node: '>=24'}
 
-  '@skillcdn/inference@0.8.0':
-    resolution: {integrity: sha512-EVQA308Oa7TlDmCgebs+KTKSSFpZ73QxScuXzewCNjQZINR6GLy2UIy1U3tlIIRsOeMEyNKKxH10XRufFbfAog==}
-    engines: {node: '>=24'}
-
   '@skillcdn/inference@0.9.0':
     resolution: {integrity: sha512-FReAnNTGNv6aYFJljTQZgeYobbrqM1vCezP+87odl+IiK3k2z8tuWwUV6jDIB+rFmYqWYPzHQDvNsuEOu5Q5Lg==}
     engines: {node: '>=24'}
 
-  '@skillcdn/reader@0.8.0':
-    resolution: {integrity: sha512-y1XK4XKcD9+2q3CApcRDDQjel4E1RMyJYjowPYN4RwYfT2cM2S3/D8+GGFWedT1kd1Rwd6kDi5MLqgaNF0nEKQ==}
-    engines: {node: '>=24'}
-
   '@skillcdn/reader@0.9.0':
     resolution: {integrity: sha512-n11Zx5VwbfRUaswS3uGD4G0RBX4hNZyqtOwh835iJdCuMlx9J1v3YTf4o2ulyhXlY2FB8yixKSx9wZ/tA4oSFg==}
-    engines: {node: '>=24'}
-
-  '@skillcdn/serve@0.8.0':
-    resolution: {integrity: sha512-/dDrejk/YSWRkX7wYC67Y3tnksQCQDJsorRGD9mNPY/cQ1CLKtZv21qoupnc4FKX5fwZhr8zptqhnbUMBoilxA==}
     engines: {node: '>=24'}
 
   '@skillcdn/serve@0.9.0':
@@ -1141,10 +1106,6 @@ packages:
 
   hast-util-whitespace@3.0.0:
     resolution: {integrity: sha512-88JUN06ipLwsnv+dVn+OIYOvAuvBMy/Qoi6O7mQHxdPXpjy+Cd6xRkWwux7DKO+4sYILtLBRIKgsdpS2gQc7qw==}
-
-  hono@5.0.3:
-    resolution: {integrity: sha512-2xMH6gh8+aX9cAOtx+IflNZIwEHP5tvs7ENACWW07kyAIAdSqKl3XkfcTvZLfIgmAuPvhOSVcCW6toMOMpHANw==}
-    engines: {node: '>=22.12.0'}
 
   hono@5.0.6:
     resolution: {integrity: sha512-1mYlei4WmYX7vg/+hN1Ok4MLmC2U6quQBOG4xBfwVIuAzmfWMckdF8N7oNqRNZrsGLF7iuhMvvxt660gf/C5SQ==}
@@ -2075,10 +2036,6 @@ snapshots:
   '@esbuild/win32-x64@0.28.2':
     optional: true
 
-  '@hono/node-server@2.1.13(hono@5.0.3)':
-    dependencies:
-      hono: 5.0.3
-
   '@hono/node-server@2.2.0(hono@5.0.6)':
     dependencies:
       hono: 5.0.6
@@ -2175,15 +2132,6 @@ snapshots:
 
   '@rolldown/pluginutils@1.0.1': {}
 
-  '@skillcdn/cli@0.8.0':
-    dependencies:
-      '@skillcdn/client': 0.8.0
-      '@skillcdn/core': 0.8.0
-      '@skillcdn/indexer': 0.8.0
-      '@skillcdn/inference': 0.8.0
-      '@skillcdn/reader': 0.8.0
-      '@skillcdn/serve': 0.8.0
-
   '@skillcdn/cli@0.9.0':
     dependencies:
       '@skillcdn/client': 0.9.0
@@ -2192,10 +2140,6 @@ snapshots:
       '@skillcdn/inference': 0.9.0
       '@skillcdn/reader': 0.9.0
       '@skillcdn/serve': 0.9.0
-
-  '@skillcdn/client@0.8.0':
-    dependencies:
-      '@skillcdn/core': 0.8.0
 
   '@skillcdn/client@0.9.0':
     dependencies:
@@ -2215,50 +2159,23 @@ snapshots:
       - '@types/react'
       - supports-color
 
-  '@skillcdn/core@0.8.0':
-    dependencies:
-      yaml: 2.9.1
-      zod: 4.6.7
-
   '@skillcdn/core@0.9.0':
     dependencies:
       yaml: 2.9.1
       zod: 4.6.7
 
-  '@skillcdn/indexer@0.8.0':
-    dependencies:
-      '@skillcdn/core': 0.8.0
-
   '@skillcdn/indexer@0.9.0':
     dependencies:
       '@skillcdn/core': 0.9.0
-
-  '@skillcdn/inference@0.8.0':
-    dependencies:
-      '@skillcdn/core': 0.8.0
-      zod: 4.6.7
 
   '@skillcdn/inference@0.9.0':
     dependencies:
       '@skillcdn/core': 0.9.0
       zod: 4.6.7
 
-  '@skillcdn/reader@0.8.0':
-    dependencies:
-      '@skillcdn/core': 0.8.0
-
   '@skillcdn/reader@0.9.0':
     dependencies:
       '@skillcdn/core': 0.9.0
-
-  '@skillcdn/serve@0.8.0':
-    dependencies:
-      '@hono/node-server': 2.1.13(hono@5.0.3)
-      '@modelcontextprotocol/server': 2.6.0
-      '@skillcdn/core': 0.8.0
-      '@skillcdn/reader': 0.8.0
-      hono: 5.0.3
-      zod: 4.6.7
 
   '@skillcdn/serve@0.9.0':
     dependencies:
@@ -2525,8 +2442,6 @@ snapshots:
   hast-util-whitespace@3.0.0:
     dependencies:
       '@types/hast': 3.0.5
-
-  hono@5.0.3: {}
 
   hono@5.0.6: {}
 
