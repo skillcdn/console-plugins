@@ -8,4 +8,11 @@ What 0.19.0 left of a member who was erased is removed too, and nothing of it wa
 - **Discord no longer decides it.** 0.19.0 took the roles at Discord first, so a Discord that did not answer kept everything of the member, for good after five tries. Now everything else goes first. Where Discord does not answer, only the roles to take back are kept, under no name, and the console tries again; where Discord refuses a role, it is tried again every hour for a month, each try a line in the log.
 - **Every hour, whoever the console no longer has is forgotten**, for an erasure whose event failed or never came: only on the console's own answer that no such member is there. Of a member erased while 0.19.0 was on, the messages that asked them a decision go this way; their Slack account in a leave conversation's members ages out with the conversation, 400 days after its last change.
 
-What stays is the member's id where the console itself names someone who was there by it, and what was written in Slack and at Discord. Nothing is upgraded and nothing new is asked of an administrator.
+What stays is the member's id where the console itself names someone who was there by it, and what was written in Slack and at Discord.
+
+What the console tells a member of its own accord is no longer dropped without a word.
+
+- **A notice is sent on by its name.** 0.19.0 refused the whole of a notice where one word of it ran too long, or its sentence or the word of its way was left out: nobody was told. Now what is too long is cut and what is left out is none; a plugin's notice with a name too long is cut the same way.
+- **Activity says where nothing could be said.** Where the console told someone of an event that carries no notice, no name or no project's name, the line reads skipped, "The console told someone of it, and it says nothing the messenger can send on."
+
+Nothing is upgraded and nothing new is asked of an administrator.

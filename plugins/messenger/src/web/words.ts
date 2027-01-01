@@ -888,6 +888,8 @@ const EN: Words = {
     notes: {
       told: (count) => (count === "1" ? "Sent on to 1 person." : `Sent on to ${count} people.`),
       unreached: () => "Nobody the console told of it takes it in a messenger.",
+      no_words: () =>
+        "The console told someone of it, and it says nothing the messenger can send on.",
       thread: (passed) => `The conversation is begun and the step asked.${passedOver.en(passed)}`,
       nobody: () => "Nobody of this request is in Slack.",
       next_step: (passed) => `The step is closed and the next asked.${passedOver.en(passed)}`,
@@ -1434,6 +1436,7 @@ const KO: Words = {
     notes: {
       told: (count) => `${count}명에게 전달했습니다.`,
       unreached: () => "콘솔이 알린 사람 가운데 메신저로 받는 사람이 없습니다.",
+      no_words: () => "콘솔이 알린 사람이 있지만, 메신저가 전할 내용이 이벤트에 없습니다.",
       thread: (passed) => `대화를 열고 결재를 요청했습니다.${passedOver.ko(passed)}`,
       nobody: () => "이 신청에 관련된 사람이 Slack에 없습니다.",
       next_step: (passed) => `결재 단계를 닫고 다음 단계를 요청했습니다.${passedOver.ko(passed)}`,

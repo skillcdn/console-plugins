@@ -64,7 +64,8 @@ A notice of a plugin's, the messenger's own among them, that the console told me
 - The notice by its name, in the reader's language where the plugin wrote it in that, else in English, else as it has it, and the plugin by its key, which is all the console says of it.
 - Its name the link to the page of the plugin the notice is seen to on, or to the front page, where one that is only read stands.
 - Never the values it was shown with, which are each member's own and are not in the event.
-- The event read as data: a notice that is no object, has no name or one longer than 1,000 characters, and a plugin whose key is none, tell nobody; a page that is no key leads to the front page, so that an address holds a key and nothing else.
+- The event read as data: a notice that is no object or has no name in any language, and a plugin whose key is none, tell nobody, which the log says where the console told someone (`no_words`).
+  A name longer than any is cut and never refused; a page that is no key leads to the front page, so that an address holds a key and nothing else.
 
 ### What the console tells itself
 
@@ -75,8 +76,12 @@ The console waits it out, says it and picks who can see to it; the messenger wai
 - Its name first, its sentence under it, and the way to the page where it is seen to by the console's own word for it, a line in Slack and a button at Discord.
 - Each in the reader's language where the console wrote it in that, else in English, else as it has it; cleaned, cut and escaped as any text is, a sentence at 1,000 characters.
 - A page is a path of the console's own, put after its address: what is none, or leads to another address, makes no link.
-- The event read as data: a notice that is no object, names no thing or has no name in any language tells nobody, nor does an event without one, as every other state of an agent account is.
+- The event read as data, and refused for as little as can be, since nothing of a notice but its name is needed to tell it.
+  A word too long is cut; a sentence or a way's word that is left out or of another shape is none, and the way is then said in the messenger's own word; its own languages are read wherever they stand, and twenty of the others.
+  One that names no thing (`key`, `item`) is a thing of its own in the day's message, written over nothing.
   One whose `key`, `state` or `tone` the messenger never heard of is sent on like any other.
+- A notice that is no object or has no name in any language tells nobody, nor does an event without one, as every other state of an agent account is.
+  Where the console told someone of it all the same, the log keeps that nothing could be said (`skipped`, `no_words`), as it does of a project with no name, so that nobody is passed over in silence.
 
 In the day's message each such thing is said once, as it stands last, so that one mended says so and no more; news of it (`state`), which nothing ends, is said beside that, the last of its event.
 
@@ -113,7 +118,7 @@ A message sent at once has a link to the page, and a button that turns off what 
 Each event sent once, by its id in `deliveries`, kept by whom it was sent to, so that a retry tells nobody twice.
 
 Tests: `notices.test.ts`, "a task's events", "a run the console ended", "decisions and agent accounts", "a comment that names its reader", "a kind the messenger has no words for", "what a plugin has to say to members", "what the console tells itself", "a project someone was put in, and notes that wait", "what a message sent at once says beyond its line", "a decision's files and pictures",
-"the pictures of a comment, a verdict and a run's closing words"; `slack/markdown.test.ts`.
+"the pictures of a comment, a verdict and a run's closing words"; `slack/markdown.test.ts`; `discord/direct.test.ts`, "what the console says by itself, told at Discord".
 
 ## Send the day's message
 

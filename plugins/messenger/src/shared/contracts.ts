@@ -278,12 +278,13 @@ export type Outcome = "sent" | "skipped" | "failed";
 /**
  * What a delivery line says, as a code the page says in its reader's language, any detail after
  * a colon: sent on (`told:<how many>`), told (`thread`, `next_step`, `approved:<posts>`, ...),
- * passed over (`unreached`, `not_connected`, `no_grant`, `outside:<version>`, ...), or failed
+ * passed over (`unreached`, `no_words`, `not_connected`, `no_grant`, `outside:<version>`, ...), or failed
  * (`slack:<code>`, `discord:<code>`, `console:<code>`, `rate_limited`).
  */
 export const NOTES = [
   "told",
   "unreached",
+  "no_words",
   "thread",
   "nobody",
   "next_step",
