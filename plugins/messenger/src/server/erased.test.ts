@@ -148,21 +148,44 @@ describe("a member who was erased", () => {
     expect(notices.calls).toEqual([]);
   });
 
-  it("removes what was put away too: a link dropped when they left, with what it kept", async () => {
+  it("removes what was put away too: a link dropped when they left, its role asked of once more", async () => {
     const { ctx, discord } = setup();
     await connected(ctx);
     await discordServerOf(ctx);
     await linked(ctx, MINSU, SLACK_MINSU);
-    const link = await discordLinked(ctx, MINSU, DISCORD_MINSU, {
-      given: [{ guildId: GUILD, roleId: MEMBER_ROLE }],
-    });
+    // Linked, dropped, and linked and dropped again: two links put away that gave the same role.
+    for (const linkedAt of ["2026-10-01T00:00:00.000Z", "2026-10-02T00:00:00.000Z"]) {
+      const link = await discordLinked(ctx, MINSU, DISCORD_MINSU, {
+        given: [{ guildId: GUILD, roleId: MEMBER_ROLE }],
+        linkedAt,
+      });
+      await ctx.records("discord-links").archive(link.id);
+    }
     await ctx.records("links").archive(ctx.all("links")[0]?.id ?? "");
-    await ctx.records("discord-links").archive(link.id);
     await erased?.(ctx, event());
     expect(ctx.all("links")).toEqual([]);
     expect(ctx.all("discord-links")).toEqual([]);
-    // Its roles were taken when it was dropped: nothing is asked of Discord for it again.
-    expect(discord.of(ROLE_TAKEN)).toEqual([]);
+    // A link is put away whatever Discord answered for its roles, so each is asked of again, once.
+    expect(discord.of(ROLE_TAKEN).map((call) => call.path)).toEqual([
+      `/guilds/${GUILD}/members/${DISCORD_MINSU}/roles/${MEMBER_ROLE}`,
+    ]);
+  });
+
+  it("keeps the role of a link put away to take back, where Discord refused it then and refuses it still", async () => {
+    const discord = fakeDiscord({ [ROLE_TAKEN]: () => discordRefusal(403, 50013) });
+    const { ctx } = setup({ discord });
+    await discordServerOf(ctx);
+    const link = await discordLinked(ctx, MINSU, DISCORD_MINSU, {
+      given: [{ guildId: GUILD, roleId: MEMBER_ROLE }],
+    });
+    await ctx.records("discord-links").archive(link.id);
+    await erased?.(ctx, event());
+    // The link itself is gone; what is left of it names nobody and is tried again with the hour.
+    expect(ctx.all("discord-links").map((one) => one.id)).not.toContain(link.id);
+    expect(ctx.all("discord-links").map((one) => one.data)).toEqual([
+      expect.objectContaining({ name: "", given: [{ guildId: GUILD, roleId: MEMBER_ROLE }] }),
+    ]);
+    expect(JSON.stringify(ctx.all("discord-links"))).not.toContain("Kim Minsu");
   });
 
   it("takes their Slack account off the conversations it was in, theirs and other people's", async () => {
@@ -459,6 +482,39 @@ describe("whoever the console no longer has, every hour", () => {
     expect(ctx.logged.map((line) => line.message)).toContain(
       "what is kept of members the console no longer has was not all removed",
     );
+  });
+
+  it("removes nothing where the console's list names nobody, whatever it answers of each", async () => {
+    const { ctx } = setup();
+    await connected(ctx);
+    await linked(ctx, MINSU, SLACK_MINSU);
+    await forgetGone(reading(ctx, { list: async () => [], get: async () => null }));
+    expect(ctx.all("links")).toHaveLength(1);
+  });
+
+  it("goes on to the others where Discord does not answer for one, and ends as failed", async () => {
+    const discord = fakeDiscord({
+      [ROLE_TAKEN]: () => {
+        throw new PluginRefusal("plugin.timeout", "the call took too long");
+      },
+    });
+    const { ctx } = setup({ discord });
+    await connected(ctx);
+    await discordServerOf(ctx);
+    // Minsu, whose role Discord does not answer for, stands before the other in every hour.
+    await keptOf(ctx, MINSU, SLACK_MINSU, DISCORD_MINSU);
+    await linked(ctx, { ...MINSU, id: GONE }, SLACK_HANA);
+    await ctx
+      .records("preferences")
+      .create({ personId: GONE, off: [], cadence: "daily", at: "09:00", sentOn: null });
+    for (const hour of [0, 1, 2]) {
+      const at = new Date(NOW.getTime() + hour * 60 * 60 * 1000);
+      await expect(
+        forgetGone(Object.create(ctx, { now: { value: () => at } }) as TestContext),
+      ).rejects.toMatchObject({ code: "plugin.timeout" });
+      expect(names(ctx, GONE)).toEqual([]);
+    }
+    expect(names(ctx, MINSU.id)).toEqual(["discord-links"]);
   });
 
   it("asks of a bounded number each hour, and of the others in the hours that follow", async () => {

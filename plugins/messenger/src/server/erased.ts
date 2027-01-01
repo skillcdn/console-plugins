@@ -4,9 +4,11 @@
 // of it: what they chose, what waited for them, the messages that asked them a decision, their
 // accounts in Slack, taken off the conversations they were in before the links go. Then Discord's
 // side: a bot's proof still open taken down, the roles their link gave taken back, and the link
-// only once they are. A role Discord does not give up is kept as what is left of the link, put away
-// and naming nobody, and tried again every hour for a month. The same is done every hour for
-// whoever the console no longer has, since an event that failed five times is not sent again.
+// only once they are: those of a link put away before too, which is put away whatever Discord
+// answered as its roles were taken back. A role Discord does not give up is kept as what is left
+// of the link, put away and naming nobody, and tried again every hour for a month. The same is done
+// every hour for whoever the console no longer has, since an event that failed five times is not
+// sent again.
 import {
   type CollectionDefinition,
   type PluginContext,
@@ -28,8 +30,8 @@ import { takeRoles } from "./discord/roles.js";
 import { type DiscordLinkRecord, discordAppOf, linksOfUser } from "./discord/store.js";
 import { removeAll, removeOne } from "./store.js";
 
-/** At most this many pages of two hundred are read of one collection: ten thousand records. */
-const PAGES_AT_MOST = 50;
+/** At most this many pages of two hundred are read of one collection: every record a plugin may keep. */
+const PAGES_AT_MOST = 500;
 /** The members the console no longer lists that one hour asks it of, each by themselves. */
 const GONE_AN_HOUR = 20;
 /** For how long a role Discord refuses to give up is tried again before what is left of its link goes. */
@@ -38,7 +40,10 @@ const ROLE_TRIED_MS = 30 * 24 * 60 * 60 * 1000;
 /** The event as the console sends it: the member's id, and nothing else of them. */
 const erasure = z.object({ personId: z.string().min(1).max(64) });
 
-/** Every record of a collection the filter takes, put away or not. */
+/**
+ * Every record of a collection the filter takes, put away or not. Where more are left than it
+ * reads it throws, as `removeAll` does: what was not read is never taken for nothing.
+ */
 async function everyRecord<S extends RecordSchema>(
   ctx: PluginContext,
   collection: CollectionDefinition<S>,
@@ -57,10 +62,10 @@ async function everyRecord<S extends RecordSchema>(
     found.push(...read.items);
     after = read.after ?? undefined;
     if (after === undefined) {
-      break;
+      return found;
     }
   }
-  return found;
+  throw new Error(`records of ${collection.name} are left to read`);
 }
 
 /**
@@ -108,14 +113,26 @@ async function leaveDiscord(ctx: PluginContext, personId: string): Promise<void>
   const asks = discordOn(ctx) && (await discordAppOf(ctx)) !== null;
   const off = (): void =>
     ctx.log.warn("the roles of an account linked no more were not taken back: Discord is off");
-  // What is left of each link is written before the link goes, so that a try ending here loses no
-  // role; a link put away gave its roles back when it was dropped.
+  // What is left of an account's links is written before they go, so that a try ending here loses
+  // no role: every role a link of theirs gave, once, a link put away among them, since one is put
+  // away whatever Discord answered as its roles were taken back.
   const left: DiscordLinkRecord[] = kept.filter(isLeft);
-  for (const link of kept.filter((one) => !isLeft(one))) {
-    const given = link.data.given.filter((one) => one.byHand !== true);
-    if (link.archivedAt === null && given.length > 0) {
+  const links = kept.filter((one) => !isLeft(one));
+  for (const userId of new Set(links.map((link) => link.data.userId))) {
+    const ofAccount = links.filter((link) => link.data.userId === userId);
+    const given: DiscordLinkRecord["data"]["given"] = [];
+    for (const one of ofAccount.flatMap((link) => link.data.given)) {
+      const known = given.some(
+        (other) => other.guildId === one.guildId && other.roleId === one.roleId,
+      );
+      if (one.byHand !== true && !known) {
+        given.push(one);
+      }
+    }
+    const [first] = ofAccount;
+    if (first !== undefined && given.length > 0 && !theirs.has(userId)) {
       if (asks) {
-        const { userId, kind, linkedAt } = link.data;
+        const { kind, linkedAt } = first.data;
         const rest = await ctx
           .records(discordLinks)
           .create({ personId, userId, name: "", kind, linkedAt, given, triedAt: null });
@@ -125,7 +142,9 @@ async function leaveDiscord(ctx: PluginContext, personId: string): Promise<void>
         off();
       }
     }
-    await removeOne(ctx, discordLinks, link.id);
+    for (const link of ofAccount) {
+      await removeOne(ctx, discordLinks, link.id);
+    }
   }
   for (const proof of asks ? await everyRecord(ctx, discordProofs, where) : []) {
     if (proof.archivedAt === null) {
@@ -190,10 +209,15 @@ export async function onPersonErased(ctx: PluginContext, event: PluginHookEvent)
  * Forgets whoever something is kept of and the console has no more, an hour's share of them: a
  * member erased whose event failed, or was never sent. Nobody is forgotten but on the console's own
  * answer that no such member is there, asked of each alone since its list is bounded; a read that
- * fails is thrown, and says nothing of anybody.
+ * fails is thrown, and says nothing of anybody, and neither does a list that names nobody. One
+ * whom the console or Discord did not answer for keeps nobody after them waiting: the rest of the
+ * hour's share is gone through, and the first failure thrown at its end.
  */
 export async function forgetGone(ctx: PluginContext): Promise<void> {
   const listed = new Set((await ctx.console.people.list()).map((person) => person.id));
+  if (listed.size === 0) {
+    return;
+  }
   const kept = [
     ...(await everyRecord(ctx, links)),
     ...(await everyRecord(ctx, preferences)),
@@ -204,10 +228,18 @@ export async function forgetGone(ctx: PluginContext): Promise<void> {
   const unlisted = [...new Set(kept.filter((personId) => !listed.has(personId)))].sort();
   // Where more are unlisted than an hour asks of, each hour begins where the one before ended.
   const from = Math.floor(ctx.now().getTime() / (60 * 60 * 1000)) * GONE_AN_HOUR;
+  let failed: { readonly error: unknown } | undefined;
   for (let index = 0; index < Math.min(GONE_AN_HOUR, unlisted.length); index += 1) {
     const personId = unlisted[(from + index) % unlisted.length];
-    if (personId !== undefined && (await ctx.console.people.get(personId)) === null) {
-      await forgetPerson(ctx, personId);
+    try {
+      if (personId !== undefined && (await ctx.console.people.get(personId)) === null) {
+        await forgetPerson(ctx, personId);
+      }
+    } catch (error) {
+      failed ??= { error };
     }
+  }
+  if (failed !== undefined) {
+    throw failed.error;
   }
 }

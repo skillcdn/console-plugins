@@ -130,8 +130,8 @@ Spec: [messenger's notices.md](../../plugins/messenger/docs/notices.md), "Send o
 
 ## ADR-0042: What the messenger keeps of an erased member is removed whatever Discord answers
 
-As the console says that a member was erased, the messenger removes for good everything kept under their id that asks nothing of anybody, before it asks Discord anything: their choices, what waited for them, the messages that asked them a decision, their accounts in Slack and their place in the leave conversations kept.
-The roles their link gave are taken back last, from what is left of the link, put away under no name: a Discord that does not answer keeps that alone, a role it refuses is tried every hour for a month, and every hour the job `keep` forgets whoever the console has no more (ADR-0040).
+As the console says that a member was erased, the messenger removes for good everything kept under their id that asks nothing of anybody, before it asks Discord: their choices, what waited for them, the messages that asked them a decision, their accounts in Slack and their place in the leave conversations kept.
+The roles their links gave, one put away before too, are taken back last, from what is left of them, put away under no name: a Discord that does not answer keeps that alone, a role it refuses is tried hourly for a month, and every hour the job `keep` forgets whoever the console has no more (ADR-0040).
 What stays is the member's id where it is the console's own name for someone who was there, and what was written in Slack and at Discord.
 Why: the console sends the event five times and never again, so what waits on another service may wait for good; taking the roles first, a Discord that was down kept the member's accounts and choices.
 Rejected: a new problem of the server for a role left behind, which a version before cannot word and the hourly pass clears; the link kept live until its roles are gone, which notices and the roles' pass go on acting on; removing the leave conversations the member was in, which are the requester's and the deciders' record too.

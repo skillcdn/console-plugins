@@ -54,7 +54,8 @@ Who starts it: the console, as an administrator erases a member for good (`conso
 - At Discord what a channel was told about their account (`discord-posts`), a bot's proof (`discord-proofs`), its message taken down where it is still open, and their link (`discord-links`).
 
 Everything that asks nothing of Discord goes first, and the roles their link gave are taken back last.
-A link that was live is replaced, before anything is asked of Discord, by what is left of it: the member's id, the account's id and the roles the plugin gave, put away and under no name.
+Their links to an account are replaced, before anything is asked of Discord, by what is left of them: the member's id, the account's id and the roles the plugin gave, each once, put away and under no name.
+A link put away before counts too: it is put away whatever Discord answered as its roles were taken back, so they are asked of once more.
 Where Discord does not answer, the hook ends as failed with that alone kept, and the console tries it again; where Discord refuses a role, it stays kept and is tried again every hour, for a month at most, each try a line in the log that names nobody.
 Where `outbound:discord.com` is off nothing can be asked: the link is removed, the log says that its roles were not taken back, and they are the server's keeper's to clear.
 An account another member holds by now keeps its roles and what was posted about it.
@@ -68,6 +69,8 @@ What stays, and why:
 - What was written in Slack and at Discord: the messenger takes back no message of a conversation.
 
 The hourly pass is for an event that failed five times, which the console does not send again, and for one that never came.
-It looks at whose `links`, `preferences`, `asked`, `discord-asked` and `discord-links` are kept, asks the console of each it does not list, twenty an hour and each by themselves since the list is bounded, and forgets only whom the console answers that nobody is there: a read that fails forgets nobody, is a line in the log, and is tried the next hour.
+It looks at whose `links`, `preferences`, `asked`, `discord-asked` and `discord-links` are kept, asks the console of each it does not list, twenty an hour and each by themselves since the list is bounded, and forgets only whom the console answers that nobody is there:
+a read that fails forgets nobody, is a line in the log, and is tried the next hour, and a list that names nobody says nothing of anybody.
+One whom the console or Discord did not answer for keeps nobody after them waiting: the hour's share is gone through to its end.
 
 Tests: `erased.test.ts`.
