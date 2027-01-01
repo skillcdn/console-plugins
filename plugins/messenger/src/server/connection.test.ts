@@ -1353,7 +1353,7 @@ describe("the hourly job and HR's lifecycle", () => {
   });
 
   // What the console answers a plugin whose call it ended before Slack answered: ten seconds in
-  // all for a call, from console 0.8. Nothing is known of Slack then, and nothing is said of it.
+  // all for a call. Nothing is known of Slack then, and nothing is said of it.
   const unanswered = () => {
     throw new PluginRefusal("plugin.timeout", "the host did not answer in time");
   };

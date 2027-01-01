@@ -419,7 +419,10 @@ export interface NoticesView {
   } | null;
   /** An agent account, which the console wakes itself for what it tells it: nothing is sent to it. */
   readonly agentAccount: boolean;
-  /** Whether they administer the console, whom alone it tells how who is in is checked. */
+  /**
+   * Whether they administer the console, whom alone it tells how the workspace stands and who
+   * came in.
+   */
   readonly administrator: boolean;
   /** The Slack workspaces they have an account in. */
   readonly accounts: readonly { readonly teamId: string; readonly teamName: string | null }[];

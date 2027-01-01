@@ -120,8 +120,8 @@ async function ready(
     readonly run?: (id: string) => unknown;
     /**
      * A file of a decision, with its bytes, as the console answers it, or its preview where the
-     * read asks for one; none unless said. One that answers the file to both reads as a console
-     * before 0.7.1 does.
+     * read asks for one; none unless said. One that takes no heed of the read answers the file to
+     * both, as the console does where it draws no preview.
      */
     readonly file?: (
       decisionId: string,
@@ -131,7 +131,7 @@ async function ready(
     /**
      * The preview of a picture of a comment, and of one of a run, as the console draws it at a
      * size, by the comment's or the run's id and the file's; the console refuses the call unless
-     * said, as one before 0.8.1 does.
+     * said.
      */
     readonly commentFile?: (commentId: string, fileId: string, edge: number) => Preview | null;
     readonly runFile?: (runId: string, fileId: string, edge: number) => Preview | null;
@@ -4314,7 +4314,7 @@ describe("the pictures of a comment, a verdict and a run's closing words", () =>
     expect(blocksOf(slack.of("chat.postMessage")[0])).not.toContain("slack_file");
   });
 
-  it("names the pictures, and sends the message, where the console refuses the call, as one before 0.8.1 does", async () => {
+  it("names the pictures, and sends the message, where the console refuses the call", async () => {
     const { reads, commentFile: _refused, ...board } = kept(said);
     const { hook, slack, ctx } = await ready(board);
     await onOwnWork(hook, commented());
