@@ -1,0 +1,668 @@
+# What @skillcdn/console-plugin-hr 0.12.1 declared, the last release: what the next keeps (docs/stability.md).
+# Written by `pnpm version-packages` and by nothing else.
+console >=0.9.0 <0.10.0
+pluginApi 1
+dataVersion 3
+api balance
+api cancel
+api preview
+api request
+api request-view
+api requests
+api types
+board required
+capability board:decisions
+capability board:read
+capability board:tasks
+capability events:console
+capability files
+capability jobs
+capability people:read
+capability people:read:all
+collection announcement-pictures
+collection announcement-pictures read by hr
+collection announcement-pictures read by member
+collection announcements
+collection announcements read by hr, one's own
+collection chores
+collection chores read by hr
+collection config
+collection config read by hr
+collection holidays
+collection holidays read by member
+collection ledger
+collection ledger read by hr
+collection ledger read by member, one's own
+collection marks
+collection marks read by hr
+collection people
+collection people read by hr
+collection policies
+collection policies read by hr
+collection requests
+collection requests read by hr
+collection requests read by member, one's own
+collection types
+collection types read by hr
+command accrue
+command accrue --person optional
+command accrue --person person
+command accrue for hr
+command adjust
+command adjust --days number
+command adjust --expires day
+command adjust --expires optional
+command adjust --kind enum
+command adjust --kind optional
+command adjust --kind takes adjust
+command adjust --kind takes grant
+command adjust --kind takes payout
+command adjust --note text
+command adjust --on day
+command adjust --on optional
+command adjust --type optional
+command adjust --type text
+command adjust <person> at 1
+command adjust <person> person
+command adjust for hr
+command announcement
+command announcement --audience list of text
+command announcement --audience optional
+command announcement --base number
+command announcement --base optional
+command announcement --body markdown
+command announcement --body optional
+command announcement --category enum
+command announcement --category optional
+command announcement --category takes appointment
+command announcement --category takes benefits
+command announcement --category takes event
+command announcement --category takes general
+command announcement --category takes policy
+command announcement --pinned enum
+command announcement --pinned optional
+command announcement --pinned takes off
+command announcement --pinned takes on
+command announcement --pinned-until optional
+command announcement --pinned-until text
+command announcement --publish boolean
+command announcement --publish optional
+command announcement --remove boolean
+command announcement --remove optional
+command announcement --title optional
+command announcement --title text
+command announcement --withdraw boolean
+command announcement --withdraw optional
+command announcement <id> at 1
+command announcement <id> optional
+command announcement <id> record
+command announcement for hr
+command announcement-picture
+command announcement-picture --alt optional
+command announcement-picture --alt text
+command announcement-picture --picture file
+command announcement-picture <id> at 1
+command announcement-picture <id> record
+command announcement-picture for hr
+command cancel
+command cancel --reason optional
+command cancel --reason text
+command cancel <id> at 1
+command cancel <id> record
+command cancel for hr
+command cancel for member
+command configure
+command configure --backdating-days number
+command configure --backdating-days optional
+command configure --balance-visibility enum
+command configure --balance-visibility optional
+command configure --balance-visibility takes everyone
+command configure --balance-visibility takes manager
+command configure --balance-visibility takes self
+command configure --calendar-shows-type enum
+command configure --calendar-shows-type optional
+command configure --calendar-shows-type takes off
+command configure --calendar-shows-type takes on
+command configure --calendar-visibility enum
+command configure --calendar-visibility optional
+command configure --calendar-visibility takes everyone
+command configure --calendar-visibility takes hr
+command configure --calendar-visibility takes team
+command configure --holiday-calendar enum
+command configure --holiday-calendar optional
+command configure --holiday-calendar takes kr
+command configure --holiday-calendar takes none
+command configure --holiday-calendar takes us
+command configure --line optional
+command configure --line text
+command configure --rules optional
+command configure --rules text
+command configure --work-days list of enum
+command configure --work-days optional
+command configure --work-days takes fri
+command configure --work-days takes mon
+command configure --work-days takes sat
+command configure --work-days takes sun
+command configure --work-days takes thu
+command configure --work-days takes tue
+command configure --work-days takes wed
+command configure for hr
+command enroll
+command enroll --clear list of enum
+command enroll --clear optional
+command enroll --clear takes left-on
+command enroll --clear takes note
+command enroll --clear takes title
+command enroll --clear takes work-days
+command enroll --employment enum
+command enroll --employment optional
+command enroll --employment takes contract
+command enroll --employment takes full-time
+command enroll --employment takes intern
+command enroll --employment takes other
+command enroll --employment takes part-time
+command enroll --hired-on day
+command enroll --hired-on optional
+command enroll --leave enum
+command enroll --leave optional
+command enroll --leave takes off
+command enroll --leave takes on
+command enroll --note optional
+command enroll --note text
+command enroll --policy optional
+command enroll --policy text
+command enroll --title optional
+command enroll --title text
+command enroll --work-days list of enum
+command enroll --work-days optional
+command enroll --work-days takes fri
+command enroll --work-days takes mon
+command enroll --work-days takes sat
+command enroll --work-days takes sun
+command enroll --work-days takes thu
+command enroll --work-days takes tue
+command enroll --work-days takes wed
+command enroll <person> at 1
+command enroll <person> person
+command enroll for hr
+command generate-holidays
+command generate-holidays --calendar enum
+command generate-holidays --calendar optional
+command generate-holidays --calendar takes kr
+command generate-holidays --calendar takes us
+command generate-holidays <year> at 1
+command generate-holidays <year> number
+command generate-holidays for hr
+command holiday
+command holiday --kind enum
+command holiday --kind optional
+command holiday --kind takes company
+command holiday --kind takes public
+command holiday --name list of text
+command holiday --name optional
+command holiday --remove boolean
+command holiday --remove optional
+command holiday <day> at 1
+command holiday <day> day
+command holiday for hr
+command offboard
+command offboard --on day
+command offboard --on optional
+command offboard <person> at 1
+command offboard <person> person
+command offboard for hr
+command policy
+command policy --accrual enum
+command policy --accrual optional
+command policy --accrual takes biweekly
+command policy --accrual takes manual
+command policy --accrual takes monthly
+command policy --accrual takes semimonthly
+command policy --accrual takes upfront
+command policy --advance-days number
+command policy --advance-days optional
+command policy --basis enum
+command policy --basis optional
+command policy --basis takes anniversary
+command policy --basis takes fixed
+command policy --cap number
+command policy --cap optional
+command policy --carry-over enum
+command policy --carry-over optional
+command policy --carry-over takes all
+command policy --carry-over takes none
+command policy --carry-over takes upTo
+command policy --carry-over-days number
+command policy --carry-over-days optional
+command policy --carry-over-months number
+command policy --carry-over-months optional
+command policy --count-days enum
+command policy --count-days optional
+command policy --count-days takes calendar
+command policy --count-days takes working
+command policy --default boolean
+command policy --default optional
+command policy --description optional
+command policy --description text
+command policy --earning enum
+command policy --earning optional
+command policy --earning takes ahead
+command policy --earning takes served
+command policy --enabled enum
+command policy --enabled optional
+command policy --enabled takes off
+command policy --enabled takes on
+command policy --first-period enum
+command policy --first-period optional
+command policy --first-period takes full
+command policy --first-period takes none
+command policy --first-period takes prorated
+command policy --monthly enum
+command policy --monthly optional
+command policy --monthly takes off
+command policy --monthly takes on
+command policy --monthly-max number
+command policy --monthly-max optional
+command policy --monthly-until enum
+command policy --monthly-until optional
+command policy --monthly-until takes anniversary
+command policy --monthly-until takes period-end
+command policy --name optional
+command policy --name text
+command policy --payout enum
+command policy --payout optional
+command policy --payout takes off
+command policy --payout takes on
+command policy --preset enum
+command policy --preset optional
+command policy --preset takes fixed
+command policy --preset takes kr-fiscal-year
+command policy --preset takes kr-statutory
+command policy --preset takes manual
+command policy --preset takes us-accrual
+command policy --preset takes us-frontloaded
+command policy --reminders list of number
+command policy --reminders optional
+command policy --rounding enum
+command policy --rounding optional
+command policy --rounding takes exact
+command policy --rounding takes half
+command policy --rounding takes whole
+command policy --start optional
+command policy --start text
+command policy --tenure-at enum
+command policy --tenure-at optional
+command policy --tenure-at takes end
+command policy --tenure-at takes start
+command policy --tiers optional
+command policy --tiers text
+command policy <key> at 1
+command policy <key> text
+command policy for hr
+command recount
+command recount <person> at 1
+command recount <person> person
+command recount for hr
+command request
+command request --approved boolean
+command request --approved optional
+command request --part enum
+command request --part optional
+command request --part takes am
+command request --part takes none
+command request --part takes pm
+command request --part takes q1
+command request --part takes q2
+command request --part takes q3
+command request --part takes q4
+command request --person optional
+command request --person person
+command request --reason optional
+command request --reason text
+command request --type optional
+command request --type text
+command request <from> at 1
+command request <from> day
+command request <to> at 2
+command request <to> day
+command request <to> optional
+command request for hr
+command request for member
+command reverse
+command reverse --note text
+command reverse <line> at 1
+command reverse <line> record
+command reverse for hr
+command setup
+command setup --basis enum
+command setup --basis optional
+command setup --basis takes anniversary
+command setup --basis takes fiscal
+command setup <country> at 1
+command setup <country> enum
+command setup <country> takes kr
+command setup <country> takes us
+command setup for hr
+command type
+command type --allowance number
+command type --allowance optional
+command type --auto enum
+command type --auto optional
+command type --auto takes always
+command type --auto takes never
+command type --auto takes upTo
+command type --auto-days number
+command type --auto-days optional
+command type --balance enum
+command type --balance optional
+command type --balance takes annual
+command type --balance takes none
+command type --balance takes own
+command type --cancel enum
+command type --cancel optional
+command type --cancel takes decision
+command type --cancel takes hr
+command type --cancel takes now
+command type --cancel takes upTo
+command type --cancel-days number
+command type --cancel-days optional
+command type --cancel-late enum
+command type --cancel-late optional
+command type --cancel-late takes decision
+command type --cancel-late takes hr
+command type --cancel-notice enum
+command type --cancel-notice optional
+command type --cancel-notice takes dayBefore
+command type --cancel-notice takes days
+command type --cancel-notice takes none
+command type --cancel-notice takes sameDay
+command type --cancel-notice-days number
+command type --cancel-notice-days optional
+command type --cancel-notice-time optional
+command type --cancel-notice-time text
+command type --color number
+command type --color optional
+command type --enabled enum
+command type --enabled optional
+command type --enabled takes off
+command type --enabled takes on
+command type --late enum
+command type --late optional
+command type --late takes manager
+command type --late takes mark
+command type --late takes refuse
+command type --name list of text
+command type --name optional
+command type --notice enum
+command type --notice optional
+command type --notice takes dayBefore
+command type --notice takes days
+command type --notice takes none
+command type --notice takes sameDay
+command type --notice-days number
+command type --notice-days optional
+command type --notice-time optional
+command type --notice-time text
+command type --order number
+command type --order optional
+command type --paid enum
+command type --paid optional
+command type --paid takes off
+command type --paid takes on
+command type --reason enum
+command type --reason optional
+command type --reason takes hidden
+command type --reason takes optional
+command type --reason takes required
+command type --unit enum
+command type --unit optional
+command type --unit takes day
+command type --unit takes half
+command type --unit takes quarter
+command type <key> at 1
+command type <key> text
+command type for hr
+event announcement-changed
+event announcement-changed id
+event announcement-published
+event announcement-published id
+event balance-adjusted
+event balance-adjusted entryId
+event config-changed
+event holidays-changed
+event holidays-changed year
+event leave-advanced
+event leave-advanced requestId
+event leave-approved
+event leave-approved requestId
+event leave-cancelled
+event leave-cancelled requestId
+event leave-cancelling
+event leave-cancelling requestId
+event leave-kept
+event leave-kept requestId
+event leave-recorded
+event leave-recorded requestId
+event leave-rejected
+event leave-rejected requestId
+event leave-requested
+event leave-requested requestId
+event leave-returned
+event leave-returned requestId
+event person-changed
+event policy-changed
+event type-changed
+page announcements workspace
+page approvals workspace
+page calendar workspace
+page leave workspace
+page overview workspace
+page people workspace
+page setup workspace
+query announcement-view
+query announcement-view <id> at 1
+query announcement-view <id> record
+query announcement-view for hr
+query announcement-view for member
+query announcements
+query announcements --after optional
+query announcements --after text
+query announcements --category enum
+query announcements --category optional
+query announcements --category takes appointment
+query announcements --category takes benefits
+query announcements --category takes event
+query announcements --category takes general
+query announcements --category takes policy
+query announcements --limit number
+query announcements --limit optional
+query announcements --scope enum
+query announcements --scope optional
+query announcements --scope takes drafts
+query announcements --scope takes published
+query announcements --search optional
+query announcements --search text
+query announcements for hr
+query announcements for member
+query balance
+query balance --buckets boolean
+query balance --buckets optional
+query balance --on day
+query balance --on optional
+query balance --person optional
+query balance --person person
+query balance for hr
+query balance for member
+query calendar
+query calendar --from day
+query calendar --from optional
+query calendar --to day
+query calendar --to optional
+query calendar for hr
+query calendar for member
+query config
+query config for hr
+query export
+query export --what enum
+query export --what optional
+query export --what takes ledger
+query export --what takes requests
+query export <year> at 1
+query export <year> number
+query export for hr
+query holidays
+query holidays --year number
+query holidays --year optional
+query holidays for hr
+query holidays for member
+query ledger
+query ledger --limit number
+query ledger --limit optional
+query ledger --person optional
+query ledger --person person
+query ledger --type optional
+query ledger --type text
+query ledger for hr
+query ledger for member
+query overview
+query overview for hr
+query overview for member
+query people
+query people --balances boolean
+query people --balances optional
+query people for hr
+query people for member
+query policies
+query policies for hr
+query presets
+query presets for hr
+query preview
+query preview --part enum
+query preview --part optional
+query preview --part takes am
+query preview --part takes none
+query preview --part takes pm
+query preview --part takes q1
+query preview --part takes q2
+query preview --part takes q3
+query preview --part takes q4
+query preview --person optional
+query preview --person person
+query preview --reason optional
+query preview --reason text
+query preview --type optional
+query preview --type text
+query preview <from> at 1
+query preview <from> day
+query preview <to> at 2
+query preview <to> day
+query preview <to> optional
+query preview for hr
+query preview for member
+query request-view
+query request-view <id> at 1
+query request-view <id> record
+query request-view for hr
+query request-view for member
+query requests
+query requests --from day
+query requests --from optional
+query requests --limit number
+query requests --limit optional
+query requests --person optional
+query requests --person person
+query requests --scope enum
+query requests --scope optional
+query requests --scope takes all
+query requests --scope takes mine
+query requests --scope takes team
+query requests --scope takes waiting
+query requests --state enum
+query requests --state optional
+query requests --state takes approved
+query requests --state takes cancelled
+query requests --state takes cancelling
+query requests --state takes rejected
+query requests --state takes requested
+query requests --state takes returned
+query requests --to day
+query requests --to optional
+query requests --type optional
+query requests --type text
+query requests for hr
+query requests for member
+query types
+query types for hr
+query types for member
+refusal after_leaving
+refusal already_cancelling
+refusal already_reversed
+refusal approved_through_plugin
+refusal balance
+refusal board_archived
+refusal body
+refusal cancel_days
+refusal carry_over
+refusal closed
+refusal config
+refusal days
+refusal decider_unavailable
+refusal enabled
+refusal expires
+refusal forbidden
+refusal hidden_character
+refusal hired_on_required
+refusal hr_only
+refusal insufficient
+refusal key
+refusal left_on
+refusal name
+refusal no_balance
+refusal no_board
+refusal no_calendar
+refusal no_days
+refusal no_policy
+refusal no_year
+refusal not_enrolled
+refusal not_found
+refusal not_reversible
+refusal not_their_manager
+refusal not_visible
+refusal not_yours
+refusal one_move
+refusal overlap
+refusal own_leave
+refusal own_record
+refusal part
+refusal person_only
+refusal picture_gone
+refusal picture_type
+refusal pinned_until
+refusal preset
+refusal reason_required
+refusal span
+refusal start
+refusal started
+refusal tiers
+refusal time
+refusal title
+refusal too_far_ahead
+refusal too_far_back
+refusal too_late
+refusal too_many_pictures
+refusal too_many_requests
+refusal unknown_announcement
+refusal unknown_person
+refusal unknown_policy
+refusal unknown_team
+refusal unknown_type
+role hr
+role manager
+role member default
+skill hr
+skill hr-administration
+skill hr-announcements
+widget announcements
+widget approvals
+widget balance
+widget today

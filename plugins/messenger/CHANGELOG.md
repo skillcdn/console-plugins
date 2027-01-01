@@ -1,5 +1,71 @@
 # @skillcdn/console-plugin-messenger
 
+## 0.20.0
+
+### Minor Changes
+
+- [`0a55771`](https://github.com/skillcdn/console-plugins/commit/0a55771f1bb78abd2419ed7c73c2ae76ae2169c2) Thanks [@samo-lucid](https://github.com/samo-lucid)! - Slack's commands and queries have new names: whoever typed or scripted the old ones uses the new ones from this release.
+  Nothing is upgraded and nothing new is asked of an administrator.
+  The plugin's pages and its own skills already use the new names, and an old name is refused as one the plugin does not have.
+  
+  Breaking: the commands and queries that are Slack's alone carry its name.
+  
+  - the command `connect` is `slack-connect`
+  - the command `install` is `slack-install`
+  - the command `disconnect` is `slack-disconnect`
+  - the command `workspace` is `slack-workspace`
+  - the command `match` is `slack-match`
+  - the command `test` is `slack-test`
+  - the query `status` is `slack-status`
+  - the query `people` is `slack-people`
+  
+  Their arguments, their answers and who may run them are as they were.
+  What serves every messenger keeps its name: `route`, `unroute`, `routes`, `channels`, `notify`, `notices`, `project-notices` and `activity`.
+  This is the last change of its kind made without an announcement: from this release on what the plugin keeps goes as [what a release of a plugin keeps](https://github.com/skillcdn/console-plugins/blob/main/docs/stability.md) says, announced a line of the console ahead.
+  
+  Why: each messenger's commands now carry its name, as Discord's already did, so that `connect` no longer leaves open which messenger is connected.
+
+### Patch Changes
+
+- [`9691358`](https://github.com/skillcdn/console-plugins/commit/9691358a43e238236d2ea60c566785c1805780be) Thanks [@samo-lucid](https://github.com/samo-lucid)! - The package carries its `CHANGELOG.md`, so that a deployment reads what a release asks of it, and what it says first, from the package it installed.
+
+- [`040b30a`](https://github.com/skillcdn/console-plugins/commit/040b30a41bf4fc65c1f8c0731ecd27c24fbc4cd0) Thanks [@samo-lucid](https://github.com/samo-lucid)! - Deprecated: the collections `silences` and `limits` go with the release for console 0.10.
+  Nothing has read or written them since 0.19.0, when the console began to say itself that an agent account is not heard from or at its usage limit; they stay declared until then so that what an earlier version left in them is forgotten, a day after its last change.
+  Nothing takes their place, and nobody has anything to do.
+
+- [`4cb025e`](https://github.com/skillcdn/console-plugins/commit/4cb025edceef97254d4c07c9177c732075ac5731) Thanks [@samo-lucid](https://github.com/samo-lucid)! - What 0.19.0 left of a member who was erased is removed too, and nothing of it waits on Discord.
+  
+  - **More is removed.** Besides their accounts and what they chose: the messages that asked them a decision, in Slack and at Discord, what a Discord channel was told about their account, a bot's proof still open, its message taken down, and their Slack account among the members of every leave conversation kept, their own and those they were asked in. 0.19.0 left these until they aged out, up to 400 days.
+  - **Discord no longer decides it.** 0.19.0 took the roles at Discord first, so a Discord that did not answer kept everything of the member, for good after five tries. Now everything else goes first. Where Discord does not answer, only the roles to take back are kept, under no name, and the console tries again; where Discord refuses a role, it is tried again every hour for a month, each try a line in the log. The roles of a link dropped before, as the member left, are asked of once more: such a link is put away whatever Discord answered then.
+  - **Every hour, whoever the console no longer has is forgotten**, for an erasure whose event failed or never came: only on the console's own answer that no such member is there, and one whom Discord does not answer for keeps nobody after them waiting. Of a member erased while 0.19.0 was on, the messages that asked them a decision go this way; their Slack account in a leave conversation's members ages out with the conversation, 400 days after its last change.
+  
+  What stays is the member's id where the console itself names someone who was there by it, and what was written in Slack and at Discord.
+  
+  What the console tells a member of its own accord is no longer dropped without a word.
+  
+  - **A notice is sent on by its name.** 0.19.0 refused the whole of a notice where one word of it ran too long, or its sentence or the word of its way was left out: nobody was told. Now what is too long is cut and what is left out is none; a plugin's notice with a name too long is cut the same way.
+  - **Notes that wait on the skills are said once.** The message read "Notes wait on the skills you keep: Notes on the skills". It now says the first alone, and the way to them is named as the console names their page, "Skill notes".
+  - **Activity says where nothing could be said.** Where the console told someone of an event that carries no notice, no name or no project's name, the line reads skipped, "The console told someone of it, and it says nothing the messenger can send on."
+  
+  A later HR is read too. 0.19.0 read HR 0.12 alone and left every other version alone, so the next minor of HR would have turned leave off in the messenger until the messenger was released again. It now reads HR from 0.12.0 on, since HR's contract only grows while both are built for the same line of the console.
+  
+  Nothing is upgraded and nothing new is asked of an administrator.
+
+- [`562d00d`](https://github.com/skillcdn/console-plugins/commit/562d00d30dd4784a2e2178459b399a3cbee27f43) Thanks [@samo-lucid](https://github.com/samo-lucid)! - A leave message names nobody by a word meant for programs.
+  Where HR answers a member the console erased, the message read "removed member" whatever its language; it now says "a removed member", in Korean where the message is, and a step such a member decided says what was decided and no name.
+  
+  The People page fits a phone: each person stands beside their Slack account or the word for why they have none, and what that word means, and what mends it, is said once over the list instead of in every row, where it pushed the account out of sight.
+  The Connection page says in words from which HR on the messenger reads it.
+
+- [`6a76c40`](https://github.com/skillcdn/console-plugins/commit/6a76c407a673f8b788f7fe5255b15ffb1c92dff2) Thanks [@samo-lucid](https://github.com/samo-lucid)! - The plugin is in beta, as the console it runs on is: from this release it keeps what you build on.
+  
+  - **What is kept**: its commands and queries with their arguments, their answers and the codes they are refused with; its contract for other plugins; the roles, settings, capabilities, endpoints, pages, widgets and skills by name; and what it holds, through every later release.
+  - **How something goes**: a release announces it behind `Deprecated:`, both ways work for the rest of that line of the console, and the release for the console's next line takes it away behind `Breaking:`. Only the mend of a security fault, behind `Security:`, and what a service forces, behind `Forced:`, come sooner.
+  - **What a version says**: a patch mends and adds, and is taken without reading further; a minor says first what whoever installs does first.
+  - **What still changes with any release**: the words and the look of the pages and the messages, and the numbers that are tuned.
+  
+  [What a release of a plugin keeps](https://github.com/skillcdn/console-plugins/blob/main/docs/stability.md) is the whole of it.
+
 ## 0.19.0
 
 ### Minor Changes

@@ -1,5 +1,36 @@
 # @skillcdn/console-plugin-hr
 
+## 0.12.1
+
+### Patch Changes
+
+- [`9691358`](https://github.com/skillcdn/console-plugins/commit/9691358a43e238236d2ea60c566785c1805780be) Thanks [@samo-lucid](https://github.com/samo-lucid)! - The package carries its `CHANGELOG.md`, so that a deployment reads what a release asks of it, and what it says first, from the package it installed.
+
+- [`8fb418a`](https://github.com/skillcdn/console-plugins/commit/8fb418a401988d0fb0718b32457577091acab662) Thanks [@samo-lucid](https://github.com/samo-lucid)! - The announcement editor is built with the newer releases of the libraries it is made of: `prosemirror-view` 1.46.0 (from 1.44.4), `prosemirror-model` 1.26.0 (from 1.25.13) and `prosemirror-commands` 1.7.3 (from 1.7.2). Nothing of the editor is meant to differ. It was gone through on a console 0.9.0 in Korean and in English, wide and at a phone's width: typing, Korean as an input method enters it, bold by the tool and italic by the key, a bulleted and a numbered list, a heading as typed, undo and redo, a picture added, and the draft that keeps itself.
+
+- [`efa1052`](https://github.com/skillcdn/console-plugins/commit/efa1052f131e7075b99bffa4609864583a73da14) Thanks [@samo-lucid](https://github.com/samo-lucid)! - The Setup page names whoever an approval line asks.
+  A step that named someone who was deactivated or erased since showed the first eight characters of their id; it now says their name and that they are deactivated, or "A removed member", so that HR sees whom to take out of the line.
+  On a phone a step stays inside its pane, whatever the length of the names in it.
+  In Korean, the task about a line that could not be asked names the console's People page as the console does.
+
+- [`b3955be`](https://github.com/skillcdn/console-plugins/commit/b3955be03401788dddbcdad500b59cf183e93b43) Thanks [@samo-lucid](https://github.com/samo-lucid)! - Leave can be requested again where a name or a reason holds what the console's board does not take, and a member the console erased is named as one. 0.12.0 ran on console 0.9 without either.
+  
+  - On console 0.9 a request was refused with "The decision could not be raised" where the kind of leave, or a person, is named with a tab or with an emoji joined from several (a family, a flag), and where the reason held a character that does not show. The decision's title is now written with a space for the tab and with the emoji's parts, and a request that waited with such a reason reaches its next step.
+  - A reason, a note, and an announcement's title, text or picture description that holds a character that does not show is refused, in the caller's language, saying which text, which character and where: `plugin.hr.hidden_character`, with the character as `data.character`. The console checks every other text of a command this way and takes these as they are, since HR hides them from the board's feed; until now such a character was kept, and read by people and agents who could not see it. What was written before stays as it is.
+  - A member erased in the console was shown by their id, in requests, on the calendar, in approvals and as an announcement's writer. An answer now names them as the console does, `{ login: "removed member", name: null, erased: true }`, and the pages say "A removed member" ("삭제된 구성원"); a decision or a task written afterwards says the same.
+  - An erasure HR did not hear is not left for good: every day HR asks the console of whoever it keeps a record of and the console's list leaves out, and removes the record on its answer that no such member is there.
+  - In a workspace of two hundred people or more, where the console lists a plugin one page of them, nobody is called removed by the list alone: the id stands there, as before.
+  - What 0.12.0 said of erasing, more exactly. HR removes the person's record, and the marks and the waiting tasks of their leaving. Their requests and ledger lines stay under the id, with the reason and the note written on them, and a decision or a task already on the board keeps the name it was written with. How long that leave is kept is not decided yet.
+
+- [`6a76c40`](https://github.com/skillcdn/console-plugins/commit/6a76c407a673f8b788f7fe5255b15ffb1c92dff2) Thanks [@samo-lucid](https://github.com/samo-lucid)! - The plugin is in beta, as the console it runs on is: from this release it keeps what you build on.
+  
+  - **What is kept**: its commands and queries with their arguments, their answers and the codes they are refused with; its contract for other plugins; the roles, settings, capabilities, endpoints, pages, widgets and skills by name; and what it holds, through every later release.
+  - **How something goes**: a release announces it behind `Deprecated:`, both ways work for the rest of that line of the console, and the release for the console's next line takes it away behind `Breaking:`. Only the mend of a security fault, behind `Security:`, and what a service forces, behind `Forced:`, come sooner.
+  - **What a version says**: a patch mends and adds, and is taken without reading further; a minor says first what whoever installs does first.
+  - **What still changes with any release**: the words and the look of the pages and the messages, and the numbers that are tuned.
+  
+  [What a release of a plugin keeps](https://github.com/skillcdn/console-plugins/blob/main/docs/stability.md) is the whole of it.
+
 ## 0.12.0
 
 ### Minor Changes
