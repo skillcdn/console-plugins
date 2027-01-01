@@ -173,7 +173,7 @@ export const discordAsked = defineCollection("discord-asked", {
     /** The pictures the message shows: each a file of the decision, and the message's file of it. */
     shown: z.array(z.object({ fileId: id, copy: z.string().regex(/^[a-z0-9.-]{1,40}$/) })).max(10),
   }),
-  indexes: ["decisionId"],
+  indexes: ["decisionId", "personId"],
   history: false,
   retention: { days: 90 },
 });
@@ -210,7 +210,7 @@ export const discordPosts = defineCollection("discord-posts", {
     userId: snowflake,
     language: z.enum(LANGUAGES),
   }),
-  indexes: ["thing"],
+  indexes: ["thing", "userId"],
   history: false,
   retention: { days: 400 },
 });

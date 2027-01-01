@@ -26,7 +26,9 @@ The console's record routes answer them to an administrator, and a member's own 
   theirs and read by them alone; indexed by person and time, no history, forgotten after 3 days.
 - `silences` and `limits`: what a version before kept of agent accounts unheard and at their usage limit; nothing reads or writes them, and what is left is forgotten a day after its last change.
 - `asked`: a message that asks a decision, sent at once, until the decision is answered: the decision, the person it asks, the workspace, the conversation and the moment, and the copies of the pictures it shows, by the decision's file and Slack's id, ten at most;
-  indexed by decision, no history, forgotten 90 days after it was written.
+  indexed by decision and person, no history, forgotten 90 days after it was written.
+
+What of these is removed when a member is erased, and what stays: [accounts](accounts.md#remove-what-is-kept-of-a-member-who-was-erased).
 
 ## What goes through each door, and why
 

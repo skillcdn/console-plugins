@@ -237,22 +237,45 @@ export async function archiveAll<S extends RecordSchema>(
   return archived;
 }
 
-/** Removes every record of a collection the filter takes for good, archived ones too, as `archiveAll` goes. */
+/** The rounds of a hundred `removeAll` makes: five thousand records of one filter. */
+const ROUNDS_AT_MOST = 50;
+
+/** Removes a record for good; one gone already, by another try or by its retention, is none the worse. */
+export async function removeOne<S extends RecordSchema>(
+  ctx: PluginContext,
+  collection: CollectionDefinition<S>,
+  id: string,
+): Promise<void> {
+  try {
+    await ctx.records(collection).remove(id);
+  } catch (error) {
+    if ((error as { readonly code?: unknown } | null)?.code !== "plugin.not_found") {
+      throw error;
+    }
+  }
+}
+
+/**
+ * Removes every record of a collection the filter takes for good, archived ones too, a hundred at a
+ * time. Where some are left after its rounds it throws, so that whoever asked tries again: what is
+ * to be forgotten is never taken for gone.
+ */
 export async function removeAll<S extends RecordSchema>(
   ctx: PluginContext,
   collection: CollectionDefinition<S>,
   where: Readonly<Record<string, unknown>>,
 ): Promise<void> {
   const records = ctx.records(collection);
-  for (let round = 0; round < 50; round += 1) {
+  for (let round = 0; round <= ROUNDS_AT_MOST; round += 1) {
     const page = await records.list({ limit: 100, archived: true, where: where as never });
     if (page.items.length === 0) {
       return;
     }
-    for (const record of page.items) {
-      await records.remove(record.id);
+    for (const record of round < ROUNDS_AT_MOST ? page.items : []) {
+      await removeOne(ctx, collection, record.id);
     }
   }
+  throw new Error(`records of ${collection.name} are left to remove`);
 }
 
 /** A person's account in a workspace, or none. */

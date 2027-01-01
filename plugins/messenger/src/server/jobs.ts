@@ -3,12 +3,14 @@
 // each workspace checked that it still has the app, the administrators told of one that has not, and the people of a workspace installed since
 // matched the first time; every day the people matched again in every workspace, so that a new
 // member, a left one or a changed account is caught where no event said so; and every five
-// minutes the message of the day sent to each person who chose one, once their time has come.
+// minutes the message of the day sent to each person who chose one, once their time has come. And
+// every hour what is kept of whoever the console no longer has is removed (erased.ts).
 import type { JobDefinition, PluginContext } from "@skillcdn/console/plugin";
 import { sayAccountsOf, saysAccounts } from "./accounts.js";
 import { keepConnection } from "./connection.js";
 import { keepDisconnected } from "./disconnected.js";
 import { keepDiscord } from "./discord/keep.js";
+import { forgetGone } from "./erased.js";
 import { refusalCode } from "./integrations/hr/contract.js";
 import { matchEveryone } from "./matching.js";
 import { day } from "./notices.js";
@@ -37,7 +39,7 @@ async function matchWhenConnected(ctx: PluginContext, onlyFirst: boolean): Promi
 
 export const keep: JobDefinition = {
   about:
-    "Keeps Slack's configuration token, the app's manifest and the workspaces current, and Discord's application, servers, accounts and roles.",
+    "Keeps Slack's configuration token, the app's manifest and the workspaces current, and Discord's application, servers, accounts and roles; removes what is kept of members who were erased.",
   every: "PT1H",
   async run(ctx) {
     await keepConnection(ctx);
@@ -52,6 +54,14 @@ export const keep: JobDefinition = {
     }
     // Discord's side, where it is on: its application, its servers, its accounts and its roles.
     await keepDiscord(ctx);
+    // A member erased whose event failed or never came: the rest of the hour does not wait on it.
+    try {
+      await forgetGone(ctx);
+    } catch (error) {
+      ctx.log.warn("what is kept of members the console no longer has was not all removed", {
+        code: refusalCode(error) ?? (error instanceof Error ? error.name : null),
+      });
+    }
     // What the hour found broken, or working again, is said to the console's administrators.
     await keepDisconnected(ctx);
   },
